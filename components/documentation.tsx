@@ -1,0 +1,368 @@
+import Link from 'next/link';
+import { ReactNode } from 'react';
+
+const SECTIONS = [
+  { id: 'overview', label: 'Overview' },
+  { id: 'concepts', label: 'Concepts' },
+  { id: 'quick-start', label: 'Quick start' },
+  { id: 'cli', label: 'CLI' },
+  { id: 'api', label: 'REST API' },
+  { id: 'json-format', label: 'JSON & namespaces' },
+  { id: 'runtime', label: 'Runtime fetch' },
+  { id: 'plans', label: 'Plans & limits' },
+  { id: 'billing', label: 'Billing' },
+  { id: 'self-host', label: 'Self-host' },
+  { id: 'errors', label: 'Errors' },
+] as const;
+
+function Code({ children }: { children: string }) {
+  return (
+    <pre className="bg-slate-900 text-slate-100 text-sm p-4 rounded-xl overflow-x-auto border border-slate-800 leading-relaxed">
+      <code>{children.trim()}</code>
+    </pre>
+  );
+}
+
+function H2({ id, children }: { id: string; children: ReactNode }) {
+  return (
+    <h2 id={id} className="text-2xl font-bold text-slate-900 mt-14 mb-4 scroll-mt-24 first:mt-0">
+      {children}
+    </h2>
+  );
+}
+
+function H3({ children }: { children: ReactNode }) {
+  return <h3 className="text-lg font-semibold text-slate-800 mt-8 mb-3">{children}</h3>;
+}
+
+function P({ children }: { children: ReactNode }) {
+  return <p className="text-slate-600 leading-relaxed mb-4">{children}</p>;
+}
+
+function Ul({ children }: { children: ReactNode }) {
+  return <ul className="list-disc pl-5 text-slate-600 space-y-2 mb-4">{children}</ul>;
+}
+
+function Table({ headers, rows }: { headers: string[]; rows: string[][] }) {
+  return (
+    <div className="overflow-x-auto mb-6 rounded-xl border border-slate-200">
+      <table className="w-full text-sm text-left">
+        <thead className="bg-slate-50 text-slate-700">
+          <tr>
+            {headers.map((h) => (
+              <th key={h} className="px-4 py-3 font-semibold border-b border-slate-200">
+                {h}
+              </th>
+            ))}
+          </tr>
+        </thead>
+        <tbody className="text-slate-600">
+          {rows.map((row, i) => (
+            <tr key={i} className="border-b border-slate-100 last:border-0">
+              {row.map((cell, j) => (
+                <td key={j} className="px-4 py-3 align-top">
+                  {cell}
+                </td>
+              ))}
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
+  );
+}
+
+export function Documentation() {
+  const apiBase = 'https://lexisync-six.vercel.app';
+
+  return (
+    <div className="min-h-screen bg-slate-50">
+      <header className="sticky top-0 z-10 bg-white/90 backdrop-blur border-b border-slate-200">
+        <div className="max-w-6xl mx-auto px-6 py-4 flex items-center justify-between gap-4">
+          <Link href="/" className="flex items-center gap-2 font-bold text-slate-900">
+            <span className="w-8 h-8 rounded-lg bg-sky-500 text-white text-xs flex items-center justify-center">
+              LX
+            </span>
+            LexiSync
+          </Link>
+          <nav className="flex items-center gap-5 text-sm">
+            <Link href="/pricing" className="text-slate-600 hover:text-sky-600">
+              Pricing
+            </Link>
+            <Link href="/onboarding/1" className="text-sky-600 font-medium">
+              Get started
+            </Link>
+            <Link
+              href="/dashboard"
+              className="bg-slate-900 text-white px-3 py-1.5 rounded-lg hover:bg-slate-800"
+            >
+              Dashboard
+            </Link>
+          </nav>
+        </div>
+      </header>
+
+      <div className="max-w-6xl mx-auto px-6 py-10 flex gap-10">
+        <aside className="hidden lg:block w-52 shrink-0">
+          <nav className="sticky top-24 text-sm space-y-1">
+            <p className="text-xs font-semibold uppercase tracking-wide text-slate-400 mb-3">On this page</p>
+            {SECTIONS.map((s) => (
+              <a
+                key={s.id}
+                href={`#${s.id}`}
+                className="block py-1.5 text-slate-600 hover:text-sky-600 border-l-2 border-transparent hover:border-sky-400 pl-3 -ml-px"
+              >
+                {s.label}
+              </a>
+            ))}
+          </nav>
+        </aside>
+
+        <article className="flex-1 min-w-0 max-w-3xl pb-20">
+          <p className="text-sky-600 font-medium text-sm mb-2">Documentation</p>
+          <h1 className="text-4xl font-bold text-slate-900 mb-4 tracking-tight">LexiSync developer guide</h1>
+          <P>
+            LexiSync is a translation management service (TMS): store keys per project and namespace, push locale
+            files from CI or your laptop, and fetch strings at build or runtime. This guide covers onboarding, the CLI,
+            REST API, and billing.
+          </P>
+
+          <H2 id="overview">Overview</H2>
+          <P>Typical workflow:</P>
+          <Ul>
+            <li>
+              Create an <strong>organization</strong> and <strong>project</strong> in the{' '}
+              <Link href="/onboarding/1" className="text-sky-600 underline">
+                5-step onboarding
+              </Link>
+              .
+            </li>
+            <li>Copy your <strong>secret API key</strong> (<code className="text-sm bg-slate-200 px-1 rounded">sk_…</code>).</li>
+            <li>
+              <code className="text-sm bg-slate-200 px-1 rounded">lexisync sync</code> uploads nested JSON locale files.
+            </li>
+            <li>
+              Your app calls <code className="text-sm bg-slate-200 px-1 rounded">GET /api/translations</code> (or uses synced
+              files in the repo).
+            </li>
+          </Ul>
+
+          <H2 id="concepts">Concepts</H2>
+          <Table
+            headers={['Entity', 'Description']}
+            rows={[
+              ['Organization', 'Billing tenant. Owns API keys, plan, and Stripe customer.'],
+              ['Project', 'One app or product (e.g. "Marketing site", "Mobile app").'],
+              ['Namespace', 'Group of keys (e.g. common, auth, errors). Created automatically on sync.'],
+              ['Key', 'Stable identifier (e.g. welcome.title) within a namespace.'],
+              ['Translation', 'Localized string for a key + language code (en, nl, de, …).'],
+            ]}
+          />
+
+          <H2 id="quick-start">Quick start</H2>
+          <ol className="list-decimal pl-5 text-slate-600 space-y-3 mb-6">
+            <li>
+              <Link href="/onboarding/1" className="text-sky-600 underline">
+                Start onboarding
+              </Link>{' '}
+              — name your org, pick a plan, create a project, copy API keys.
+            </li>
+            <li>
+              Install the CLI from the repo <code className="text-sm bg-slate-200 px-1 rounded">cli/</code> folder:
+            </li>
+          </ol>
+          <Code>{`cd cli
+npm install
+npm link
+export LEXISYNC_API_URL=${apiBase}`}</Code>
+          <P>Sync a locale file (use the project ID from the dashboard):</P>
+          <Code>{`lexisync sync -p YOUR_PROJECT_ID -f ./locales/en.json -l en
+lexisync sync -p YOUR_PROJECT_ID -f ./locales/nl.json -l nl`}</Code>
+
+          <H2 id="cli">CLI reference</H2>
+          <Table
+            headers={['Command', 'Description']}
+            rows={[
+              ['lexisync init -n "Name"', 'Creates a new organization via API and saves keys locally (optional if you used the web onboarding).'],
+              ['lexisync sync -f <path> -p <projectId> -l <lang>', 'Uploads a JSON file to the project (default lang: en).'],
+            ]}
+          />
+          <H3>Configuration</H3>
+          <P>
+            The CLI stores config under <code className="text-sm bg-slate-200 px-1 rounded">lexisync-cli</code> (via{' '}
+            <code className="text-sm bg-slate-200 px-1 rounded">conf</code>): <code className="text-sm bg-slate-200 px-1 rounded">apiUrl</code>,{' '}
+            <code className="text-sm bg-slate-200 px-1 rounded">apiKey</code>,{' '}
+            <code className="text-sm bg-slate-200 px-1 rounded">projectId</code>. Override API host with{' '}
+            <code className="text-sm bg-slate-200 px-1 rounded">LEXISYNC_API_URL</code> or{' '}
+            <code className="text-sm bg-slate-200 px-1 rounded">-u</code> on <code className="text-sm bg-slate-200 px-1 rounded">init</code>.
+          </P>
+
+          <H2 id="api">REST API</H2>
+          <P>
+            Base URL: <code className="text-sm bg-slate-200 px-1 rounded">{apiBase}</code> (or your self-hosted origin).
+            Write endpoints require the secret key in header{' '}
+            <code className="text-sm bg-slate-200 px-1 rounded">x-api-key</code>.
+          </P>
+
+          <H3>POST /api/sync — batch upload (recommended)</H3>
+          <P>Flattens nested JSON and upserts namespaces, keys, and translations in one request.</P>
+          <Code>{`POST ${apiBase}/api/sync
+Content-Type: application/json
+x-api-key: sk_your_secret_key
+
+{
+  "projectId": "clx...",
+  "languageCode": "en",
+  "data": {
+    "common": {
+      "hello": "Hello",
+      "goodbye": "Goodbye"
+    },
+    "auth": {
+      "login": "Log in"
+    }
+  }
+}
+
+# Response
+{ "ok": true, "created": 3, "updated": 0, "total": 3 }`}</Code>
+
+          <H3>GET /api/translations — read strings</H3>
+          <P>Returns an array of translation records with nested <code className="text-sm bg-slate-200 px-1 rounded">key</code> objects.</P>
+          <Code>{`GET ${apiBase}/api/translations?projectId=clx...&namespace=common&language=en`}</Code>
+
+          <H3>POST /api/translations — single key upsert</H3>
+          <Code>{`POST ${apiBase}/api/translations
+Content-Type: application/json
+x-api-key: sk_your_secret_key
+
+{
+  "projectId": "clx...",
+  "namespace": "common",
+  "identifier": "hello",
+  "languageCode": "en",
+  "value": "Hello"
+}`}</Code>
+
+          <H3>POST /api/organizations — create org (CLI / scripts)</H3>
+          <P>Sets a session cookie when called from the browser; returns API keys in JSON for programmatic use.</P>
+          <Code>{`POST ${apiBase}/api/organizations
+Content-Type: application/json
+
+{ "name": "Acme Inc." }`}</Code>
+
+          <H2 id="json-format">JSON & namespaces</H2>
+          <P>
+            Sync expects a JSON object. Top-level keys whose values are flat string maps become <strong>namespaces</strong>:
+          </P>
+          <Code>{`{
+  "common": { "title": "Home", "cta": "Get started" },
+  "errors": { "notFound": "Page not found" }
+}`}</Code>
+          <P>
+            → namespace <code className="text-sm bg-slate-200 px-1 rounded">common</code>, keys{' '}
+            <code className="text-sm bg-slate-200 px-1 rounded">title</code>,{' '}
+            <code className="text-sm bg-slate-200 px-1 rounded">cta</code>. Deeper nesting is supported; leaf string values
+            use the parent path as namespace. A single flat file without grouping uses namespace{' '}
+            <code className="text-sm bg-slate-200 px-1 rounded">default</code>.
+          </P>
+
+          <H2 id="runtime">Runtime fetch</H2>
+          <P>Example: load a namespace in a Next.js Server Component (public read by project + namespace):</P>
+          <Code>{`const res = await fetch(
+  \`${apiBase}/api/translations?projectId=\${projectId}&namespace=common&language=\${locale}\`,
+  { next: { revalidate: 60 } }
+);
+const rows = await res.json();
+const messages = Object.fromEntries(
+  rows.map((t: { key: { identifier: string }; value: string }) => [t.key.identifier, t.value])
+);`}</Code>
+          <P>
+            For production, prefer caching (ISR), edge config, or syncing to static JSON in your build pipeline via{' '}
+            <code className="text-sm bg-slate-200 px-1 rounded">lexisync sync</code> in CI.
+          </P>
+
+          <H2 id="plans">Plans & limits</H2>
+          <Table
+            headers={['Plan', 'Price', 'Projects', 'Keys']}
+            rows={[
+              ['Free', '€0', '1', '500'],
+              ['Pro', '€29/mo', '10', '10,000'],
+              ['Enterprise', '€99/mo', '999', '500,000'],
+            ]}
+          />
+          <P>
+            Exceeding key limits returns <code className="text-sm bg-slate-200 px-1 rounded">403</code> on sync. See{' '}
+            <Link href="/pricing" className="text-sky-600 underline">
+              pricing
+            </Link>{' '}
+            to upgrade.
+          </P>
+
+          <H2 id="billing">Billing</H2>
+          <P>
+            Step 3 of onboarding opens <strong>Stripe Checkout</strong> for Pro or Enterprise. Free plan skips payment.
+            After subscribing, manage payment method, invoices, and cancellation in{' '}
+            <strong>Dashboard → Billing</strong> (Stripe Customer Portal).
+          </P>
+          <P>
+            Webhooks at <code className="text-sm bg-slate-200 px-1 rounded">/api/webhooks/stripe</code> keep{' '}
+            <code className="text-sm bg-slate-200 px-1 rounded">plan</code> and subscription status in sync. Operators: see{' '}
+            <code className="text-sm bg-slate-200 px-1 rounded">STRIPE_SETUP.md</code> in the repo for one-time Stripe + Vercel
+            configuration.
+          </P>
+
+          <H2 id="self-host">Self-host & environment</H2>
+          <P>Deploy on Vercel (or Node) with PostgreSQL — e.g. Neon via Vercel Storage integration.</P>
+          <Table
+            headers={['Variable', 'Required', 'Notes']}
+            rows={[
+              ['POSTGRES_PRISMA_URL / POSTGRES_URL_NON_POOLING', 'Yes', 'Neon on Vercel; Prisma uses pooled + direct URLs.'],
+              ['SESSION_SECRET', 'Yes', '32+ random characters for dashboard sessions.'],
+              ['NEXT_PUBLIC_APP_URL', 'Yes', 'Public origin, e.g. https://lexisync-six.vercel.app'],
+              ['STRIPE_SECRET_KEY', 'Paid plans', 'From Stripe Dashboard or Vercel Stripe integration.'],
+              ['STRIPE_WEBHOOK_SECRET', 'Paid plans', 'Signing secret for /api/webhooks/stripe.'],
+              ['STRIPE_PRICE_PRO / STRIPE_PRICE_ENTERPRISE', 'Paid plans', 'Stripe Price IDs; run npm run setup:stripe.'],
+            ]}
+          />
+          <Code>{`cp .env.example .env
+npm install
+npx prisma db push
+npm run dev`}</Code>
+
+          <H2 id="errors">Errors</H2>
+          <Table
+            headers={['Status', 'Meaning']}
+            rows={[
+              ['401', 'Missing or invalid x-api-key on write endpoints.'],
+              ['403', 'Key limit exceeded for your plan.'],
+              ['404', 'Project not found or not in your organization.'],
+              ['503', 'Paid checkout requested but Stripe price env vars not configured.'],
+            ]}
+          />
+
+          <div className="mt-16 p-6 rounded-2xl bg-sky-50 border border-sky-100">
+            <p className="font-semibold text-slate-900 mb-2">Need help?</p>
+            <p className="text-slate-600 text-sm mb-4">
+              Open the dashboard to copy project IDs and API keys, or run through onboarding again for a new organization.
+            </p>
+            <div className="flex flex-wrap gap-3">
+              <Link
+                href="/onboarding/1"
+                className="inline-flex bg-sky-600 text-white px-4 py-2 rounded-lg text-sm font-medium hover:bg-sky-700"
+              >
+                Get started
+              </Link>
+              <Link
+                href="/dashboard"
+                className="inline-flex border border-slate-300 text-slate-700 px-4 py-2 rounded-lg text-sm font-medium hover:bg-white"
+              >
+                Dashboard
+              </Link>
+            </div>
+          </div>
+        </article>
+      </div>
+    </div>
+  );
+}
