@@ -5,7 +5,8 @@ const SECTIONS = [
   { id: 'overview', label: 'Overview' },
   { id: 'concepts', label: 'Concepts' },
   { id: 'quick-start', label: 'Quick start' },
-  { id: 'cli', label: 'CLI' },
+  { id: 'cli', label: 'CLI (npm)' },
+  { id: 'i18next', label: 'i18next backend' },
   { id: 'api', label: 'REST API' },
   { id: 'json-format', label: 'JSON & namespaces' },
   { id: 'runtime', label: 'Runtime fetch' },
@@ -168,12 +169,13 @@ export function Documentation() {
               — name your org, pick a plan, create a project, copy API keys.
             </li>
             <li>
-              Install the CLI from the repo <code className="text-sm bg-slate-200 px-1 rounded">cli/</code> folder:
+              Install the official npm package (CLI + i18next backend):
             </li>
           </ol>
-          <Code>{`cd cli
-npm install
-npm link
+          <Code>{`npm install lexisync
+# or without installing:
+npx lexisync --help
+
 export LEXISYNC_API_URL=${apiBase}`}</Code>
           <P>Sync a locale file (use the project ID from the dashboard):</P>
           <Code>{`lexisync sync -p YOUR_PROJECT_ID -f ./locales/en.json -l en
@@ -183,14 +185,14 @@ lexisync sync -p YOUR_PROJECT_ID -f ./locales/nl.json -l nl`}</Code>
           <Table
             headers={['Command', 'Description']}
             rows={[
-              ['lexisync init -n "Name"', 'Creates a new organization via API and saves keys locally (optional if you used the web onboarding).'],
-              ['lexisync sync -f <path> -p <projectId> -l <lang>', 'Uploads a JSON file to the project (default lang: en).'],
+              ['npx lexisync init -n "Name"', 'Creates a new organization via API and saves keys locally (optional if you used the web onboarding).'],
+              ['npx lexisync sync -f <path> -p <projectId> -l <lang>', 'Uploads a JSON file to the project (default lang: en).'],
+              ['npx lexisync pull -p <projectId> -n <ns> -l <lang> -o <file>', 'Downloads a namespace to a local JSON file.'],
             ]}
           />
           <H3>Configuration</H3>
           <P>
-            The CLI stores config under <code className="text-sm bg-slate-200 px-1 rounded">lexisync-cli</code> (via{' '}
-            <code className="text-sm bg-slate-200 px-1 rounded">conf</code>): <code className="text-sm bg-slate-200 px-1 rounded">apiUrl</code>,{' '}
+            The CLI stores config in <code className="text-sm bg-slate-200 px-1 rounded">~/.lexisync/config.json</code>:{' '}
             <code className="text-sm bg-slate-200 px-1 rounded">apiKey</code>,{' '}
             <code className="text-sm bg-slate-200 px-1 rounded">projectId</code>. Override API host with{' '}
             <code className="text-sm bg-slate-200 px-1 rounded">LEXISYNC_API_URL</code> or{' '}
@@ -267,7 +269,35 @@ Content-Type: application/json
             <code className="text-sm bg-slate-200 px-1 rounded">default</code>.
           </P>
 
-          <H2 id="runtime">Runtime fetch</H2>
+          <H2 id="i18next">i18next backend</H2>
+          <P>
+            The <code className="text-sm bg-slate-200 px-1 rounded">lexisync</code> package includes an i18next backend plugin (same idea as{' '}
+            <code className="text-sm bg-slate-200 px-1 rounded">i18next-locize-backend</code> for Locize): translations load from LexiSync at runtime, and{' '}
+            <code className="text-sm bg-slate-200 px-1 rounded">saveMissing</code> can push new keys to your project.
+          </P>
+          <Code>{`npm install lexisync i18next
+
+// src/i18n.ts
+import i18next from 'i18next';
+import LexiSyncBackend from 'lexisync';
+
+await i18next
+  .use(LexiSyncBackend)
+  .init({
+    lng: 'en',
+    fallbackLng: 'en',
+    ns: ['common'],
+    defaultNS: 'common',
+    backend: {
+      projectId: 'YOUR_PROJECT_ID',
+      apiKey: 'sk_your_secret_key',
+      apiUrl: '${apiBase}',
+    },
+    saveMissing: true,
+    saveMissingTo: 'current',
+  });`}</Code>
+
+          <H2 id="runtime">Runtime fetch (manual)</H2>
           <P>Example: load a namespace in a Next.js Server Component (public read by project + namespace):</P>
           <Code>{`const res = await fetch(
   \`${apiBase}/api/translations?projectId=\${projectId}&namespace=common&language=\${locale}\`,

@@ -262,9 +262,9 @@ export function OnboardingWizard({ step }: { step: number }) {
                 </div>
               </div>
             )}
-            <pre className="bg-slate-100 p-4 rounded-lg text-sm mb-8 overflow-x-auto">{`cd cli && npm link
-lexisync init -n "Your Org"
-lexisync sync -f ./locales/en.json`}</pre>
+            <pre className="bg-slate-100 p-4 rounded-lg text-sm mb-8 overflow-x-auto">{`npm install -g lexisync
+# or: npx lexisync sync -p <projectId> -f ./locales/en.json -l en
+lexisync sync -p <projectId> -f ./locales/en.json -l en`}</pre>
             <button onClick={finish} className="bg-sky-600 text-white px-6 py-3 rounded-lg font-medium">
               Open dashboard
             </button>

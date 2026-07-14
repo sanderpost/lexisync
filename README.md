@@ -1,8 +1,20 @@
 # LexiSync
 
-Developer-first translation management: projects, namespaces, keys, REST API, CLI sync, Stripe subscriptions, and a 5-step onboarding portal.
+Developer-first translation management: projects, namespaces, keys, REST API, Stripe subscriptions, and a 5-step onboarding portal.
 
-## Local development
+## npm package (`lexisync`)
+
+Publishable workspace at `packages/lexisync`:
+
+- **CLI:** `npx lexisync sync`, `pull`, `init`
+- **i18next backend:** `import LexiSyncBackend from 'lexisync'`
+
+```bash
+cd packages/lexisync && npm pack   # dry-run tarball
+npm run publish:lexisync         # from repo root (npm login required)
+```
+
+## Local development (web app)
 
 ```bash
 cp .env.example .env

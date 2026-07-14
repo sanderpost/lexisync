@@ -1,7 +1,10 @@
 {
-  "name": "lexisync",
+  "name": "lexisync-platform",
   "version": "1.0.0",
   "private": true,
+  "workspaces": [
+    "packages/*"
+  ],
   "scripts": {
     "dev": "next dev",
     "build": "prisma generate && next build",
@@ -10,7 +13,8 @@
     "postinstall": "prisma generate",
     "db:push": "prisma db push",
     "db:studio": "prisma studio",
-    "setup:stripe": "node scripts/setup-stripe.mjs"
+    "setup:stripe": "node scripts/setup-stripe.mjs",
+    "publish:lexisync": "npm publish -w lexisync --access public"
   },
   "dependencies": {
     "@prisma/client": "^6.9.0",
