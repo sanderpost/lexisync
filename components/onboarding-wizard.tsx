@@ -121,6 +121,16 @@ export function OnboardingWizard({ step }: { step: number }) {
 
   const checkoutSuccess = searchParams.get('checkout') === 'success';
 
+  useEffect(() => {
+    if (step === 4 && checkoutSuccess) {
+      fetch('/api/org', {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ onboardingStep: 4 }),
+      }).catch(() => {});
+    }
+  }, [step, checkoutSuccess]);
+
   return (
     <div className="min-h-screen bg-slate-50 flex flex-col">
       <header className="bg-white border-b border-slate-200 px-6 py-4">
