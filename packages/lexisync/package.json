@@ -1,6 +1,6 @@
 {
   "name": "lexisync",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "CLI and i18next backend for LexiSync — sync locale files and load translations at runtime",
   "license": "MIT",
   "author": "Sander Post",

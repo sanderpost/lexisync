@@ -1,0 +1,31 @@
+import { redirect } from 'next/navigation';
+import prisma from '@/lib/prisma';
+import { getSession } from '@/lib/session';
+import { DashboardShell } from '@/components/dashboard-shell';
+import { CatalogEditor } from '@/components/catalog-editor';
+
+export default async function ProjectCatalogPage({
+  params,
+}: {
+  params: Promise<{ projectId: string }>;
+}) {
+  const { projectId } = await params;
+  const session = await getSession();
+  if (!session.organizationId) redirect('/onboarding/1');
+
+  const org = await prisma.organization.findUnique({
+    where: { id: session.organizationId },
+  });
+  if (!org) redirect('/onboarding/1');
+
+  const project = await prisma.project.findFirst({
+    where: { id: projectId, organizationId: org.id },
+  });
+  if (!project) redirect('/dashboard');
+
+  return (
+    <DashboardShell orgName={org.name} plan={org.plan}>
+      <CatalogEditor projectId={project.id} />
+    </DashboardShell>
+  );
+}

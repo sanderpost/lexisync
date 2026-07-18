@@ -23,19 +23,49 @@ function rowsToResource(rows) {
   return out;
 }
 
-async function getTranslations({ apiUrl, projectId, namespace, language }) {
+/**
+ * Locize-style CDN path:
+ *   GET {apiUrl}/api/cdn/{projectId}/{version}/{lng}/{ns}
+ * version "latest" = working copy; other versions = published immutable catalogs.
+ */
+function cdnUrl({ apiUrl, projectId, version, language, namespace }) {
   const base = resolveApiUrl(apiUrl);
-  const url = new URL(`${base}/api/translations`);
-  url.searchParams.set('projectId', projectId);
-  url.searchParams.set('language', language);
-  if (namespace) url.searchParams.set('namespace', namespace);
+  const v = encodeURIComponent(version || 'latest');
+  const lng = encodeURIComponent(language || 'en');
+  const ns = encodeURIComponent(namespace || 'default');
+  return `${base}/api/cdn/${encodeURIComponent(projectId)}/${v}/${lng}/${ns}`;
+}
 
+async function getTranslations({ apiUrl, projectId, namespace, language, version }) {
+  const ver = version || 'latest';
+  // Prefer CDN endpoint (works for latest + published)
+  const url = cdnUrl({ apiUrl, projectId, version: ver, language, namespace });
   const res = await fetch(url);
-  if (!res.ok) {
-    const text = await res.text();
-    throw new Error(text || `GET translations failed (${res.status})`);
+  if (res.ok) {
+    const data = await res.json();
+    if (data && typeof data === 'object' && !Array.isArray(data) && !data.error) {
+      return data;
+    }
   }
-  return res.json();
+
+  // Fallback: legacy array API (working copy only)
+  if (ver === 'latest') {
+    const base = resolveApiUrl(apiUrl);
+    const legacy = new URL(`${base}/api/translations`);
+    legacy.searchParams.set('projectId', projectId);
+    legacy.searchParams.set('language', language);
+    if (namespace) legacy.searchParams.set('namespace', namespace);
+    const r2 = await fetch(legacy);
+    if (!r2.ok) {
+      const text = await r2.text();
+      throw new Error(text || `GET translations failed (${r2.status})`);
+    }
+    const rows = await r2.json();
+    return rowsToResource(rows);
+  }
+
+  const text = await res.text();
+  throw new Error(text || `GET catalog failed (${res.status})`);
 }
 
 async function postSync({ apiUrl, apiKey, projectId, languageCode, data }) {
@@ -86,11 +116,43 @@ async function upsertTranslation({
   return res.json();
 }
 
+async function publishVersion({ apiUrl, apiKey, projectId, version, languages }) {
+  const base = resolveApiUrl(apiUrl);
+  const res = await fetch(`${base}/api/publish`, {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      'x-api-key': apiKey,
+    },
+    body: JSON.stringify({ projectId, version, languages }),
+  });
+  if (!res.ok) {
+    const body = await res.json().catch(() => ({}));
+    throw new Error(body.error || `Publish failed (${res.status})`);
+  }
+  return res.json();
+}
+
+async function listVersions({ apiUrl, projectId }) {
+  const base = resolveApiUrl(apiUrl);
+  const url = new URL(`${base}/api/publish`);
+  url.searchParams.set('projectId', projectId);
+  const res = await fetch(url);
+  if (!res.ok) {
+    const body = await res.json().catch(() => ({}));
+    throw new Error(body.error || `List versions failed (${res.status})`);
+  }
+  return res.json();
+}
+
 module.exports = {
   DEFAULT_API_URL,
   resolveApiUrl,
   rowsToResource,
+  cdnUrl,
   getTranslations,
   postSync,
   upsertTranslation,
+  publishVersion,
+  listVersions,
 };

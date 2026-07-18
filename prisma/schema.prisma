@@ -10,34 +10,36 @@ generator client {
 }
 
 model Organization {
-  id                   String    @id @default(cuid())
-  name                 String
-  slug                 String    @unique
-  apiKey               String?   @unique
-  publicApiKey         String?   @unique
-  stripeCustomerId     String?   @unique @map("stripe_id")
-  subscriptionId       String?   @unique
-  subscriptionStatus   String?
-  subscriptionPriceId  String?
-  plan                 String    @default("free")
-  onboardingStep       Int       @default(1)
-  onboardingComplete   Boolean   @default(false)
-  createdAt            DateTime  @default(now())
-  updatedAt            DateTime  @updatedAt
-  projects             Project[]
+  id                  String    @id @default(cuid())
+  name                String
+  slug                String    @unique
+  apiKey              String?   @unique
+  publicApiKey        String?   @unique
+  stripeCustomerId    String?   @unique @map("stripe_id")
+  subscriptionId      String?   @unique
+  subscriptionStatus  String?
+  subscriptionPriceId String?
+  plan                String    @default("free")
+  onboardingStep      Int       @default(1)
+  onboardingComplete  Boolean   @default(false)
+  createdAt           DateTime  @default(now())
+  updatedAt           DateTime  @updatedAt
+  projects            Project[]
 
   @@map("Organization")
 }
 
 model Project {
-  id             String       @id @default(cuid())
+  id             String             @id @default(cuid())
   name           String
   description    String?
   organizationId String
-  organization   Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  organization   Organization       @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  referenceLng   String             @default("en")
   namespaces     Namespace[]
-  createdAt      DateTime     @default(now())
-  updatedAt      DateTime     @updatedAt
+  publications   PublishedCatalog[]
+  createdAt      DateTime           @default(now())
+  updatedAt      DateTime           @updatedAt
 
   @@index([organizationId])
 }
@@ -80,4 +82,21 @@ model Translation {
 
   @@unique([keyId, languageCode])
   @@index([keyId])
+}
+
+/// Immutable published catalog slice (Locize-style versioned CDN bundle).
+/// Working copy is always live DB ("latest"). Publish freezes namespaces into a named version.
+model PublishedCatalog {
+  id           String   @id @default(cuid())
+  projectId    String
+  project      Project  @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  version      String
+  languageCode String
+  namespace    String
+  /// Flat map: { "key": "translated value" }
+  data         Json
+  publishedAt  DateTime @default(now())
+
+  @@unique([projectId, version, languageCode, namespace])
+  @@index([projectId, version])
 }

@@ -4,9 +4,12 @@ import { ReactNode } from 'react';
 const SECTIONS = [
   { id: 'overview', label: 'Overview' },
   { id: 'concepts', label: 'Concepts' },
+  { id: 'workflow', label: 'Locize-style workflow' },
   { id: 'quick-start', label: 'Quick start' },
   { id: 'cli', label: 'CLI (npm)' },
   { id: 'i18next', label: 'i18next backend' },
+  { id: 'react', label: 'React (lexisync-react)' },
+  { id: 'cdn', label: 'CDN & versions' },
   { id: 'api', label: 'REST API' },
   { id: 'json-format', label: 'JSON & namespaces' },
   { id: 'runtime', label: 'Runtime fetch' },
@@ -179,15 +182,40 @@ npx lexisync --help
 export LEXISYNC_API_URL=${apiBase}`}</Code>
           <P>Sync a locale file (use the project ID from the dashboard):</P>
           <Code>{`lexisync sync -p YOUR_PROJECT_ID -f ./locales/en.json -l en
-lexisync sync -p YOUR_PROJECT_ID -f ./locales/nl.json -l nl`}</Code>
+lexisync publish -p YOUR_PROJECT_ID -v production`}</Code>
+
+          <H2 id="workflow">Locize-style workflow</H2>
+          <ol className="list-decimal pl-6 space-y-2 text-slate-700 mb-6">
+            <li>
+              Create an organization and project in the dashboard → copy <strong>project id</strong> and secret{' '}
+              <code className="text-sm bg-slate-200 px-1 rounded">apiKey</code>.
+            </li>
+            <li>
+              Push source strings into the <strong>working copy</strong> (<code className="text-sm bg-slate-200 px-1 rounded">latest</code>) with{' '}
+              <code className="text-sm bg-slate-200 px-1 rounded">lexisync sync</code> or enable{' '}
+              <code className="text-sm bg-slate-200 px-1 rounded">saveMissing</code> in your app so new keys land automatically.
+            </li>
+            <li>
+              Open <strong>Translate &amp; publish</strong> on the project page — edit any language, grow the catalog.
+            </li>
+            <li>
+              <strong>Publish a version</strong> (e.g. <code className="text-sm bg-slate-200 px-1 rounded">production</code> or{' '}
+              <code className="text-sm bg-slate-200 px-1 rounded">1.2.0</code>). That freezes an immutable CDN snapshot.
+            </li>
+            <li>
+              Ship your app pointing at that version (realtime CDN) or <code className="text-sm bg-slate-200 px-1 rounded">lexisync pull -v production</code> into your release artifact.
+            </li>
+          </ol>
 
           <H2 id="cli">CLI reference</H2>
           <Table
             headers={['Command', 'Description']}
             rows={[
               ['npx lexisync init -n "Name"', 'Creates a new organization via API and saves keys locally (optional if you used the web onboarding).'],
-              ['npx lexisync sync -f <path> -p <projectId> -l <lang>', 'Uploads a JSON file to the project (default lang: en).'],
-              ['npx lexisync pull -p <projectId> -n <ns> -l <lang> -o <file>', 'Downloads a namespace to a local JSON file.'],
+              ['npx lexisync sync -f <path> -p <projectId> -l <lang>', 'Uploads a JSON file to the working copy (latest).'],
+              ['npx lexisync pull -p <id> -n <ns> -l <lang> -v <ver> -o <file>', 'Downloads latest or a published version.'],
+              ['npx lexisync publish -p <id> -v production', 'Freezes working copy into a named CDN version.'],
+              ['npx lexisync versions -p <id>', 'Lists published versions for a project.'],
             ]}
           />
           <H3>Configuration</H3>
@@ -292,24 +320,65 @@ await i18next
       projectId: 'YOUR_PROJECT_ID',
       apiKey: 'sk_your_secret_key',
       apiUrl: '${apiBase}',
+      version: 'latest', // use 'production' after publish
     },
     saveMissing: true,
     saveMissingTo: 'current',
   });`}</Code>
 
-          <H2 id="runtime">Runtime fetch (manual)</H2>
-          <P>Example: load a namespace in a Next.js Server Component (public read by project + namespace):</P>
-          <Code>{`const res = await fetch(
-  \`${apiBase}/api/translations?projectId=\${projectId}&namespace=common&language=\${locale}\`,
-  { next: { revalidate: 60 } }
-);
-const rows = await res.json();
-const messages = Object.fromEntries(
-  rows.map((t: { key: { identifier: string }; value: string }) => [t.key.identifier, t.value])
-);`}</Code>
+          <H2 id="react">React (lexisync-react)</H2>
           <P>
-            For production, prefer caching (ISR), edge config, or syncing to static JSON in your build pipeline via{' '}
-            <code className="text-sm bg-slate-200 px-1 rounded">lexisync sync</code> in CI.
+            Use <code className="text-sm bg-slate-200 px-1 rounded">lexisync-react</code> for a drop-in provider and hooks. See the monorepo example at{' '}
+            <code className="text-sm bg-slate-200 px-1 rounded">examples/basic-app</code>.
+          </P>
+          <Code>{`npm install lexisync-react lexisync i18next react-i18next
+
+import { LexiSyncProvider, useT } from 'lexisync-react';
+
+function Title() {
+  const t = useT();
+  return <h1>{t('title')}</h1>;
+}
+
+export function App() {
+  return (
+    <LexiSyncProvider
+      projectId="…"
+      apiKey="sk_…"
+      apiUrl="${apiBase}"
+      version="latest"
+      saveMissing
+      ns="common"
+    >
+      <Title />
+    </LexiSyncProvider>
+  );
+}`}</Code>
+
+          <H2 id="cdn">CDN &amp; versions</H2>
+          <P>
+            Working copy is always <code className="text-sm bg-slate-200 px-1 rounded">latest</code>. Publishing creates immutable slices served with long cache headers:
+          </P>
+          <Code>{`GET ${apiBase}/api/cdn/{projectId}/{version}/{lng}/{namespace}
+
+# Examples
+GET ${apiBase}/api/cdn/clx…/latest/en/common
+GET ${apiBase}/api/cdn/clx…/production/en/common
+GET ${apiBase}/api/cdn/clx…/1.0.0/nl/common
+
+# Publish (API)
+POST ${apiBase}/api/publish
+x-api-key: sk_…
+{ "projectId": "clx…", "version": "production" }`}</Code>
+
+          <H2 id="runtime">Runtime fetch (manual)</H2>
+          <P>Prefer the CDN path (flat JSON map) for production apps:</P>
+          <Code>{`const url = "${apiBase}/api/cdn/" + projectId + "/production/" + locale + "/common";
+const res = await fetch(url, { next: { revalidate: 3600 } });
+const messages = await res.json(); // { "title": "…", "cta": "…" }`}</Code>
+          <P>
+            Legacy array shape still works via{' '}
+            <code className="text-sm bg-slate-200 px-1 rounded">GET /api/translations</code> for tooling.
           </P>
 
           <H2 id="plans">Plans & limits</H2>

@@ -35,6 +35,12 @@ export default async function DashboardPage() {
               <h2 className="font-bold text-lg">{p.name}</h2>
               <p className="text-sm text-slate-500 mt-1">{p.description || 'No description'}</p>
               <p className="text-xs font-mono text-slate-400 mt-4 truncate">ID: {p.id}</p>
+              <Link
+                href={`/dashboard/projects/${p.id}`}
+                className="inline-block mt-4 text-sm font-medium text-sky-600 hover:text-sky-700"
+              >
+                Translate & publish →
+              </Link>
             </div>
           ))}
           <Link

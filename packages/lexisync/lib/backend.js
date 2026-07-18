@@ -1,28 +1,25 @@
 'use strict';
 
-const { getTranslations, rowsToResource, resolveApiUrl, upsertTranslation } = require('./client');
+const { getTranslations, resolveApiUrl, upsertTranslation } = require('./client');
 
 /**
- * i18next backend plugin for LexiSync (same role as i18next-locize-backend for Locize).
+ * i18next backend plugin for LexiSync (Locize-compatible workflow).
+ *
+ * Load modes:
+ * - version "latest" (default): working copy — good for development + saveMissing
+ * - version "production" | "1.0.0" | …: published CDN catalog (immutable, cacheable)
  *
  * @example
- * import i18next from 'i18next';
  * import LexiSyncBackend from 'lexisync';
- *
- * i18next
- *   .use(LexiSyncBackend)
- *   .init({
- *     lng: 'en',
- *     fallbackLng: 'en',
- *     ns: ['common'],
- *     defaultNS: 'common',
- *     backend: {
- *       projectId: 'YOUR_PROJECT_ID',
- *       apiKey: 'sk_...', // required for saveMissing
- *       apiUrl: 'https://lexisync-six.vercel.app',
- *       saveMissing: true,
- *     },
- *   });
+ * i18next.use(LexiSyncBackend).init({
+ *   backend: {
+ *     projectId: '…',
+ *     apiKey: 'sk_…',       // write / saveMissing
+ *     version: 'latest',    // or 'production'
+ *     apiUrl: 'https://…',
+ *   },
+ *   saveMissing: true,
+ * });
  */
 class LexiSyncBackend {
   constructor(services, backendOptions = {}, i18nextOptions = {}) {
@@ -31,6 +28,7 @@ class LexiSyncBackend {
       apiUrl: backendOptions.apiUrl,
       projectId: backendOptions.projectId,
       apiKey: backendOptions.apiKey,
+      version: backendOptions.version || 'latest',
       referenceLng: backendOptions.referenceLng || backendOptions.lng,
       ...backendOptions,
     };
@@ -41,32 +39,41 @@ class LexiSyncBackend {
   init(services, backendOptions = {}, i18nextOptions = {}) {
     this.services = services;
     this.options = { ...this.options, ...backendOptions };
+    if (!this.options.version) this.options.version = 'latest';
     this.i18nextOptions = i18nextOptions;
   }
 
   read(language, namespace, callback) {
-    const { projectId, apiUrl } = this.options;
+    const { projectId, apiUrl, version } = this.options;
     if (!projectId) {
       callback(new Error('LexiSync backend: projectId is required'), null);
       return;
     }
 
-    getTranslations({ apiUrl, projectId, namespace, language })
-      .then((rows) => callback(null, rowsToResource(rows)))
+    getTranslations({
+      apiUrl,
+      projectId,
+      namespace,
+      language,
+      version: version || 'latest',
+    })
+      .then((data) => callback(null, data))
       .catch((err) => callback(err, null));
   }
 
-  /** i18next saveMissing → register new keys in LexiSync */
+  /** i18next saveMissing → register new keys on the working copy (requires apiKey). */
   create(languages, namespace, key, fallbackValue) {
-    const { projectId, apiKey, apiUrl, referenceLng } = this.options;
+    const { projectId, apiKey, apiUrl, referenceLng, version } = this.options;
     if (!apiKey || !projectId) return;
+    // Never write into a published version via CDN path — always latest working copy
+    if (version && version !== 'latest') return;
 
     const lng = Array.isArray(languages) ? languages[0] : languages;
     const languageCode = lng || referenceLng || 'en';
     const value = typeof fallbackValue === 'string' ? fallbackValue : String(fallbackValue ?? key);
 
     upsertTranslation({
-      apiUrl,
+      apiUrl: resolveApiUrl(apiUrl),
       apiKey,
       projectId,
       namespace: namespace || 'default',

@@ -1,0 +1,27 @@
+{
+  "name": "lexisync-example-basic",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Monorepo example: Node CLI flow + React (lexisync-react) Locize-style workflow",
+  "scripts": {
+    "start": "node src/index.js",
+    "sync:demo": "node src/seed-and-sync.js",
+    "publish:demo": "node src/publish-demo.js",
+    "dev:web": "vite",
+    "build:web": "vite build",
+    "preview:web": "vite preview"
+  },
+  "dependencies": {
+    "dotenv": "^16.4.7",
+    "i18next": "^24.2.2",
+    "lexisync": "*",
+    "lexisync-react": "*",
+    "react": "^19.0.0",
+    "react-dom": "^19.0.0",
+    "react-i18next": "^15.4.1"
+  },
+  "devDependencies": {
+    "@vitejs/plugin-react": "^4.3.4",
+    "vite": "^6.0.7"
+  }
+}
