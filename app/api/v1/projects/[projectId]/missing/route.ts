@@ -1,0 +1,91 @@
+import prisma from '@/lib/prisma';
+import { authenticateRequest, apiOk, apiError, corsPreflight, requireProject } from '@/lib/api';
+
+export const runtime = 'nodejs';
+
+type Ctx = { params: Promise<{ projectId: string }> };
+
+/**
+ * Bulk register missing keys (saveMissing for AI / i18n runtimes).
+ * Only creates empty or fallback values if the key does not exist yet for that language.
+ */
+export async function OPTIONS() {
+  return corsPreflight();
+}
+
+export async function POST(req: Request, ctx: Ctx) {
+  const auth = await authenticateRequest(req, 'write');
+  if ('error' in auth) return auth.error;
+  const { projectId } = await ctx.params;
+  const project = await requireProject(auth.org.id, projectId);
+  if (!project) return apiError('not_found', 'Project not found', 404);
+
+  let body: {
+    namespace?: string;
+    languageCode?: string;
+    keys?: Record<string, string> | string[];
+  };
+  try {
+    body = await req.json();
+  } catch {
+    return apiError('invalid_json', 'Body must be JSON');
+  }
+
+  const namespace = body.namespace?.trim() || 'common';
+  const languageCode = (body.languageCode || project.referenceLng).toLowerCase();
+
+  let map: Record<string, string> = {};
+  if (Array.isArray(body.keys)) {
+    for (const k of body.keys) map[String(k)] = String(k);
+  } else if (body.keys && typeof body.keys === 'object') {
+    map = body.keys;
+  } else {
+    return apiError('validation_error', 'keys must be an object or string array');
+  }
+
+  const ns = await prisma.namespace.upsert({
+    where: { projectId_name: { projectId, name: namespace } },
+    create: { projectId, name: namespace },
+    update: {},
+  });
+
+  await prisma.projectLanguage.upsert({
+    where: { projectId_code: { projectId, code: languageCode } },
+    create: {
+      projectId,
+      code: languageCode,
+      name: languageCode,
+      isSource: languageCode === project.referenceLng,
+    },
+    update: {},
+  });
+
+  let created = 0;
+  let skipped = 0;
+
+  for (const [identifier, fallback] of Object.entries(map)) {
+    if (!identifier) continue;
+    const key = await prisma.key.upsert({
+      where: { namespaceId_identifier: { namespaceId: ns.id, identifier } },
+      create: { namespaceId: ns.id, identifier },
+      update: {},
+    });
+    const existing = await prisma.translation.findUnique({
+      where: { keyId_languageCode: { keyId: key.id, languageCode } },
+    });
+    if (existing) {
+      skipped += 1;
+      continue;
+    }
+    await prisma.translation.create({
+      data: {
+        keyId: key.id,
+        languageCode,
+        value: String(fallback ?? identifier),
+      },
+    });
+    created += 1;
+  }
+
+  return apiOk({ ok: true, namespace, languageCode, created, skipped });
+}

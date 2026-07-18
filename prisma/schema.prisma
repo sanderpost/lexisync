@@ -37,11 +37,26 @@ model Project {
   organization   Organization       @relation(fields: [organizationId], references: [id], onDelete: Cascade)
   referenceLng   String             @default("en")
   namespaces     Namespace[]
+  languages      ProjectLanguage[]
   publications   PublishedCatalog[]
   createdAt      DateTime           @default(now())
   updatedAt      DateTime           @updatedAt
 
   @@index([organizationId])
+}
+
+/// Explicitly supported languages for a project (Locize-style language list).
+model ProjectLanguage {
+  id        String   @id @default(cuid())
+  projectId String
+  project   Project  @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  code      String
+  name      String?
+  isSource  Boolean  @default(false)
+  createdAt DateTime @default(now())
+
+  @@unique([projectId, code])
+  @@index([projectId])
 }
 
 model Namespace {
@@ -84,8 +99,6 @@ model Translation {
   @@index([keyId])
 }
 
-/// Immutable published catalog slice (Locize-style versioned CDN bundle).
-/// Working copy is always live DB ("latest"). Publish freezes namespaces into a named version.
 model PublishedCatalog {
   id           String   @id @default(cuid())
   projectId    String
@@ -93,7 +106,6 @@ model PublishedCatalog {
   version      String
   languageCode String
   namespace    String
-  /// Flat map: { "key": "translated value" }
   data         Json
   publishedAt  DateTime @default(now())
 

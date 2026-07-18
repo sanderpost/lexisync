@@ -145,6 +145,68 @@ async function listVersions({ apiUrl, projectId }) {
   return res.json();
 }
 
+function authHeaders(apiKey) {
+  return apiKey ? { 'x-api-key': apiKey } : {};
+}
+
+async function v1Fetch(apiUrl, path, { apiKey, method = 'GET', body } = {}) {
+  const base = resolveApiUrl(apiUrl);
+  const res = await fetch(`${base}${path}`, {
+    method,
+    headers: {
+      ...(body ? { 'Content-Type': 'application/json' } : {}),
+      ...authHeaders(apiKey),
+    },
+    body: body ? JSON.stringify(body) : undefined,
+  });
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) {
+    const msg = data?.error?.message || data?.error || `Request failed (${res.status})`;
+    throw new Error(typeof msg === 'string' ? msg : JSON.stringify(msg));
+  }
+  return data;
+}
+
+/** GET /api/v1 — discovery map for agents */
+async function discoverApi({ apiUrl } = {}) {
+  return v1Fetch(apiUrl, '/api/v1');
+}
+
+async function getMe({ apiUrl, apiKey }) {
+  return v1Fetch(apiUrl, '/api/v1/me', { apiKey });
+}
+
+async function listLanguages({ apiUrl, apiKey, projectId }) {
+  return v1Fetch(apiUrl, `/api/v1/projects/${encodeURIComponent(projectId)}/languages`, { apiKey });
+}
+
+async function addLanguage({ apiUrl, apiKey, projectId, code, name }) {
+  return v1Fetch(apiUrl, `/api/v1/projects/${encodeURIComponent(projectId)}/languages`, {
+    apiKey,
+    method: 'POST',
+    body: { code, name },
+  });
+}
+
+async function downloadCatalog({ apiUrl, apiKey, projectId, version = 'latest', format = 'nested', language, namespace }) {
+  const q = new URLSearchParams({ version, format });
+  if (language) q.set('language', language);
+  if (namespace) q.set('namespace', namespace);
+  return v1Fetch(
+    apiUrl,
+    `/api/v1/projects/${encodeURIComponent(projectId)}/download?${q}`,
+    { apiKey }
+  );
+}
+
+async function reportMissing({ apiUrl, apiKey, projectId, namespace = 'common', languageCode = 'en', keys }) {
+  return v1Fetch(apiUrl, `/api/v1/projects/${encodeURIComponent(projectId)}/missing`, {
+    apiKey,
+    method: 'POST',
+    body: { namespace, languageCode, keys },
+  });
+}
+
 module.exports = {
   DEFAULT_API_URL,
   resolveApiUrl,
@@ -155,4 +217,10 @@ module.exports = {
   upsertTranslation,
   publishVersion,
   listVersions,
+  discoverApi,
+  getMe,
+  listLanguages,
+  addLanguage,
+  downloadCatalog,
+  reportMissing,
 };

@@ -5,12 +5,13 @@ const SECTIONS = [
   { id: 'overview', label: 'Overview' },
   { id: 'concepts', label: 'Concepts' },
   { id: 'workflow', label: 'Locize-style workflow' },
+  { id: 'api-v1', label: 'API v1 (AI-first)' },
   { id: 'quick-start', label: 'Quick start' },
   { id: 'cli', label: 'CLI (npm)' },
   { id: 'i18next', label: 'i18next backend' },
   { id: 'react', label: 'React (lexisync-react)' },
   { id: 'cdn', label: 'CDN & versions' },
-  { id: 'api', label: 'REST API' },
+  { id: 'api', label: 'Legacy REST' },
   { id: 'json-format', label: 'JSON & namespaces' },
   { id: 'runtime', label: 'Runtime fetch' },
   { id: 'plans', label: 'Plans & limits' },
@@ -206,6 +207,48 @@ lexisync publish -p YOUR_PROJECT_ID -v production`}</Code>
               Ship your app pointing at that version (realtime CDN) or <code className="text-sm bg-slate-200 px-1 rounded">lexisync pull -v production</code> into your release artifact.
             </li>
           </ol>
+
+          <H2 id="api-v1">API v1 (AI-first)</H2>
+          <P>
+            LexiSync is <strong>API-first</strong>: dashboard, CLI, React and LLM agents share one HTTP surface.
+            Errors: <code className="text-sm bg-slate-200 px-1 rounded">{`{ "error": { "code": "…", "message": "…" } }`}</code>.
+            Auth via <code className="text-sm bg-slate-200 px-1 rounded">x-api-key</code> or Bearer. Secret = write, public = read. CORS on.
+          </P>
+          <P>
+            Discovery: <code className="text-sm bg-slate-200 px-1 rounded">GET {apiBase}/api/v1</code> · OpenAPI:{' '}
+            <code className="text-sm bg-slate-200 px-1 rounded">GET {apiBase}/api/v1/openapi.json</code>
+          </P>
+          <Table
+            headers={['Endpoint', 'Purpose']}
+            rows={[
+              ['GET /api/v1/me', 'Validate key → org + scope'],
+              ['GET|POST /api/v1/projects', 'List / create projects'],
+              ['GET|PATCH|DELETE /api/v1/projects/{id}', 'Project detail / update / delete'],
+              ['GET|POST /api/v1/projects/{id}/languages', 'Supported languages'],
+              ['DELETE …/languages/{code}', 'Remove language'],
+              ['GET|POST …/namespaces', 'Namespaces'],
+              ['GET|DELETE …/namespaces/{ns}', 'Namespace detail / delete'],
+              ['GET|POST|DELETE …/keys', 'List/search, bulk create, delete'],
+              ['GET|PUT …/translations', 'Read map or bulk upsert'],
+              ['POST …/missing', 'saveMissing bulk (AI/runtime)'],
+              ['GET …/download', 'Full multi-lang catalog export'],
+              ['GET|POST …/versions', 'List / publish versions'],
+              ['GET /api/cdn/{id}/{ver}/{lng}/{ns}', 'Public CDN (no auth)'],
+            ]}
+          />
+          <H3>Agent snippet</H3>
+          <Code>{`curl ${apiBase}/api/v1
+curl -H "x-api-key: $SK" ${apiBase}/api/v1/me
+curl -H "x-api-key: $SK" ${apiBase}/api/v1/projects/$PID/languages
+curl -H "x-api-key: $SK" \\
+  "${apiBase}/api/v1/projects/$PID/download?version=latest&format=nested"
+curl -X POST -H "x-api-key: $SK" -H "Content-Type: application/json" \\
+  ${apiBase}/api/v1/projects/$PID/missing \\
+  -d '{"namespace":"common","languageCode":"en","keys":{"new_cta":"Try now"}}'
+curl -X POST -H "x-api-key: $SK" -H "Content-Type: application/json" \\
+  ${apiBase}/api/v1/projects/$PID/languages -d '{"code":"nl","name":"Dutch"}'
+curl -X POST -H "x-api-key: $SK" -H "Content-Type: application/json" \\
+  ${apiBase}/api/v1/projects/$PID/versions -d '{"version":"production"}'`}</Code>
 
           <H2 id="cli">CLI reference</H2>
           <Table
