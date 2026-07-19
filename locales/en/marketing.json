@@ -1,0 +1,17 @@
+{
+  "eyebrow": "Translation infrastructure",
+  "headline": "Sync locales like code.",
+  "headlineAccent": " Ship in every language.",
+  "subhead": "LexiSync is a lean translation management platform: namespaces, keys, REST API, and a CLI that pushes your JSON locale files to the cloud — built for teams who outgrew scattered en.json files.",
+  "cta.start": "Start free",
+  "cta.docs": "Read the docs",
+  "freeNote": "Free tier: 1 project, 500 keys, CDN + CLI — no card required.",
+  "feature.cli.title": "CLI sync",
+  "feature.cli.desc": "Push/pull locale JSON from CI or your laptop in one command.",
+  "feature.ns.title": "Namespaces & keys",
+  "feature.ns.desc": "Organize strings by product area — same mental model as i18next.",
+  "feature.api.title": "Fast API",
+  "feature.api.desc": "Fetch translations by project, namespace, and language for runtime or build.",
+  "feature.cdn.title": "Hosted CDN",
+  "feature.cdn.desc": "Published versions with long-cache URLs; working copy on latest."
+}

@@ -1,0 +1,17 @@
+{
+  "eyebrow": "Vertaalinfrastructuur",
+  "headline": "Sync locales als code.",
+  "headlineAccent": " Ship in elke taal.",
+  "subhead": "LexiSync is een lean translation management platform: namespaces, keys, REST API en een CLI die je JSON-localebestanden naar de cloud pusht — voor teams die uit hun losse en.json-bestanden zijn gegroeid.",
+  "cta.start": "Gratis starten",
+  "cta.docs": "Lees de docs",
+  "freeNote": "Gratis tier: 1 project, 500 keys, CDN + CLI — geen creditcard.",
+  "feature.cli.title": "CLI sync",
+  "feature.cli.desc": "Push/pull locale-JSON vanuit CI of je laptop in één commando.",
+  "feature.ns.title": "Namespaces & keys",
+  "feature.ns.desc": "Organiseer strings per productgebied — hetzelfde mentale model als i18next.",
+  "feature.api.title": "Snelle API",
+  "feature.api.desc": "Haal vertalingen op per project, namespace en taal voor runtime of build.",
+  "feature.cdn.title": "Hosted CDN",
+  "feature.cdn.desc": "Gepubliceerde versies met lange cache-URL's; working copy op latest."
+}

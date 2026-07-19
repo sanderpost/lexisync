@@ -2,6 +2,7 @@
 
 import { useState } from 'react';
 import { Check, Copy } from 'lucide-react';
+import { useAppT } from '@/components/i18n-provider';
 
 export function CopyField({
   label,
@@ -13,6 +14,7 @@ export function CopyField({
   mono?: boolean;
 }) {
   const [copied, setCopied] = useState(false);
+  const t = useAppT();
 
   async function copy() {
     if (!value) return;
@@ -39,7 +41,7 @@ export function CopyField({
           className="shrink-0 inline-flex items-center gap-1 px-3 py-2 rounded-lg border border-slate-200 text-sm font-medium text-slate-700 hover:bg-slate-50 disabled:opacity-40"
         >
           {copied ? <Check size={16} className="text-emerald-600" /> : <Copy size={16} />}
-          {copied ? 'Copied' : 'Copy'}
+          {copied ? t('copied') : t('copy')}
         </button>
       </div>
     </div>

@@ -3,11 +3,7 @@
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
 import { BookOpen, CreditCard, KeyRound, LayoutGrid, LogOut } from 'lucide-react';
-
-const pricingEnabled =
-  process.env.NEXT_PUBLIC_FEATURE_PRICING === 'true' ||
-  process.env.NEXT_PUBLIC_FEATURE_PRICING === '1' ||
-  process.env.NEXT_PUBLIC_FEATURE_PRICING === 'on';
+import { LanguageSwitcher, useAppT, usePricingEnabled } from '@/components/i18n-provider';
 
 export function DashboardShell({
   children,
@@ -22,14 +18,16 @@ export function DashboardShell({
 }) {
   const pathname = usePathname();
   const router = useRouter();
+  const t = useAppT();
+  const pricingEnabled = usePricingEnabled();
 
   const nav = [
-    { href: '/dashboard', label: 'Projects', icon: LayoutGrid },
-    { href: '/dashboard/settings', label: 'API keys', icon: KeyRound },
+    { href: '/dashboard', label: t('nav.projects'), icon: LayoutGrid },
+    { href: '/dashboard/settings', label: t('nav.apiKeys'), icon: KeyRound },
     ...(pricingEnabled
-      ? [{ href: '/dashboard/billing', label: 'Billing', icon: CreditCard }]
+      ? [{ href: '/dashboard/billing', label: t('nav.billing'), icon: CreditCard }]
       : []),
-    { href: '/docs', label: 'Docs', icon: BookOpen },
+    { href: '/docs', label: t('nav.docs'), icon: BookOpen },
   ];
 
   async function logout() {
@@ -41,12 +39,17 @@ export function DashboardShell({
   return (
     <div className="min-h-screen bg-slate-50 flex">
       <aside className="w-64 bg-slate-900 text-white p-6 flex flex-col">
-        <Link href="/" className="text-xl font-bold mb-10 flex items-center gap-2">
-          <span className="w-8 h-8 bg-sky-500 rounded-lg flex items-center justify-center text-xs">
-            LX
-          </span>
-          LexiSync
-        </Link>
+        <div className="flex items-center justify-between mb-10">
+          <Link href="/" className="text-xl font-bold flex items-center gap-2">
+            <span className="w-8 h-8 bg-sky-500 rounded-lg flex items-center justify-center text-xs">
+              LX
+            </span>
+            {t('brand')}
+          </Link>
+        </div>
+        <div className="mb-6">
+          <LanguageSwitcher variant="dark" />
+        </div>
         <nav className="space-y-1 flex-1">
           {nav.map((item) => {
             const active = pathname === item.href || pathname.startsWith(item.href + '/');
@@ -67,13 +70,13 @@ export function DashboardShell({
         </nav>
         <div className="pt-6 border-t border-slate-800 text-sm space-y-3">
           <div>
-            <p className="text-slate-400 text-xs">Organization</p>
+            <p className="text-slate-400 text-xs">{t('nav.organization')}</p>
             <p className="font-medium truncate">{orgName}</p>
-            <p className="text-slate-500 text-xs mt-1 capitalize">{plan} plan</p>
+            <p className="text-slate-500 text-xs mt-1">{t('nav.plan', { plan })}</p>
           </div>
           {userName && (
             <div>
-              <p className="text-slate-400 text-xs">Signed in</p>
+              <p className="text-slate-400 text-xs">{t('nav.signedIn')}</p>
               <p className="font-medium truncate text-slate-200">{userName}</p>
             </div>
           )}
@@ -82,7 +85,7 @@ export function DashboardShell({
             onClick={logout}
             className="flex items-center gap-2 text-slate-400 hover:text-white text-xs font-medium"
           >
-            <LogOut size={14} /> Sign out
+            <LogOut size={14} /> {t('nav.signOut')}
           </button>
         </div>
       </aside>

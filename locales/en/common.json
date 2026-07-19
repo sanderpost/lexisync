@@ -1,0 +1,20 @@
+{
+  "brand": "LexiSync",
+  "nav.docs": "Docs",
+  "nav.pricing": "Pricing",
+  "nav.signIn": "Sign in",
+  "nav.getStarted": "Get started",
+  "nav.projects": "Projects",
+  "nav.apiKeys": "API keys",
+  "nav.billing": "Billing",
+  "nav.signOut": "Sign out",
+  "nav.organization": "Organization",
+  "nav.signedIn": "Signed in",
+  "nav.plan": "{{plan}} plan",
+  "lang.en": "English",
+  "lang.nl": "Nederlands",
+  "lang.switch": "Language",
+  "loading.translations": "Loading translations…",
+  "copy": "Copy",
+  "copied": "Copied"
+}

@@ -19,17 +19,22 @@
     "test:react": "npm run test -w lexisync-react",
     "build:packages": "npm run build -w lexisync-react",
     "oauth:github": "node scripts/create-github-oauth-app.cjs",
-    "oauth:github:vercel": "node scripts/create-github-oauth-app.cjs --vercel"
+    "oauth:github:vercel": "node scripts/create-github-oauth-app.cjs --vercel",
+    "i18n:sync": "node scripts/sync-platform-i18n.cjs"
   },
   "dependencies": {
     "@prisma/client": "^6.9.0",
     "@stripe/stripe-js": "^5.6.0",
     "clsx": "^2.1.1",
+    "i18next": "^26.3.6",
     "iron-session": "^8.0.4",
+    "lexisync": "^0.2.0",
+    "lexisync-react": "^0.1.0",
     "lucide-react": "^0.474.0",
     "next": "^15.1.0",
     "react": "^19.0.0",
     "react-dom": "^19.0.0",
+    "react-i18next": "^17.0.10",
     "stripe": "^17.6.0",
     "tailwind-merge": "^2.6.0",
     "zod": "^3.24.1"

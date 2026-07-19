@@ -1,0 +1,22 @@
+{
+  "projects.title": "Projecten",
+  "projects.usage": "{{keys}} / {{maxKeys}} keys · {{storage}} / {{maxStorage}} opslag · {{projects}} / {{maxProjects}} projecten",
+  "projects.noDescription": "Geen beschrijving",
+  "projects.open": "Vertalen & publiceren →",
+  "projects.add": "Project toevoegen",
+  "projects.freeLimit": "Gratis tier: max. 1 project",
+  "settings.title": "Instellingen",
+  "settings.subtitle": "Account, organisatie en API-sleutels.",
+  "settings.userTitle": "Ingelogde gebruiker",
+  "settings.name": "Naam",
+  "settings.email": "E-mail",
+  "settings.providers": "Loginproviders",
+  "settings.keysTitle": "API-sleutels",
+  "settings.keysHint": "Gebruik deze in de CLI, i18next-backend of REST API. Commit de secret key nooit.",
+  "settings.secretKey": "Secret key (schrijven)",
+  "settings.publicKey": "Public key (lezen)",
+  "settings.orgId": "Organisatie-id",
+  "settings.orgTitle": "Organisatie",
+  "settings.slug": "Slug",
+  "settings.plan": "Plan"
+}
