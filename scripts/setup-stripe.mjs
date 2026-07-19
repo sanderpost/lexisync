@@ -80,7 +80,7 @@ async function main() {
     'Pro — 30k source words, 3M CDN downloads/mo, unlimited languages, AI translate'
   );
 
-  const proPrice = await findOrCreatePrice(proProduct.id, 2900, 'lexisync_pro_monthly');
+  const proPrice = await findOrCreatePrice(proProduct.id, 499, 'lexisync_pro_monthly_499');
 
   await ensurePortal();
   const webhook = await ensureWebhook();

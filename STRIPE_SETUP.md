@@ -29,7 +29,7 @@ Repeat for `preview` if needed. Redeploy production.
 
 ## Option B — Manual Stripe Dashboard
 
-1. [Stripe Dashboard](https://dashboard.stripe.com) → Products → create **LexiSync Pro** (€29/mo) and **Enterprise** (€99/mo).
+1. [Stripe Dashboard](https://dashboard.stripe.com) → Products → create **LexiSync Pro** (€4.99/mo).
 2. Developers → Webhooks → endpoint  
    `https://lexisync-six.vercel.app/api/webhooks/stripe`  
    Events: `checkout.session.completed`, `customer.subscription.*`, `invoice.paid`.

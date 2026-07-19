@@ -58,7 +58,7 @@ export const PLANS: Record<PlanId, PlanDefinition> = {
   pro: {
     id: 'pro',
     name: 'Pro',
-    priceMonthly: 29,
+    priceMonthly: 4.99,
     stripePriceIdEnv: 'STRIPE_PRICE_PRO',
     maxProjects: 10,
     maxKeys: 50_000,
