@@ -69,14 +69,20 @@ jobs:
             echo "::error::Secret NPM_TOKEN is not set on this repo"
             exit 1
           fi
-          # Explicit auth file — more reliable than setup-node placeholder alone
+          echo "NPM_TOKEN length: ${#NODE_AUTH_TOKEN}"
+          # setup-node injects NPM_CONFIG_USERCONFIG with a placeholder file — override it
+          AUTH_RC="$HOME/.npmrc"
           {
             echo "//registry.npmjs.org/:_authToken=${NODE_AUTH_TOKEN}"
             echo "registry=https://registry.npmjs.org/"
             echo "always-auth=true"
-          } > /tmp/lexisync-publish/.npmrc
-          chmod 600 /tmp/lexisync-publish/.npmrc
+          } > "$AUTH_RC"
+          chmod 600 "$AUTH_RC"
+          cp "$AUTH_RC" /tmp/lexisync-publish/.npmrc
+          export NPM_CONFIG_USERCONFIG="$AUTH_RC"
           npm whoami
+          # also prove registry can see the package (read)
+          npm view lexisync version || true
 
       - name: Install runtime deps (ignore scripts)
         working-directory: /tmp/lexisync-publish
@@ -100,7 +106,15 @@ jobs:
         working-directory: /tmp/lexisync-publish
         env:
           NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
+          NPM_CONFIG_USERCONFIG: ${{ github.workspace }}/../.npmrc-lexisync
         run: |
+          AUTH_RC="$HOME/.npmrc"
+          {
+            echo "//registry.npmjs.org/:_authToken=${NODE_AUTH_TOKEN}"
+            echo "registry=https://registry.npmjs.org/"
+            echo "always-auth=true"
+          } > "$AUTH_RC"
+          export NPM_CONFIG_USERCONFIG="$AUTH_RC"
           TAG="${{ github.event.inputs.tag || 'latest' }}"
           NAME=$(node -p "require('./package.json').name")
           VER=$(node -p "require('./package.json').version")
@@ -110,7 +124,7 @@ jobs:
             exit 0
           fi
           echo "Publishing $NAME@$VER with dist-tag: $TAG"
-          npm publish --access public --tag "$TAG" || npm publish --access public --provenance --tag "$TAG"
+          npm publish --access public --tag "$TAG"
 
       - name: Dry-run summary
         if: ${{ github.event_name == 'workflow_dispatch' && inputs.dry_run == true }}
