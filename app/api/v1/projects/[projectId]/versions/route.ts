@@ -6,7 +6,7 @@ import {
   corsPreflight,
   requireProject,
 } from '@/lib/api';
-import { publishProjectVersion } from '@/lib/catalog';
+import { publishWithAudit } from '@/lib/publish-audit';
 
 export const runtime = 'nodejs';
 
@@ -79,6 +79,19 @@ export async function POST(req: Request, ctx: Ctx) {
     return apiError('validation_error', 'version "latest" is reserved for the working copy');
   }
 
-  const result = await publishProjectVersion(projectId, version, body.languages);
-  return apiOk({ ok: true, projectId, ...result }, { status: 201 });
+  const result = await publishWithAudit(
+    projectId,
+    version,
+    { source: 'api', userEmail: null, userName: null, userId: null },
+    body.languages
+  );
+  return apiOk(
+    {
+      ok: true,
+      projectId,
+      ...result,
+      note: 'Published full catalog snapshot (all namespaces × languages unless filtered).',
+    },
+    { status: 201 }
+  );
 }

@@ -22,7 +22,8 @@ const APP_URL = (process.env.NEXT_PUBLIC_APP_URL || 'https://lexisync-six.vercel
 const pushVercel = process.argv.includes('--vercel');
 
 const manifest = {
-  name: 'LexiSync',
+  // Avoid anything near @lexisync — GitHub treats close names as reserved
+  name: `LX Login ${Date.now().toString(36).slice(-4)}`,
   url: APP_URL,
   // Setup redirect after *creating* the app (manifest conversion code lands here)
   redirect_url: `http://127.0.0.1:${PORT}/callback`,
@@ -33,17 +34,14 @@ const manifest = {
   ],
   // Public app — users authorize for identity, no repo access required
   public: true,
+  // Account permission key is "emails" (not email_addresses) — invalid keys fail the whole manifest.
+  // metadata is the only repo permission required for a pure login app.
   default_permissions: {
     metadata: 'read',
-    email_addresses: 'read',
+    emails: 'read',
   },
   // Prefer user OAuth without forcing org install for login-only
   request_oauth_on_install: true,
-  // No webhook needed for login-only
-  hook_attributes: {
-    url: `${APP_URL}/api/webhooks/github`,
-    active: false,
-  },
 };
 
 const state = Math.random().toString(36).slice(2) + Date.now().toString(36);

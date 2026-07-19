@@ -3,6 +3,7 @@ import { getPublishedNamespace, buildWorkingNamespace } from '@/lib/catalog';
 import prisma from '@/lib/prisma';
 import { PLANS, type PlanId } from '@/lib/plans';
 import { clientIp, rateLimit } from '@/lib/rate-limit';
+import { recordCdnHit } from '@/lib/cdn-stats';
 
 export const runtime = 'nodejs';
 
@@ -35,7 +36,6 @@ export async function GET(
     const plan = PLANS[planId] ?? PLANS.free;
     const ip = clientIp(req);
 
-    // Per-IP and per-project hourly caps (best-effort in-memory)
     const ipLimit = rateLimit({
       key: `cdn:ip:${ip}`,
       limit: Math.min(2_000, plan.maxCdnReadsPerHour),
@@ -59,25 +59,29 @@ export async function GET(
       );
     }
 
+    let data: Record<string, string> | null;
     if (version === 'latest') {
-      const data = await buildWorkingNamespace(projectId, ns, lng);
-      return NextResponse.json(data, {
-        headers: {
-          'Cache-Control': 'public, max-age=30, stale-while-revalidate=60',
-          'Access-Control-Allow-Origin': '*',
-          'X-RateLimit-Remaining': String(Math.min(ipLimit.remaining, projLimit.remaining)),
-        },
-      });
+      data = await buildWorkingNamespace(projectId, ns, lng);
+    } else {
+      data = await getPublishedNamespace(projectId, version, lng, ns);
+      if (data === null) {
+        return NextResponse.json({ error: 'Catalog version not found' }, { status: 404 });
+      }
     }
 
-    const data = await getPublishedNamespace(projectId, version, lng, ns);
-    if (data === null) {
-      return NextResponse.json({ error: 'Catalog version not found' }, { status: 404 });
+    // Count successful deliveries (best-effort persistence)
+    try {
+      await recordCdnHit(projectId, version);
+    } catch {
+      /* don't fail CDN if stats write fails */
     }
 
     return NextResponse.json(data, {
       headers: {
-        'Cache-Control': 'public, max-age=31536000, immutable',
+        'Cache-Control':
+          version === 'latest'
+            ? 'public, max-age=30, stale-while-revalidate=60'
+            : 'public, max-age=31536000, immutable',
         'Access-Control-Allow-Origin': '*',
         'X-RateLimit-Remaining': String(Math.min(ipLimit.remaining, projLimit.remaining)),
       },

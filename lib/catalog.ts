@@ -34,16 +34,20 @@ export async function publishProjectVersion(
   version: string,
   languages?: string[]
 ) {
-  const namespaces = await prisma.namespace.findMany({
-    where: { projectId },
-    include: {
-      keys: {
-        include: { translations: true },
+  const [namespaces, projectLangs] = await Promise.all([
+    prisma.namespace.findMany({
+      where: { projectId },
+      include: {
+        keys: {
+          include: { translations: true },
+        },
       },
-    },
-  });
+    }),
+    prisma.projectLanguage.findMany({ where: { projectId } }),
+  ]);
 
   const langSet = new Set<string>();
+  for (const pl of projectLangs) langSet.add(pl.code);
   for (const ns of namespaces) {
     for (const key of ns.keys) {
       for (const t of key.translations) {

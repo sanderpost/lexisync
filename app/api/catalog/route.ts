@@ -27,6 +27,7 @@ export async function GET(req: Request) {
     const project = await prisma.project.findFirst({
       where: { id: projectId, organizationId },
       include: {
+        languages: { orderBy: [{ isSource: 'desc' }, { code: 'asc' }] },
         namespaces: {
           include: {
             keys: {
@@ -42,12 +43,34 @@ export async function GET(req: Request) {
       return NextResponse.json({ error: 'Not found' }, { status: 404 });
     }
 
-    const languages = new Set<string>([project.referenceLng || 'en']);
+    const langCodes = new Set<string>([project.referenceLng || 'en']);
+    for (const pl of project.languages) langCodes.add(pl.code);
     for (const ns of project.namespaces) {
       for (const key of ns.keys) {
-        for (const t of key.translations) languages.add(t.languageCode);
+        for (const t of key.translations) langCodes.add(t.languageCode);
       }
     }
+
+    // Ensure ProjectLanguage rows exist for inferred codes
+    for (const code of langCodes) {
+      if (!project.languages.some((l) => l.code === code)) {
+        await prisma.projectLanguage.upsert({
+          where: { projectId_code: { projectId, code } },
+          create: {
+            projectId,
+            code,
+            name: code,
+            isSource: code === project.referenceLng,
+          },
+          update: {},
+        });
+      }
+    }
+
+    const languages = await prisma.projectLanguage.findMany({
+      where: { projectId },
+      orderBy: [{ isSource: 'desc' }, { code: 'asc' }],
+    });
 
     return NextResponse.json({
       project: {
@@ -55,7 +78,13 @@ export async function GET(req: Request) {
         name: project.name,
         referenceLng: project.referenceLng,
       },
-      languages: [...languages],
+      languages: languages.map((l) => ({
+        code: l.code,
+        name: l.name || l.code,
+        isSource: l.isSource || l.code === project.referenceLng,
+      })),
+      // flat codes for older clients
+      languageCodes: languages.map((l) => l.code),
       namespaces: project.namespaces.map((ns) => ({
         name: ns.name,
         keys: ns.keys.map((k) => ({
@@ -91,6 +120,18 @@ export async function PATCH(req: Request) {
       return NextResponse.json({ error: 'Not found' }, { status: 404 });
     }
 
+    // Ensure language is registered
+    await prisma.projectLanguage.upsert({
+      where: { projectId_code: { projectId, code: languageCode } },
+      create: {
+        projectId,
+        code: languageCode,
+        name: languageCode,
+        isSource: languageCode === project.referenceLng,
+      },
+      update: {},
+    });
+
     let ns = await prisma.namespace.findFirst({ where: { projectId, name: namespace } });
     if (!ns) {
       ns = await prisma.namespace.create({ data: { projectId, name: namespace } });
@@ -107,6 +148,56 @@ export async function PATCH(req: Request) {
     });
 
     return NextResponse.json(translation);
+  } catch {
+    return NextResponse.json({ error: 'Internal Server Error' }, { status: 500 });
+  }
+}
+
+/** Add a language to the project catalog. */
+export async function POST(req: Request) {
+  try {
+    const organizationId = await resolveOrgId(req);
+    if (!organizationId) {
+      return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+    }
+
+    const body = await req.json();
+    const projectId = body.projectId as string | undefined;
+    const codeRaw = (body.code as string | undefined)?.trim().toLowerCase();
+    const name = (body.name as string | undefined)?.trim();
+
+    if (!projectId || !codeRaw) {
+      return NextResponse.json({ error: 'projectId and code required' }, { status: 400 });
+    }
+    if (!/^[a-z]{2,3}(-[a-z0-9]+)?$/i.test(codeRaw)) {
+      return NextResponse.json(
+        { error: 'code must look like en, nl, en-US' },
+        { status: 400 }
+      );
+    }
+
+    const project = await prisma.project.findFirst({
+      where: { id: projectId, organizationId },
+    });
+    if (!project) {
+      return NextResponse.json({ error: 'Not found' }, { status: 404 });
+    }
+
+    const lang = await prisma.projectLanguage.upsert({
+      where: { projectId_code: { projectId, code: codeRaw } },
+      create: {
+        projectId,
+        code: codeRaw,
+        name: name || codeRaw,
+        isSource: codeRaw === project.referenceLng,
+      },
+      update: { name: name || undefined },
+    });
+
+    return NextResponse.json(
+      { code: lang.code, name: lang.name, isSource: lang.isSource },
+      { status: 201 }
+    );
   } catch {
     return NextResponse.json({ error: 'Internal Server Error' }, { status: 500 });
   }

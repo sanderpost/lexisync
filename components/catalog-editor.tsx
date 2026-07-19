@@ -1,24 +1,50 @@
 'use client';
 
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
+
+type Lang = { code: string; name: string; isSource?: boolean };
 
 type Catalog = {
   project: { id: string; name: string; referenceLng: string };
-  languages: string[];
+  languages: Lang[];
   namespaces: {
     name: string;
     keys: { id: string; identifier: string; translations: Record<string, string> }[];
   }[];
 };
 
+type Insights = {
+  cdn: {
+    days: number;
+    totalHits: number;
+    versions: { version: string; hits: number; days: { day: string; hits: number }[] }[];
+  };
+  audit: {
+    id: string;
+    version: string;
+    userId?: string | null;
+    userEmail: string | null;
+    userName: string | null;
+    source: string;
+    languages: string[];
+    namespaces: string[];
+    slices: number;
+    createdAt: string;
+  }[];
+};
+
 export function CatalogEditor({ projectId }: { projectId: string }) {
   const [catalog, setCatalog] = useState<Catalog | null>(null);
+  const [insights, setInsights] = useState<Insights | null>(null);
   const [error, setError] = useState('');
-  const [lang, setLang] = useState('en');
-  const [version, setVersion] = useState('production');
-  const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [version, setVersion] = useState('production');
+  const [visibleLangs, setVisibleLangs] = useState<string[]>([]);
+  const [newLangCode, setNewLangCode] = useState('');
+  const [newLangName, setNewLangName] = useState('');
+  const [tab, setTab] = useState<'editor' | 'stats'>('editor');
 
   const load = useCallback(async () => {
     setError('');
@@ -29,33 +55,95 @@ export function CatalogEditor({ projectId }: { projectId: string }) {
     }
     const data = (await res.json()) as Catalog;
     setCatalog(data);
-    if (data.languages?.length) setLang(data.languages[0]);
+    setVisibleLangs((prev) => {
+      if (prev.length) {
+        // keep selection but drop removed
+        const codes = new Set(data.languages.map((l) => l.code));
+        const kept = prev.filter((c) => codes.has(c));
+        if (kept.length) return kept;
+      }
+      const ref = data.project.referenceLng || data.languages[0]?.code || 'en';
+      const others = data.languages.map((l) => l.code).filter((c) => c !== ref);
+      // Show source + first other (e.g. en + nl) so NL is obvious
+      return others.length ? [ref, others[0]] : [ref];
+    });
+  }, [projectId]);
+
+  const loadInsights = useCallback(async () => {
+    const res = await fetch(`/api/projects/${encodeURIComponent(projectId)}/insights?days=30`);
+    if (!res.ok) return;
+    setInsights((await res.json()) as Insights);
   }, [projectId]);
 
   useEffect(() => {
     void load();
-  }, [load]);
+    void loadInsights();
+  }, [load, loadInsights]);
 
-  async function saveCell(namespace: string, identifier: string, value: string) {
+  const refLang = catalog?.project.referenceLng || 'en';
+
+  async function saveCell(namespace: string, identifier: string, languageCode: string, value: string) {
     setBusy(true);
     setMsg('');
     try {
       const res = await fetch('/api/catalog', {
         method: 'PATCH',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          projectId,
-          namespace,
-          identifier,
-          languageCode: lang,
-          value,
-        }),
+        body: JSON.stringify({ projectId, namespace, identifier, languageCode, value }),
       });
       if (!res.ok) throw new Error((await res.json()).error || 'Save failed');
-      setMsg('Saved');
-      await load();
+      setMsg(`Saved ${identifier} (${languageCode})`);
+      // Optimistic local update
+      setCatalog((c) => {
+        if (!c) return c;
+        return {
+          ...c,
+          namespaces: c.namespaces.map((ns) =>
+            ns.name !== namespace
+              ? ns
+              : {
+                  ...ns,
+                  keys: ns.keys.map((k) =>
+                    k.identifier !== identifier
+                      ? k
+                      : { ...k, translations: { ...k.translations, [languageCode]: value } }
+                  ),
+                }
+          ),
+        };
+      });
     } catch (e) {
       setError(e instanceof Error ? e.message : 'Save failed');
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function addLanguage() {
+    const code = newLangCode.trim().toLowerCase();
+    if (!code) return;
+    setBusy(true);
+    setError('');
+    setMsg('');
+    try {
+      const res = await fetch('/api/catalog', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          projectId,
+          code,
+          name: newLangName.trim() || code,
+        }),
+      });
+      const body = await res.json();
+      if (!res.ok) throw new Error(body.error || 'Add language failed');
+      setMsg(`Language “${code}” added — fill the new column, then Publish catalog`);
+      setNewLangCode('');
+      setNewLangName('');
+      await load();
+      setVisibleLangs((prev) => (prev.includes(code) ? prev : [...prev, code]));
+    } catch (e) {
+      setError(e instanceof Error ? e.message : 'Add language failed');
     } finally {
       setBusy(false);
     }
@@ -73,13 +161,38 @@ export function CatalogEditor({ projectId }: { projectId: string }) {
       });
       const body = await res.json();
       if (!res.ok) throw new Error(body.error || 'Publish failed');
-      setMsg(`Published version “${body.version}” (${body.slices} slices)`);
+      setMsg(
+        `Published full catalog “${body.version}” — ${body.languages?.length || 0} languages × ${body.namespaces?.length || 0} namespaces (${body.slices} slices)`
+      );
+      await loadInsights();
     } catch (e) {
       setError(e instanceof Error ? e.message : 'Publish failed');
     } finally {
       setBusy(false);
     }
   }
+
+  function toggleLangColumn(code: string) {
+    setVisibleLangs((prev) => {
+      if (prev.includes(code)) {
+        if (prev.length === 1) return prev;
+        return prev.filter((c) => c !== code);
+      }
+      return [...prev, code];
+    });
+  }
+
+  const cdnBase = typeof window !== 'undefined' ? window.location.origin : '';
+
+  const sortedVisible = useMemo(() => {
+    if (!catalog) return visibleLangs;
+    const codes = catalog.languages.map((l) => l.code);
+    return [...visibleLangs].sort((a, b) => {
+      if (a === refLang) return -1;
+      if (b === refLang) return 1;
+      return codes.indexOf(a) - codes.indexOf(b);
+    });
+  }, [visibleLangs, catalog, refLang]);
 
   if (error && !catalog) {
     return (
@@ -96,11 +209,9 @@ export function CatalogEditor({ projectId }: { projectId: string }) {
     return <div className="p-8 text-slate-500">Loading catalog…</div>;
   }
 
-  const cdnBase = typeof window !== 'undefined' ? window.location.origin : '';
-
   return (
-    <div className="p-8 max-w-6xl">
-      <div className="flex flex-wrap items-start justify-between gap-4 mb-8">
+    <div className="p-8 max-w-7xl">
+      <div className="flex flex-wrap items-start justify-between gap-4 mb-6">
         <div>
           <Link href="/dashboard" className="text-sm text-sky-600">
             ← Projects
@@ -109,20 +220,6 @@ export function CatalogEditor({ projectId }: { projectId: string }) {
           <p className="text-slate-500 text-sm font-mono mt-1">{projectId}</p>
         </div>
         <div className="flex flex-wrap items-end gap-3 bg-white border border-slate-200 rounded-xl p-4">
-          <label className="text-sm">
-            <span className="block text-slate-500 mb-1">Edit language</span>
-            <select
-              className="border border-slate-300 rounded-lg px-3 py-2"
-              value={lang}
-              onChange={(e) => setLang(e.target.value)}
-            >
-              {catalog.languages.map((l) => (
-                <option key={l} value={l}>
-                  {l}
-                </option>
-              ))}
-            </select>
-          </label>
           <label className="text-sm">
             <span className="block text-slate-500 mb-1">Publish as version</span>
             <input
@@ -137,71 +234,268 @@ export function CatalogEditor({ projectId }: { projectId: string }) {
             disabled={busy || !version.trim()}
             onClick={() => void publish()}
             className="bg-sky-600 text-white px-4 py-2 rounded-lg text-sm font-medium disabled:opacity-50"
+            title="Snapshots the entire working copy (all languages & namespaces)"
           >
             Publish catalog
           </button>
         </div>
       </div>
 
+      <p className="text-xs text-slate-500 mb-4 max-w-3xl">
+        <strong className="text-slate-700">Publish</strong> freezes the{' '}
+        <em>full catalog</em> (every namespace × every language), not only the columns you see.
+        Working copy stays editable as <code className="bg-slate-100 px-1 rounded">latest</code>.
+      </p>
+
+      <div className="flex gap-2 mb-6 border-b border-slate-200">
+        {(
+          [
+            ['editor', 'Translations'],
+            ['stats', 'CDN stats & audit'],
+          ] as const
+        ).map(([id, label]) => (
+          <button
+            key={id}
+            type="button"
+            onClick={() => setTab(id)}
+            className={`px-4 py-2 text-sm font-medium border-b-2 -mb-px ${
+              tab === id
+                ? 'border-sky-600 text-sky-700'
+                : 'border-transparent text-slate-500 hover:text-slate-800'
+            }`}
+          >
+            {label}
+          </button>
+        ))}
+      </div>
+
       {(msg || error) && (
         <p className={`mb-4 text-sm ${error ? 'text-red-600' : 'text-emerald-600'}`}>{error || msg}</p>
       )}
 
-      <div className="mb-6 p-4 bg-slate-50 border border-slate-200 rounded-xl text-sm text-slate-600">
-        <p className="font-medium text-slate-800 mb-1">CDN (after publish)</p>
-        <code className="break-all text-xs">
-          {cdnBase}/api/cdn/{projectId}/{version || 'production'}/{lang}/
-          {catalog.namespaces[0]?.name || 'common'}
-        </code>
-        <p className="mt-2 text-xs text-slate-500">
-          Working copy is always <code className="bg-slate-200 px-1 rounded">latest</code>. Publish freezes a
-          versioned snapshot apps can pin or load in realtime.
-        </p>
-      </div>
+      {tab === 'stats' && (
+        <div className="space-y-8">
+          <section className="bg-white border border-slate-200 rounded-xl p-6">
+            <h2 className="font-semibold text-slate-900 mb-1">CDN downloads (last 30 days)</h2>
+            <p className="text-sm text-slate-500 mb-4">
+              Successful GETs on <code className="text-xs bg-slate-100 px-1 rounded">/api/cdn/…</code> per
+              version.
+            </p>
+            {!insights ? (
+              <p className="text-slate-400 text-sm">Loading…</p>
+            ) : (
+              <>
+                <p className="text-3xl font-bold text-slate-900 mb-4">
+                  {insights.cdn.totalHits.toLocaleString()}{' '}
+                  <span className="text-base font-medium text-slate-500">hits</span>
+                </p>
+                {insights.cdn.versions.length === 0 ? (
+                  <p className="text-sm text-slate-500">No CDN traffic recorded yet.</p>
+                ) : (
+                  <table className="w-full text-sm">
+                    <thead className="text-left text-slate-500">
+                      <tr>
+                        <th className="pb-2 font-medium">Version</th>
+                        <th className="pb-2 font-medium">Hits</th>
+                        <th className="pb-2 font-medium">By day</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {insights.cdn.versions.map((v) => (
+                        <tr key={v.version} className="border-t border-slate-100">
+                          <td className="py-2 font-mono text-xs">{v.version}</td>
+                          <td className="py-2 font-semibold">{v.hits.toLocaleString()}</td>
+                          <td className="py-2 text-xs text-slate-500">
+                            {v.days
+                              .slice(0, 7)
+                              .map((d) => `${d.day}: ${d.hits}`)
+                              .join(' · ')}
+                            {v.days.length > 7 ? ' …' : ''}
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                )}
+              </>
+            )}
+          </section>
 
-      {catalog.namespaces.length === 0 && (
-        <p className="text-slate-500">No keys yet. Sync via CLI or enable saveMissing in your app.</p>
+          <section className="bg-white border border-slate-200 rounded-xl p-6">
+            <h2 className="font-semibold text-slate-900 mb-1">Publish audit log</h2>
+            <p className="text-sm text-slate-500 mb-4">Who published which version, and when.</p>
+            {!insights?.audit?.length ? (
+              <p className="text-sm text-slate-500">No publishes recorded yet (new audit starts now).</p>
+            ) : (
+              <div className="overflow-x-auto">
+                <table className="w-full text-sm">
+                  <thead className="text-left text-slate-500">
+                    <tr>
+                      <th className="pb-2 font-medium">When</th>
+                      <th className="pb-2 font-medium">Version</th>
+                      <th className="pb-2 font-medium">Who</th>
+                      <th className="pb-2 font-medium">Source</th>
+                      <th className="pb-2 font-medium">Scope</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {insights.audit.map((e) => (
+                      <tr key={e.id} className="border-t border-slate-100 align-top">
+                        <td className="py-2 text-xs text-slate-600 whitespace-nowrap">
+                          {new Date(e.createdAt).toLocaleString()}
+                        </td>
+                        <td className="py-2 font-mono text-xs">{e.version}</td>
+                        <td className="py-2">
+                          <div className="font-medium">{e.userName || '—'}</div>
+                          <div className="text-xs text-slate-500">{e.userEmail || e.userId || 'API key'}</div>
+                        </td>
+                        <td className="py-2 capitalize text-xs">{e.source}</td>
+                        <td className="py-2 text-xs text-slate-600">
+                          {e.languages?.join(', ')} · {e.namespaces?.join(', ')} · {e.slices} slices
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            )}
+          </section>
+        </div>
       )}
 
-      {catalog.namespaces.map((ns) => (
-        <section key={ns.name} className="mb-10">
-          <h2 className="text-lg font-semibold text-slate-800 mb-3">
-            Namespace <code className="text-sky-700">{ns.name}</code>
-          </h2>
-          <div className="bg-white border border-slate-200 rounded-xl overflow-hidden">
-            <table className="w-full text-sm">
-              <thead className="bg-slate-50 text-left text-slate-600">
-                <tr>
-                  <th className="px-4 py-3 font-medium">Key</th>
-                  <th className="px-4 py-3 font-medium">{lang}</th>
-                </tr>
-              </thead>
-              <tbody>
-                {ns.keys.map((k) => (
-                  <tr key={k.id} className="border-t border-slate-100">
-                    <td className="px-4 py-2 font-mono text-xs text-slate-600 align-top w-1/3">
-                      {k.identifier}
-                    </td>
-                    <td className="px-4 py-2">
-                      <input
-                        className="w-full border border-slate-200 rounded-lg px-3 py-2"
-                        defaultValue={k.translations[lang] || ''}
-                        disabled={busy}
-                        onBlur={(e) => {
-                          const v = e.target.value;
-                          if (v !== (k.translations[lang] || '')) {
-                            void saveCell(ns.name, k.identifier, v);
-                          }
-                        }}
-                      />
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
+      {tab === 'editor' && (
+        <>
+          <div className="mb-6 grid lg:grid-cols-2 gap-4">
+            <div className="p-4 bg-white border border-slate-200 rounded-xl">
+              <p className="text-sm font-medium text-slate-800 mb-2">Columns to show</p>
+              <p className="text-xs text-slate-500 mb-3">
+                Tip: enable <strong>nl</strong> next to <strong>{refLang}</strong> to edit Dutch while seeing
+                English. Blur a cell to save.
+              </p>
+              <div className="flex flex-wrap gap-2">
+                {catalog.languages.map((l) => {
+                  const on = visibleLangs.includes(l.code);
+                  return (
+                    <button
+                      key={l.code}
+                      type="button"
+                      onClick={() => toggleLangColumn(l.code)}
+                      className={`px-3 py-1.5 rounded-full text-xs font-medium border ${
+                        on
+                          ? 'bg-sky-600 text-white border-sky-600'
+                          : 'bg-white text-slate-600 border-slate-200 hover:border-slate-400'
+                      }`}
+                    >
+                      {l.code}
+                      {l.isSource || l.code === refLang ? ' · source' : ''}
+                      {l.name && l.name !== l.code ? ` (${l.name})` : ''}
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+
+            <div className="p-4 bg-white border border-slate-200 rounded-xl">
+              <p className="text-sm font-medium text-slate-800 mb-2">Add language</p>
+              <div className="flex flex-wrap gap-2 items-end">
+                <label className="text-xs text-slate-500">
+                  Code
+                  <input
+                    className="mt-1 block border border-slate-300 rounded-lg px-3 py-2 w-24 text-sm"
+                    placeholder="de"
+                    value={newLangCode}
+                    onChange={(e) => setNewLangCode(e.target.value)}
+                  />
+                </label>
+                <label className="text-xs text-slate-500">
+                  Name (optional)
+                  <input
+                    className="mt-1 block border border-slate-300 rounded-lg px-3 py-2 w-40 text-sm"
+                    placeholder="Deutsch"
+                    value={newLangName}
+                    onChange={(e) => setNewLangName(e.target.value)}
+                  />
+                </label>
+                <button
+                  type="button"
+                  disabled={busy || !newLangCode.trim()}
+                  onClick={() => void addLanguage()}
+                  className="bg-slate-900 text-white px-4 py-2 rounded-lg text-sm font-medium disabled:opacity-50"
+                >
+                  Add
+                </button>
+              </div>
+            </div>
           </div>
-        </section>
-      ))}
+
+          <div className="mb-6 p-4 bg-slate-50 border border-slate-200 rounded-xl text-sm text-slate-600">
+            <p className="font-medium text-slate-800 mb-1">CDN (after publish)</p>
+            <code className="break-all text-xs">
+              {cdnBase}/api/cdn/{projectId}/{version || 'production'}/
+              {sortedVisible[0] || refLang}/{catalog.namespaces[0]?.name || 'common'}
+            </code>
+          </div>
+
+          {catalog.namespaces.length === 0 && (
+            <p className="text-slate-500">No keys yet. Sync via CLI or enable saveMissing in your app.</p>
+          )}
+
+          {catalog.namespaces.map((ns) => (
+            <section key={ns.name} className="mb-10">
+              <h2 className="text-lg font-semibold text-slate-800 mb-3">
+                Namespace <code className="text-sky-700">{ns.name}</code>
+                <span className="text-slate-400 font-normal text-sm ml-2">{ns.keys.length} keys</span>
+              </h2>
+              <div className="bg-white border border-slate-200 rounded-xl overflow-x-auto">
+                <table className="w-full text-sm min-w-[640px]">
+                  <thead className="bg-slate-50 text-left text-slate-600">
+                    <tr>
+                      <th className="px-4 py-3 font-medium sticky left-0 bg-slate-50 z-10">Key</th>
+                      {sortedVisible.map((code) => (
+                        <th key={code} className="px-4 py-3 font-medium">
+                          <span className="font-mono">{code}</span>
+                          {code === refLang ? (
+                            <span className="ml-1 text-[10px] uppercase tracking-wide text-slate-400">
+                              source
+                            </span>
+                          ) : null}
+                        </th>
+                      ))}
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {ns.keys.map((k) => (
+                      <tr key={k.id} className="border-t border-slate-100">
+                        <td className="px-4 py-2 font-mono text-xs text-slate-600 align-top sticky left-0 bg-white z-10 w-48 max-w-[12rem] break-all">
+                          {k.identifier}
+                        </td>
+                        {sortedVisible.map((code) => (
+                          <td key={code} className="px-4 py-2 min-w-[14rem]">
+                            <textarea
+                              className="w-full border border-slate-200 rounded-lg px-3 py-2 text-sm min-h-[2.5rem] resize-y"
+                              defaultValue={k.translations[code] || ''}
+                              key={`${k.id}-${code}-${k.translations[code] || ''}`}
+                              disabled={busy}
+                              rows={2}
+                              placeholder={code === refLang ? '' : k.translations[refLang] || ''}
+                              onBlur={(e) => {
+                                const v = e.target.value;
+                                if (v !== (k.translations[code] || '')) {
+                                  void saveCell(ns.name, k.identifier, code, v);
+                                }
+                              }}
+                            />
+                          </td>
+                        ))}
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            </section>
+          ))}
+        </>
+      )}
     </div>
   );
 }

@@ -23,6 +23,7 @@ const NS = ['common', 'marketing', 'auth', 'dashboard'] as const;
 
 type Dict = Record<string, string>;
 type Bundles = Record<string, Record<string, Dict>>;
+type LangOption = { code: string; name: string };
 
 const FALLBACK_RESOURCES: Bundles = {
   en: {
@@ -39,6 +40,11 @@ const FALLBACK_RESOURCES: Bundles = {
   },
 };
 
+const DEFAULT_LANGS: LangOption[] = [
+  { code: 'en', name: 'English' },
+  { code: 'nl', name: 'Nederlands' },
+];
+
 const STORAGE_KEY = 'lexisync.lng';
 
 type TFn = (key: string, options?: Record<string, unknown>) => string;
@@ -48,6 +54,7 @@ type AppI18nValue = {
   setLng: (lng: string) => void;
   t: TFn;
   pricingEnabled: boolean;
+  languages: LangOption[];
 };
 
 const AppI18nCtx = createContext<AppI18nValue | null>(null);
@@ -63,24 +70,28 @@ export function useAppT(): TFn {
 }
 
 export function useLocale() {
-  const { lng, setLng } = useAppI18n();
-  return { lng, setLng };
+  const { lng, setLng, languages } = useAppI18n();
+  return { lng, setLng, languages };
 }
 
 export function usePricingEnabled() {
   return useAppI18n().pricingEnabled;
 }
 
-function detectLng(): string {
-  if (typeof window === 'undefined') return 'en';
+function detectLng(available: string[]): string {
+  if (typeof window === 'undefined') return available[0] || 'en';
   try {
     const saved = localStorage.getItem(STORAGE_KEY);
-    if (saved === 'en' || saved === 'nl') return saved;
+    if (saved && available.includes(saved)) return saved;
   } catch {
     /* ignore */
   }
   const nav = (navigator.language || 'en').toLowerCase();
-  return nav.startsWith('nl') ? 'nl' : 'en';
+  const exact = available.find((c) => c.toLowerCase() === nav);
+  if (exact) return exact;
+  const base = nav.split('-')[0];
+  const partial = available.find((c) => c.toLowerCase().startsWith(base));
+  return partial || available[0] || 'en';
 }
 
 function interpolate(template: string, opts?: Record<string, unknown>) {
@@ -116,17 +127,18 @@ function bundleT(lng: string): TFn {
   };
 }
 
-/** After LexiSync loads, merge bundled fallbacks and bridge language. */
 function LexiSyncBridge({
   children,
   lng,
   setLng,
   pricingEnabled,
+  languages,
 }: {
   children: ReactNode;
   lng: string;
   setLng: (l: string) => void;
   pricingEnabled: boolean;
+  languages: LangOption[];
 }) {
   const { i18n, status, t: lxT, changeLanguage } = useLexiSync();
 
@@ -151,15 +163,12 @@ function LexiSyncBridge({
       if (status !== 'ready') {
         return bundleT(lng)(key, options);
       }
-      // Prefer namespaced keys: "marketing:headline" or defaultNS common
       if (key.includes(':')) {
         const [ns, ...rest] = key.split(':');
         return String(lxT(rest.join(':'), { ...(options || {}), ns }));
       }
-      // Try common first via defaultNS
       const v = String(lxT(key, options));
       if (v !== key) return v;
-      // Search other namespaces
       for (const ns of NS) {
         const cand = String(lxT(key, { ...(options || {}), ns }));
         if (cand !== key) return cand;
@@ -178,8 +187,9 @@ function LexiSyncBridge({
       },
       t,
       pricingEnabled,
+      languages,
     }),
-    [lng, setLng, t, pricingEnabled, changeLanguage]
+    [lng, setLng, t, pricingEnabled, changeLanguage, languages]
   );
 
   return <AppI18nCtx.Provider value={value}>{children}</AppI18nCtx.Provider>;
@@ -194,6 +204,7 @@ export function AppI18nProvider({
 }) {
   const [lng, setLngState] = useState('en');
   const [hydrated, setHydrated] = useState(false);
+  const [languages, setLanguages] = useState<LangOption[]>(DEFAULT_LANGS);
   const projectId = process.env.NEXT_PUBLIC_LEXISYNC_PROJECT_ID || '';
   const version = process.env.NEXT_PUBLIC_LEXISYNC_VERSION || 'production';
   const apiUrl = (process.env.NEXT_PUBLIC_APP_URL || 'https://lexisync-six.vercel.app').replace(
@@ -201,12 +212,50 @@ export function AppI18nProvider({
     ''
   );
 
+  // Fetch available languages from LexiSync CDN meta (published catalog)
   useEffect(() => {
-    const d = detectLng();
-    setLngState(d);
-    document.documentElement.lang = d;
-    setHydrated(true);
-  }, []);
+    if (!projectId) {
+      setLanguages(DEFAULT_LANGS);
+      const d = detectLng(DEFAULT_LANGS.map((l) => l.code));
+      setLngState(d);
+      document.documentElement.lang = d;
+      setHydrated(true);
+      return;
+    }
+
+    let cancelled = false;
+    (async () => {
+      let langs = DEFAULT_LANGS;
+      try {
+        const res = await fetch(`${apiUrl}/api/cdn/${projectId}/${version}/languages`, {
+          cache: 'no-store',
+        });
+        if (res.ok) {
+          const data = (await res.json()) as {
+            languages?: { code: string; name?: string }[];
+          };
+          if (data.languages?.length) {
+            langs = data.languages.map((l) => ({
+              code: l.code,
+              name: l.name || l.code,
+            }));
+          }
+        }
+      } catch {
+        /* keep defaults */
+      }
+      if (cancelled) return;
+      setLanguages(langs);
+      const d = detectLng(langs.map((l) => l.code));
+      setLngState(d);
+      document.documentElement.lang = d;
+      setHydrated(true);
+    })();
+
+    return () => {
+      cancelled = true;
+    };
+  }, [projectId, version, apiUrl]);
 
   const setLng = useCallback((next: string) => {
     setLngState(next);
@@ -224,8 +273,9 @@ export function AppI18nProvider({
       setLng,
       t: bundleT(lng),
       pricingEnabled,
+      languages,
     }),
-    [lng, setLng, pricingEnabled]
+    [lng, setLng, pricingEnabled, languages]
   );
 
   if (!hydrated) {
@@ -236,7 +286,6 @@ export function AppI18nProvider({
     );
   }
 
-  // No project configured → pure bundled offline mode
   if (!projectId) {
     return <AppI18nCtx.Provider value={offlineValue}>{children}</AppI18nCtx.Provider>;
   }
@@ -252,7 +301,12 @@ export function AppI18nProvider({
       defaultNS="common"
       saveMissing={false}
     >
-      <LexiSyncBridge lng={lng} setLng={setLng} pricingEnabled={pricingEnabled}>
+      <LexiSyncBridge
+        lng={lng}
+        setLng={setLng}
+        pricingEnabled={pricingEnabled}
+        languages={languages}
+      >
         {children}
       </LexiSyncBridge>
     </LexiSyncProvider>
@@ -261,25 +315,36 @@ export function AppI18nProvider({
 
 export function LanguageSwitcher({
   className = '',
-  variant = 'dark',
+  variant = 'auto',
 }: {
   className?: string;
-  variant?: 'dark' | 'light';
+  /** dark = slate UI on dark bg; light = on white; auto = CSS that works on both */
+  variant?: 'dark' | 'light' | 'auto';
 }) {
-  const { lng, setLng, t } = useAppI18n();
-  const border =
-    variant === 'dark' ? 'border-slate-600 text-slate-200' : 'border-slate-300 text-slate-700';
+  const { lng, setLng, t, languages } = useAppI18n();
+
+  const styles =
+    variant === 'dark'
+      ? 'bg-slate-900/80 text-slate-100 border-slate-600 hover:border-slate-400 focus:ring-sky-500/40'
+      : variant === 'light'
+        ? 'bg-white text-slate-800 border-slate-300 hover:border-slate-400 focus:ring-sky-500/30'
+        : // auto: readable on dark nav + light surfaces via color-scheme + dual tokens
+          'bg-white/10 dark:bg-slate-900/70 text-current border-current/25 hover:border-current/50 backdrop-blur-sm focus:ring-sky-500/30';
+
   return (
     <label className={`inline-flex items-center gap-2 text-sm ${className}`}>
       <span className="sr-only">{t('lang.switch')}</span>
       <select
-        value={lng}
+        value={languages.some((l) => l.code === lng) ? lng : languages[0]?.code || lng}
         onChange={(e) => setLng(e.target.value)}
-        className={`bg-transparent border rounded-md px-2 py-1 text-sm cursor-pointer ${border}`}
+        className={`border rounded-md px-2.5 py-1.5 text-sm cursor-pointer outline-none focus:ring-2 transition-colors ${styles}`}
         aria-label={t('lang.switch')}
       >
-        <option value="en">{t('lang.en')}</option>
-        <option value="nl">{t('lang.nl')}</option>
+        {languages.map((l) => (
+          <option key={l.code} value={l.code} className="text-slate-900 bg-white">
+            {l.name || l.code}
+          </option>
+        ))}
       </select>
     </label>
   );
