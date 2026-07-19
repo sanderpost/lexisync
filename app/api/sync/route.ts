@@ -2,8 +2,12 @@ import { NextResponse } from 'next/server';
 import prisma from '@/lib/prisma';
 import { requireOrgFromApiKey } from '@/lib/auth';
 import { applySyncBatch, flattenLocaleJson } from '@/lib/sync';
-import { assertWithinLimits } from '@/lib/subscription';
+import {
+  assertBatchValueSizes,
+  assertWithinLimits,
+} from '@/lib/subscription';
 import type { PlanId } from '@/lib/plans';
+import { utf8Bytes } from '@/lib/plans';
 
 export async function POST(req: Request) {
   try {
@@ -28,10 +32,28 @@ export async function POST(req: Request) {
       return NextResponse.json({ error: 'Project not found' }, { status: 404 });
     }
 
+    const planId = org.plan as PlanId;
     const entries = flattenLocaleJson(payload, languageCode);
-    const limits = await assertWithinLimits(org.id, org.plan as PlanId);
+    const sizeErr = assertBatchValueSizes(
+      entries.map((e) => e.value),
+      planId
+    );
+    if (sizeErr) {
+      return NextResponse.json({ error: sizeErr }, { status: 413 });
+    }
+
+    const batchBytes = entries.reduce((s, e) => s + utf8Bytes(e.value), 0);
+    const limits = await assertWithinLimits(org.id, planId);
     if (limits.keyCount + entries.length > limits.limits.maxKeys) {
       return NextResponse.json({ error: 'Key limit exceeded for your plan' }, { status: 403 });
+    }
+    if (limits.storageBytes + batchBytes > limits.limits.maxStorageBytes) {
+      return NextResponse.json(
+        {
+          error: `Storage limit exceeded (${limits.storageBytes} + ${batchBytes} > ${limits.limits.maxStorageBytes} bytes)`,
+        },
+        { status: 403 }
+      );
     }
 
     const result = await applySyncBatch(projectId, entries);

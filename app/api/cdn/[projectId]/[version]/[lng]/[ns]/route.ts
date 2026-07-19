@@ -1,5 +1,8 @@
 import { NextResponse } from 'next/server';
 import { getPublishedNamespace, buildWorkingNamespace } from '@/lib/catalog';
+import prisma from '@/lib/prisma';
+import { PLANS, type PlanId } from '@/lib/plans';
+import { clientIp, rateLimit } from '@/lib/rate-limit';
 
 export const runtime = 'nodejs';
 
@@ -11,7 +14,7 @@ export const runtime = 'nodejs';
  * - any other version → published immutable snapshot (long cache)
  */
 export async function GET(
-  _req: Request,
+  req: Request,
   ctx: { params: Promise<{ projectId: string; version: string; lng: string; ns: string }> }
 ) {
   try {
@@ -20,12 +23,49 @@ export async function GET(
       return NextResponse.json({ error: 'Missing path segments' }, { status: 400 });
     }
 
+    const project = await prisma.project.findUnique({
+      where: { id: projectId },
+      select: { organizationId: true, organization: { select: { plan: true } } },
+    });
+    if (!project) {
+      return NextResponse.json({ error: 'Not found' }, { status: 404 });
+    }
+
+    const planId = (project.organization.plan as PlanId) || 'free';
+    const plan = PLANS[planId] ?? PLANS.free;
+    const ip = clientIp(req);
+
+    // Per-IP and per-project hourly caps (best-effort in-memory)
+    const ipLimit = rateLimit({
+      key: `cdn:ip:${ip}`,
+      limit: Math.min(2_000, plan.maxCdnReadsPerHour),
+      windowMs: 60 * 60 * 1000,
+    });
+    const projLimit = rateLimit({
+      key: `cdn:proj:${projectId}`,
+      limit: plan.maxCdnReadsPerHour,
+      windowMs: 60 * 60 * 1000,
+    });
+    if (!ipLimit.ok || !projLimit.ok) {
+      return NextResponse.json(
+        { error: 'CDN rate limit exceeded. Try again later or upgrade.' },
+        {
+          status: 429,
+          headers: {
+            'Retry-After': '3600',
+            'Access-Control-Allow-Origin': '*',
+          },
+        }
+      );
+    }
+
     if (version === 'latest') {
       const data = await buildWorkingNamespace(projectId, ns, lng);
       return NextResponse.json(data, {
         headers: {
           'Cache-Control': 'public, max-age=30, stale-while-revalidate=60',
           'Access-Control-Allow-Origin': '*',
+          'X-RateLimit-Remaining': String(Math.min(ipLimit.remaining, projLimit.remaining)),
         },
       });
     }
@@ -39,6 +79,7 @@ export async function GET(
       headers: {
         'Cache-Control': 'public, max-age=31536000, immutable',
         'Access-Control-Allow-Origin': '*',
+        'X-RateLimit-Remaining': String(Math.min(ipLimit.remaining, projLimit.remaining)),
       },
     });
   } catch {

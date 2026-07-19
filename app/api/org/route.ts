@@ -3,6 +3,7 @@ import prisma from '@/lib/prisma';
 import { getSession } from '@/lib/session';
 import { assertWithinLimits } from '@/lib/subscription';
 import type { PlanId } from '@/lib/plans';
+import { isPricingEnabled } from '@/lib/features';
 
 async function getOrgId() {
   const session = await getSession();
@@ -47,6 +48,16 @@ export async function PATCH(req: Request) {
   if (typeof body.onboardingComplete === 'boolean') data.onboardingComplete = body.onboardingComplete;
   if (typeof body.name === 'string') data.name = body.name.trim();
 
+  // Only allow free plan via this endpoint; paid plans go through Stripe
+  if (body.plan === 'free' || (body.plan && !isPricingEnabled())) {
+    data.plan = 'free';
+  } else if (body.plan === 'pro' || body.plan === 'enterprise') {
+    if (!isPricingEnabled()) {
+      data.plan = 'free';
+    }
+    // paid plan assignment happens via webhook / checkout only
+  }
+
   const org = await prisma.organization.update({
     where: { id: orgId },
     data,
@@ -68,7 +79,7 @@ export async function POST(req: Request) {
   if (!org) return NextResponse.json({ error: 'Not found' }, { status: 404 });
 
   const limits = await assertWithinLimits(orgId, org.plan as PlanId);
-  if (!limits.ok && limits.projectCount >= limits.limits.maxProjects) {
+  if (limits.projectCount >= limits.limits.maxProjects) {
     return NextResponse.json({ error: 'Project limit reached for your plan' }, { status: 403 });
   }
 

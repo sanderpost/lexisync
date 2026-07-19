@@ -3,6 +3,7 @@ import { getSession } from '@/lib/session';
 import prisma from '@/lib/prisma';
 import { getStripe, getAppUrl } from '@/lib/stripe';
 import { getStripePriceId, type PlanId } from '@/lib/plans';
+import { isPricingEnabled } from '@/lib/features';
 
 export async function POST(req: Request) {
   try {
@@ -12,7 +13,9 @@ export async function POST(req: Request) {
     }
 
     const { planId } = (await req.json()) as { planId: PlanId };
-    if (!planId || planId === 'free') {
+
+    // Paid checkout locked until FEATURE_PRICING is on + Stripe prices configured
+    if (!planId || planId === 'free' || !isPricingEnabled()) {
       await prisma.organization.update({
         where: { id: session.organizationId },
         data: { plan: 'free', subscriptionStatus: null },
@@ -23,7 +26,9 @@ export async function POST(req: Request) {
     const priceId = getStripePriceId(planId);
     if (!priceId) {
       return NextResponse.json(
-        { error: `Stripe price not configured for ${planId}. Set env STRIPE_PRICE_PRO / STRIPE_PRICE_ENTERPRISE.` },
+        {
+          error: `Stripe price not configured for ${planId}. Set env STRIPE_PRICE_PRO / STRIPE_PRICE_ENTERPRISE.`,
+        },
         { status: 503 }
       );
     }

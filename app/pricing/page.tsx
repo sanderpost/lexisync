@@ -1,7 +1,13 @@
 import Link from 'next/link';
+import { redirect } from 'next/navigation';
 import { PLANS } from '@/lib/plans';
+import { isPricingEnabled } from '@/lib/features';
 
 export default function PricingPage() {
+  if (!isPricingEnabled()) {
+    redirect('/');
+  }
+
   return (
     <div className="min-h-screen bg-slate-50">
       <header className="max-w-5xl mx-auto px-6 py-8 flex justify-between items-center">

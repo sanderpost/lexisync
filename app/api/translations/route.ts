@@ -1,6 +1,9 @@
 import { NextResponse } from 'next/server';
 import prisma from '@/lib/prisma';
 import { requireOrgFromApiKey } from '@/lib/auth';
+import { assertValueSize, assertWithinLimits, countOrgKeys } from '@/lib/subscription';
+import type { PlanId } from '@/lib/plans';
+import { utf8Bytes } from '@/lib/plans';
 
 export async function GET(req: Request) {
   try {
@@ -49,6 +52,13 @@ export async function POST(req: Request) {
       return NextResponse.json({ error: 'Missing required fields' }, { status: 400 });
     }
 
+    const planId = org.plan as PlanId;
+    const valueStr = String(value);
+    const sizeErr = assertValueSize(valueStr, planId);
+    if (sizeErr) {
+      return NextResponse.json({ error: sizeErr }, { status: 413 });
+    }
+
     const project = await prisma.project.findFirst({
       where: { id: projectId, organizationId: org.id },
     });
@@ -68,10 +78,21 @@ export async function POST(req: Request) {
     let key = await prisma.key.findFirst({
       where: { namespaceId: ns.id, identifier },
     });
+    const isNewKey = !key;
     if (!key) {
+      const keyCount = await countOrgKeys(org.id);
+      const limits = await assertWithinLimits(org.id, planId);
+      if (keyCount >= limits.limits.maxKeys) {
+        return NextResponse.json({ error: 'Key limit exceeded for your plan' }, { status: 403 });
+      }
       key = await prisma.key.create({
         data: { identifier, namespaceId: ns.id },
       });
+    }
+
+    const limits = await assertWithinLimits(org.id, planId);
+    if (limits.storageBytes + utf8Bytes(valueStr) > limits.limits.maxStorageBytes) {
+      return NextResponse.json({ error: 'Storage limit exceeded for your plan' }, { status: 403 });
     }
 
     const translation = await prisma.translation.upsert({
@@ -81,15 +102,15 @@ export async function POST(req: Request) {
           languageCode,
         },
       },
-      update: { value: String(value) },
+      update: { value: valueStr },
       create: {
         keyId: key.id,
         languageCode,
-        value: String(value),
+        value: valueStr,
       },
     });
 
-    return NextResponse.json(translation);
+    return NextResponse.json({ ...translation, newKey: isNewKey });
   } catch {
     return NextResponse.json({ error: 'Internal Server Error' }, { status: 500 });
   }

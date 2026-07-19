@@ -5,13 +5,25 @@ import { useRouter, useSearchParams } from 'next/navigation';
 import { useEffect, useState } from 'react';
 import { PLANS, type PlanId } from '@/lib/plans';
 
-const STEPS = [
-  { n: 1, title: 'Organization' },
-  { n: 2, title: 'Overview' },
-  { n: 3, title: 'Plan' },
-  { n: 4, title: 'Project' },
-  { n: 5, title: 'API & CLI' },
-];
+const pricingEnabled =
+  process.env.NEXT_PUBLIC_FEATURE_PRICING === 'true' ||
+  process.env.NEXT_PUBLIC_FEATURE_PRICING === '1' ||
+  process.env.NEXT_PUBLIC_FEATURE_PRICING === 'on';
+
+const STEPS = pricingEnabled
+  ? [
+      { n: 1, title: 'Organization' },
+      { n: 2, title: 'Overview' },
+      { n: 3, title: 'Plan' },
+      { n: 4, title: 'Project' },
+      { n: 5, title: 'API & CLI' },
+    ]
+  : [
+      { n: 1, title: 'Organization' },
+      { n: 2, title: 'Overview' },
+      { n: 4, title: 'Project' },
+      { n: 5, title: 'API & CLI' },
+    ];
 
 export function OnboardingWizard({ step }: { step: number }) {
   const router = useRouter();
@@ -69,6 +81,47 @@ export function OnboardingWizard({ step }: { step: number }) {
       cancelled = true;
     };
   }, [step, router]);
+
+  // Pricing off: never show plan picker — land on project step
+  useEffect(() => {
+    if (pricingEnabled || step !== 3) return;
+    (async () => {
+      await fetch('/api/org', {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ onboardingStep: 4, plan: 'free' }),
+      });
+      await fetch('/api/stripe/checkout', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ planId: 'free' }),
+      }).catch(() => {});
+      router.replace('/onboarding/4');
+    })().catch(() => {});
+  }, [step, router]);
+
+  async function continueFromOverview() {
+    if (!pricingEnabled) {
+      setLoading(true);
+      try {
+        await fetch('/api/org', {
+          method: 'PATCH',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ onboardingStep: 4, plan: 'free' }),
+        });
+        await fetch('/api/stripe/checkout', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ planId: 'free' }),
+        }).catch(() => {});
+        router.push('/onboarding/4');
+      } finally {
+        setLoading(false);
+      }
+      return;
+    }
+    router.push('/onboarding/3');
+  }
 
   async function selectPlan(planId: PlanId) {
     setSelectedPlan(planId);
@@ -211,15 +264,16 @@ export function OnboardingWizard({ step }: { step: number }) {
               <li>Fetch translations at runtime or build time</li>
             </ul>
             <button
-              onClick={() => router.push('/onboarding/3')}
-              className="bg-sky-600 text-white px-6 py-3 rounded-lg font-medium"
+              onClick={continueFromOverview}
+              disabled={loading}
+              className="bg-sky-600 text-white px-6 py-3 rounded-lg font-medium disabled:opacity-50"
             >
-              Choose a plan
+              {loading ? 'Continuing…' : pricingEnabled ? 'Choose a plan' : 'Create a project'}
             </button>
           </>
         )}
 
-        {step === 3 && (
+        {step === 3 && pricingEnabled && (
           <>
             <h1 className="text-3xl font-bold text-slate-900 mb-2">Choose your plan</h1>
             <p className="text-slate-600 mb-8">You can change this anytime in the billing portal.</p>
@@ -248,6 +302,10 @@ export function OnboardingWizard({ step }: { step: number }) {
               })}
             </div>
           </>
+        )}
+
+        {step === 3 && !pricingEnabled && (
+          <p className="text-slate-500 text-sm">Redirecting to project setup…</p>
         )}
 
         {step === 4 && (

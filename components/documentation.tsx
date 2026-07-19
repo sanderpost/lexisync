@@ -1,7 +1,9 @@
 import Link from 'next/link';
 import { ReactNode } from 'react';
+import { isPricingEnabled } from '@/lib/features';
+import { PLANS } from '@/lib/plans';
 
-const SECTIONS = [
+const SECTIONS_BASE = [
   { id: 'overview', label: 'Overview' },
   { id: 'login', label: 'Social login' },
   { id: 'concepts', label: 'Concepts' },
@@ -80,6 +82,9 @@ function Table({ headers, rows }: { headers: string[]; rows: string[][] }) {
 
 export function Documentation() {
   const apiBase = 'https://lexisync-six.vercel.app';
+  const pricing = isPricingEnabled();
+  const free = PLANS.free;
+  const SECTIONS = SECTIONS_BASE.filter((s) => pricing || s.id !== 'billing');
 
   return (
     <div className="min-h-screen bg-slate-50">
@@ -92,9 +97,11 @@ export function Documentation() {
             LexiSync
           </Link>
           <nav className="flex items-center gap-5 text-sm">
-            <Link href="/pricing" className="text-slate-600 hover:text-sky-600">
-              Pricing
-            </Link>
+            {pricing && (
+              <Link href="/pricing" className="text-slate-600 hover:text-sky-600">
+                Pricing
+              </Link>
+            )}
             <Link href="/login?returnTo=/onboarding/1" className="text-sky-600 font-medium">
               Get started
             </Link>
@@ -461,34 +468,87 @@ const messages = await res.json(); // { "title": "…", "cta": "…" }`}</Code>
           </P>
 
           <H2 id="plans">Plans & limits</H2>
-          <Table
-            headers={['Plan', 'Price', 'Projects', 'Keys']}
-            rows={[
-              ['Free', '€0', '1', '500'],
-              ['Pro', '€29/mo', '10', '10,000'],
-              ['Enterprise', '€99/mo', '999', '500,000'],
-            ]}
-          />
-          <P>
-            Exceeding key limits returns <code className="text-sm bg-slate-200 px-1 rounded">403</code> on sync. See{' '}
-            <Link href="/pricing" className="text-sky-600 underline">
-              pricing
-            </Link>{' '}
-            to upgrade.
-          </P>
+          {pricing ? (
+            <>
+              <Table
+                headers={['Plan', 'Price', 'Projects', 'Keys', 'Storage', 'CDN/hr']}
+                rows={[
+                  [
+                    PLANS.free.name,
+                    '€0',
+                    String(PLANS.free.maxProjects),
+                    String(PLANS.free.maxKeys),
+                    '1.5 MB',
+                    String(PLANS.free.maxCdnReadsPerHour),
+                  ],
+                  [
+                    PLANS.pro.name,
+                    `€${PLANS.pro.priceMonthly}/mo`,
+                    String(PLANS.pro.maxProjects),
+                    String(PLANS.pro.maxKeys),
+                    '50 MB',
+                    String(PLANS.pro.maxCdnReadsPerHour),
+                  ],
+                  [
+                    PLANS.enterprise.name,
+                    `€${PLANS.enterprise.priceMonthly}/mo`,
+                    String(PLANS.enterprise.maxProjects),
+                    String(PLANS.enterprise.maxKeys),
+                    '500 MB',
+                    String(PLANS.enterprise.maxCdnReadsPerHour),
+                  ],
+                ]}
+              />
+              <P>
+                Exceeding key/storage limits returns{' '}
+                <code className="text-sm bg-slate-200 px-1 rounded">403</code>. Oversized values return{' '}
+                <code className="text-sm bg-slate-200 px-1 rounded">413</code>. CDN over-quota returns{' '}
+                <code className="text-sm bg-slate-200 px-1 rounded">429</code>. See{' '}
+                <Link href="/pricing" className="text-sky-600 underline">
+                  pricing
+                </Link>{' '}
+                to upgrade.
+              </P>
+            </>
+          ) : (
+            <>
+              <P>
+                Public signup is currently on the <strong>free</strong> tier only (paid plans / Stripe are
+                feature-flagged off until enabled).
+              </P>
+              <Table
+                headers={['Limit', 'Free tier']}
+                rows={[
+                  ['Projects', String(free.maxProjects)],
+                  ['Keys', String(free.maxKeys)],
+                  ['Max value size', `${free.maxValueBytes} bytes (~2 KiB)`],
+                  ['Catalog storage', `${Math.round(free.maxStorageBytes / 1024)} KiB text`],
+                  ['CDN reads / hour / project', String(free.maxCdnReadsPerHour)],
+                ]}
+              />
+              <P>
+                These caps exist so one free account cannot fill the database or rack up egress by stuffing
+                megabytes into every key and hammering the CDN from proxies.
+              </P>
+            </>
+          )}
 
-          <H2 id="billing">Billing</H2>
-          <P>
-            Step 3 of onboarding opens <strong>Stripe Checkout</strong> for Pro or Enterprise. Free plan skips payment.
-            After subscribing, manage payment method, invoices, and cancellation in{' '}
-            <strong>Dashboard → Billing</strong> (Stripe Customer Portal).
-          </P>
-          <P>
-            Webhooks at <code className="text-sm bg-slate-200 px-1 rounded">/api/webhooks/stripe</code> keep{' '}
-            <code className="text-sm bg-slate-200 px-1 rounded">plan</code> and subscription status in sync. Operators: see{' '}
-            <code className="text-sm bg-slate-200 px-1 rounded">STRIPE_SETUP.md</code> in the repo for one-time Stripe + Vercel
-            configuration.
-          </P>
+          {pricing && (
+            <>
+              <H2 id="billing">Billing</H2>
+              <P>
+                Step 3 of onboarding opens <strong>Stripe Checkout</strong> for Pro or Enterprise. Free plan
+                skips payment. After subscribing, manage payment method, invoices, and cancellation in{' '}
+                <strong>Dashboard → Billing</strong> (Stripe Customer Portal).
+              </P>
+              <P>
+                Webhooks at <code className="text-sm bg-slate-200 px-1 rounded">/api/webhooks/stripe</code> keep{' '}
+                <code className="text-sm bg-slate-200 px-1 rounded">plan</code> and subscription status in sync.
+                Operators: see <code className="text-sm bg-slate-200 px-1 rounded">STRIPE_SETUP.md</code> in the
+                repo.
+              </P>
+            </>
+          )}
 
           <H2 id="self-host">Self-host & environment</H2>
           <P>Deploy on Vercel (or Node) with PostgreSQL — e.g. Neon via Vercel Storage integration.</P>
@@ -498,6 +558,7 @@ const messages = await res.json(); // { "title": "…", "cta": "…" }`}</Code>
               ['POSTGRES_PRISMA_URL / POSTGRES_URL_NON_POOLING', 'Yes', 'Neon on Vercel; Prisma uses pooled + direct URLs.'],
               ['SESSION_SECRET', 'Yes', '32+ random characters for dashboard sessions.'],
               ['NEXT_PUBLIC_APP_URL', 'Yes', 'Public origin, e.g. https://lexisync-six.vercel.app'],
+              ['NEXT_PUBLIC_FEATURE_PRICING', 'No', 'Set true to show Pricing UI + Stripe checkout (default off).'],
               ['STRIPE_SECRET_KEY', 'Paid plans', 'From Stripe Dashboard or Vercel Stripe integration.'],
               ['STRIPE_WEBHOOK_SECRET', 'Paid plans', 'Signing secret for /api/webhooks/stripe.'],
               ['STRIPE_PRICE_PRO / STRIPE_PRICE_ENTERPRISE', 'Paid plans', 'Stripe Price IDs; run npm run setup:stripe.'],
@@ -513,8 +574,10 @@ npm run dev`}</Code>
             headers={['Status', 'Meaning']}
             rows={[
               ['401', 'Missing or invalid x-api-key on write endpoints.'],
-              ['403', 'Key limit exceeded for your plan.'],
+              ['403', 'Key or storage limit exceeded for your plan.'],
               ['404', 'Project not found or not in your organization.'],
+              ['413', 'Single translation value exceeds maxValueBytes for plan.'],
+              ['429', 'CDN rate limit exceeded (per IP / per project).'],
               ['503', 'Paid checkout requested but Stripe price env vars not configured.'],
             ]}
           />

@@ -1,7 +1,10 @@
 import Link from 'next/link';
 import { ArrowRight, Cloud, GitBranch, Languages, Zap } from 'lucide-react';
+import { isPricingEnabled } from '@/lib/features';
 
 export default function HomePage() {
+  const pricing = isPricingEnabled();
+
   return (
     <div className="min-h-screen bg-slate-950 text-white">
       <header className="max-w-6xl mx-auto px-6 py-6 flex items-center justify-between">
@@ -13,9 +16,11 @@ export default function HomePage() {
           <Link href="/docs" className="hover:text-white">
             Docs
           </Link>
-          <Link href="/pricing" className="hover:text-white">
-            Pricing
-          </Link>
+          {pricing && (
+            <Link href="/pricing" className="hover:text-white">
+              Pricing
+            </Link>
+          )}
           <Link href="/login" className="hover:text-white">
             Sign in
           </Link>
@@ -54,29 +59,36 @@ export default function HomePage() {
               Read the docs
             </Link>
           </div>
+          <p className="mt-6 text-sm text-slate-500">
+            Free tier: 1 project, 500 keys, CDN + CLI — no card required.
+          </p>
         </div>
 
         <div className="grid md:grid-cols-3 gap-6 mt-20">
           <Feature icon={<GitBranch className="text-sky-400" />} title="CLI sync" desc="Push/pull locale JSON from CI or your laptop in one command." />
           <Feature icon={<Languages className="text-emerald-400" />} title="Namespaces & keys" desc="Organize strings by product area — same mental model as i18next." />
           <Feature icon={<Zap className="text-amber-400" />} title="Fast API" desc="Fetch translations by project, namespace, and language for runtime or build." />
-          <Feature icon={<Cloud className="text-violet-400" />} title="Hosted on Vercel" desc="Serverless API, Postgres via Prisma, Stripe subscriptions built in." />
+          <Feature icon={<Cloud className="text-violet-400" />} title="Hosted CDN" desc="Published versions with long-cache URLs; working copy on latest." />
         </div>
       </main>
-
-      <footer className="border-t border-slate-800 py-8 text-center text-slate-500 text-sm">
-        LexiSync — translation management for product teams.
-      </footer>
     </div>
   );
 }
 
-function Feature({ icon, title, desc }: { icon: React.ReactNode; title: string; desc: string }) {
+function Feature({
+  icon,
+  title,
+  desc,
+}: {
+  icon: React.ReactNode;
+  title: string;
+  desc: string;
+}) {
   return (
     <div className="rounded-2xl border border-slate-800 bg-slate-900/50 p-6">
-      <div className="mb-4">{icon}</div>
+      <div className="mb-3">{icon}</div>
       <h3 className="font-semibold text-lg mb-2">{title}</h3>
-      <p className="text-slate-400 text-sm leading-relaxed">{desc}</p>
+      <p className="text-sm text-slate-400 leading-relaxed">{desc}</p>
     </div>
   );
 }

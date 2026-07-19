@@ -7,6 +7,8 @@ import {
   requireProject,
 } from '@/lib/api';
 import { buildWorkingNamespace, getPublishedNamespace } from '@/lib/catalog';
+import { checkWriteBudget } from '@/lib/write-limits';
+import type { PlanId } from '@/lib/plans';
 
 export const runtime = 'nodejs';
 
@@ -34,7 +36,11 @@ export async function GET(req: Request, ctx: Ctx) {
   } else {
     const pub = await getPublishedNamespace(projectId, version, language, namespace);
     if (pub === null) {
-      return apiError('not_found', `No published catalog for version=${version} language=${language} ns=${namespace}`, 404);
+      return apiError(
+        'not_found',
+        `No published catalog for version=${version} language=${language} ns=${namespace}`,
+        404
+      );
     }
     entries = pub;
   }
@@ -74,13 +80,30 @@ export async function PUT(req: Request, ctx: Ctx) {
     return apiError('validation_error', 'entries must be an object of key → string');
   }
 
+  const identifiers = Object.keys(entries).filter(Boolean);
+  const values = identifiers.map((id) => String(entries[id] ?? ''));
+
   const ns = await prisma.namespace.upsert({
     where: { projectId_name: { projectId, name: namespace } },
     create: { projectId, name: namespace },
     update: {},
   });
 
-  // Ensure language registered
+  const existing = await prisma.key.findMany({
+    where: { namespaceId: ns.id, identifier: { in: identifiers } },
+    select: { identifier: true },
+  });
+  const existingSet = new Set(existing.map((k) => k.identifier));
+  const newKeyCount = identifiers.filter((id) => !existingSet.has(id)).length;
+
+  const budget = await checkWriteBudget({
+    orgId: auth.org.id,
+    planId: auth.org.plan as PlanId,
+    newKeyCount,
+    values,
+  });
+  if (budget) return apiError(budget.code, budget.message, budget.status);
+
   await prisma.projectLanguage.upsert({
     where: { projectId_code: { projectId, code: languageCode } },
     create: {
@@ -93,8 +116,8 @@ export async function PUT(req: Request, ctx: Ctx) {
   });
 
   let upserted = 0;
-  for (const [identifier, value] of Object.entries(entries)) {
-    if (!identifier) continue;
+  for (const identifier of identifiers) {
+    const value = String(entries[identifier] ?? '');
     const key = await prisma.key.upsert({
       where: { namespaceId_identifier: { namespaceId: ns.id, identifier } },
       create: { namespaceId: ns.id, identifier },
@@ -102,8 +125,8 @@ export async function PUT(req: Request, ctx: Ctx) {
     });
     await prisma.translation.upsert({
       where: { keyId_languageCode: { keyId: key.id, languageCode } },
-      create: { keyId: key.id, languageCode, value: String(value ?? '') },
-      update: { value: String(value ?? '') },
+      create: { keyId: key.id, languageCode, value },
+      update: { value },
     });
     upserted += 1;
   }

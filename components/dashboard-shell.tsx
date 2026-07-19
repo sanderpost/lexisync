@@ -4,6 +4,11 @@ import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
 import { BookOpen, CreditCard, KeyRound, LayoutGrid, LogOut } from 'lucide-react';
 
+const pricingEnabled =
+  process.env.NEXT_PUBLIC_FEATURE_PRICING === 'true' ||
+  process.env.NEXT_PUBLIC_FEATURE_PRICING === '1' ||
+  process.env.NEXT_PUBLIC_FEATURE_PRICING === 'on';
+
 export function DashboardShell({
   children,
   orgName,
@@ -21,7 +26,9 @@ export function DashboardShell({
   const nav = [
     { href: '/dashboard', label: 'Projects', icon: LayoutGrid },
     { href: '/dashboard/settings', label: 'API keys', icon: KeyRound },
-    { href: '/dashboard/billing', label: 'Billing', icon: CreditCard },
+    ...(pricingEnabled
+      ? [{ href: '/dashboard/billing', label: 'Billing', icon: CreditCard }]
+      : []),
     { href: '/docs', label: 'Docs', icon: BookOpen },
   ];
 

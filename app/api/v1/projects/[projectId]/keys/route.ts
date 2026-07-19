@@ -1,5 +1,7 @@
 import prisma from '@/lib/prisma';
 import { authenticateRequest, apiOk, apiError, corsPreflight, requireProject } from '@/lib/api';
+import { checkWriteBudget } from '@/lib/write-limits';
+import type { PlanId } from '@/lib/plans';
 
 export const runtime = 'nodejs';
 
@@ -92,29 +94,61 @@ export async function POST(req: Request, ctx: Ctx) {
   }
 
   const ns = await ensureNamespace(projectId, namespace);
+  const normalized = body.keys
+    .map((item) => {
+      const identifier = typeof item === 'string' ? item : item.identifier;
+      if (!identifier?.trim()) return null;
+      return {
+        identifier: identifier.trim(),
+        value: typeof item === 'object' && item.value !== undefined ? String(item.value) : undefined,
+        languageCode:
+          typeof item === 'object'
+            ? (item.languageCode || project.referenceLng).toLowerCase()
+            : project.referenceLng,
+      };
+    })
+    .filter(Boolean) as Array<{ identifier: string; value?: string; languageCode: string }>;
+
+  const ids = normalized.map((n) => n.identifier);
+  const existing = await prisma.key.findMany({
+    where: { namespaceId: ns.id, identifier: { in: ids } },
+    select: { identifier: true },
+  });
+  const existingSet = new Set(existing.map((k) => k.identifier));
+  const newKeyCount = ids.filter((id) => !existingSet.has(id)).length;
+  const values = normalized.filter((n) => n.value !== undefined).map((n) => n.value as string);
+
+  const budget = await checkWriteBudget({
+    orgId: auth.org.id,
+    planId: auth.org.plan as PlanId,
+    newKeyCount,
+    values,
+  });
+  if (budget) return apiError(budget.code, budget.message, budget.status);
+
   let created = 0;
   let updated = 0;
 
-  for (const item of body.keys) {
-    const identifier = typeof item === 'string' ? item : item.identifier;
-    if (!identifier?.trim()) continue;
-    const existing = await prisma.key.findUnique({
-      where: { namespaceId_identifier: { namespaceId: ns.id, identifier: identifier.trim() } },
-    });
+  for (const item of normalized) {
+    const existingKey = existingSet.has(item.identifier);
     const key =
-      existing ||
+      (await prisma.key.findUnique({
+        where: { namespaceId_identifier: { namespaceId: ns.id, identifier: item.identifier } },
+      })) ||
       (await prisma.key.create({
-        data: { namespaceId: ns.id, identifier: identifier.trim() },
+        data: { namespaceId: ns.id, identifier: item.identifier },
       }));
-    if (existing) updated += 1;
-    else created += 1;
+    if (existingKey) updated += 1;
+    else {
+      created += 1;
+      existingSet.add(item.identifier);
+    }
 
-    if (typeof item === 'object' && item.value !== undefined) {
-      const languageCode = (item.languageCode || project.referenceLng).toLowerCase();
+    if (item.value !== undefined) {
       await prisma.translation.upsert({
-        where: { keyId_languageCode: { keyId: key.id, languageCode } },
-        create: { keyId: key.id, languageCode, value: String(item.value) },
-        update: { value: String(item.value) },
+        where: { keyId_languageCode: { keyId: key.id, languageCode: item.languageCode } },
+        create: { keyId: key.id, languageCode: item.languageCode, value: item.value },
+        update: { value: item.value },
       });
     }
   }
@@ -139,11 +173,9 @@ export async function DELETE(req: Request, ctx: Ctx) {
   const ns = await prisma.namespace.findFirst({ where: { projectId, name: namespace } });
   if (!ns) return apiError('not_found', 'Namespace not found', 404);
 
-  const key = await prisma.key.findUnique({
-    where: { namespaceId_identifier: { namespaceId: ns.id, identifier } },
+  await prisma.key.deleteMany({
+    where: { namespaceId: ns.id, identifier },
   });
-  if (!key) return apiError('not_found', 'Key not found', 404);
 
-  await prisma.key.delete({ where: { id: key.id } });
-  return apiOk({ ok: true, deleted: { namespace, identifier } });
+  return apiOk({ ok: true, deleted: identifier });
 }
