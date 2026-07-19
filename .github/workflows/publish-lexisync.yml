@@ -51,7 +51,6 @@ jobs:
         with:
           node-version: '22'
           registry-url: 'https://registry.npmjs.org'
-          always-auth: true
 
       # Isolate from monorepo root (avoids root postinstall / prisma)
       - name: Prepare isolated package dir
@@ -60,6 +59,24 @@ jobs:
           cp -R packages/lexisync/. /tmp/lexisync-publish/
           cd /tmp/lexisync-publish
           node -e "const p=require('./package.json'); console.log(p.name+'@'+p.version)"
+
+      - name: Configure npm auth
+        working-directory: /tmp/lexisync-publish
+        env:
+          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
+        run: |
+          if [ -z "$NODE_AUTH_TOKEN" ]; then
+            echo "::error::Secret NPM_TOKEN is not set on this repo"
+            exit 1
+          fi
+          # Explicit auth file — more reliable than setup-node placeholder alone
+          {
+            echo "//registry.npmjs.org/:_authToken=${NODE_AUTH_TOKEN}"
+            echo "registry=https://registry.npmjs.org/"
+            echo "always-auth=true"
+          } > /tmp/lexisync-publish/.npmrc
+          chmod 600 /tmp/lexisync-publish/.npmrc
+          npm whoami
 
       - name: Install runtime deps (ignore scripts)
         working-directory: /tmp/lexisync-publish
@@ -78,17 +95,6 @@ jobs:
           npm pack
           tar -tzf lexisync-*.tgz
 
-      - name: npm whoami
-        working-directory: /tmp/lexisync-publish
-        env:
-          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
-        run: |
-          if [ -z "$NODE_AUTH_TOKEN" ]; then
-            echo "::error::Secret NPM_TOKEN is not set"
-            exit 1
-          fi
-          npm whoami
-
       - name: Publish to npm
         if: ${{ github.event_name != 'workflow_dispatch' || inputs.dry_run != true }}
         working-directory: /tmp/lexisync-publish
@@ -96,9 +102,15 @@ jobs:
           NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
         run: |
           TAG="${{ github.event.inputs.tag || 'latest' }}"
-          echo "Publishing with dist-tag: $TAG"
-          # --provenance needs id-token: write (set above)
-          npm publish --access public --provenance --tag "$TAG"
+          NAME=$(node -p "require('./package.json').name")
+          VER=$(node -p "require('./package.json').version")
+          if npm view "$NAME@$VER" version >/dev/null 2>&1; then
+            echo "::notice::$NAME@$VER already on registry — skip publish"
+            npm view "$NAME" name version dist-tags homepage
+            exit 0
+          fi
+          echo "Publishing $NAME@$VER with dist-tag: $TAG"
+          npm publish --access public --tag "$TAG" || npm publish --access public --provenance --tag "$TAG"
 
       - name: Dry-run summary
         if: ${{ github.event_name == 'workflow_dispatch' && inputs.dry_run == true }}
