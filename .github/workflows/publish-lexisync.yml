@@ -6,13 +6,9 @@
 #   - tag push: lexisync-v*  (e.g. lexisync-v0.2.0)
 #
 # Secret required:
-#   NPM_TOKEN — npm granular access token with:
-#     • Read and write
-#     • Permission to publish (and "Bypass 2FA / automation" if 2FA is on)
-#   Create: https://www.npmjs.com/settings/~/tokens
-#
-# Later (optional): switch to npm Trusted Publishing (OIDC) for this repo
-# so you can drop the long-lived token. Requires package to exist on npm first.
+#   NPM_TOKEN — npm granular access token with publish rights
+#   (enable "Bypass 2FA / automation" if account 2FA is on)
+#   https://www.npmjs.com/settings/~/tokens
 
 name: Publish lexisync
 
@@ -44,10 +40,7 @@ jobs:
     timeout-minutes: 15
     permissions:
       contents: read
-      id-token: write # npm provenance / future OIDC trusted publishing
-    defaults:
-      run:
-        working-directory: packages/lexisync
+      id-token: write
 
     steps:
       - name: Checkout
@@ -56,60 +49,75 @@ jobs:
       - name: Setup Node.js
         uses: actions/setup-node@v4
         with:
-          node-version: '20'
+          node-version: '22'
           registry-url: 'https://registry.npmjs.org'
-          # Always auth against npm for publish; dry-run still validates token presence optionally
           always-auth: true
 
-      - name: Show package identity
+      # Isolate from monorepo root (avoids root postinstall / prisma)
+      - name: Prepare isolated package dir
         run: |
+          mkdir -p /tmp/lexisync-publish
+          cp -R packages/lexisync/. /tmp/lexisync-publish/
+          cd /tmp/lexisync-publish
           node -e "const p=require('./package.json'); console.log(p.name+'@'+p.version)"
-          npm whoami || echo "npm whoami failed (token missing or insufficient) — publish will fail"
 
-      - name: Install package deps (for prepublish smoke)
-        run: npm install --no-fund --no-audit
+      - name: Install runtime deps (ignore scripts)
+        working-directory: /tmp/lexisync-publish
+        run: npm install --ignore-scripts --no-fund --no-audit --package-lock=false
 
       - name: Smoke test (require + CLI help)
+        working-directory: /tmp/lexisync-publish
         run: |
           node -e "require('./lib/backend'); require('./lib/client'); console.log('require ok')"
           node ./bin/lexisync.js --help
 
-      - name: Pack (verify tarball contents)
+      - name: Pack (verify tarball)
+        working-directory: /tmp/lexisync-publish
         run: |
           npm pack --dry-run
           npm pack
-          tar -tzf lexisync-*.tgz | head -50
+          tar -tzf lexisync-*.tgz
 
-      - name: Publish to npm
-        if: ${{ github.event_name != 'workflow_dispatch' || inputs.dry_run != true }}
+      - name: npm whoami
+        working-directory: /tmp/lexisync-publish
         env:
           NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
         run: |
           if [ -z "$NODE_AUTH_TOKEN" ]; then
-            echo "::error::Secret NPM_TOKEN is not set. Add a granular npm token (publish + bypass 2FA if needed)."
+            echo "::error::Secret NPM_TOKEN is not set"
             exit 1
           fi
+          npm whoami
+
+      - name: Publish to npm
+        if: ${{ github.event_name != 'workflow_dispatch' || inputs.dry_run != true }}
+        working-directory: /tmp/lexisync-publish
+        env:
+          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
+        run: |
           TAG="${{ github.event.inputs.tag || 'latest' }}"
           echo "Publishing with dist-tag: $TAG"
+          # --provenance needs id-token: write (set above)
           npm publish --access public --provenance --tag "$TAG"
 
       - name: Dry-run summary
         if: ${{ github.event_name == 'workflow_dispatch' && inputs.dry_run == true }}
+        working-directory: /tmp/lexisync-publish
         run: |
-          echo "Dry-run only — tarball built, nothing published."
+          echo "Dry-run only — nothing published."
           ls -la lexisync-*.tgz
 
       - name: Verify on registry
         if: ${{ github.event_name != 'workflow_dispatch' || inputs.dry_run != true }}
+        working-directory: /tmp/lexisync-publish
         run: |
           NAME=$(node -p "require('./package.json').name")
           VER=$(node -p "require('./package.json').version")
-          # Registry can lag a few seconds
-          for i in 1 2 3 4 5; do
+          for i in 1 2 3 4 5 6 7 8; do
             if npm view "$NAME@$VER" version 2>/dev/null; then
               npm view "$NAME" name version dist-tags homepage
               exit 0
             fi
-            sleep 3
+            sleep 4
           done
-          echo "::warning::Published but npm view did not see $NAME@$VER yet — check https://www.npmjs.com/package/$NAME"
+          echo "::warning::Published but registry lag — check https://www.npmjs.com/package/$NAME"
