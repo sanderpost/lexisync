@@ -17,7 +17,9 @@
     "setup:stripe": "node scripts/setup-stripe.mjs",
     "publish:lexisync": "npm publish -w lexisync --access public",
     "test:react": "npm run test -w lexisync-react",
-    "build:packages": "npm run build -w lexisync-react"
+    "build:packages": "npm run build -w lexisync-react",
+    "oauth:github": "node scripts/create-github-oauth-app.cjs",
+    "oauth:github:vercel": "node scripts/create-github-oauth-app.cjs --vercel"
   },
   "dependencies": {
     "@prisma/client": "^6.9.0",
