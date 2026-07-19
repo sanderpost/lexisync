@@ -2,6 +2,7 @@ import Link from 'next/link';
 import { ReactNode } from 'react';
 import { isPricingEnabled } from '@/lib/features';
 import { PLANS } from '@/lib/plans';
+import { MarketingShell } from '@/components/marketing-shell';
 
 const SECTIONS_BASE = [
   { id: 'overview', label: 'Overview' },
@@ -87,35 +88,8 @@ export function Documentation() {
   const SECTIONS = SECTIONS_BASE.filter((s) => pricing || s.id !== 'billing');
 
   return (
-    <div className="min-h-screen bg-slate-50">
-      <header className="sticky top-0 z-10 bg-white/90 backdrop-blur border-b border-slate-200">
-        <div className="max-w-6xl mx-auto px-6 py-4 flex items-center justify-between gap-4">
-          <Link href="/" className="flex items-center gap-2 font-bold text-slate-900">
-            <span className="w-8 h-8 rounded-lg bg-sky-500 text-white text-xs flex items-center justify-center">
-              LX
-            </span>
-            LexiSync
-          </Link>
-          <nav className="flex items-center gap-5 text-sm">
-            {pricing && (
-              <Link href="/pricing" className="text-slate-600 hover:text-sky-600">
-                Pricing
-              </Link>
-            )}
-            <Link href="/login?returnTo=/onboarding/1" className="text-sky-600 font-medium">
-              Get started
-            </Link>
-            <Link
-              href="/dashboard"
-              className="bg-slate-900 text-white px-3 py-1.5 rounded-lg hover:bg-slate-800"
-            >
-              Dashboard
-            </Link>
-          </nav>
-        </div>
-      </header>
-
-      <div className="max-w-6xl mx-auto px-6 py-10 flex gap-10">
+    <MarketingShell active="docs" wide>
+      <div className="flex gap-10">
         <aside className="hidden lg:block w-52 shrink-0">
           <nav className="sticky top-24 text-sm space-y-1">
             <p className="text-xs font-semibold uppercase tracking-wide text-slate-400 mb-3">On this page</p>
@@ -596,6 +570,6 @@ npm run dev`}</Code>
           </div>
         </article>
       </div>
-    </div>
+    </MarketingShell>
   );
 }
