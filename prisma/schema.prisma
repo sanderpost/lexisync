@@ -9,22 +9,72 @@ generator client {
   provider = "prisma-client-js"
 }
 
+model User {
+  id            String       @id @default(cuid())
+  email         String       @unique
+  name          String?
+  image         String?
+  emailVerified DateTime?
+  createdAt     DateTime     @default(now())
+  updatedAt     DateTime     @updatedAt
+  accounts      Account[]
+  memberships   Membership[]
+
+  @@map("User")
+}
+
+model Account {
+  id                String  @id @default(cuid())
+  userId            String
+  user              User    @relation(fields: [userId], references: [id], onDelete: Cascade)
+  provider          String // google | github | microsoft
+  providerAccountId String
+  accessToken       String? @db.Text
+  refreshToken      String? @db.Text
+  expiresAt         Int?
+  tokenType         String?
+  scope             String?
+  idToken           String? @db.Text
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@unique([provider, providerAccountId])
+  @@index([userId])
+  @@map("Account")
+}
+
+model Membership {
+  id             String       @id @default(cuid())
+  userId         String
+  user           User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+  organizationId String
+  organization   Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  role           String       @default("owner") // owner | admin | member
+  createdAt      DateTime     @default(now())
+
+  @@unique([userId, organizationId])
+  @@index([organizationId])
+  @@map("Membership")
+}
+
 model Organization {
-  id                  String    @id @default(cuid())
+  id                  String       @id @default(cuid())
   name                String
-  slug                String    @unique
-  apiKey              String?   @unique
-  publicApiKey        String?   @unique
-  stripeCustomerId    String?   @unique @map("stripe_id")
-  subscriptionId      String?   @unique
+  slug                String       @unique
+  apiKey              String?      @unique
+  publicApiKey        String?      @unique
+  stripeCustomerId    String?      @unique @map("stripe_id")
+  subscriptionId      String?      @unique
   subscriptionStatus  String?
   subscriptionPriceId String?
-  plan                String    @default("free")
-  onboardingStep      Int       @default(1)
-  onboardingComplete  Boolean   @default(false)
-  createdAt           DateTime  @default(now())
-  updatedAt           DateTime  @updatedAt
+  plan                String       @default("free")
+  onboardingStep      Int          @default(1)
+  onboardingComplete  Boolean      @default(false)
+  createdAt           DateTime     @default(now())
+  updatedAt           DateTime     @updatedAt
   projects            Project[]
+  memberships         Membership[]
 
   @@map("Organization")
 }

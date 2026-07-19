@@ -2,8 +2,18 @@ import { getIronSession, SessionOptions } from 'iron-session';
 import { cookies } from 'next/headers';
 
 export interface SessionData {
+  /** Authenticated user id (social login) */
+  userId?: string;
+  email?: string;
+  name?: string;
+  image?: string;
+  /** Active organization context */
   organizationId?: string;
   isLoggedIn: boolean;
+  /** CSRF/state for OAuth round-trip */
+  oauthState?: string;
+  oauthProvider?: string;
+  oauthReturnTo?: string;
 }
 
 export const sessionOptions: SessionOptions = {
@@ -19,4 +29,10 @@ export const sessionOptions: SessionOptions = {
 
 export async function getSession() {
   return getIronSession<SessionData>(await cookies(), sessionOptions);
+}
+
+export async function requireUserSession() {
+  const session = await getSession();
+  if (!session.isLoggedIn || !session.userId) return null;
+  return session;
 }

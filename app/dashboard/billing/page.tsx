@@ -5,6 +5,9 @@ import BillingClient from './billing-client';
 
 export default async function BillingPage() {
   const session = await getSession();
+  if (!session.isLoggedIn || !session.userId) {
+    redirect('/login?returnTo=/dashboard/billing');
+  }
   if (!session.organizationId) redirect('/onboarding/1');
 
   const org = await prisma.organization.findUnique({

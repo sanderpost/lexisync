@@ -3,6 +3,7 @@ import { ReactNode } from 'react';
 
 const SECTIONS = [
   { id: 'overview', label: 'Overview' },
+  { id: 'login', label: 'Social login' },
   { id: 'concepts', label: 'Concepts' },
   { id: 'workflow', label: 'Locize-style workflow' },
   { id: 'api-v1', label: 'API v1 (AI-first)' },
@@ -94,7 +95,7 @@ export function Documentation() {
             <Link href="/pricing" className="text-slate-600 hover:text-sky-600">
               Pricing
             </Link>
-            <Link href="/onboarding/1" className="text-sky-600 font-medium">
+            <Link href="/login?returnTo=/onboarding/1" className="text-sky-600 font-medium">
               Get started
             </Link>
             <Link
@@ -136,8 +137,11 @@ export function Documentation() {
           <P>Typical workflow:</P>
           <Ul>
             <li>
-              Create an <strong>organization</strong> and <strong>project</strong> in the{' '}
-              <Link href="/onboarding/1" className="text-sky-600 underline">
+              <Link href="/login" className="text-sky-600 underline">
+                Sign in
+              </Link>{' '}
+              with Google, GitHub, or Microsoft, then finish the{' '}
+              <Link href="/login?returnTo=/onboarding/1" className="text-sky-600 underline">
                 5-step onboarding
               </Link>
               .
@@ -151,6 +155,38 @@ export function Documentation() {
               files in the repo).
             </li>
           </Ul>
+
+          <H2 id="login">Social login</H2>
+          <P>
+            Dashboard access uses OAuth —{' '}
+            <Link href="/login" className="text-sky-600 underline">
+              Sign in
+            </Link>{' '}
+            with <strong>Google</strong>, <strong>GitHub</strong>, or <strong>Microsoft</strong>. API calls still use{' '}
+            <code className="text-sm bg-slate-200 px-1 rounded">sk_</code> /{' '}
+            <code className="text-sm bg-slate-200 px-1 rounded">pub_</code> keys (Settings → API keys).
+          </P>
+          <Table
+            headers={['Env var', 'Where to create']}
+            rows={[
+              ['GOOGLE_CLIENT_ID / GOOGLE_CLIENT_SECRET', 'Google Cloud Console → OAuth 2.0 Web client'],
+              ['GITHUB_CLIENT_ID / GITHUB_CLIENT_SECRET', 'GitHub → Settings → Developer settings → OAuth Apps'],
+              [
+                'MICROSOFT_CLIENT_ID / MICROSOFT_CLIENT_SECRET',
+                'Azure App registration (Web redirect). Optional MICROSOFT_TENANT_ID (default common)',
+              ],
+            ]}
+          />
+          <P>
+            Callback URL pattern (add all three providers you enable):
+          </P>
+          <Code>{`https://YOUR_DOMAIN/api/auth/callback/google
+https://YOUR_DOMAIN/api/auth/callback/github
+https://YOUR_DOMAIN/api/auth/callback/microsoft`}</Code>
+          <P>
+            Unset providers are hidden on the login page. After first login we create a personal workspace and send you
+            through onboarding if needed.
+          </P>
 
           <H2 id="concepts">Concepts</H2>
           <Table
@@ -167,7 +203,7 @@ export function Documentation() {
           <H2 id="quick-start">Quick start</H2>
           <ol className="list-decimal pl-5 text-slate-600 space-y-3 mb-6">
             <li>
-              <Link href="/onboarding/1" className="text-sky-600 underline">
+              <Link href="/login?returnTo=/onboarding/1" className="text-sky-600 underline">
                 Start onboarding
               </Link>{' '}
               — name your org, pick a plan, create a project, copy API keys.
@@ -490,7 +526,7 @@ npm run dev`}</Code>
             </p>
             <div className="flex flex-wrap gap-3">
               <Link
-                href="/onboarding/1"
+                href="/login?returnTo=/onboarding/1"
                 className="inline-flex bg-sky-600 text-white px-4 py-2 rounded-lg text-sm font-medium hover:bg-sky-700"
               >
                 Get started

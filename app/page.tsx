@@ -16,8 +16,11 @@ export default function HomePage() {
           <Link href="/pricing" className="hover:text-white">
             Pricing
           </Link>
+          <Link href="/login" className="hover:text-white">
+            Sign in
+          </Link>
           <Link
-            href="/onboarding/1"
+            href="/login?returnTo=/onboarding/1"
             className="bg-sky-500 hover:bg-sky-400 text-white px-4 py-2 rounded-lg font-medium"
           >
             Get started
@@ -39,7 +42,7 @@ export default function HomePage() {
           </p>
           <div className="flex flex-wrap gap-4">
             <Link
-              href="/onboarding/1"
+              href="/login?returnTo=/onboarding/1"
               className="inline-flex items-center gap-2 bg-sky-500 hover:bg-sky-400 px-6 py-3 rounded-xl font-semibold"
             >
               Start free <ArrowRight size={18} />

@@ -9,12 +9,18 @@ import { Plus } from 'lucide-react';
 
 export default async function DashboardPage() {
   const session = await getSession();
+  if (!session.isLoggedIn || !session.userId) {
+    redirect('/login?returnTo=/dashboard');
+  }
   if (!session.organizationId) redirect('/onboarding/1');
 
-  const org = await prisma.organization.findUnique({
-    where: { id: session.organizationId },
-    include: { projects: true },
-  });
+  const [org, user] = await Promise.all([
+    prisma.organization.findUnique({
+      where: { id: session.organizationId },
+      include: { projects: true },
+    }),
+    prisma.user.findUnique({ where: { id: session.userId } }),
+  ]);
   if (!org) redirect('/onboarding/1');
   if (!org.onboardingComplete) redirect(`/onboarding/${org.onboardingStep || 1}`);
 
@@ -22,11 +28,16 @@ export default async function DashboardPage() {
   const plan = PLANS[(org.plan as PlanId) || 'free'];
 
   return (
-    <DashboardShell orgName={org.name} plan={org.plan}>
+    <DashboardShell
+      orgName={org.name}
+      plan={org.plan}
+      userName={user?.name || user?.email || session.email}
+    >
       <div className="p-8">
         <h1 className="text-3xl font-bold text-slate-900 mb-2">Projects</h1>
         <p className="text-slate-500 mb-8">
-          {keyCount} / {plan.maxKeys} keys used · {org.projects.length} / {plan.maxProjects} projects
+          {keyCount} / {plan.maxKeys} keys used · {org.projects.length} / {plan.maxProjects}{' '}
+          projects
         </p>
 
         <div className="grid md:grid-cols-2 xl:grid-cols-3 gap-6">

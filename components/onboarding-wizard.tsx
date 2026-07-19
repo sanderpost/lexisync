@@ -37,7 +37,7 @@ export function OnboardingWizard({ step }: { step: number }) {
       await fetch('/api/org', {
         method: 'PATCH',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ onboardingStep: 2 }),
+        body: JSON.stringify({ onboardingStep: 2, name: orgName }),
       });
       router.push('/onboarding/2');
     } catch (e) {
@@ -46,6 +46,29 @@ export function OnboardingWizard({ step }: { step: number }) {
       setLoading(false);
     }
   }
+
+  // OAuth already created a personal workspace — jump past naming if possible
+  useEffect(() => {
+    if (step !== 1) return;
+    let cancelled = false;
+    (async () => {
+      const me = await fetch('/api/auth/me').then((r) => (r.ok ? r.json() : null));
+      if (cancelled || !me?.organizationId) return;
+      const org = me.organizations?.find((o: { id: string }) => o.id === me.organizationId);
+      if (org && !org.onboardingComplete) {
+        // Keep org name; advance to overview
+        await fetch('/api/org', {
+          method: 'PATCH',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ onboardingStep: 2 }),
+        });
+        router.replace('/onboarding/2');
+      }
+    })().catch(() => {});
+    return () => {
+      cancelled = true;
+    };
+  }, [step, router]);
 
   async function selectPlan(planId: PlanId) {
     setSelectedPlan(planId);
@@ -160,7 +183,9 @@ export function OnboardingWizard({ step }: { step: number }) {
         {step === 1 && (
           <>
             <h1 className="text-3xl font-bold text-slate-900 mb-2">Name your organization</h1>
-            <p className="text-slate-600 mb-8">This is usually your company or team name.</p>
+            <p className="text-slate-600 mb-8">
+              You are signed in. Name the workspace for your team (or keep the default from login).
+            </p>
             <input
               className="w-full border border-slate-300 rounded-lg px-4 py-3 mb-6"
               placeholder="Acme Inc."
@@ -172,7 +197,7 @@ export function OnboardingWizard({ step }: { step: number }) {
               onClick={createOrg}
               className="bg-sky-600 text-white px-6 py-3 rounded-lg font-medium disabled:opacity-50"
             >
-              {loading ? 'Creating…' : 'Continue'}
+              {loading ? 'Saving…' : 'Continue'}
             </button>
           </>
         )}

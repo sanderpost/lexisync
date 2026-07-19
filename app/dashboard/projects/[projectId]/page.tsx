@@ -11,11 +11,17 @@ export default async function ProjectCatalogPage({
 }) {
   const { projectId } = await params;
   const session = await getSession();
+  if (!session.isLoggedIn || !session.userId) {
+    redirect(`/login?returnTo=/dashboard/projects/${projectId}`);
+  }
   if (!session.organizationId) redirect('/onboarding/1');
 
-  const org = await prisma.organization.findUnique({
-    where: { id: session.organizationId },
-  });
+  const [org, user] = await Promise.all([
+    prisma.organization.findUnique({
+      where: { id: session.organizationId },
+    }),
+    prisma.user.findUnique({ where: { id: session.userId } }),
+  ]);
   if (!org) redirect('/onboarding/1');
 
   const project = await prisma.project.findFirst({
@@ -24,7 +30,11 @@ export default async function ProjectCatalogPage({
   if (!project) redirect('/dashboard');
 
   return (
-    <DashboardShell orgName={org.name} plan={org.plan}>
+    <DashboardShell
+      orgName={org.name}
+      plan={org.plan}
+      userName={user?.name || user?.email || session.email}
+    >
       <CatalogEditor projectId={project.id} />
     </DashboardShell>
   );

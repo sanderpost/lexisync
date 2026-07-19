@@ -8,7 +8,7 @@ export default function PricingPage() {
         <Link href="/" className="font-bold text-xl text-slate-900">
           LexiSync
         </Link>
-        <Link href="/onboarding/1" className="text-sky-600 font-medium">
+        <Link href="/login?returnTo=/onboarding/1" className="text-sky-600 font-medium">
           Get started
         </Link>
       </header>
@@ -29,7 +29,7 @@ export default function PricingPage() {
                 ))}
               </ul>
               <Link
-                href="/onboarding/1"
+                href="/login?returnTo=/onboarding/1"
                 className="mt-8 block text-center bg-slate-900 text-white py-2.5 rounded-lg font-medium hover:bg-slate-800"
               >
                 Choose {plan.name}
