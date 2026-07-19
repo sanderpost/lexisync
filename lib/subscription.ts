@@ -1,5 +1,13 @@
 import prisma from '@/lib/prisma';
-import { PLANS, type PlanId, utf8Bytes } from '@/lib/plans';
+import {
+  PLANS,
+  type PlanId,
+  utf8Bytes,
+  countWords,
+  withinCap,
+  isUnlimited,
+} from '@/lib/plans';
+import { utcDay } from '@/lib/cdn-stats';
 
 export async function countOrgKeys(orgId: string) {
   return prisma.key.count({
@@ -25,21 +33,65 @@ export async function sumOrgStorageBytes(orgId: string): Promise<number> {
   return typeof v === 'bigint' ? Number(v) : Number(v);
 }
 
+/** Words in source/reference language values across the org. */
+export async function sumOrgSourceWords(orgId: string): Promise<number> {
+  const rows = await prisma.$queryRaw<Array<{ value: string }>>`
+    SELECT t.value AS value
+    FROM "Translation" t
+    INNER JOIN "Key" k ON k.id = t."keyId"
+    INNER JOIN "Namespace" n ON n.id = k."namespaceId"
+    INNER JOIN "Project" p ON p.id = n."projectId"
+    WHERE p."organizationId" = ${orgId}
+      AND t."languageCode" = p."referenceLng"
+  `;
+  let total = 0;
+  for (const r of rows) total += countWords(r.value || '');
+  return total;
+}
+
+/** CDN hits this UTC calendar month for all projects in org. */
+export async function sumOrgCdnHitsMonth(orgId: string): Promise<number> {
+  const now = new Date();
+  const monthStart = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), 1));
+  const rows = await prisma.$queryRaw<Array<{ total: bigint | number | null }>>`
+    SELECT COALESCE(SUM(c.hits), 0) AS total
+    FROM "CdnDownloadDaily" c
+    INNER JOIN "Project" p ON p.id = c."projectId"
+    WHERE p."organizationId" = ${orgId}
+      AND c.day >= ${monthStart}
+  `;
+  const v = rows[0]?.total ?? 0;
+  return typeof v === 'bigint' ? Number(v) : Number(v);
+}
+
+export async function sumProjectCdnHitsMonth(projectId: string): Promise<number> {
+  const now = new Date();
+  const monthStart = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), 1));
+  const rows = await prisma.cdnDownloadDaily.findMany({
+    where: { projectId, day: { gte: monthStart } },
+    select: { hits: true },
+  });
+  return rows.reduce((s, r) => s + r.hits, 0);
+}
+
 export async function assertWithinLimits(orgId: string, planId: PlanId) {
   const plan = PLANS[planId] ?? PLANS.free;
-  const [projectCount, keyCount, storageBytes] = await Promise.all([
+  const [projectCount, keyCount, storageBytes, sourceWords] = await Promise.all([
     prisma.project.count({ where: { organizationId: orgId } }),
     countOrgKeys(orgId),
     sumOrgStorageBytes(orgId),
+    sumOrgSourceWords(orgId),
   ]);
   return {
     ok:
-      projectCount < plan.maxProjects &&
-      keyCount < plan.maxKeys &&
-      storageBytes < plan.maxStorageBytes,
+      withinCap(projectCount, plan.maxProjects) &&
+      withinCap(keyCount, plan.maxKeys) &&
+      storageBytes < plan.maxStorageBytes &&
+      (isUnlimited(plan.maxSourceWords) || sourceWords <= plan.maxSourceWords),
     projectCount,
     keyCount,
     storageBytes,
+    sourceWords,
     limits: plan,
   };
 }
@@ -53,10 +105,7 @@ export function assertValueSize(value: string, planId: PlanId): string | null {
   return null;
 }
 
-export function assertBatchValueSizes(
-  values: string[],
-  planId: PlanId
-): string | null {
+export function assertBatchValueSizes(values: string[], planId: PlanId): string | null {
   for (const v of values) {
     const err = assertValueSize(v, planId);
     if (err) return err;
@@ -92,3 +141,5 @@ export async function getSubscriptionStatus(orgId: string) {
     },
   });
 }
+
+export { utcDay };

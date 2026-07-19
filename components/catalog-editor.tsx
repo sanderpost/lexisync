@@ -45,6 +45,15 @@ export function CatalogEditor({ projectId }: { projectId: string }) {
   const [newLangCode, setNewLangCode] = useState('');
   const [newLangName, setNewLangName] = useState('');
   const [tab, setTab] = useState<'editor' | 'stats'>('editor');
+  const [aiTarget, setAiTarget] = useState('');
+  const [aiStatus, setAiStatus] = useState<{
+    enabled: boolean;
+    dirty: number;
+    cooldownMs: number;
+    plan?: string;
+  } | null>(null);
+  const [aiBusy, setAiBusy] = useState(false);
+  const [cooldownLeft, setCooldownLeft] = useState(0);
 
   const load = useCallback(async () => {
     setError('');
@@ -81,6 +90,53 @@ export function CatalogEditor({ projectId }: { projectId: string }) {
   }, [load, loadInsights]);
 
   const refLang = catalog?.project.referenceLng || 'en';
+
+  // Default AI target = first non-source visible language
+  useEffect(() => {
+    if (!catalog) return;
+    if (aiTarget && catalog.languages.some((l) => l.code === aiTarget)) return;
+    const pick =
+      catalog.languages.find((l) => l.code !== refLang)?.code ||
+      catalog.languages[0]?.code ||
+      '';
+    setAiTarget(pick === refLang ? '' : pick);
+  }, [catalog, refLang, aiTarget]);
+
+  const refreshAiStatus = useCallback(async () => {
+    if (!aiTarget || aiTarget === refLang) {
+      setAiStatus(null);
+      return;
+    }
+    const res = await fetch(
+      `/api/ai/translate?projectId=${encodeURIComponent(projectId)}&language=${encodeURIComponent(aiTarget)}`
+    );
+    if (!res.ok) return;
+    const data = await res.json();
+    setAiStatus({
+      enabled: !!data.enabled,
+      dirty: data.dirty ?? 0,
+      cooldownMs: data.cooldownMs ?? 0,
+      plan: data.plan,
+    });
+    setCooldownLeft(data.cooldownMs ?? 0);
+  }, [projectId, aiTarget, refLang]);
+
+  useEffect(() => {
+    void refreshAiStatus();
+  }, [refreshAiStatus]);
+
+  // Tick cooldown bar
+  useEffect(() => {
+    if (cooldownLeft <= 0) return;
+    const t = window.setInterval(() => {
+      setCooldownLeft((ms) => {
+        const next = Math.max(0, ms - 250);
+        if (next === 0) void refreshAiStatus();
+        return next;
+      });
+    }, 250);
+    return () => window.clearInterval(t);
+  }, [cooldownLeft > 0, refreshAiStatus]);
 
   async function saveCell(namespace: string, identifier: string, languageCode: string, value: string) {
     setBusy(true);
@@ -171,6 +227,52 @@ export function CatalogEditor({ projectId }: { projectId: string }) {
       setBusy(false);
     }
   }
+
+  async function runAiTranslate() {
+    if (!aiTarget || aiTarget === refLang) return;
+    setAiBusy(true);
+    setError('');
+    setMsg('');
+    try {
+      const res = await fetch('/api/ai/translate', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ projectId, languageCode: aiTarget }),
+      });
+      const body = await res.json();
+      if (!res.ok) {
+        if (body.cooldownMs) setCooldownLeft(body.cooldownMs);
+        throw new Error(body.error || 'AI translate failed');
+      }
+      setMsg(
+        `AI translated ${body.translated} key(s) → ${aiTarget}` +
+          (body.remainingDirty ? ` (${body.remainingDirty} still dirty — run again after cooldown)` : '')
+      );
+      setCooldownLeft(body.cooldownMs || 60_000);
+      setAiStatus((s) =>
+        s
+          ? { ...s, dirty: body.remainingDirty ?? 0, cooldownMs: body.cooldownMs || 60_000 }
+          : s
+      );
+      await load();
+    } catch (e) {
+      setError(e instanceof Error ? e.message : 'AI translate failed');
+    } finally {
+      setAiBusy(false);
+    }
+  }
+
+  const cooldownTotal = 60_000;
+  const cooldownPct =
+    cooldownLeft > 0 ? Math.min(100, Math.round((cooldownLeft / cooldownTotal) * 100)) : 0;
+  const aiCanRun =
+    !!aiStatus?.enabled &&
+    !!aiTarget &&
+    aiTarget !== refLang &&
+    (aiStatus.dirty || 0) > 0 &&
+    cooldownLeft <= 0 &&
+    !aiBusy &&
+    !busy;
 
   function toggleLangColumn(code: string) {
     setVisibleLangs((prev) => {
@@ -365,7 +467,7 @@ export function CatalogEditor({ projectId }: { projectId: string }) {
 
       {tab === 'editor' && (
         <>
-          <div className="mb-6 grid lg:grid-cols-2 gap-4">
+          <div className="mb-6 grid lg:grid-cols-3 gap-4">
             <div className="p-4 bg-white border border-slate-200 rounded-xl">
               <p className="text-sm font-medium text-slate-800 mb-2">Columns to show</p>
               <p className="text-xs text-slate-500 mb-3">
@@ -425,6 +527,66 @@ export function CatalogEditor({ projectId }: { projectId: string }) {
                   Add
                 </button>
               </div>
+            </div>
+
+            <div className="p-4 bg-white border border-slate-200 rounded-xl">
+              <p className="text-sm font-medium text-slate-800 mb-1">AI translate</p>
+              <p className="text-xs text-slate-500 mb-3">
+                GPT-5 nano via Vercel AI Gateway. Only keys where source changed (or target empty).
+                After a run: 1 min regeneration cooldown.
+              </p>
+              <div className="flex flex-wrap gap-2 items-end mb-3">
+                <label className="text-xs text-slate-500">
+                  Target language
+                  <select
+                    className="mt-1 block border border-slate-300 rounded-lg px-3 py-2 text-sm min-w-[8rem]"
+                    value={aiTarget}
+                    onChange={(e) => setAiTarget(e.target.value)}
+                  >
+                    {catalog.languages
+                      .filter((l) => l.code !== refLang)
+                      .map((l) => (
+                        <option key={l.code} value={l.code}>
+                          {l.code}
+                          {l.name && l.name !== l.code ? ` (${l.name})` : ''}
+                        </option>
+                      ))}
+                  </select>
+                </label>
+                <button
+                  type="button"
+                  disabled={!aiCanRun}
+                  onClick={() => void runAiTranslate()}
+                  className="bg-violet-600 text-white px-4 py-2 rounded-lg text-sm font-medium disabled:opacity-50"
+                >
+                  {aiBusy
+                    ? 'Translating…'
+                    : cooldownLeft > 0
+                      ? `Regenerating… ${Math.ceil(cooldownLeft / 1000)}s`
+                      : `Translate dirty → ${aiTarget || '…'}`}
+                </button>
+              </div>
+              {cooldownLeft > 0 && (
+                <div className="mb-2">
+                  <div className="h-2 rounded-full bg-slate-100 overflow-hidden">
+                    <div
+                      className="h-full bg-violet-500 transition-[width] duration-200"
+                      style={{ width: `${cooldownPct}%` }}
+                    />
+                  </div>
+                  <p className="text-[11px] text-slate-500 mt-1">
+                    Regeneration cooldown — button re-enables when the bar empties and source still has
+                    dirty keys.
+                  </p>
+                </div>
+              )}
+              <p className="text-xs text-slate-600">
+                {aiStatus == null
+                  ? '…'
+                  : !aiStatus.enabled
+                    ? 'Pro feature — upgrade in Billing to unlock AI translate.'
+                    : `${aiStatus.dirty} dirty key(s) for ${aiTarget}`}
+              </p>
             </div>
           </div>
 

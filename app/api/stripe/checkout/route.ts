@@ -58,8 +58,8 @@ export async function POST(req: Request) {
       customer: customerId,
       mode: 'subscription',
       line_items: [{ price: priceId, quantity: 1 }],
-      success_url: `${appUrl}/onboarding/4?checkout=success`,
-      cancel_url: `${appUrl}/onboarding/3?checkout=cancel`,
+      success_url: `${appUrl}/dashboard/billing?checkout=success`,
+      cancel_url: `${appUrl}/dashboard/billing?checkout=cancel`,
       client_reference_id: org.id,
       metadata: { organizationId: org.id, planId },
       subscription_data: {

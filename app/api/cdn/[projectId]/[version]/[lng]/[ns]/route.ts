@@ -1,18 +1,16 @@
 import { NextResponse } from 'next/server';
 import { getPublishedNamespace, buildWorkingNamespace } from '@/lib/catalog';
 import prisma from '@/lib/prisma';
-import { PLANS, type PlanId } from '@/lib/plans';
+import { PLANS, normalizePlanId } from '@/lib/plans';
 import { clientIp, rateLimit } from '@/lib/rate-limit';
 import { recordCdnHit } from '@/lib/cdn-stats';
+import { sumOrgCdnHitsMonth } from '@/lib/subscription';
 
 export const runtime = 'nodejs';
 
 /**
  * Locize-style CDN:
  *   GET /api/cdn/:projectId/:version/:lng/:ns
- *
- * - version "latest" → live working copy (not cache-heavy)
- * - any other version → published immutable snapshot (long cache)
  */
 export async function GET(
   req: Request,
@@ -26,13 +24,13 @@ export async function GET(
 
     const project = await prisma.project.findUnique({
       where: { id: projectId },
-      select: { organizationId: true, organization: { select: { plan: true } } },
+      select: { organizationId: true, organization: { select: { plan: true, id: true } } },
     });
     if (!project) {
       return NextResponse.json({ error: 'Not found' }, { status: 404 });
     }
 
-    const planId = (project.organization.plan as PlanId) || 'free';
+    const planId = normalizePlanId(project.organization.plan);
     const plan = PLANS[planId] ?? PLANS.free;
     const ip = clientIp(req);
 
@@ -59,6 +57,23 @@ export async function GET(
       );
     }
 
+    try {
+      const monthHits = await sumOrgCdnHitsMonth(project.organization.id);
+      if (monthHits >= plan.maxCdnReadsPerMonth) {
+        return NextResponse.json(
+          {
+            error: `Monthly CDN quota exceeded (${plan.maxCdnReadsPerMonth.toLocaleString()} on ${plan.name}). Upgrade or wait until next month.`,
+          },
+          {
+            status: 429,
+            headers: { 'Access-Control-Allow-Origin': '*', 'Retry-After': '86400' },
+          }
+        );
+      }
+    } catch {
+      /* stats missing mid-deploy — don't block CDN */
+    }
+
     let data: Record<string, string> | null;
     if (version === 'latest') {
       data = await buildWorkingNamespace(projectId, ns, lng);
@@ -69,11 +84,10 @@ export async function GET(
       }
     }
 
-    // Count successful deliveries (best-effort persistence)
     try {
       await recordCdnHit(projectId, version);
     } catch {
-      /* don't fail CDN if stats write fails */
+      /* ignore stats write failures */
     }
 
     return NextResponse.json(data, {

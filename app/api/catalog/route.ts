@@ -178,9 +178,28 @@ export async function POST(req: Request) {
 
     const project = await prisma.project.findFirst({
       where: { id: projectId, organizationId },
+      include: { organization: { select: { plan: true } } },
     });
     if (!project) {
       return NextResponse.json({ error: 'Not found' }, { status: 404 });
+    }
+
+    const existing = await prisma.projectLanguage.findUnique({
+      where: { projectId_code: { projectId, code: codeRaw } },
+    });
+    if (!existing) {
+      const { checkLanguageBudget } = await import('@/lib/write-limits');
+      const budget = await checkLanguageBudget(
+        projectId,
+        organizationId,
+        project.organization.plan || 'free'
+      );
+      if (budget) {
+        return NextResponse.json(
+          { error: budget.message, code: budget.code },
+          { status: budget.status }
+        );
+      }
     }
 
     const lang = await prisma.projectLanguage.upsert({

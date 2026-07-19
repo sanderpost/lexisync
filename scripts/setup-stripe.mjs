@@ -3,13 +3,16 @@
  * One-time Stripe setup for LexiSync production.
  * Requires STRIPE_SECRET_KEY in env (test or live).
  *
- * Creates Pro + Enterprise recurring prices, enables Customer Portal,
+ * Creates Pro recurring price, enables Customer Portal,
  * registers webhook for /api/webhooks/stripe, prints Vercel env commands.
  */
 import Stripe from 'stripe';
 
 const key = process.env.STRIPE_SECRET_KEY;
-const appUrl = (process.env.NEXT_PUBLIC_APP_URL || 'https://lexisync-six.vercel.app').replace(/\/$/, '');
+const appUrl = (process.env.NEXT_PUBLIC_APP_URL || 'https://lexisync-six.vercel.app').replace(
+  /\/$/,
+  ''
+);
 
 if (!key) {
   console.error('Set STRIPE_SECRET_KEY (sk_test_... or sk_live_...)');
@@ -43,7 +46,11 @@ async function ensurePortal() {
   return stripe.billingPortal.configurations.create({
     business_profile: { headline: 'LexiSync billing' },
     features: {
-      subscription_update: { enabled: true, default_allowed_updates: ['price'], proration_behavior: 'create_prorations' },
+      subscription_update: {
+        enabled: true,
+        default_allowed_updates: ['price'],
+        proration_behavior: 'create_prorations',
+      },
       subscription_cancel: { enabled: true, mode: 'at_period_end' },
       payment_method_update: { enabled: true },
       invoice_history: { enabled: true },
@@ -68,11 +75,12 @@ async function ensureWebhook() {
 }
 
 async function main() {
-  const proProduct = await findOrCreateProduct('LexiSync Pro', 'Pro plan — 10 projects, 10k keys');
-  const entProduct = await findOrCreateProduct('LexiSync Enterprise', 'Enterprise plan — high limits');
+  const proProduct = await findOrCreateProduct(
+    'LexiSync Pro',
+    'Pro — 30k source words, 3M CDN downloads/mo, unlimited languages, AI translate'
+  );
 
   const proPrice = await findOrCreatePrice(proProduct.id, 2900, 'lexisync_pro_monthly');
-  const entPrice = await findOrCreatePrice(entProduct.id, 9900, 'lexisync_enterprise_monthly');
 
   await ensurePortal();
   const webhook = await ensureWebhook();
@@ -80,13 +88,14 @@ async function main() {
   console.log('\n=== Add to Vercel (production + preview) ===\n');
   console.log(`STRIPE_SECRET_KEY=${key.slice(0, 12)}...`);
   console.log(`STRIPE_PRICE_PRO=${proPrice.id}`);
-  console.log(`STRIPE_PRICE_ENTERPRISE=${entPrice.id}`);
   if (webhook.secret) {
     console.log(`STRIPE_WEBHOOK_SECRET=${webhook.secret}`);
     console.log('\n(Webhook secret only shown once on create — copy from Stripe Dashboard if missing.)');
+  } else if (webhook.id) {
+    console.log(`# Webhook exists: ${webhook.id} — copy signing secret from Stripe Dashboard`);
   }
   console.log(`\nWebhook URL: ${appUrl}/api/webhooks/stripe`);
-  console.log('\nThen: vercel redeploy <production-deployment-url>');
+  console.log('\nAlso set FEATURE_PRICING=true and NEXT_PUBLIC_FEATURE_PRICING=true');
 }
 
 main().catch((e) => {

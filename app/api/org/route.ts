@@ -51,7 +51,7 @@ export async function PATCH(req: Request) {
   // Only allow free plan via this endpoint; paid plans go through Stripe
   if (body.plan === 'free' || (body.plan && !isPricingEnabled())) {
     data.plan = 'free';
-  } else if (body.plan === 'pro' || body.plan === 'enterprise') {
+  } else if (body.plan === 'pro') {
     if (!isPricingEnabled()) {
       data.plan = 'free';
     }

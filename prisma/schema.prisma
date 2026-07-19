@@ -91,6 +91,7 @@ model Project {
   publications   PublishedCatalog[]
   publishEvents  PublishEvent[]
   cdnDownloads   CdnDownloadDaily[]
+  aiTranslateRuns AiTranslateRun[]
   createdAt      DateTime           @default(now())
   updatedAt      DateTime           @updatedAt
 
@@ -144,11 +145,26 @@ model Translation {
   languageCode String
   value        String   @db.Text
   isReference  Boolean  @default(false) @map("is_reference")
+  /// SHA-256 hex of source text used when this value was last AI-translated (dirty detection)
+  aiSourceHash String?
   createdAt    DateTime @default(now())
   updatedAt    DateTime @updatedAt
 
   @@unique([keyId, languageCode])
   @@index([keyId])
+}
+
+/// Cooldown / rate-limit markers for AI translate per project + target language.
+model AiTranslateRun {
+  id              String   @id @default(cuid())
+  projectId       String
+  project         Project  @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  languageCode    String
+  userId          String?
+  keysTranslated  Int      @default(0)
+  createdAt       DateTime @default(now())
+
+  @@index([projectId, languageCode, createdAt])
 }
 
 model PublishedCatalog {

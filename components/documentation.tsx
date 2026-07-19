@@ -471,31 +471,23 @@ const messages = await res.json(); // { "title": "…", "cta": "…" }`}</Code>
           {pricing ? (
             <>
               <Table
-                headers={['Plan', 'Price', 'Projects', 'Keys', 'Storage', 'CDN/hr']}
+                headers={['Plan', 'Price', 'Source words', 'Languages', 'CDN/mo', 'AI']}
                 rows={[
                   [
                     PLANS.free.name,
                     '€0',
-                    String(PLANS.free.maxProjects),
-                    String(PLANS.free.maxKeys),
-                    '1.5 MB',
-                    String(PLANS.free.maxCdnReadsPerHour),
+                    String(PLANS.free.maxSourceWords),
+                    String(PLANS.free.maxLanguages),
+                    String(PLANS.free.maxCdnReadsPerMonth),
+                    '—',
                   ],
                   [
                     PLANS.pro.name,
                     `€${PLANS.pro.priceMonthly}/mo`,
-                    String(PLANS.pro.maxProjects),
-                    String(PLANS.pro.maxKeys),
-                    '50 MB',
-                    String(PLANS.pro.maxCdnReadsPerHour),
-                  ],
-                  [
-                    PLANS.enterprise.name,
-                    `€${PLANS.enterprise.priceMonthly}/mo`,
-                    String(PLANS.enterprise.maxProjects),
-                    String(PLANS.enterprise.maxKeys),
-                    '500 MB',
-                    String(PLANS.enterprise.maxCdnReadsPerHour),
+                    String(PLANS.pro.maxSourceWords),
+                    'Unlimited',
+                    String(PLANS.pro.maxCdnReadsPerMonth),
+                    'GPT-5 nano',
                   ],
                 ]}
               />

@@ -8,6 +8,8 @@ export default function PricingPage() {
     redirect('/');
   }
 
+  const plans = [PLANS.free, PLANS.pro];
+
   return (
     <div className="min-h-screen bg-slate-50">
       <header className="max-w-5xl mx-auto px-6 py-8 flex justify-between items-center">
@@ -20,10 +22,18 @@ export default function PricingPage() {
       </header>
       <main className="max-w-5xl mx-auto px-6 pb-20">
         <h1 className="text-4xl font-bold text-slate-900 mb-4">Simple pricing</h1>
-        <p className="text-slate-600 mb-12">Start free. Upgrade when your key count grows.</p>
-        <div className="grid md:grid-cols-3 gap-6">
-          {Object.values(PLANS).map((plan) => (
-            <div key={plan.id} className="bg-white rounded-2xl border border-slate-200 p-8 shadow-sm">
+        <p className="text-slate-600 mb-12">
+          Free forever for small catalogs. Pro unlocks 30k source words, 3M CDN downloads/mo, unlimited
+          languages, and AI translate.
+        </p>
+        <div className="grid md:grid-cols-2 gap-6 max-w-3xl">
+          {plans.map((plan) => (
+            <div
+              key={plan.id}
+              className={`bg-white rounded-2xl border p-8 shadow-sm ${
+                plan.id === 'pro' ? 'border-sky-400 ring-2 ring-sky-100' : 'border-slate-200'
+              }`}
+            >
               <h2 className="text-xl font-bold">{plan.name}</h2>
               <p className="text-3xl font-bold mt-4">
                 {plan.priceMonthly === 0 ? '€0' : `€${plan.priceMonthly}`}
@@ -35,10 +45,18 @@ export default function PricingPage() {
                 ))}
               </ul>
               <Link
-                href="/login?returnTo=/onboarding/1"
-                className="mt-8 block text-center bg-slate-900 text-white py-2.5 rounded-lg font-medium hover:bg-slate-800"
+                href={
+                  plan.id === 'pro'
+                    ? '/login?returnTo=/dashboard/billing'
+                    : '/login?returnTo=/onboarding/1'
+                }
+                className={`mt-8 block text-center py-2.5 rounded-lg font-medium ${
+                  plan.id === 'pro'
+                    ? 'bg-sky-600 text-white hover:bg-sky-500'
+                    : 'bg-slate-900 text-white hover:bg-slate-800'
+                }`}
               >
-                Choose {plan.name}
+                {plan.id === 'pro' ? 'Upgrade to Pro' : 'Start free'}
               </Link>
             </div>
           ))}
