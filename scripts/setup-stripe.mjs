@@ -1,10 +1,10 @@
 #!/usr/bin/env node
 /**
- * One-time Stripe setup for LexiSync production.
+ * One-time Stripe setup for LexiSync.
  * Requires STRIPE_SECRET_KEY in env (test or live).
  *
- * Creates Pro recurring price, enables Customer Portal,
- * registers webhook for /api/webhooks/stripe, prints Vercel env commands.
+ * Creates Pro recurring price (€4.99), best-effort Customer Portal,
+ * registers webhook for /api/webhooks/stripe, prints env values.
  */
 import Stripe from 'stripe';
 
@@ -27,35 +27,52 @@ async function findOrCreateProduct(name, description) {
   return stripe.products.create({ name, description });
 }
 
-async function findOrCreatePrice(productId, unitAmount, lookupKey) {
-  const prices = await stripe.prices.list({ product: productId, active: true, limit: 20 });
-  const match = prices.data.find((p) => p.lookup_key === lookupKey);
+async function findOrCreatePrice(productId, unitAmount, lookupKey, currency = 'eur') {
+  const prices = await stripe.prices.list({ product: productId, active: true, limit: 50 });
+  const match = prices.data.find(
+    (p) => p.lookup_key === lookupKey || (p.unit_amount === unitAmount && p.currency === currency)
+  );
   if (match) return match;
-  return stripe.prices.create({
-    product: productId,
-    currency: 'eur',
-    unit_amount: unitAmount,
-    recurring: { interval: 'month' },
-    lookup_key: lookupKey,
-  });
+  try {
+    return await stripe.prices.create({
+      product: productId,
+      currency,
+      unit_amount: unitAmount,
+      recurring: { interval: 'month' },
+      lookup_key: lookupKey,
+    });
+  } catch (e) {
+    // Sandbox from Vercel may only allow USD
+    if (currency === 'eur') {
+      console.warn('EUR price failed, retrying USD:', e.message);
+      return findOrCreatePrice(productId, unitAmount, `${lookupKey}_usd`, 'usd');
+    }
+    throw e;
+  }
 }
 
-async function ensurePortal() {
-  const configs = await stripe.billingPortal.configurations.list({ limit: 1 });
-  if (configs.data.length) return configs.data[0];
-  return stripe.billingPortal.configurations.create({
-    business_profile: { headline: 'LexiSync billing' },
-    features: {
-      subscription_update: {
-        enabled: true,
-        default_allowed_updates: ['price'],
-        proration_behavior: 'create_prorations',
+async function ensurePortal(productId) {
+  try {
+    const configs = await stripe.billingPortal.configurations.list({ limit: 5 });
+    if (configs.data.length) return configs.data[0];
+    return await stripe.billingPortal.configurations.create({
+      business_profile: { headline: 'LexiSync billing' },
+      features: {
+        subscription_update: {
+          enabled: true,
+          default_allowed_updates: ['price'],
+          proration_behavior: 'create_prorations',
+          products: [{ product: productId, prices: [] }],
+        },
+        subscription_cancel: { enabled: true, mode: 'at_period_end' },
+        payment_method_update: { enabled: true },
+        invoice_history: { enabled: true },
       },
-      subscription_cancel: { enabled: true, mode: 'at_period_end' },
-      payment_method_update: { enabled: true },
-      invoice_history: { enabled: true },
-    },
-  });
+    });
+  } catch (e) {
+    console.warn('Portal config skipped:', e.message);
+    return null;
+  }
 }
 
 async function ensureWebhook() {
@@ -80,22 +97,23 @@ async function main() {
     'Pro — 30k source words, 3M CDN downloads/mo, unlimited languages, AI translate'
   );
 
-  const proPrice = await findOrCreatePrice(proProduct.id, 499, 'lexisync_pro_monthly_499');
+  // €4.99 = 499 cents
+  const proPrice = await findOrCreatePrice(proProduct.id, 499, 'lexisync_pro_monthly_499', 'eur');
 
-  await ensurePortal();
+  await ensurePortal(proProduct.id);
   const webhook = await ensureWebhook();
 
-  console.log('\n=== Add to Vercel (production + preview) ===\n');
-  console.log(`STRIPE_SECRET_KEY=${key.slice(0, 12)}...`);
+  console.log('\n=== Stripe setup result ===\n');
+  console.log(`PRODUCT_ID=${proProduct.id}`);
   console.log(`STRIPE_PRICE_PRO=${proPrice.id}`);
+  console.log(`PRICE_AMOUNT=${proPrice.unit_amount} ${proPrice.currency}`);
   if (webhook.secret) {
     console.log(`STRIPE_WEBHOOK_SECRET=${webhook.secret}`);
-    console.log('\n(Webhook secret only shown once on create — copy from Stripe Dashboard if missing.)');
-  } else if (webhook.id) {
-    console.log(`# Webhook exists: ${webhook.id} — copy signing secret from Stripe Dashboard`);
+  } else {
+    console.log(`WEBHOOK_ID=${webhook.id}`);
+    console.log('# Signing secret only shown on create — open Stripe Dashboard → Webhooks if missing');
   }
-  console.log(`\nWebhook URL: ${appUrl}/api/webhooks/stripe`);
-  console.log('\nAlso set FEATURE_PRICING=true and NEXT_PUBLIC_FEATURE_PRICING=true');
+  console.log(`Webhook URL: ${appUrl}/api/webhooks/stripe`);
 }
 
 main().catch((e) => {
