@@ -1,0 +1,115 @@
+# Publish `lexisync` to npm from packages/lexisync
+#
+# Triggers:
+#   - workflow_dispatch (manual) — optional dry-run
+#   - GitHub Release published
+#   - tag push: lexisync-v*  (e.g. lexisync-v0.2.0)
+#
+# Secret required:
+#   NPM_TOKEN — npm granular access token with:
+#     • Read and write
+#     • Permission to publish (and "Bypass 2FA / automation" if 2FA is on)
+#   Create: https://www.npmjs.com/settings/~/tokens
+#
+# Later (optional): switch to npm Trusted Publishing (OIDC) for this repo
+# so you can drop the long-lived token. Requires package to exist on npm first.
+
+name: Publish lexisync
+
+on:
+  workflow_dispatch:
+    inputs:
+      dry_run:
+        description: 'Only pack + verify (do not publish)'
+        type: boolean
+        default: false
+      tag:
+        description: 'npm dist-tag (default: latest)'
+        type: string
+        default: 'latest'
+  release:
+    types: [published]
+  push:
+    tags:
+      - 'lexisync-v*'
+
+concurrency:
+  group: publish-lexisync-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  publish:
+    name: npm publish lexisync
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+      id-token: write # npm provenance / future OIDC trusted publishing
+    defaults:
+      run:
+        working-directory: packages/lexisync
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+          registry-url: 'https://registry.npmjs.org'
+          # Always auth against npm for publish; dry-run still validates token presence optionally
+          always-auth: true
+
+      - name: Show package identity
+        run: |
+          node -e "const p=require('./package.json'); console.log(p.name+'@'+p.version)"
+          npm whoami || echo "npm whoami failed (token missing or insufficient) — publish will fail"
+
+      - name: Install package deps (for prepublish smoke)
+        run: npm install --no-fund --no-audit
+
+      - name: Smoke test (require + CLI help)
+        run: |
+          node -e "require('./lib/backend'); require('./lib/client'); console.log('require ok')"
+          node ./bin/lexisync.js --help
+
+      - name: Pack (verify tarball contents)
+        run: |
+          npm pack --dry-run
+          npm pack
+          tar -tzf lexisync-*.tgz | head -50
+
+      - name: Publish to npm
+        if: ${{ github.event_name != 'workflow_dispatch' || inputs.dry_run != true }}
+        env:
+          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
+        run: |
+          if [ -z "$NODE_AUTH_TOKEN" ]; then
+            echo "::error::Secret NPM_TOKEN is not set. Add a granular npm token (publish + bypass 2FA if needed)."
+            exit 1
+          fi
+          TAG="${{ github.event.inputs.tag || 'latest' }}"
+          echo "Publishing with dist-tag: $TAG"
+          npm publish --access public --provenance --tag "$TAG"
+
+      - name: Dry-run summary
+        if: ${{ github.event_name == 'workflow_dispatch' && inputs.dry_run == true }}
+        run: |
+          echo "Dry-run only — tarball built, nothing published."
+          ls -la lexisync-*.tgz
+
+      - name: Verify on registry
+        if: ${{ github.event_name != 'workflow_dispatch' || inputs.dry_run != true }}
+        run: |
+          NAME=$(node -p "require('./package.json').name")
+          VER=$(node -p "require('./package.json').version")
+          # Registry can lag a few seconds
+          for i in 1 2 3 4 5; do
+            if npm view "$NAME@$VER" version 2>/dev/null; then
+              npm view "$NAME" name version dist-tags homepage
+              exit 0
+            fi
+            sleep 3
+          done
+          echo "::warning::Published but npm view did not see $NAME@$VER yet — check https://www.npmjs.com/package/$NAME"

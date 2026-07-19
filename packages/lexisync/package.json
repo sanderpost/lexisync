@@ -30,12 +30,17 @@
     "./client": "./lib/client.js"
   },
   "bin": {
-    "lexisync": "./bin/lexisync.js"
+    "lexisync": "bin/lexisync.js"
+  },
+  "publishConfig": {
+    "access": "public",
+    "registry": "https://registry.npmjs.org/"
   },
   "files": [
     "bin",
     "lib",
-    "README.md"
+    "README.md",
+    "LICENSE"
   ],
   "engines": {
     "node": ">=18"
