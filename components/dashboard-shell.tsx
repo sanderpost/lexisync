@@ -43,8 +43,9 @@ export function DashboardShell({
 
   return (
     <div className="min-h-screen bg-slate-50 flex">
-      <aside className="w-64 bg-slate-900 text-white p-6 flex flex-col">
-        <div className="flex items-center justify-between mb-10">
+      {/* Viewport-locked sidebar: does not grow with long main content */}
+      <aside className="w-64 shrink-0 bg-slate-900 text-white flex flex-col sticky top-0 h-svh max-h-svh overflow-hidden">
+        <div className="p-6 pb-0 flex items-center justify-between shrink-0">
           <Link href="/" className="text-xl font-bold flex items-center gap-2">
             <span className="w-8 h-8 bg-sky-500 rounded-lg flex items-center justify-center text-xs">
               LX
@@ -52,10 +53,10 @@ export function DashboardShell({
             {t('brand')}
           </Link>
         </div>
-        <div className="mb-6">
+        <div className="px-6 pt-6 shrink-0">
           <LanguageSwitcher variant="dark" />
         </div>
-        <nav className="space-y-1 flex-1">
+        <nav className="flex-1 min-h-0 overflow-y-auto px-6 py-6 space-y-1">
           {nav.map((item) => {
             const active = pathname === item.href || pathname.startsWith(item.href + '/');
             const Icon = item.icon;
@@ -73,7 +74,7 @@ export function DashboardShell({
             );
           })}
         </nav>
-        <div className="pt-6 border-t border-slate-800 text-sm space-y-3">
+        <div className="shrink-0 px-6 py-6 border-t border-slate-800 text-sm space-y-3">
           <div>
             <p className="text-slate-400 text-xs">{t('nav.organization')}</p>
             <p className="font-medium truncate">{orgName}</p>
@@ -94,7 +95,7 @@ export function DashboardShell({
           </button>
         </div>
       </aside>
-      <main className="flex-1">{children}</main>
+      <main className="flex-1 min-w-0 min-h-svh">{children}</main>
     </div>
   );
 }
