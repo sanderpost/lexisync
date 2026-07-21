@@ -8,8 +8,10 @@ type LexiSyncConfig = {
     projectId: string;
     /** Secret key (sk_…) — required for saveMissing / write */
     apiKey?: string;
-    /** Platform origin, default https://lexisync-six.vercel.app */
+    /** Platform origin, default https://lexisync.app */
     apiUrl?: string;
+    /** CDN origin, default https://cdn.lexisync.app when apiUrl is lexisync.app */
+    cdnUrl?: string;
     /**
      * Catalog version:
      * - `latest` — working copy (dev, saveMissing)

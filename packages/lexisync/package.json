@@ -1,6 +1,6 @@
 {
   "name": "lexisync",
-  "version": "0.2.0",
+  "version": "0.2.1",
   "description": "CLI and i18next backend for LexiSync — sync locale files and load translations at runtime",
   "license": "MIT",
   "author": "Sander Post",
@@ -9,7 +9,7 @@
     "url": "git+https://github.com/sanderpost/lexisync.git",
     "directory": "packages/lexisync"
   },
-  "homepage": "https://lexisync-six.vercel.app/docs",
+  "homepage": "https://lexisync.app/docs",
   "bugs": {
     "url": "https://github.com/sanderpost/lexisync/issues"
   },

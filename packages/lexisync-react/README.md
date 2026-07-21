@@ -1,6 +1,6 @@
 # lexisync-react
 
-React bindings for [LexiSync](https://lexisync-six.vercel.app) — Locize-style workflow:
+React bindings for [LexiSync](https://lexisync.app) — Locize-style workflow:
 
 1. Create org + API keys in the dashboard  
 2. Load **working copy** (`version: "latest"`) with optional `saveMissing`  
@@ -36,7 +36,8 @@ export function App() {
     <LexiSyncProvider
       projectId={import.meta.env.VITE_LEXISYNC_PROJECT_ID}
       apiKey={import.meta.env.VITE_LEXISYNC_API_KEY}
-      apiUrl="https://lexisync-six.vercel.app"
+      apiUrl="https://lexisync.app"       // optional default
+      // cdnUrl="https://cdn.lexisync.app" // optional — auto for lexisync.app
       version="latest" // or "production" after publish
       lng="en"
       ns="common"
@@ -51,7 +52,7 @@ export function App() {
 CDN URL shape after publish:
 
 ```
-{apiUrl}/api/cdn/{projectId}/{version}/{lng}/{namespace}
+https://cdn.lexisync.app/{projectId}/{version}/{lng}/{namespace}.json
 ```
 
 ## Tests

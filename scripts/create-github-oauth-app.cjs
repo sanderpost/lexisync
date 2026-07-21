@@ -15,7 +15,7 @@ const { spawn, execSync } = require('child_process');
 const { URL } = require('url');
 
 const PORT = Number(process.env.MANIFEST_PORT || 8765);
-const APP_URL = (process.env.NEXT_PUBLIC_APP_URL || 'https://lexisync-six.vercel.app').replace(
+const APP_URL = (process.env.NEXT_PUBLIC_APP_URL || 'https://lexisync.app').replace(
   /\/$/,
   ''
 );

@@ -34,7 +34,7 @@ describe('resolveConfig', () => {
 
   it('applies defaults', () => {
     const c = resolveConfig({ projectId: 'p1' });
-    expect(c.apiUrl).toBe('https://lexisync-six.vercel.app');
+    expect(c.apiUrl).toBe('https://lexisync.app');
     expect(c.version).toBe('latest');
     expect(c.lng).toBe('en');
     expect(c.defaultNS).toBe('common');

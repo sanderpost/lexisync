@@ -12,7 +12,7 @@ const { spawnSync } = require('child_process');
 
 const projectId = process.env.LEXISYNC_PROJECT_ID;
 const apiKey = process.env.LEXISYNC_API_KEY;
-const apiUrl = process.env.LEXISYNC_API_URL || 'https://lexisync-six.vercel.app';
+const apiUrl = process.env.LEXISYNC_API_URL || 'https://lexisync.app';
 const lang = process.env.LEXISYNC_LANG || 'en';
 
 if (!projectId || !apiKey) {

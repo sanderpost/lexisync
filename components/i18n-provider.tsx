@@ -207,7 +207,11 @@ export function AppI18nProvider({
   const [languages, setLanguages] = useState<LangOption[]>(DEFAULT_LANGS);
   const projectId = process.env.NEXT_PUBLIC_LEXISYNC_PROJECT_ID || '';
   const version = process.env.NEXT_PUBLIC_LEXISYNC_VERSION || 'production';
-  const apiUrl = (process.env.NEXT_PUBLIC_APP_URL || 'https://lexisync-six.vercel.app').replace(
+  const apiUrl = (process.env.NEXT_PUBLIC_APP_URL || 'https://lexisync.app').replace(
+    /\/$/,
+    ''
+  );
+  const cdnBase = (process.env.NEXT_PUBLIC_CDN_URL || 'https://cdn.lexisync.app').replace(
     /\/$/,
     ''
   );
@@ -228,7 +232,7 @@ export function AppI18nProvider({
       let langs = DEFAULT_LANGS;
       try {
         const res = await fetch(
-          `${apiUrl}/cdn/${projectId}/${version}/languages`,
+          `${cdnBase}/${projectId}/${version}/languages`,
           { cache: 'no-store' }
         );
         if (res.ok) {
@@ -256,7 +260,7 @@ export function AppI18nProvider({
     return () => {
       cancelled = true;
     };
-  }, [projectId, version, apiUrl]);
+  }, [projectId, version, cdnBase]);
 
   const setLng = useCallback((next: string) => {
     setLngState(next);
@@ -295,6 +299,7 @@ export function AppI18nProvider({
     <LexiSyncProvider
       projectId={projectId}
       apiUrl={apiUrl}
+      cdnUrl={cdnBase}
       version={version}
       lng={lng}
       fallbackLng="en"

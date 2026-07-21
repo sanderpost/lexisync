@@ -26,6 +26,7 @@ class LexiSyncBackend {
     this.services = services;
     this.options = {
       apiUrl: backendOptions.apiUrl,
+      cdnUrl: backendOptions.cdnUrl,
       projectId: backendOptions.projectId,
       apiKey: backendOptions.apiKey,
       version: backendOptions.version || 'latest',
@@ -44,7 +45,7 @@ class LexiSyncBackend {
   }
 
   read(language, namespace, callback) {
-    const { projectId, apiUrl, version } = this.options;
+    const { projectId, apiUrl, cdnUrl, version } = this.options;
     if (!projectId) {
       callback(new Error('LexiSync backend: projectId is required'), null);
       return;
@@ -52,6 +53,7 @@ class LexiSyncBackend {
 
     getTranslations({
       apiUrl,
+      cdnUrl,
       projectId,
       namespace,
       language,

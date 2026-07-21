@@ -10,7 +10,7 @@ const fs = require('fs');
 const path = require('path');
 
 const ROOT = path.join(__dirname, '..');
-const API = (process.env.LEXISYNC_API_URL || process.env.NEXT_PUBLIC_APP_URL || 'https://lexisync-six.vercel.app').replace(
+const API = (process.env.LEXISYNC_API_URL || process.env.NEXT_PUBLIC_APP_URL || 'https://lexisync.app').replace(
   /\/$/,
   ''
 );
@@ -64,7 +64,7 @@ async function main() {
   try {
     await api('PATCH', `/api/v1/projects/${PROJECT_ID}`, {
       name: 'LexiSync Platform',
-      description: 'Dogfooding: UI strings for lexisync-six.vercel.app',
+      description: 'Dogfooding: UI strings for lexisync.app',
     });
   } catch (e) {
     console.warn('PATCH project:', e.message);

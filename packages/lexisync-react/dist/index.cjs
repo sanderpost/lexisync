@@ -42,7 +42,7 @@ module.exports = __toCommonJS(index_exports);
 // src/createI18n.ts
 var import_i18next = __toESM(require("i18next"), 1);
 var import_lexisync = __toESM(require("lexisync"), 1);
-var DEFAULT_API_URL = "https://lexisync-six.vercel.app";
+var DEFAULT_API_URL = "https://lexisync.app";
 function resolveConfig(config) {
   if (!config.projectId || !String(config.projectId).trim()) {
     throw new Error("LexiSync: projectId is required");
@@ -76,6 +76,7 @@ async function createLexiSyncI18n(config) {
       projectId: cfg.projectId,
       apiKey: cfg.apiKey,
       apiUrl: cfg.apiUrl,
+      cdnUrl: cfg.cdnUrl,
       version: cfg.version
     },
     saveMissing: cfg.saveMissing,
@@ -102,6 +103,7 @@ function LexiSyncProvider(props) {
       rawConfig.projectId,
       rawConfig.apiKey,
       rawConfig.apiUrl,
+      rawConfig.cdnUrl,
       rawConfig.version,
       rawConfig.lng,
       rawConfig.fallbackLng,

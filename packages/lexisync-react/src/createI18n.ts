@@ -2,7 +2,7 @@ import i18next, { type i18n as I18nInstance } from 'i18next';
 import LexiSyncBackend from 'lexisync';
 import type { LexiSyncConfig } from './types';
 
-const DEFAULT_API_URL = 'https://lexisync-six.vercel.app';
+const DEFAULT_API_URL = 'https://lexisync.app';
 
 export function resolveConfig(config: LexiSyncConfig): Required<
   Pick<LexiSyncConfig, 'projectId' | 'apiUrl' | 'version' | 'lng' | 'defaultNS' | 'saveMissing' | 'ns'>
@@ -42,6 +42,7 @@ export async function createLexiSyncI18n(config: LexiSyncConfig): Promise<I18nIn
       projectId: cfg.projectId,
       apiKey: cfg.apiKey,
       apiUrl: cfg.apiUrl,
+      cdnUrl: cfg.cdnUrl,
       version: cfg.version,
     },
     saveMissing: cfg.saveMissing,

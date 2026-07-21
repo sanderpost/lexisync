@@ -31,7 +31,7 @@ export function middleware(req: NextRequest) {
     return NextResponse.json({
       service: 'lexisync-cdn',
       ok: true,
-      docs: 'https://lexisync-six.vercel.app/docs#cdn',
+      docs: 'https://lexisync.app/docs#cdn',
     });
   }
 

@@ -9,7 +9,7 @@
 import Stripe from 'stripe';
 
 const key = process.env.STRIPE_SECRET_KEY;
-const appUrl = (process.env.NEXT_PUBLIC_APP_URL || 'https://lexisync-six.vercel.app').replace(
+const appUrl = (process.env.NEXT_PUBLIC_APP_URL || 'https://lexisync.app').replace(
   /\/$/,
   ''
 );

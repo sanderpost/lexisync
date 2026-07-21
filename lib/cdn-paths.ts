@@ -21,11 +21,8 @@ export function blobLanguagesPath(projectId: string, version: string) {
 export function publicCdnBase(): string {
   const custom = (process.env.NEXT_PUBLIC_CDN_URL || process.env.CDN_URL || '').replace(/\/$/, '');
   if (custom) return custom;
-  const app = (process.env.NEXT_PUBLIC_APP_URL || 'https://lexisync-six.vercel.app').replace(
-    /\/$/,
-    ''
-  );
-  return `${app}/cdn`;
+  // Production default: dedicated CDN host
+  return 'https://cdn.lexisync.app';
 }
 
 export function appCdnSliceUrl(

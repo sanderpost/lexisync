@@ -8,7 +8,7 @@ const LexiSyncBackend = require('lexisync');
 
 async function createI18n() {
   const projectId = process.env.LEXISYNC_PROJECT_ID;
-  const apiUrl = process.env.LEXISYNC_API_URL || 'https://lexisync-six.vercel.app';
+  const apiUrl = process.env.LEXISYNC_API_URL || 'https://lexisync.app';
   const apiKey = process.env.LEXISYNC_API_KEY;
   const lng = process.env.LEXISYNC_LANG || 'en';
   const ns = process.env.LEXISYNC_NS || 'common';

@@ -33,6 +33,7 @@ export function LexiSyncProvider(props: LexiSyncProviderProps) {
       rawConfig.projectId,
       rawConfig.apiKey,
       rawConfig.apiUrl,
+      rawConfig.cdnUrl,
       rawConfig.version,
       rawConfig.lng,
       rawConfig.fallbackLng,

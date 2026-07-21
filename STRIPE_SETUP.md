@@ -1,6 +1,6 @@
 # Stripe setup (LexiSync production)
 
-Live app: **https://lexisync-six.vercel.app**
+Live app: **https://lexisync.app**
 
 ## Option A — Vercel Stripe integration (recommended)
 
@@ -13,7 +13,7 @@ Then run the setup script locally with the **same** secret key to create prices 
 
 ```bash
 export STRIPE_SECRET_KEY=sk_...
-export NEXT_PUBLIC_APP_URL=https://lexisync-six.vercel.app
+export NEXT_PUBLIC_APP_URL=https://lexisync.app
 npm run setup:stripe
 ```
 
@@ -31,7 +31,7 @@ Repeat for `preview` if needed. Redeploy production.
 
 1. [Stripe Dashboard](https://dashboard.stripe.com) → Products → create **LexiSync Pro** (€4.99/mo).
 2. Developers → Webhooks → endpoint  
-   `https://lexisync-six.vercel.app/api/webhooks/stripe`  
+   `https://lexisync.app/api/webhooks/stripe`  
    Events: `checkout.session.completed`, `customer.subscription.*`, `invoice.paid`.
 3. Settings → Customer portal → enable subscription management.
 4. Add env vars on Vercel: `STRIPE_SECRET_KEY`, `STRIPE_WEBHOOK_SECRET`, `STRIPE_PRICE_PRO`, `STRIPE_PRICE_ENTERPRISE`.

@@ -4,7 +4,7 @@ export const runtime = 'nodejs';
 
 /** Machine-readable API map for LLM / automation clients. */
 export async function GET() {
-  const base = process.env.NEXT_PUBLIC_APP_URL || 'https://lexisync-six.vercel.app';
+  const base = process.env.NEXT_PUBLIC_APP_URL || 'https://lexisync.app';
   return apiOk({
     name: 'LexiSync API',
     version: 'v1',

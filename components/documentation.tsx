@@ -130,7 +130,8 @@ function StepCard({ n, title, children }: { n: number; title: string; children: 
 }
 
 export function Documentation() {
-  const apiBase = 'https://lexisync-six.vercel.app';
+  const apiBase = 'https://lexisync.app';
+  const cdnBase = 'https://cdn.lexisync.app';
   const pricing = isPricingEnabled();
   const free = PLANS.free;
   const pro = PLANS.pro;
@@ -472,26 +473,40 @@ function Page() {
 
           {/* CDN */}
           <H2 id="cdn">CDN</H2>
-          <P>Public, cacheable JSON maps — no API key required.</P>
-          <Code>{`GET ${apiBase}/api/cdn/{projectId}/{version}/{lng}/{namespace}
+          <P>
+            Public, Blob-backed JSON maps on a dedicated host — no API key, no database on the hot path.
+            Floating tags (e.g. <Inline>production</Inline>) revalidate immediately after publish.
+          </P>
+          <Code>{`# Preferred (cdn.lexisync.app)
+GET ${cdnBase}/{projectId}/{version}/{lng}/{namespace}.json
+GET ${cdnBase}/{projectId}/{version}/languages
 
-# Languages for a published version (for switchers)
-GET ${apiBase}/api/cdn/{projectId}/{version}/languages
+# Also on the app host
+GET ${apiBase}/cdn/{projectId}/{version}/{lng}/{namespace}
+
+# Immutable content-hash URL (1y cache)
+GET ${cdnBase}/{projectId}/immutable/{hash}/{lng}/{namespace}.json
 
 # Examples
-${apiBase}/api/cdn/cm_xxx/production/en/common
-${apiBase}/api/cdn/cm_xxx/latest/nl/auth`}</Code>
+${cdnBase}/cm_xxx/production/en/common.json
+${cdnBase}/cm_xxx/production/languages
+${apiBase}/cdn/cm_xxx/latest/nl/auth`}</Code>
           <Table
             headers={['Version', 'Cache', 'Use for']}
             rows={[
               [<Inline key="l">latest</Inline>, 'Short (≈30s)', 'Dev, saveMissing, preview'],
-              [<Inline key="p">production</Inline>, 'Long / immutable', 'Production apps'],
-              ['semver / tags', 'Long / immutable', 'Staged releases'],
+              [
+                <Inline key="p">production</Inline>,
+                'Tag: max-age=0 (live after publish)',
+                'Production apps',
+              ],
+              ['immutable/{hash}', '1 year, immutable', 'Pin exact content in builds'],
+              ['semver / tags', 'Same as production tag', 'Staged releases'],
             ]}
           />
           <P>
             Response shape: flat object <Inline>{`{ "nav.signIn": "Sign in", ... }`}</Inline>.
-            Over-quota (plan monthly CDN) returns <Inline>429</Inline>.
+            npm packages default to <Inline>{cdnBase}</Inline> when using the production API host.
           </P>
 
           {/* API */}

@@ -1,6 +1,7 @@
 'use strict';
 
-const DEFAULT_API_URL = 'https://lexisync-six.vercel.app';
+const DEFAULT_API_URL = 'https://lexisync.app';
+const DEFAULT_CDN_URL = 'https://cdn.lexisync.app';
 
 function resolveApiUrl(override) {
   const raw =
@@ -24,17 +25,21 @@ function rowsToResource(rows) {
 }
 
 /**
- * Locize-style CDN path (Blob-backed for published versions):
- *   GET {cdnUrl|apiUrl}/cdn/{projectId}/{version}/{lng}/{ns}
+ * CDN URLs:
+ *   https://cdn.lexisync.app/{projectId}/{version}/{lng}/{ns}.json
+ *   https://lexisync.app/cdn/{projectId}/{version}/{lng}/{ns}
  * version "latest" = working copy; other versions = published catalogs (immediate after publish).
- * Custom domain: https://cdn.lexisync.app/{projectId}/{version}/{lng}/{ns}.json
  */
 function resolveCdnBase(apiUrl, cdnUrl) {
   if (cdnUrl) return String(cdnUrl).replace(/\/$/, '');
   if (typeof process !== 'undefined' && process.env && process.env.LEXISYNC_CDN_URL) {
     return String(process.env.LEXISYNC_CDN_URL).replace(/\/$/, '');
   }
+  // Prefer dedicated CDN host when using the default production API
   const base = resolveApiUrl(apiUrl);
+  if (base === DEFAULT_API_URL || base.endsWith('lexisync.app')) {
+    return DEFAULT_CDN_URL;
+  }
   return `${base}/cdn`;
 }
 
@@ -43,12 +48,10 @@ function cdnUrl({ apiUrl, cdnUrl: cdnBase, projectId, version, language, namespa
   const v = encodeURIComponent(version || 'latest');
   const lng = encodeURIComponent(language || 'en');
   const ns = encodeURIComponent(namespace || 'default');
-  // Custom host (cdn.lexisync.app) uses path without /cdn prefix when base is the host root
-  // If base ends with /cdn or is api/cdn-style:
   if (root.endsWith('/cdn')) {
     return `${root}/${encodeURIComponent(projectId)}/${v}/${lng}/${ns}`;
   }
-  // Pure CDN domain base
+  // Pure CDN domain base (cdn.lexisync.app)
   return `${root}/${encodeURIComponent(projectId)}/${v}/${lng}/${ns}.json`;
 }
 
@@ -224,7 +227,9 @@ async function reportMissing({ apiUrl, apiKey, projectId, namespace = 'common', 
 
 module.exports = {
   DEFAULT_API_URL,
+  DEFAULT_CDN_URL,
   resolveApiUrl,
+  resolveCdnBase,
   rowsToResource,
   cdnUrl,
   getTranslations,
