@@ -2,7 +2,7 @@
 
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
-import { BookOpen, CreditCard, KeyRound, LayoutGrid, LogOut } from 'lucide-react';
+import { BookOpen, CreditCard, KeyRound, LayoutGrid, LogOut, Shield } from 'lucide-react';
 import { LanguageSwitcher, useAppT, usePricingEnabled } from '@/components/i18n-provider';
 
 export function DashboardShell({
@@ -10,11 +10,13 @@ export function DashboardShell({
   orgName,
   plan,
   userName,
+  isPlatformAdmin = false,
 }: {
   children: React.ReactNode;
   orgName: string;
   plan: string;
   userName?: string;
+  isPlatformAdmin?: boolean;
 }) {
   const pathname = usePathname();
   const router = useRouter();
@@ -26,6 +28,9 @@ export function DashboardShell({
     { href: '/dashboard/settings', label: t('nav.apiKeys'), icon: KeyRound },
     ...(pricingEnabled
       ? [{ href: '/dashboard/billing', label: t('nav.billing'), icon: CreditCard }]
+      : []),
+    ...(isPlatformAdmin
+      ? [{ href: '/dashboard/admin', label: 'Admin', icon: Shield }]
       : []),
     { href: '/docs', label: t('nav.docs'), icon: BookOpen },
   ];

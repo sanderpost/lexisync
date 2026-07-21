@@ -107,8 +107,15 @@ async function countDirtyKeys(projectId: string, sourceLng: string, targetLng: s
       const src = key.translations.find((t) => t.languageCode === sourceLng)?.value;
       if (!src?.trim()) continue;
       const tgt = key.translations.find((t) => t.languageCode === targetLng);
-      const h = hashSource(src);
-      if (!tgt || !tgt.value?.trim() || tgt.aiSourceHash !== h) dirty += 1;
+      // Missing/empty target → needs translation
+      if (!tgt || !tgt.value?.trim()) {
+        dirty += 1;
+        continue;
+      }
+      // Manual translation (never AI'd) is clean — don't count as dirty
+      if (!tgt.aiSourceHash) continue;
+      // AI'd before, but source text changed since → dirty again
+      if (tgt.aiSourceHash !== hashSource(src)) dirty += 1;
     }
   }
   return dirty;
@@ -201,7 +208,11 @@ export async function POST(req: Request) {
         if (!src?.trim()) continue;
         const h = hashSource(src);
         const tgt = key.translations.find((t) => t.languageCode === languageCode);
-        if (tgt?.value?.trim() && tgt.aiSourceHash === h) continue; // clean
+        // skip if target filled and either never AI'd (manual) or AI hash still matches
+        if (tgt?.value?.trim()) {
+          if (!tgt.aiSourceHash) continue; // manual — leave alone
+          if (tgt.aiSourceHash === h) continue; // AI still in sync
+        }
         jobs.push({
           keyId: key.id,
           namespace: ns.name,

@@ -532,8 +532,9 @@ export function CatalogEditor({ projectId }: { projectId: string }) {
             <div className="p-4 bg-white border border-slate-200 rounded-xl">
               <p className="text-sm font-medium text-slate-800 mb-1">AI translate</p>
               <p className="text-xs text-slate-500 mb-3">
-                GPT-5 nano via Vercel AI Gateway. Only keys where source changed (or target empty).
-                After a run: 1 min regeneration cooldown.
+                GPT-5 nano via Vercel AI Gateway. Only <strong>missing/empty</strong> target
+                strings, or keys whose source changed after a previous AI run. Manual translations
+                are left alone.
               </p>
               <div className="flex flex-wrap gap-2 items-end mb-3">
                 <label className="text-xs text-slate-500">

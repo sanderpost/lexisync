@@ -29,11 +29,15 @@ export default async function ProjectCatalogPage({
   });
   if (!project) redirect('/dashboard');
 
+  const { resolveIsPlatformAdmin } = await import('@/lib/resolve-admin');
+  const isPlatformAdmin = await resolveIsPlatformAdmin(session.userId);
+
   return (
     <DashboardShell
       orgName={org.name}
       plan={org.plan}
       userName={user?.name || user?.email || session.email}
+      isPlatformAdmin={isPlatformAdmin}
     >
       <CatalogEditor projectId={project.id} />
     </DashboardShell>

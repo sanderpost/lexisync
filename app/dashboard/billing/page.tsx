@@ -20,7 +20,17 @@ export default async function BillingPage() {
   });
   if (!org) redirect('/onboarding/1');
 
+  const user = await prisma.user.findUnique({ where: { id: session.userId } });
+  const { resolveIsPlatformAdmin } = await import('@/lib/resolve-admin');
+  const isPlatformAdmin = await resolveIsPlatformAdmin(session.userId);
+
   return (
-    <BillingClient orgName={org.name} plan={org.plan} status={org.subscriptionStatus} />
+    <BillingClient
+      orgName={org.name}
+      plan={org.plan}
+      status={org.subscriptionStatus}
+      userName={user?.name || user?.email || session.email}
+      isPlatformAdmin={isPlatformAdmin}
+    />
   );
 }

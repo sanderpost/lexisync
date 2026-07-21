@@ -31,8 +31,16 @@ export default async function SettingsPage() {
 
   if (!user || !org) redirect('/login');
 
+  const { resolveIsPlatformAdmin } = await import('@/lib/resolve-admin');
+  const isPlatformAdmin = await resolveIsPlatformAdmin(session.userId);
+
   return (
-    <DashboardShell orgName={org.name} plan={org.plan} userName={user.name || user.email}>
+    <DashboardShell
+      orgName={org.name}
+      plan={org.plan}
+      userName={user.name || user.email}
+      isPlatformAdmin={isPlatformAdmin}
+    >
       <SettingsView
         userName={user.name || '—'}
         email={user.email}

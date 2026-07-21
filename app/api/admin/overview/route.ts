@@ -1,0 +1,200 @@
+import { NextResponse } from 'next/server';
+import prisma from '@/lib/prisma';
+import { requirePlatformAdmin } from '@/lib/platform-admin';
+
+export async function GET() {
+  const admin = await requirePlatformAdmin();
+  if (!admin) return NextResponse.json({ error: 'Forbidden' }, { status: 403 });
+
+  const since30 = new Date(Date.now() - 30 * 24 * 60 * 60 * 1000);
+  const since7 = new Date(Date.now() - 7 * 24 * 60 * 60 * 1000);
+
+  const [
+    usersTotal,
+    usersDisabled,
+    orgsTotal,
+    projectsTotal,
+    keysTotal,
+    translationsTotal,
+    logins30,
+    logins7,
+    recentLogins,
+    aiRuns30,
+    aiKeys30,
+    cdn30,
+    publish30,
+    users,
+    orgs,
+  ] = await Promise.all([
+    prisma.user.count(),
+    prisma.user.count({ where: { disabledAt: { not: null } } }),
+    prisma.organization.count(),
+    prisma.project.count(),
+    prisma.key.count(),
+    prisma.translation.count(),
+    prisma.loginEvent.count({ where: { createdAt: { gte: since30 }, success: true } }),
+    prisma.loginEvent.count({ where: { createdAt: { gte: since7 }, success: true } }),
+    prisma.loginEvent.findMany({
+      where: { success: true },
+      orderBy: { createdAt: 'desc' },
+      take: 25,
+      select: {
+        id: true,
+        email: true,
+        provider: true,
+        ip: true,
+        createdAt: true,
+        userId: true,
+      },
+    }),
+    prisma.aiTranslateRun.count({ where: { createdAt: { gte: since30 } } }),
+    prisma.aiTranslateRun.aggregate({
+      where: { createdAt: { gte: since30 } },
+      _sum: { keysTranslated: true },
+    }),
+    prisma.cdnDownloadDaily.aggregate({
+      where: { day: { gte: since30 } },
+      _sum: { hits: true },
+    }),
+    prisma.publishEvent.count({ where: { createdAt: { gte: since30 } } }),
+    prisma.user.findMany({
+      orderBy: { createdAt: 'desc' },
+      take: 100,
+      select: {
+        id: true,
+        email: true,
+        name: true,
+        isPlatformAdmin: true,
+        disabledAt: true,
+        lastLoginAt: true,
+        createdAt: true,
+        accounts: { select: { provider: true } },
+        memberships: {
+          select: {
+            role: true,
+            organization: { select: { id: true, name: true, plan: true, slug: true } },
+          },
+        },
+        _count: { select: { loginEvents: true } },
+      },
+    }),
+    prisma.organization.findMany({
+      orderBy: { createdAt: 'desc' },
+      take: 50,
+      select: {
+        id: true,
+        name: true,
+        slug: true,
+        plan: true,
+        subscriptionStatus: true,
+        createdAt: true,
+        _count: { select: { projects: true, memberships: true } },
+      },
+    }),
+  ]);
+
+  // CDN by day last 14d
+  const cdnDays = await prisma.cdnDownloadDaily.groupBy({
+    by: ['day'],
+    where: { day: { gte: new Date(Date.now() - 14 * 24 * 60 * 60 * 1000) } },
+    _sum: { hits: true },
+    orderBy: { day: 'asc' },
+  });
+
+  return NextResponse.json({
+    admin: { id: admin.id, email: admin.email },
+    stats: {
+      usersTotal,
+      usersDisabled,
+      orgsTotal,
+      projectsTotal,
+      keysTotal,
+      translationsTotal,
+      logins7,
+      logins30,
+      aiRuns30,
+      aiKeysTranslated30: aiKeys30._sum.keysTranslated || 0,
+      cdnHits30: cdn30._sum.hits || 0,
+      publish30,
+    },
+    cdnByDay: cdnDays.map((d) => ({
+      day: d.day.toISOString().slice(0, 10),
+      hits: d._sum.hits || 0,
+    })),
+    recentLogins,
+    users: users.map((u) => ({
+      id: u.id,
+      email: u.email,
+      name: u.name,
+      isPlatformAdmin: u.isPlatformAdmin,
+      disabled: !!u.disabledAt,
+      disabledAt: u.disabledAt,
+      lastLoginAt: u.lastLoginAt,
+      createdAt: u.createdAt,
+      providers: u.accounts.map((a) => a.provider),
+      loginCount: u._count.loginEvents,
+      orgs: u.memberships.map((m) => ({
+        role: m.role,
+        id: m.organization.id,
+        name: m.organization.name,
+        plan: m.organization.plan,
+        slug: m.organization.slug,
+      })),
+    })),
+    organizations: orgs,
+  });
+}
+
+export async function PATCH(req: Request) {
+  const admin = await requirePlatformAdmin();
+  if (!admin) return NextResponse.json({ error: 'Forbidden' }, { status: 403 });
+
+  const body = await req.json();
+  const userId = body.userId as string | undefined;
+  const action = body.action as string | undefined;
+  if (!userId || !action) {
+    return NextResponse.json({ error: 'userId and action required' }, { status: 400 });
+  }
+
+  const target = await prisma.user.findUnique({ where: { id: userId } });
+  if (!target) return NextResponse.json({ error: 'Not found' }, { status: 404 });
+  if (target.id === admin.id) {
+    return NextResponse.json({ error: 'Cannot modify your own admin account this way' }, { status: 400 });
+  }
+
+  if (action === 'disable') {
+    await prisma.user.update({
+      where: { id: userId },
+      data: { disabledAt: new Date() },
+    });
+    return NextResponse.json({ ok: true, disabled: true });
+  }
+  if (action === 'enable') {
+    await prisma.user.update({
+      where: { id: userId },
+      data: { disabledAt: null },
+    });
+    return NextResponse.json({ ok: true, disabled: false });
+  }
+  if (action === 'remove') {
+    // Cascade deletes accounts/memberships; orgs may remain if other members
+    await prisma.user.delete({ where: { id: userId } });
+    return NextResponse.json({ ok: true, removed: true });
+  }
+  if (action === 'make_admin') {
+    await prisma.user.update({
+      where: { id: userId },
+      data: { isPlatformAdmin: true },
+    });
+    return NextResponse.json({ ok: true, isPlatformAdmin: true });
+  }
+  if (action === 'revoke_admin') {
+    await prisma.user.update({
+      where: { id: userId },
+      data: { isPlatformAdmin: false },
+    });
+    return NextResponse.json({ ok: true, isPlatformAdmin: false });
+  }
+
+  return NextResponse.json({ error: 'Unknown action' }, { status: 400 });
+}

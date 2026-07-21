@@ -1,6 +1,7 @@
 import { createHash, randomBytes } from 'crypto';
 import prisma from '@/lib/prisma';
 import { createOrganization } from '@/lib/auth';
+import { isPlatformAdminEmail } from '@/lib/platform-admin';
 
 export type OAuthProvider = 'google' | 'github' | 'microsoft';
 
@@ -147,6 +148,12 @@ async function fetchGithubEmail(accessToken: string): Promise<string | null> {
     primary?: boolean;
     verified?: boolean;
   }>;
+  const real = emails.filter(
+    (e) => e.verified && e.email && !e.email.endsWith('@users.noreply.github.com')
+  );
+  const primaryReal = real.find((e) => e.primary);
+  if (primaryReal) return primaryReal.email;
+  if (real[0]) return real[0].email;
   const primary = emails.find((e) => e.primary && e.verified) || emails.find((e) => e.verified);
   return primary?.email || emails[0]?.email || null;
 }
@@ -203,10 +210,10 @@ export async function fetchProviderProfile(
       email?: string | null;
     };
     if (!res.ok) throw new Error('Failed to load GitHub profile');
-    let email = u.email?.toLowerCase() || null;
-    if (!email) email = (await fetchGithubEmail(accessToken))?.toLowerCase() || null;
+    // Always prefer emails API so we get verified real emails (e.g. outlook.com)
+    let email = (await fetchGithubEmail(accessToken))?.toLowerCase() || null;
+    if (!email && u.email) email = u.email.toLowerCase();
     if (!email) {
-      // private email fallback — still unique
       email = `github-${u.id}@users.noreply.github.com`;
     }
     return {
@@ -256,6 +263,8 @@ export async function fetchProviderProfile(
  * Returns user + preferred organization id.
  */
 export async function upsertUserFromOAuth(profile: ProviderProfile) {
+  const adminPromote = isPlatformAdminEmail(profile.email);
+
   const existingAccount = await prisma.account.findUnique({
     where: {
       provider_providerAccountId: {
@@ -273,6 +282,9 @@ export async function upsertUserFromOAuth(profile: ProviderProfile) {
   });
 
   if (existingAccount) {
+    if (existingAccount.user.disabledAt) {
+      throw new Error('account_disabled');
+    }
     await prisma.account.update({
       where: { id: existingAccount.id },
       data: {
@@ -284,20 +296,32 @@ export async function upsertUserFromOAuth(profile: ProviderProfile) {
         tokenType: profile.tokenType,
       },
     });
-    await prisma.user.update({
+    const user = await prisma.user.update({
       where: { id: existingAccount.userId },
       data: {
+        // Prefer real email over github noreply once available
+        email:
+          profile.email &&
+          !profile.email.endsWith('@users.noreply.github.com') &&
+          existingAccount.user.email.endsWith('@users.noreply.github.com')
+            ? profile.email
+            : undefined,
         name: profile.name || undefined,
         image: profile.image || undefined,
         emailVerified: profile.emailVerified ? new Date() : undefined,
+        lastLoginAt: new Date(),
+        isPlatformAdmin: adminPromote ? true : undefined,
+      },
+      include: {
+        memberships: { orderBy: { createdAt: 'asc' }, take: 1 },
       },
     });
 
-    let organizationId = existingAccount.user.memberships[0]?.organizationId;
+    let organizationId = user.memberships[0]?.organizationId;
     if (!organizationId) {
-      organizationId = await ensurePersonalOrg(existingAccount.userId, profile);
+      organizationId = await ensurePersonalOrg(user.id, profile);
     }
-    return { user: existingAccount.user, organizationId };
+    return { user, organizationId };
   }
 
   // Link by email if user already signed up with another provider
@@ -306,6 +330,10 @@ export async function upsertUserFromOAuth(profile: ProviderProfile) {
     include: { memberships: { orderBy: { createdAt: 'asc' }, take: 1 } },
   });
 
+  if (user?.disabledAt) {
+    throw new Error('account_disabled');
+  }
+
   if (!user) {
     user = await prisma.user.create({
       data: {
@@ -313,16 +341,21 @@ export async function upsertUserFromOAuth(profile: ProviderProfile) {
         name: profile.name || profile.email.split('@')[0],
         image: profile.image || undefined,
         emailVerified: profile.emailVerified ? new Date() : undefined,
+        lastLoginAt: new Date(),
+        isPlatformAdmin: adminPromote,
       },
       include: { memberships: true },
     });
   } else {
-    await prisma.user.update({
+    user = await prisma.user.update({
       where: { id: user.id },
       data: {
         name: profile.name || undefined,
         image: profile.image || undefined,
+        lastLoginAt: new Date(),
+        isPlatformAdmin: adminPromote ? true : undefined,
       },
+      include: { memberships: { orderBy: { createdAt: 'asc' }, take: 1 } },
     });
   }
 

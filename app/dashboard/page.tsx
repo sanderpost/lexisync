@@ -4,7 +4,8 @@ import { getSession } from '@/lib/session';
 import { DashboardShell } from '@/components/dashboard-shell';
 import { DashboardProjects } from '@/components/dashboard-projects';
 import { countOrgKeys, sumOrgStorageBytes } from '@/lib/subscription';
-import { PLANS, type PlanId } from '@/lib/plans';
+import { PLANS, normalizePlanId } from '@/lib/plans';
+import { resolveIsPlatformAdmin } from '@/lib/resolve-admin';
 
 function formatBytes(n: number) {
   if (n < 1024) return `${n} B`;
@@ -28,8 +29,10 @@ export default async function DashboardPage() {
   ]);
   if (!org) redirect('/onboarding/1');
   if (!org.onboardingComplete) redirect(`/onboarding/${org.onboardingStep || 1}`);
+  if (user?.disabledAt) redirect('/login?error=account_disabled');
 
-  const plan = PLANS[(org.plan as PlanId) || 'free'];
+  const isPlatformAdmin = await resolveIsPlatformAdmin(session.userId);
+  const plan = PLANS[normalizePlanId(org.plan)] ?? PLANS.free;
   const [keyCount, storageBytes] = await Promise.all([
     countOrgKeys(org.id),
     sumOrgStorageBytes(org.id),
@@ -41,6 +44,7 @@ export default async function DashboardPage() {
       orgName={org.name}
       plan={org.plan}
       userName={user?.name || user?.email || session.email}
+      isPlatformAdmin={isPlatformAdmin}
     >
       <DashboardProjects
         projects={org.projects.map((p) => ({

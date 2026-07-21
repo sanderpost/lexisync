@@ -6,6 +6,7 @@ import {
 } from '@/lib/oauth';
 import { getSession } from '@/lib/session';
 import prisma from '@/lib/prisma';
+import { recordLoginEvent } from '@/lib/platform-admin';
 
 export const runtime = 'nodejs';
 
@@ -51,12 +52,16 @@ export async function GET(req: Request, ctx: Ctx) {
   }
 
   const returnTo = session.oauthReturnTo || '/dashboard';
+  const ip =
+    req.headers.get('x-forwarded-for')?.split(',')[0]?.trim() ||
+    req.headers.get('x-real-ip') ||
+    null;
+  const userAgent = req.headers.get('user-agent');
 
   try {
     const profile = await fetchProviderProfile(provider, code);
     const { user, organizationId } = await upsertUserFromOAuth(profile);
 
-    // Clear oauth transient fields + set session
     session.oauthState = undefined;
     session.oauthProvider = undefined;
     session.oauthReturnTo = undefined;
@@ -68,7 +73,15 @@ export async function GET(req: Request, ctx: Ctx) {
     session.isLoggedIn = true;
     await session.save();
 
-    // Resume incomplete onboarding if needed
+    await recordLoginEvent({
+      userId: user.id,
+      email: user.email,
+      provider,
+      ip,
+      userAgent,
+      success: true,
+    });
+
     const org = await prisma.organization.findUnique({ where: { id: organizationId } });
     let dest = returnTo;
     if (org && !org.onboardingComplete) {
@@ -77,7 +90,17 @@ export async function GET(req: Request, ctx: Ctx) {
 
     return NextResponse.redirect(new URL(dest, req.url));
   } catch (e) {
+    const msg = e instanceof Error ? e.message : '';
     console.error('[oauth callback]', provider, e);
+    await recordLoginEvent({
+      provider,
+      ip,
+      userAgent,
+      success: false,
+    });
+    if (msg === 'account_disabled') {
+      return redirectError(req, 'account_disabled', provider);
+    }
     return redirectError(req, 'oauth_failed', provider);
   }
 }

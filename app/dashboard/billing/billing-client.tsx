@@ -10,11 +10,13 @@ export default function BillingClient({
   plan,
   status,
   userName,
+  isPlatformAdmin = false,
 }: {
   orgName: string;
   plan: string;
   status: string | null;
   userName?: string;
+  isPlatformAdmin?: boolean;
 }) {
   const [loading, setLoading] = useState<'portal' | 'pro' | null>(null);
   const [error, setError] = useState('');
@@ -53,7 +55,7 @@ export default function BillingClient({
   const pro = PLANS.pro;
 
   return (
-    <DashboardShell orgName={orgName} plan={plan} userName={userName}>
+    <DashboardShell orgName={orgName} plan={plan} userName={userName} isPlatformAdmin={isPlatformAdmin}>
       <div className="p-8 max-w-2xl">
         <h1 className="text-3xl font-bold text-slate-900 mb-2">Billing</h1>
         <p className="text-slate-600 mb-8">
