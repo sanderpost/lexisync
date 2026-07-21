@@ -87,6 +87,8 @@ async function ensureWebhook() {
     'customer.subscription.updated',
     'customer.subscription.deleted',
     'invoice.paid',
+    'invoice.payment_failed',
+    'invoice.payment_action_required',
   ];
   return stripe.webhookEndpoints.create({ url: endpoint, enabled_events: events });
 }

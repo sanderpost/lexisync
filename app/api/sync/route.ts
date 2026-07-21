@@ -32,7 +32,7 @@ export async function POST(req: Request) {
       return NextResponse.json({ error: 'Project not found' }, { status: 404 });
     }
 
-    const planId = org.plan as PlanId;
+    const planId = (await import('@/lib/billing')).effectivePlanId(org);
     const entries = flattenLocaleJson(payload, languageCode);
     const sizeErr = assertBatchValueSizes(
       entries.map((e) => e.value),

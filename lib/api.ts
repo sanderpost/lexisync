@@ -81,12 +81,13 @@ export async function authenticateRequest(
 
   const bySecret = await prisma.organization.findFirst({ where: { apiKey: key } });
   if (bySecret) {
+    const { effectivePlanId } = await import('@/lib/billing');
     return {
       org: {
         id: bySecret.id,
         name: bySecret.name,
         slug: bySecret.slug,
-        plan: bySecret.plan,
+        plan: effectivePlanId(bySecret),
         scope: 'write',
       },
     };
@@ -103,12 +104,13 @@ export async function authenticateRequest(
         ),
       };
     }
+    const { effectivePlanId } = await import('@/lib/billing');
     return {
       org: {
         id: byPublic.id,
         name: byPublic.name,
         slug: byPublic.slug,
-        plan: byPublic.plan,
+        plan: effectivePlanId(byPublic),
         scope: 'read',
       },
     };

@@ -1,10 +1,11 @@
 import { NextResponse } from 'next/server';
 import { getPublishedNamespace, buildWorkingNamespace } from '@/lib/catalog';
 import prisma from '@/lib/prisma';
-import { PLANS, normalizePlanId } from '@/lib/plans';
+import { PLANS } from '@/lib/plans';
 import { clientIp, rateLimit } from '@/lib/rate-limit';
 import { recordCdnHit } from '@/lib/cdn-stats';
 import { sumOrgCdnHitsMonth } from '@/lib/subscription';
+import { getOrgEffectivePlan } from '@/lib/billing';
 
 export const runtime = 'nodejs';
 
@@ -24,13 +25,16 @@ export async function GET(
 
     const project = await prisma.project.findUnique({
       where: { id: projectId },
-      select: { organizationId: true, organization: { select: { plan: true, id: true } } },
+      select: {
+        organizationId: true,
+        organization: { select: { id: true } },
+      },
     });
     if (!project) {
       return NextResponse.json({ error: 'Not found' }, { status: 404 });
     }
 
-    const planId = normalizePlanId(project.organization.plan);
+    const { planId } = await getOrgEffectivePlan(project.organizationId);
     const plan = PLANS[planId] ?? PLANS.free;
     const ip = clientIp(req);
 
@@ -58,7 +62,7 @@ export async function GET(
     }
 
     try {
-      const monthHits = await sumOrgCdnHitsMonth(project.organization.id);
+      const monthHits = await sumOrgCdnHitsMonth(project.organizationId);
       if (monthHits >= plan.maxCdnReadsPerMonth) {
         return NextResponse.json(
           {

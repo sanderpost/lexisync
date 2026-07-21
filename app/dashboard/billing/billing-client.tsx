@@ -8,13 +8,21 @@ import { PLANS } from '@/lib/plans';
 export default function BillingClient({
   orgName,
   plan,
+  effectivePlan,
   status,
+  graceUntil,
+  suspendedAt,
+  graceDays,
   userName,
   isPlatformAdmin = false,
 }: {
   orgName: string;
   plan: string;
+  effectivePlan: string;
   status: string | null;
+  graceUntil: string | null;
+  suspendedAt: string | null;
+  graceDays: number;
   userName?: string;
   isPlatformAdmin?: boolean;
 }) {
@@ -51,8 +59,10 @@ export default function BillingClient({
     }
   }
 
-  const isPro = plan === 'pro';
+  const isPro = effectivePlan === 'pro';
   const pro = PLANS.pro;
+  const pastDue = status === 'past_due';
+  const suspended = !!suspendedAt || status === 'unpaid' || status === 'canceled';
 
   return (
     <DashboardShell orgName={orgName} plan={plan} userName={userName} isPlatformAdmin={isPlatformAdmin}>
@@ -64,17 +74,55 @@ export default function BillingClient({
 
         {error && <p className="mb-4 text-sm text-red-600">{error}</p>}
 
+        {pastDue && !suspended && (
+          <div className="mb-6 rounded-xl border border-amber-300 bg-amber-50 p-4 text-sm text-amber-950">
+            <p className="font-semibold">Payment failed</p>
+            <p className="mt-1">
+              Your card was declined or payment failed. Pro stays active until{' '}
+              {graceUntil ? new Date(graceUntil).toLocaleString() : `${graceDays} days`} (grace
+              period). Update your payment method in the Stripe portal to avoid downgrade to Free.
+            </p>
+            <button
+              type="button"
+              onClick={() => void openPortal()}
+              className="mt-3 text-sm font-medium text-amber-900 underline"
+            >
+              Update payment method
+            </button>
+          </div>
+        )}
+
+        {suspended && (
+          <div className="mb-6 rounded-xl border border-red-300 bg-red-50 p-4 text-sm text-red-950">
+            <p className="font-semibold">Pro suspended</p>
+            <p className="mt-1">
+              Subscription is {status || 'inactive'}. Features run on Free limits (no AI translate,
+              lower CDN quota). Resubscribe or fix payment to restore Pro.
+            </p>
+          </div>
+        )}
+
         <div className="bg-white border border-slate-200 rounded-xl p-6 mb-6">
-          <p className="text-sm text-slate-500">Current plan</p>
+          <p className="text-sm text-slate-500">Stored plan</p>
           <p className="text-2xl font-bold capitalize">{plan}</p>
           <p className="text-sm text-slate-500 mt-2">
+            Effective entitlements: <strong className="text-slate-800 capitalize">{effectivePlan}</strong>
+          </p>
+          <p className="text-sm text-slate-500 mt-1">
             Subscription status: {status || 'none (free)'}
           </p>
+          {graceUntil && pastDue && (
+            <p className="text-xs text-amber-700 mt-2">
+              Grace until {new Date(graceUntil).toLocaleString()}
+            </p>
+          )}
         </div>
 
         {!isPro && (
           <div className="bg-sky-50 border border-sky-200 rounded-xl p-6 mb-6">
-            <h2 className="font-semibold text-slate-900 mb-1">Upgrade to Pro — €{pro.priceMonthly}/mo</h2>
+            <h2 className="font-semibold text-slate-900 mb-1">
+              Upgrade to Pro — €{pro.priceMonthly}/mo
+            </h2>
             <ul className="text-sm text-slate-600 space-y-1 mb-4">
               {pro.features.map((f) => (
                 <li key={f}>• {f}</li>
@@ -95,7 +143,7 @@ export default function BillingClient({
           <button
             type="button"
             onClick={() => void openPortal()}
-            disabled={loading !== null || !isPro}
+            disabled={loading !== null || (!isPro && !pastDue && status !== 'active')}
             className="bg-slate-900 text-white px-5 py-2.5 rounded-lg font-medium disabled:opacity-50"
           >
             {loading === 'portal' ? 'Opening…' : 'Open Stripe billing portal'}
@@ -107,11 +155,6 @@ export default function BillingClient({
             View pricing
           </Link>
         </div>
-        {!isPro && (
-          <p className="text-xs text-slate-400 mt-4">
-            Billing portal unlocks after an active Pro subscription.
-          </p>
-        )}
       </div>
     </DashboardShell>
   );

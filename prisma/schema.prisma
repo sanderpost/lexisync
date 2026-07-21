@@ -90,14 +90,33 @@ model Organization {
   subscriptionStatus  String?
   subscriptionPriceId String?
   plan                String       @default("free")
+  /// After payment_failed, Pro features remain until this timestamp
+  billingGraceUntil   DateTime?
+  /// Set when grace ends or hard cancel/unpaid — effective plan is free
+  billingSuspendedAt  DateTime?
   onboardingStep      Int          @default(1)
   onboardingComplete  Boolean      @default(false)
   createdAt           DateTime     @default(now())
   updatedAt           DateTime     @updatedAt
   projects            Project[]
   memberships         Membership[]
+  billingEvents       BillingEvent[]
 
   @@map("Organization")
+}
+
+model BillingEvent {
+  id             String       @id @default(cuid())
+  organizationId String
+  organization   Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  type           String
+  stripeEventId  String?      @unique
+  stripeObjectId String?
+  payload        Json?
+  createdAt      DateTime     @default(now())
+
+  @@index([organizationId, createdAt])
+  @@map("BillingEvent")
 }
 
 model Project {

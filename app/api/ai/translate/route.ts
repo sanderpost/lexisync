@@ -13,15 +13,16 @@ import {
 
 async function resolveOrg(req: Request) {
   const org = await requireOrgFromApiKey(req);
-  if (org) return { orgId: org.id, userId: null as string | null, plan: normalizePlanId(org.plan) };
+  if (org) {
+    const { getOrgEffectivePlan } = await import('@/lib/billing');
+    const { planId } = await getOrgEffectivePlan(org.id);
+    return { orgId: org.id, userId: null as string | null, plan: planId };
+  }
   const session = await getSession();
   if (!session.organizationId) return null;
-  const row = await prisma.organization.findUnique({
-    where: { id: session.organizationId },
-    select: { id: true, plan: true },
-  });
-  if (!row) return null;
-  return { orgId: row.id, userId: session.userId || null, plan: normalizePlanId(row.plan) };
+  const { getOrgEffectivePlan } = await import('@/lib/billing');
+  const { planId } = await getOrgEffectivePlan(session.organizationId);
+  return { orgId: session.organizationId, userId: session.userId || null, plan: planId };
 }
 
 /** GET status: dirty key count + cooldown remaining for a target language. */
