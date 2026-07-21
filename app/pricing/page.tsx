@@ -13,6 +13,9 @@ export const metadata = {
   alternates: { canonical: '/pricing' },
 };
 
+/** Re-evaluate FEATURE_PRICING on each request (avoid stale static HTML). */
+export const dynamic = 'force-dynamic';
+
 function formatPrice(n: number) {
   if (n === 0) return '€0';
   return new Intl.NumberFormat('en-EU', {
