@@ -3,6 +3,7 @@ import { ReactNode } from 'react';
 import { isPricingEnabled } from '@/lib/features';
 import { PLANS } from '@/lib/plans';
 import { MarketingShell } from '@/components/marketing-shell';
+import { DocsSidebar } from '@/components/docs-sidebar';
 
 const SECTIONS = [
   { id: 'start', label: 'Get started' },
@@ -138,22 +139,7 @@ export function Documentation() {
   return (
     <MarketingShell active="docs" wide>
       <div className="flex gap-10">
-        <aside className="hidden lg:block w-56 shrink-0">
-          <nav className="sticky top-24 text-sm space-y-0.5 max-h-[calc(100vh-8rem)] overflow-y-auto pr-2">
-            <p className="text-xs font-semibold uppercase tracking-wide text-slate-400 mb-3 px-3">
-              Contents
-            </p>
-            {nav.map((s) => (
-              <a
-                key={s.id}
-                href={`#${s.id}`}
-                className="block py-1.5 px-3 rounded-lg text-slate-600 hover:text-sky-700 hover:bg-sky-50"
-              >
-                {s.label}
-              </a>
-            ))}
-          </nav>
-        </aside>
+        <DocsSidebar sections={nav} />
 
         <article className="flex-1 min-w-0 max-w-3xl pb-24">
           {/* Hero */}
