@@ -34,18 +34,16 @@ export function DocsSidebar({ sections }: { sections: readonly Section[] }) {
     const link = linkRefs.current.get(id);
     if (!list || !link) return;
 
-    // Underline sits under the text, not full row padding
     const listRect = list.getBoundingClientRect();
-    const linkRect = link.getBoundingClientRect();
-    const style = getComputedStyle(link);
-    const padL = parseFloat(style.paddingLeft) || 0;
-    const padR = parseFloat(style.paddingRight) || 0;
-    const textWidth = Math.max(0, link.clientWidth - padL - padR);
+    const label = link.querySelector<HTMLElement>('[data-toc-label]');
+    const target = label ?? link;
+    const targetRect = target.getBoundingClientRect();
 
     setIndicator({
-      top: linkRect.top - listRect.top + list.scrollTop + link.offsetHeight - 3,
-      left: padL,
-      width: textWidth,
+      // 2px below the text baseline area
+      top: targetRect.bottom - listRect.top + list.scrollTop + 2,
+      left: targetRect.left - listRect.left + list.scrollLeft,
+      width: targetRect.width,
       ready: true,
     });
   }
@@ -170,10 +168,10 @@ export function DocsSidebar({ sections }: { sections: readonly Section[] }) {
         </p>
 
         <div ref={listRef} className="relative">
-          {/* Single sliding underline */}
+          {/* Single sliding underline — text-width, soft */}
           <span
             aria-hidden
-            className="pointer-events-none absolute z-10 h-[1.5px] rounded-full bg-sky-600"
+            className="pointer-events-none absolute z-10 h-px rounded-full bg-sky-600/35"
             style={{
               top: indicator.top,
               left: indicator.left,
@@ -203,11 +201,12 @@ export function DocsSidebar({ sections }: { sections: readonly Section[] }) {
                     className={[
                       'block py-1.5 px-3 text-[13px] leading-snug tracking-tight',
                       'transition-colors duration-200 ease-out',
-                      // no font-weight change — prevents layout jump / underline jitter
                       active ? 'text-slate-900' : 'text-slate-500 hover:text-slate-800',
                     ].join(' ')}
                   >
-                    {s.label}
+                    <span data-toc-label className="inline-block">
+                      {s.label}
+                    </span>
                   </a>
                 </li>
               );
