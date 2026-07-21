@@ -6,8 +6,11 @@ import { isPricingEnabled } from '@/lib/features';
 import { MarketingShell } from '@/components/marketing-shell';
 
 export const metadata = {
-  title: 'Pricing — LexiSync',
-  description: 'Free and Pro plans for LexiSync translation management.',
+  title: 'Pricing',
+  description:
+    'LexiSync Free and Pro plans — CDN downloads, source words, AI translate. Pro from €4.99/mo.',
+  robots: { index: true, follow: true },
+  alternates: { canonical: '/pricing' },
 };
 
 function formatPrice(n: number) {
