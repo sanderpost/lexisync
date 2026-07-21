@@ -227,9 +227,10 @@ export function AppI18nProvider({
     (async () => {
       let langs = DEFAULT_LANGS;
       try {
-        const res = await fetch(`${apiUrl}/api/cdn/${projectId}/${version}/languages`, {
-          cache: 'no-store',
-        });
+        const res = await fetch(
+          `${apiUrl}/cdn/${projectId}/${version}/languages`,
+          { cache: 'no-store' }
+        );
         if (res.ok) {
           const data = (await res.json()) as {
             languages?: { code: string; name?: string }[];

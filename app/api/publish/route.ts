@@ -68,10 +68,18 @@ export async function POST(req: Request) {
       actor,
       languages
     );
+
+    const { appCdnSliceUrl, appCdnLanguagesUrl, publicCdnBase } = await import('@/lib/cdn-storage');
+    const firstNs = result.namespaces[0] || 'common';
+    const firstLng = result.languages[0] || 'en';
+
     return NextResponse.json({
       ok: true,
       ...result,
-      note: 'Published full catalog snapshot (all namespaces × languages).',
+      cdnBase: publicCdnBase(),
+      cdnTagUrl: appCdnSliceUrl(projectId, result.version, firstLng, firstNs),
+      cdnLanguagesUrl: appCdnLanguagesUrl(projectId, result.version),
+      note: 'Published full catalog to CDN. Floating tag is live immediately (must-revalidate).',
     });
   } catch (e) {
     console.error(e);

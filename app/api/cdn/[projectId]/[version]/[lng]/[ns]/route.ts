@@ -10,8 +10,12 @@ import { getOrgEffectivePlan } from '@/lib/billing';
 export const runtime = 'nodejs';
 
 /**
- * Locize-style CDN:
- *   GET /api/cdn/:projectId/:version/:lng/:ns
+ * Legacy CDN path — kept for backward compatibility.
+ * Prefer: /cdn/{projectId}/{version}/{lng}/{ns}  (Blob-backed, no DB on published hits)
+ *   or    https://cdn.lexisync.app/{projectId}/{version}/{lng}/{ns}.json
+ *
+ * Published versions: 308 → /cdn/...
+ * latest: still served here from working copy (DB).
  */
 export async function GET(
   req: Request,
@@ -23,12 +27,16 @@ export async function GET(
       return NextResponse.json({ error: 'Missing path segments' }, { status: 400 });
     }
 
+    // Permanent-ish redirect to new CDN surface for published catalogs
+    if (version !== 'latest') {
+      const url = new URL(req.url);
+      url.pathname = `/cdn/${encodeURIComponent(projectId)}/${encodeURIComponent(version)}/${encodeURIComponent(lng)}/${encodeURIComponent(ns)}`;
+      return NextResponse.redirect(url, 308);
+    }
+
     const project = await prisma.project.findUnique({
       where: { id: projectId },
-      select: {
-        organizationId: true,
-        organization: { select: { id: true } },
-      },
+      select: { organizationId: true },
     });
     if (!project) {
       return NextResponse.json({ error: 'Not found' }, { status: 404 });
@@ -66,7 +74,7 @@ export async function GET(
       if (monthHits >= plan.maxCdnReadsPerMonth) {
         return NextResponse.json(
           {
-            error: `Monthly CDN quota exceeded (${plan.maxCdnReadsPerMonth.toLocaleString()} on ${plan.name}). Upgrade or wait until next month.`,
+            error: `Monthly CDN quota exceeded (${plan.maxCdnReadsPerMonth.toLocaleString()} on ${plan.name}).`,
           },
           {
             status: 429,
@@ -75,33 +83,23 @@ export async function GET(
         );
       }
     } catch {
-      /* stats missing mid-deploy — don't block CDN */
+      /* ignore */
     }
 
-    let data: Record<string, string> | null;
-    if (version === 'latest') {
-      data = await buildWorkingNamespace(projectId, ns, lng);
-    } else {
-      data = await getPublishedNamespace(projectId, version, lng, ns);
-      if (data === null) {
-        return NextResponse.json({ error: 'Catalog version not found' }, { status: 404 });
-      }
-    }
+    const data = await buildWorkingNamespace(projectId, ns, lng);
 
     try {
-      await recordCdnHit(projectId, version);
+      await recordCdnHit(projectId, 'latest');
     } catch {
-      /* ignore stats write failures */
+      /* ignore */
     }
 
     return NextResponse.json(data, {
       headers: {
-        'Cache-Control':
-          version === 'latest'
-            ? 'public, max-age=30, stale-while-revalidate=60'
-            : 'public, max-age=31536000, immutable',
+        'Cache-Control': 'public, max-age=30, stale-while-revalidate=60',
         'Access-Control-Allow-Origin': '*',
         'X-RateLimit-Remaining': String(Math.min(ipLimit.remaining, projLimit.remaining)),
+        'X-CDN-Source': 'working-copy',
       },
     });
   } catch {

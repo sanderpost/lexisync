@@ -24,22 +24,37 @@ function rowsToResource(rows) {
 }
 
 /**
- * Locize-style CDN path:
- *   GET {apiUrl}/api/cdn/{projectId}/{version}/{lng}/{ns}
- * version "latest" = working copy; other versions = published immutable catalogs.
+ * Locize-style CDN path (Blob-backed for published versions):
+ *   GET {cdnUrl|apiUrl}/cdn/{projectId}/{version}/{lng}/{ns}
+ * version "latest" = working copy; other versions = published catalogs (immediate after publish).
+ * Custom domain: https://cdn.lexisync.app/{projectId}/{version}/{lng}/{ns}.json
  */
-function cdnUrl({ apiUrl, projectId, version, language, namespace }) {
+function resolveCdnBase(apiUrl, cdnUrl) {
+  if (cdnUrl) return String(cdnUrl).replace(/\/$/, '');
+  if (typeof process !== 'undefined' && process.env && process.env.LEXISYNC_CDN_URL) {
+    return String(process.env.LEXISYNC_CDN_URL).replace(/\/$/, '');
+  }
   const base = resolveApiUrl(apiUrl);
+  return `${base}/cdn`;
+}
+
+function cdnUrl({ apiUrl, cdnUrl: cdnBase, projectId, version, language, namespace }) {
+  const root = resolveCdnBase(apiUrl, cdnBase);
   const v = encodeURIComponent(version || 'latest');
   const lng = encodeURIComponent(language || 'en');
   const ns = encodeURIComponent(namespace || 'default');
-  return `${base}/api/cdn/${encodeURIComponent(projectId)}/${v}/${lng}/${ns}`;
+  // Custom host (cdn.lexisync.app) uses path without /cdn prefix when base is the host root
+  // If base ends with /cdn or is api/cdn-style:
+  if (root.endsWith('/cdn')) {
+    return `${root}/${encodeURIComponent(projectId)}/${v}/${lng}/${ns}`;
+  }
+  // Pure CDN domain base
+  return `${root}/${encodeURIComponent(projectId)}/${v}/${lng}/${ns}.json`;
 }
 
-async function getTranslations({ apiUrl, projectId, namespace, language, version }) {
+async function getTranslations({ apiUrl, cdnUrl: cdnBase, projectId, namespace, language, version }) {
   const ver = version || 'latest';
-  // Prefer CDN endpoint (works for latest + published)
-  const url = cdnUrl({ apiUrl, projectId, version: ver, language, namespace });
+  const url = cdnUrl({ apiUrl, cdnUrl: cdnBase, projectId, version: ver, language, namespace });
   const res = await fetch(url);
   if (res.ok) {
     const data = await res.json();

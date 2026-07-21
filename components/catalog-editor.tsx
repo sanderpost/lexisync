@@ -54,6 +54,17 @@ export function CatalogEditor({ projectId }: { projectId: string }) {
   } | null>(null);
   const [aiBusy, setAiBusy] = useState(false);
   const [cooldownLeft, setCooldownLeft] = useState(0);
+  const [lastPublish, setLastPublish] = useState<{
+    version?: string;
+    slices?: number;
+    blobOk?: boolean;
+    languages?: string[];
+    namespaces?: string[];
+    sampleUrls?: { tag: string; hash: string; language: string; namespace: string }[];
+    languagesUrl?: string;
+    publishedAt?: string;
+    error?: string;
+  } | null>(null);
 
   const load = useCallback(async () => {
     setError('');
@@ -206,19 +217,38 @@ export function CatalogEditor({ projectId }: { projectId: string }) {
   }
 
   async function publish() {
+    const v = version.trim();
+    if (!v) return;
+    if (v === 'latest') {
+      setError('“latest” is reserved for the working copy — pick production or a version tag');
+      return;
+    }
+    const ok = window.confirm(
+      `Publish full catalog as “${v}”?\n\n` +
+        `• All namespaces × all languages\n` +
+        `• Uploads to CDN (Vercel Blob)\n` +
+        `• Floating tag is live immediately (max-age=0)\n` +
+        `• Overwrites previous “${v}” if it exists`
+    );
+    if (!ok) return;
+
     setBusy(true);
     setMsg('');
     setError('');
+    setLastPublish(null);
     try {
       const res = await fetch('/api/publish', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ projectId, version }),
+        body: JSON.stringify({ projectId, version: v }),
       });
       const body = await res.json();
       if (!res.ok) throw new Error(body.error || 'Publish failed');
+      setLastPublish(body);
       setMsg(
-        `Published full catalog “${body.version}” — ${body.languages?.length || 0} languages × ${body.namespaces?.length || 0} namespaces (${body.slices} slices)`
+        body.blobOk === false
+          ? `Published “${body.version}” to DB but CDN blob upload had issues: ${body.error || 'unknown'}`
+          : `Live now: “${body.version}” — ${body.languages?.length || 0} languages × ${body.namespaces?.length || 0} namespaces (${body.slices} CDN slices)`
       );
       await loadInsights();
     } catch (e) {
@@ -325,29 +355,81 @@ export function CatalogEditor({ projectId }: { projectId: string }) {
           <label className="text-sm">
             <span className="block text-slate-500 mb-1">Publish as version</span>
             <input
-              className="border border-slate-300 rounded-lg px-3 py-2 w-40"
+              className="border border-slate-300 rounded-lg px-3 py-2 w-40 font-mono text-sm"
               value={version}
               onChange={(e) => setVersion(e.target.value)}
               placeholder="production"
+              list="version-suggestions"
             />
+            <datalist id="version-suggestions">
+              <option value="production" />
+              <option value="staging" />
+            </datalist>
           </label>
           <button
             type="button"
             disabled={busy || !version.trim()}
             onClick={() => void publish()}
             className="bg-sky-600 text-white px-4 py-2 rounded-lg text-sm font-medium disabled:opacity-50"
-            title="Snapshots the entire working copy (all languages & namespaces)"
+            title="Snapshots the entire working copy to CDN (all languages & namespaces)"
           >
-            Publish catalog
+            {busy ? 'Publishing…' : 'Publish to CDN'}
           </button>
         </div>
       </div>
 
       <p className="text-xs text-slate-500 mb-4 max-w-3xl">
-        <strong className="text-slate-700">Publish</strong> freezes the{' '}
-        <em>full catalog</em> (every namespace × every language), not only the columns you see.
-        Working copy stays editable as <code className="bg-slate-100 px-1 rounded">latest</code>.
+        <strong className="text-slate-700">Publish</strong> freezes the <em>full catalog</em> to{' '}
+        <strong>Vercel Blob CDN</strong>. Floating tags (e.g. <code className="bg-slate-100 px-1 rounded">production</code>)
+        are served with <code className="bg-slate-100 px-1 rounded">max-age=0, must-revalidate</code> so a new push is
+        visible immediately. Optional content-hash URLs stay cached for 1 year.
       </p>
+
+      {lastPublish && (
+        <div className="mb-6 rounded-xl border border-emerald-200 bg-emerald-50 p-4 text-sm">
+          <div className="flex flex-wrap items-center justify-between gap-2 mb-2">
+            <p className="font-semibold text-emerald-900">
+              ✓ CDN live — version <code className="font-mono">{lastPublish.version}</code>
+              {lastPublish.publishedAt ? (
+                <span className="font-normal text-emerald-800/80 ml-2 text-xs">
+                  {new Date(lastPublish.publishedAt).toLocaleString()}
+                </span>
+              ) : null}
+            </p>
+            {lastPublish.blobOk === false && (
+              <span className="text-xs font-medium text-amber-800 bg-amber-100 px-2 py-0.5 rounded">
+                Blob warning
+              </span>
+            )}
+          </div>
+          <p className="text-emerald-900/80 text-xs mb-3">
+            {lastPublish.slices} slices · {(lastPublish.languages || []).join(', ')} · ns:{' '}
+            {(lastPublish.namespaces || []).join(', ')}
+          </p>
+          <div className="space-y-1.5 font-mono text-[11px] text-slate-700 break-all">
+            <p>
+              <span className="text-slate-500">App CDN (tag): </span>
+              {typeof window !== 'undefined'
+                ? `${window.location.origin}/cdn/${projectId}/${lastPublish.version}/en/${lastPublish.namespaces?.[0] || 'common'}`
+                : `/cdn/${projectId}/${lastPublish.version}/…`}
+            </p>
+            <p>
+              <span className="text-slate-500">Custom domain: </span>
+              https://cdn.lexisync.app/{projectId}/{lastPublish.version}/en/
+              {lastPublish.namespaces?.[0] || 'common'}.json
+            </p>
+            {lastPublish.sampleUrls?.[0]?.hash && (
+              <p>
+                <span className="text-slate-500">Immutable hash URL: </span>
+                {lastPublish.sampleUrls[0].hash}
+              </p>
+            )}
+          </div>
+          <p className="text-[11px] text-emerald-900/70 mt-3">
+            Verify: open the tag URL in a new tab — you should see JSON immediately after publish.
+          </p>
+        </div>
+      )}
 
       <div className="flex gap-2 mb-6 border-b border-slate-200">
         {(

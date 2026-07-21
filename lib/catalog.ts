@@ -1,4 +1,5 @@
 import prisma from '@/lib/prisma';
+import { putCdnLanguages, putCdnSlice, type CdnSliceMeta } from '@/lib/cdn-storage';
 
 export type ResourceMap = Record<string, string>;
 
@@ -28,13 +29,24 @@ export async function buildWorkingNamespace(
   return out;
 }
 
-/** Snapshot entire project working copy into a named published version. */
+export type PublishResult = {
+  version: string;
+  languages: string[];
+  namespaces: string[];
+  slices: number;
+  blobOk: boolean;
+  sampleUrls: { tag: string; hash: string; language: string; namespace: string }[];
+  languagesUrl?: string;
+  error?: string;
+};
+
+/** Snapshot entire project working copy into a named published version (+ Blob CDN). */
 export async function publishProjectVersion(
   projectId: string,
   version: string,
   languages?: string[]
-) {
-  const [namespaces, projectLangs] = await Promise.all([
+): Promise<PublishResult> {
+  const [namespaces, projectLangs, project] = await Promise.all([
     prisma.namespace.findMany({
       where: { projectId },
       include: {
@@ -44,6 +56,7 @@ export async function publishProjectVersion(
       },
     }),
     prisma.projectLanguage.findMany({ where: { projectId } }),
+    prisma.project.findUnique({ where: { id: projectId }, select: { referenceLng: true } }),
   ]);
 
   const langSet = new Set<string>();
@@ -57,11 +70,15 @@ export async function publishProjectVersion(
   }
 
   const langs = languages?.length ? languages : [...langSet];
-  if (!langs.length) {
-    langs.push('en');
-  }
+  if (!langs.length) langs.push(project?.referenceLng || 'en');
 
+  const nsNames = namespaces.map((n) => n.name);
   let slices = 0;
+  let blobOk = true;
+  let blobError: string | undefined;
+  const sampleUrls: PublishResult['sampleUrls'] = [];
+  const nameByCode = new Map(projectLangs.map((l) => [l.code, l.name || l.code]));
+
   for (const ns of namespaces) {
     for (const lang of langs) {
       const data: ResourceMap = {};
@@ -69,6 +86,22 @@ export async function publishProjectVersion(
         const hit = key.translations.find((t) => t.languageCode === lang);
         if (hit) data[key.identifier] = hit.value;
       }
+
+      let meta: CdnSliceMeta | null = null;
+      try {
+        meta = await putCdnSlice({
+          projectId,
+          version,
+          languageCode: lang,
+          namespace: ns.name,
+          data,
+        });
+      } catch (e) {
+        blobOk = false;
+        blobError = e instanceof Error ? e.message : 'Blob upload failed';
+        console.error('[publish blob]', blobError);
+      }
+
       await prisma.publishedCatalog.upsert({
         where: {
           projectId_version_languageCode_namespace: {
@@ -84,17 +117,68 @@ export async function publishProjectVersion(
           languageCode: lang,
           namespace: ns.name,
           data,
+          blobUrl: meta?.tagUrl,
+          blobHashUrl: meta?.hashUrl,
+          contentHash: meta?.contentHash,
+          bytes: meta?.bytes ?? Buffer.byteLength(JSON.stringify(data), 'utf8'),
         },
         update: {
           data,
           publishedAt: new Date(),
+          blobUrl: meta?.tagUrl,
+          blobHashUrl: meta?.hashUrl,
+          contentHash: meta?.contentHash,
+          bytes: meta?.bytes ?? Buffer.byteLength(JSON.stringify(data), 'utf8'),
         },
       });
+
+      if (meta && sampleUrls.length < 6) {
+        sampleUrls.push({
+          tag: meta.tagUrl,
+          hash: meta.hashUrl,
+          language: lang,
+          namespace: ns.name,
+        });
+      }
       slices += 1;
     }
   }
 
-  return { version, languages: langs, namespaces: namespaces.map((n) => n.name), slices };
+  // Languages manifest on Blob (immediate)
+  let languagesUrl: string | undefined;
+  try {
+    const languages = langs.map((code) => ({
+      code,
+      name: nameByCode.get(code) || code,
+      isSource: code === (project?.referenceLng || 'en'),
+    }));
+    const langPut = await putCdnLanguages({
+      projectId,
+      version,
+      payload: {
+        projectId,
+        version,
+        referenceLng: project?.referenceLng || 'en',
+        languages,
+        publishedAt: new Date().toISOString(),
+      },
+    });
+    languagesUrl = langPut.url;
+  } catch (e) {
+    blobOk = false;
+    blobError = e instanceof Error ? e.message : 'languages blob failed';
+  }
+
+  return {
+    version,
+    languages: langs,
+    namespaces: nsNames,
+    slices,
+    blobOk,
+    sampleUrls,
+    languagesUrl,
+    error: blobError,
+  };
 }
 
 export async function getPublishedNamespace(
@@ -115,4 +199,20 @@ export async function getPublishedNamespace(
   });
   if (!row) return null;
   return (row.data as ResourceMap) || {};
+}
+
+export async function listPublishedVersions(projectId: string) {
+  const rows = await prisma.publishedCatalog.groupBy({
+    by: ['version'],
+    where: { projectId },
+    _count: { _all: true },
+    _max: { publishedAt: true },
+  });
+  return rows
+    .map((r) => ({
+      version: r.version,
+      slices: r._count._all,
+      publishedAt: r._max.publishedAt,
+    }))
+    .sort((a, b) => (b.publishedAt?.getTime() || 0) - (a.publishedAt?.getTime() || 0));
 }

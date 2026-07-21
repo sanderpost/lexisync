@@ -214,7 +214,14 @@ model PublishedCatalog {
   version      String
   languageCode String
   namespace    String
+  /// Snapshot JSON (kept for dashboard/export; CDN serves from Blob)
   data         Json
+  /// Vercel Blob public URL (floating tag — immediate after publish)
+  blobUrl      String?
+  /// Content-addressed immutable Blob URL (long cache)
+  blobHashUrl  String?
+  contentHash  String?
+  bytes        Int      @default(0)
   publishedAt  DateTime @default(now())
 
   @@unique([projectId, version, languageCode, namespace])
