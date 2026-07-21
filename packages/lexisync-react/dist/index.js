@@ -61,8 +61,9 @@ var LexiSyncContext = createContext(null);
 function toError(e) {
   return e instanceof Error ? e : new Error(String(e));
 }
+var STUB_I18N = null;
 function LexiSyncProvider(props) {
-  const { children, i18n: externalI18n, ...rawConfig } = props;
+  const { children, i18n: externalI18n, suspense = false, ...rawConfig } = props;
   const config = useMemo(
     () => resolveConfig(rawConfig),
     // eslint-disable-next-line react-hooks/exhaustive-deps -- stable by field
@@ -124,26 +125,28 @@ function LexiSyncProvider(props) {
   const t = useCallback(
     (key, options) => {
       void tick;
-      return instance ? instance.t(key, options) : key;
+      return instance ? String(instance.t(key, options)) : key;
     },
     [instance, tick]
   );
-  const value = useMemo(() => {
-    if (!instance && status !== "error") {
-      return null;
-    }
-    return {
+  const value = useMemo(
+    () => ({
       config,
       status,
       error,
-      i18n: instance ?? null,
+      i18n: instance ?? STUB_I18N,
       t,
       changeLanguage,
       reload
-    };
-  }, [instance, status, error, config, t, changeLanguage, reload]);
-  if (!value) {
-    return createElement("div", { "data-lexisync-status": status, role: "status" }, "Loading translations\u2026");
+    }),
+    [instance, status, error, config, t, changeLanguage, reload]
+  );
+  if (suspense && !instance && status !== "error") {
+    return createElement(
+      "div",
+      { "data-lexisync-status": status, role: "status" },
+      "Loading translations\u2026"
+    );
   }
   return createElement(LexiSyncContext.Provider, { value }, children);
 }

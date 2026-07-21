@@ -55,6 +55,8 @@ type AppI18nValue = {
   t: TFn;
   pricingEnabled: boolean;
   languages: LangOption[];
+  /** true once remote CDN catalog is ready (optional polish). Shell never waits on this. */
+  remoteReady: boolean;
 };
 
 const AppI18nCtx = createContext<AppI18nValue | null>(null);
@@ -142,11 +144,12 @@ function LexiSyncBridge({
 }) {
   const { i18n, status, t: lxT, changeLanguage } = useLexiSync();
 
+  // Seed bundled EN/NL so first paint + offline always have full UI copy
   useEffect(() => {
-    if (!i18n || status !== 'ready') return;
+    if (!i18n || typeof i18n.addResourceBundle !== 'function') return;
     for (const [l, nss] of Object.entries(FALLBACK_RESOURCES)) {
       for (const [ns, data] of Object.entries(nss)) {
-        i18n.addResourceBundle(l, ns, data, true, true);
+        i18n.addResourceBundle(l, ns, data, true, false);
       }
     }
   }, [i18n, status]);
@@ -160,12 +163,15 @@ function LexiSyncBridge({
 
   const t = useCallback<TFn>(
     (key, options) => {
+      // Prefer bundled defaults until remote is ready (or as fallback if key missing)
       if (status !== 'ready') {
         return bundleT(lng)(key, options);
       }
       if (key.includes(':')) {
         const [ns, ...rest] = key.split(':');
-        return String(lxT(rest.join(':'), { ...(options || {}), ns }));
+        const v = String(lxT(rest.join(':'), { ...(options || {}), ns }));
+        if (v !== rest.join(':') && v !== key) return v;
+        return bundleT(lng)(key, options);
       }
       const v = String(lxT(key, options));
       if (v !== key) return v;
@@ -183,18 +189,24 @@ function LexiSyncBridge({
       lng,
       setLng: (next: string) => {
         setLng(next);
-        void changeLanguage(next);
+        if (status === 'ready') void changeLanguage(next);
       },
       t,
       pricingEnabled,
       languages,
+      remoteReady: status === 'ready',
     }),
-    [lng, setLng, t, pricingEnabled, changeLanguage, languages]
+    [lng, setLng, t, pricingEnabled, changeLanguage, languages, status]
   );
 
   return <AppI18nCtx.Provider value={value}>{children}</AppI18nCtx.Provider>;
 }
 
+/**
+ * App shell always paints immediately with bundled EN (default) copy.
+ * Browser language / localStorage is applied after mount (no blank gate).
+ * CDN/remote strings hydrate in the background when projectId is set.
+ */
 export function AppI18nProvider({
   children,
   pricingEnabled = false,
@@ -202,61 +214,54 @@ export function AppI18nProvider({
   children: ReactNode;
   pricingEnabled?: boolean;
 }) {
+  // SSR + first client paint: always English bundled defaults (stable shell)
   const [lng, setLngState] = useState('en');
-  const [hydrated, setHydrated] = useState(false);
   const [languages, setLanguages] = useState<LangOption[]>(DEFAULT_LANGS);
   const projectId = process.env.NEXT_PUBLIC_LEXISYNC_PROJECT_ID || '';
   const version = process.env.NEXT_PUBLIC_LEXISYNC_VERSION || 'production';
-  const apiUrl = (process.env.NEXT_PUBLIC_APP_URL || 'https://lexisync.app').replace(
-    /\/$/,
-    ''
-  );
-  const cdnBase = (process.env.NEXT_PUBLIC_CDN_URL || 'https://cdn.lexisync.app').replace(
-    /\/$/,
-    ''
-  );
+  const apiUrl = (process.env.NEXT_PUBLIC_APP_URL || 'https://lexisync.app').replace(/\/$/, '');
+  const cdnBase = (process.env.NEXT_PUBLIC_CDN_URL || 'https://cdn.lexisync.app').replace(/\/$/, '');
 
-  // Fetch available languages from LexiSync CDN meta (published catalog)
+  // Detect preferred language after mount — never block first paint
   useEffect(() => {
-    if (!projectId) {
-      setLanguages(DEFAULT_LANGS);
-      const d = detectLng(DEFAULT_LANGS.map((l) => l.code));
-      setLngState(d);
-      document.documentElement.lang = d;
-      setHydrated(true);
-      return;
-    }
+    const d = detectLng(DEFAULT_LANGS.map((l) => l.code));
+    setLngState(d);
+    document.documentElement.lang = d;
+  }, []);
 
+  // Optional: enrich language list from published CDN catalog
+  useEffect(() => {
+    if (!projectId) return;
     let cancelled = false;
     (async () => {
-      let langs = DEFAULT_LANGS;
       try {
-        const res = await fetch(
-          `${cdnBase}/${projectId}/${version}/languages`,
-          { cache: 'no-store' }
-        );
-        if (res.ok) {
-          const data = (await res.json()) as {
-            languages?: { code: string; name?: string }[];
-          };
-          if (data.languages?.length) {
-            langs = data.languages.map((l) => ({
-              code: l.code,
-              name: l.name || l.code,
-            }));
+        const res = await fetch(`${cdnBase}/${projectId}/${version}/languages`, {
+          cache: 'no-store',
+        });
+        if (!res.ok) return;
+        const data = (await res.json()) as {
+          languages?: { code: string; name?: string }[];
+        };
+        if (cancelled || !data.languages?.length) return;
+        const langs = data.languages.map((l) => ({
+          code: l.code,
+          name: l.name || l.code,
+        }));
+        setLanguages(langs);
+        // If user has no saved preference yet, re-detect against fuller list
+        try {
+          if (!localStorage.getItem(STORAGE_KEY)) {
+            const d = detectLng(langs.map((l) => l.code));
+            setLngState(d);
+            document.documentElement.lang = d;
           }
+        } catch {
+          /* ignore */
         }
       } catch {
         /* keep defaults */
       }
-      if (cancelled) return;
-      setLanguages(langs);
-      const d = detectLng(langs.map((l) => l.code));
-      setLngState(d);
-      document.documentElement.lang = d;
-      setHydrated(true);
     })();
-
     return () => {
       cancelled = true;
     };
@@ -279,22 +284,17 @@ export function AppI18nProvider({
       t: bundleT(lng),
       pricingEnabled,
       languages,
+      remoteReady: false,
     }),
     [lng, setLng, pricingEnabled, languages]
   );
 
-  if (!hydrated) {
-    return (
-      <div className="min-h-screen flex items-center justify-center text-slate-400 text-sm" role="status">
-        …
-      </div>
-    );
-  }
-
+  // No project → pure bundled offline UI (instant)
   if (!projectId) {
     return <AppI18nCtx.Provider value={offlineValue}>{children}</AppI18nCtx.Provider>;
   }
 
+  // With project: shell still instant via bridge bundled t until CDN ready
   return (
     <LexiSyncProvider
       projectId={projectId}
@@ -306,6 +306,7 @@ export function AppI18nProvider({
       ns={[...NS]}
       defaultNS="common"
       saveMissing={false}
+      suspense={false}
     >
       <LexiSyncBridge
         lng={lng}
@@ -334,8 +335,7 @@ export function LanguageSwitcher({
       ? 'bg-slate-900/80 text-slate-100 border-slate-600 hover:border-slate-400 focus:ring-sky-500/40'
       : variant === 'light'
         ? 'bg-white text-slate-800 border-slate-300 hover:border-slate-400 focus:ring-sky-500/30'
-        : // auto: readable on dark nav + light surfaces via color-scheme + dual tokens
-          'bg-white/10 dark:bg-slate-900/70 text-current border-current/25 hover:border-current/50 backdrop-blur-sm focus:ring-sky-500/30';
+        : 'bg-white/10 dark:bg-slate-900/70 text-current border-current/25 hover:border-current/50 backdrop-blur-sm focus:ring-sky-500/30';
 
   return (
     <label className={`inline-flex items-center gap-2 text-sm ${className}`}>

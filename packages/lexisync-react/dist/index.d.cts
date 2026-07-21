@@ -44,9 +44,15 @@ type LexiSyncProviderProps = LexiSyncConfig & {
     children: ReactNode;
     /** Optional pre-built i18n instance (tests / advanced). */
     i18n?: i18n;
+    /**
+     * When true (default), children render immediately while CDN/bootstrap loads.
+     * `t()` returns the key until ready — pair with local fallbacks for zero flash.
+     * Set false only if you want a hard loading gate.
+     */
+    suspense?: boolean;
 };
 declare function LexiSyncProvider(props: LexiSyncProviderProps): react.DetailedReactHTMLElement<{
-    'data-lexisync-status': LexiSyncStatus;
+    'data-lexisync-status': "idle" | "loading" | "ready";
     role: "status";
 }, HTMLElement> | react.FunctionComponentElement<react.ProviderProps<LexiSyncContextValue | null>>;
 declare function useLexiSync(): LexiSyncContextValue;

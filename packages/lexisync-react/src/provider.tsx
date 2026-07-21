@@ -18,14 +18,23 @@ export type LexiSyncProviderProps = LexiSyncConfig & {
   children: ReactNode;
   /** Optional pre-built i18n instance (tests / advanced). */
   i18n?: I18nInstance;
+  /**
+   * When true (default), children render immediately while CDN/bootstrap loads.
+   * `t()` returns the key until ready — pair with local fallbacks for zero flash.
+   * Set false only if you want a hard loading gate.
+   */
+  suspense?: boolean;
 };
 
 function toError(e: unknown): Error {
   return e instanceof Error ? e : new Error(String(e));
 }
 
+/** Minimal stand-in so consumers never crash before i18n boots. */
+const STUB_I18N = null as unknown as I18nInstance;
+
 export function LexiSyncProvider(props: LexiSyncProviderProps) {
-  const { children, i18n: externalI18n, ...rawConfig } = props;
+  const { children, i18n: externalI18n, suspense = false, ...rawConfig } = props;
   const config = useMemo(
     () => resolveConfig(rawConfig),
     // eslint-disable-next-line react-hooks/exhaustive-deps -- stable by field
@@ -93,28 +102,31 @@ export function LexiSyncProvider(props: LexiSyncProviderProps) {
   const t = useCallback(
     (key: string, options?: Record<string, unknown>) => {
       void tick;
-      return instance ? instance.t(key, options) : key;
+      return instance ? String(instance.t(key, options)) : key;
     },
     [instance, tick]
   );
 
-  const value = useMemo<LexiSyncContextValue | null>(() => {
-    if (!instance && status !== 'error') {
-      return null;
-    }
-    return {
+  const value = useMemo<LexiSyncContextValue>(
+    () => ({
       config,
       status,
       error,
-      i18n: (instance ?? (null as unknown as I18nInstance)),
+      i18n: instance ?? STUB_I18N,
       t,
       changeLanguage,
       reload,
-    };
-  }, [instance, status, error, config, t, changeLanguage, reload]);
+    }),
+    [instance, status, error, config, t, changeLanguage, reload]
+  );
 
-  if (!value) {
-    return createElement('div', { 'data-lexisync-status': status, role: 'status' }, 'Loading translations…');
+  // Optional hard gate (legacy). Default: always paint children.
+  if (suspense && !instance && status !== 'error') {
+    return createElement(
+      'div',
+      { 'data-lexisync-status': status, role: 'status' },
+      'Loading translations…'
+    );
   }
 
   return createElement(LexiSyncContext.Provider, { value }, children);

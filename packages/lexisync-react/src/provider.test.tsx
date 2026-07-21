@@ -69,11 +69,24 @@ describe('LexiSyncProvider', () => {
     expect(() => render(createElement(Probe))).toThrow(/useLexiSync must be used within/);
   });
 
-  it('shows loading then ready with translations', async () => {
+  it('renders children immediately while loading, then ready', async () => {
     render(createElement(LexiSyncProvider, { projectId: 'p1', version: 'latest' }, createElement(Probe)));
+    // No blank "Loading translations…" gate — shell is visible with status=loading
+    expect(screen.getByTestId('status').textContent).toBe('loading');
     await waitFor(() => expect(screen.getByTestId('status').textContent).toBe('ready'));
     expect(screen.getByTestId('hello').textContent).toBe('Hello');
     expect(screen.getByTestId('version').textContent).toBe('latest');
+  });
+
+  it('suspense=true keeps legacy loading gate', () => {
+    render(
+      createElement(
+        LexiSyncProvider,
+        { projectId: 'p1', suspense: true },
+        createElement(Probe)
+      )
+    );
+    expect(screen.getByRole('status').textContent).toMatch(/Loading translations/i);
   });
 
   it('useT returns translations', async () => {
