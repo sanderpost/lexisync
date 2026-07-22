@@ -16,19 +16,21 @@ export default function HomePage() {
   ];
 
   return (
-    <div className="min-h-screen bg-slate-950 text-white">
-      <header className="max-w-6xl mx-auto px-6 py-6 flex items-center justify-between">
-        <div className="flex items-center gap-2 font-bold text-xl">
-          <span className="w-9 h-9 rounded-lg bg-sky-500 flex items-center justify-center text-sm">LX</span>
-          {t('brand')}
+    <div className="min-h-screen overflow-x-hidden bg-slate-950 text-white">
+      <header className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-3 px-4 py-4 sm:px-6 sm:py-6">
+        <div className="flex min-w-0 items-center gap-2 text-lg font-bold sm:text-xl">
+          <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-sky-500 text-sm sm:h-9 sm:w-9">
+            LX
+          </span>
+          <span className="truncate">{t('brand')}</span>
         </div>
-        <nav className="flex items-center gap-6 text-sm text-slate-300">
+        <nav className="flex max-w-full flex-wrap items-center justify-end gap-2 text-sm text-slate-300 sm:gap-4">
           <LanguageSwitcher variant="dark" />
-          <Link href="/docs" className="hover:text-white">
+          <Link href="/docs" className="hidden hover:text-white sm:inline">
             {t('nav.docs')}
           </Link>
           {pricing && (
-            <Link href="/pricing" className="hover:text-white">
+            <Link href="/pricing" className="hidden hover:text-white sm:inline">
               {t('nav.pricing')}
             </Link>
           )}
@@ -37,44 +39,44 @@ export default function HomePage() {
           </Link>
           <Link
             href="/login?returnTo=/onboarding/1"
-            className="bg-sky-500 hover:bg-sky-400 text-white px-4 py-2 rounded-lg font-medium"
+            className="whitespace-nowrap rounded-lg bg-sky-500 px-3 py-1.5 font-medium text-white hover:bg-sky-400 sm:px-4 sm:py-2"
           >
             {t('nav.getStarted')}
           </Link>
         </nav>
       </header>
 
-      <main className="max-w-6xl mx-auto px-6 pt-16 pb-24">
+      <main className="mx-auto max-w-6xl px-4 pb-16 pt-10 sm:px-6 sm:pb-24 sm:pt-16">
         <div className="max-w-3xl">
-          <p className="text-sky-400 font-medium mb-4">{t('eyebrow')}</p>
-          <h1 className="text-5xl md:text-6xl font-bold tracking-tight leading-tight mb-6">
+          <p className="mb-3 text-sm font-medium text-sky-400 sm:mb-4 sm:text-base">{t('eyebrow')}</p>
+          <h1 className="mb-4 text-3xl font-bold leading-tight tracking-tight sm:mb-6 sm:text-5xl md:text-6xl">
             {t('headline')}
             <span className="text-slate-400">{t('headlineAccent')}</span>
           </h1>
-          <p className="text-lg text-slate-400 mb-10 leading-relaxed">{t('subhead')}</p>
-          <div className="flex flex-wrap gap-4">
+          <p className="mb-8 text-base leading-relaxed text-slate-400 sm:mb-10 sm:text-lg">{t('subhead')}</p>
+          <div className="flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:gap-4">
             <Link
               href="/login?returnTo=/onboarding/1"
-              className="inline-flex items-center gap-2 bg-sky-500 hover:bg-sky-400 px-6 py-3 rounded-xl font-semibold"
+              className="inline-flex items-center justify-center gap-2 rounded-xl bg-sky-500 px-5 py-3 font-semibold hover:bg-sky-400 sm:px-6"
             >
-              {t('cta.start')} <ArrowRight size={18} />
+              {t('cta.start')} <ArrowRight size={18} className="shrink-0" />
             </Link>
             <Link
               href="/docs"
-              className="inline-flex items-center gap-2 border border-slate-700 hover:border-slate-500 px-6 py-3 rounded-xl text-slate-200"
+              className="inline-flex items-center justify-center gap-2 rounded-xl border border-slate-700 px-5 py-3 text-slate-200 hover:border-slate-500 sm:px-6"
             >
               {t('cta.docs')}
             </Link>
           </div>
-          <p className="mt-6 text-sm text-slate-500">{t('freeNote')}</p>
+          <p className="mt-5 text-sm text-slate-500 sm:mt-6">{t('freeNote')}</p>
         </div>
 
-        <div className="grid md:grid-cols-3 gap-6 mt-20">
+        <div className="mt-14 grid grid-cols-1 gap-4 sm:mt-20 sm:grid-cols-2 sm:gap-6 lg:grid-cols-3">
           {features.map((f) => (
-            <div key={f.title} className="rounded-2xl border border-slate-800 bg-slate-900/50 p-6">
+            <div key={f.title} className="rounded-2xl border border-slate-800 bg-slate-900/50 p-5 sm:p-6">
               <div className="mb-3">{f.icon}</div>
-              <h3 className="font-semibold text-lg mb-2">{f.title}</h3>
-              <p className="text-sm text-slate-400 leading-relaxed">{f.desc}</p>
+              <h3 className="mb-2 text-base font-semibold sm:text-lg">{f.title}</h3>
+              <p className="text-sm leading-relaxed text-slate-400">{f.desc}</p>
             </div>
           ))}
         </div>

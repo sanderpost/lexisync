@@ -163,22 +163,41 @@ function LexiSyncBridge({
 
   const t = useCallback<TFn>(
     (key, options) => {
-      // Prefer bundled defaults until remote is ready (or as fallback if key missing)
-      if (status !== 'ready') {
-        return bundleT(lng)(key, options);
+      // Prefer explicit locale bundle for the selected language first.
+      // Remote CDN can return EN via i18n fallback while lng is nl — that
+      // used to "stick" English and made the language switcher look broken.
+      const exact =
+        key.includes(':')
+          ? (() => {
+              const [ns, ...rest] = key.split(':');
+              return FALLBACK_RESOURCES[lng]?.[ns]?.[rest.join(':')];
+            })()
+          : (() => {
+              for (const ns of NS) {
+                const hit = FALLBACK_RESOURCES[lng]?.[ns]?.[key];
+                if (hit) return hit;
+              }
+              return undefined;
+            })();
+      if (exact !== undefined) return interpolate(exact, options);
+
+      if (status === 'ready') {
+        if (key.includes(':')) {
+          const [ns, ...rest] = key.split(':');
+          const k = rest.join(':');
+          const v = String(lxT(k, { ...(options || {}), ns }));
+          if (v !== k && v !== key) return v;
+        } else {
+          const v = String(lxT(key, options));
+          if (v !== key) return v;
+          for (const ns of NS) {
+            const cand = String(lxT(key, { ...(options || {}), ns }));
+            if (cand !== key) return cand;
+          }
+        }
       }
-      if (key.includes(':')) {
-        const [ns, ...rest] = key.split(':');
-        const v = String(lxT(rest.join(':'), { ...(options || {}), ns }));
-        if (v !== rest.join(':') && v !== key) return v;
-        return bundleT(lng)(key, options);
-      }
-      const v = String(lxT(key, options));
-      if (v !== key) return v;
-      for (const ns of NS) {
-        const cand = String(lxT(key, { ...(options || {}), ns }));
-        if (cand !== key) return cand;
-      }
+
+      // EN (or other) bundled fallback
       return bundleT(lng)(key, options);
     },
     [lxT, status, lng]
@@ -189,7 +208,8 @@ function LexiSyncBridge({
       lng,
       setLng: (next: string) => {
         setLng(next);
-        if (status === 'ready') void changeLanguage(next);
+        // Always try to sync i18n instance; no-op until ready
+        void changeLanguage(next);
       },
       t,
       pricingEnabled,

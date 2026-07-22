@@ -19,16 +19,14 @@ export function MarketingShell({
   const pricing = isPricingEnabled();
   const max = wide ? 'max-w-6xl' : 'max-w-5xl';
 
-  const link = (href: string, label: string, key: 'docs' | 'pricing' | 'other') => {
+  const link = (href: string, label: string, key: 'docs' | 'pricing' | 'other', className = '') => {
     const isActive = active === key;
     return (
       <Link
         href={href}
-        className={
-          isActive
-            ? 'text-slate-900 font-medium'
-            : 'text-slate-600 hover:text-sky-600'
-        }
+        className={`${className} ${
+          isActive ? 'font-medium text-slate-900' : 'text-slate-600 hover:text-sky-600'
+        }`}
       >
         {label}
       </Link>
@@ -36,24 +34,26 @@ export function MarketingShell({
   };
 
   return (
-    <div className="min-h-screen bg-slate-50 text-slate-900">
-      <header className="sticky top-0 z-10 bg-white/90 backdrop-blur border-b border-slate-200">
-        <div className={`${max} mx-auto px-6 py-4 flex items-center justify-between gap-4`}>
-          <Link href="/" className="flex items-center gap-2 font-bold text-slate-900">
-            <span className="w-8 h-8 rounded-lg bg-sky-500 text-white text-xs flex items-center justify-center">
+    <div className="min-h-screen overflow-x-hidden bg-slate-50 text-slate-900">
+      <header className="sticky top-0 z-10 border-b border-slate-200 bg-white/90 backdrop-blur">
+        <div
+          className={`${max} mx-auto flex flex-wrap items-center justify-between gap-3 px-4 py-3 sm:px-6 sm:py-4`}
+        >
+          <Link href="/" className="flex min-w-0 items-center gap-2 font-bold text-slate-900">
+            <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-sky-500 text-xs text-white">
               LX
             </span>
-            LexiSync
+            <span className="truncate">LexiSync</span>
           </Link>
-          <nav className="flex items-center gap-5 text-sm">
-            {link('/docs', 'Docs', 'docs')}
-            {pricing && link('/pricing', 'Pricing', 'pricing')}
+          <nav className="flex max-w-full flex-wrap items-center justify-end gap-2 text-sm sm:gap-4">
+            {link('/docs', 'Docs', 'docs', 'hidden sm:inline')}
+            {pricing && link('/pricing', 'Pricing', 'pricing', 'hidden sm:inline')}
             <Link href="/login" className="text-slate-600 hover:text-sky-600">
               Sign in
             </Link>
             <Link
               href="/login?returnTo=/onboarding/1"
-              className="bg-sky-600 hover:bg-sky-500 text-white px-3 py-1.5 rounded-lg font-medium"
+              className="whitespace-nowrap rounded-lg bg-sky-600 px-3 py-1.5 font-medium text-white hover:bg-sky-500"
             >
               Get started
             </Link>
@@ -61,19 +61,19 @@ export function MarketingShell({
         </div>
       </header>
 
-      <div className={`${max} mx-auto px-6 py-10`}>{children}</div>
+      <div className={`${max} mx-auto px-4 py-8 sm:px-6 sm:py-10`}>{children}</div>
 
-      <footer className="border-t border-slate-200 mt-8">
+      <footer className="mt-8 border-t border-slate-200">
         <div
-          className={`${max} mx-auto px-6 py-8 flex flex-wrap items-center justify-between gap-4 text-sm text-slate-500`}
+          className={`${max} mx-auto flex flex-wrap items-center justify-between gap-4 px-4 py-8 text-sm text-slate-500 sm:px-6`}
         >
           <div className="flex items-center gap-2 font-medium text-slate-700">
-            <span className="w-6 h-6 rounded-md bg-sky-500 text-white text-[10px] flex items-center justify-center">
+            <span className="flex h-6 w-6 items-center justify-center rounded-md bg-sky-500 text-[10px] text-white">
               LX
             </span>
             LexiSync
           </div>
-          <div className="flex gap-5">
+          <div className="flex flex-wrap gap-4 sm:gap-5">
             <Link href="/docs" className="hover:text-sky-600">
               Docs
             </Link>
