@@ -65,9 +65,15 @@ function Stat({ label, value }: { label: string; value: string | number }) {
   );
 }
 
-export function AdminPanel() {
-  const [data, setData] = useState<Overview | null>(null);
-  const [error, setError] = useState('');
+export function AdminPanel({
+  initialData = null,
+  initialError = null,
+}: {
+  initialData?: Overview | null;
+  initialError?: string | null;
+}) {
+  const [data, setData] = useState<Overview | null>(initialData);
+  const [error, setError] = useState(initialError || '');
   const [busy, setBusy] = useState<string | null>(null);
   const [tab, setTab] = useState<'stats' | 'users' | 'orgs' | 'audit'>('stats');
   const [deleteTarget, setDeleteTarget] = useState<{ id: string; email: string } | null>(null);
@@ -78,7 +84,7 @@ export function AdminPanel() {
     setError('');
     try {
       const res = await fetch('/api/admin/overview', { credentials: 'same-origin' });
-      const body = (await res.json().catch(() => ({}))) as {
+      const body = (await res.json().catch(() => ({}))) as Overview & {
         error?: string;
         detail?: string;
       };
@@ -92,15 +98,17 @@ export function AdminPanel() {
         );
         return;
       }
-      setData(body as Overview);
+      setData(body);
     } catch (e) {
       setError(e instanceof Error ? e.message : 'Failed to load admin data');
     }
   }, []);
 
   useEffect(() => {
+    // Already hydrated from server — only refetch on demand (actions call load)
+    if (initialData) return;
     void load();
-  }, [load]);
+  }, [load, initialData]);
 
   async function act(userId: string, action: string, extra?: { confirmEmail?: string }) {
     setBusy(`${userId}:${action}`);
