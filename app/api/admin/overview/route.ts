@@ -2,6 +2,8 @@ import { NextResponse } from 'next/server';
 import prisma from '@/lib/prisma';
 import { requirePlatformAdmin } from '@/lib/platform-admin';
 import { emailsMatch, hardDeleteUser } from '@/lib/delete-account';
+import { writeAuditLog } from '@/lib/audit-log';
+import { clientIp } from '@/lib/rate-limit';
 
 export async function GET() {
   const admin = await requirePlatformAdmin();
@@ -19,7 +21,7 @@ export async function GET() {
     translationsTotal,
     logins30,
     logins7,
-    recentLogins,
+    auditLogs,
     aiRuns30,
     aiKeys30,
     cdn30,
@@ -33,20 +35,15 @@ export async function GET() {
     prisma.project.count(),
     prisma.key.count(),
     prisma.translation.count(),
-    prisma.loginEvent.count({ where: { createdAt: { gte: since30 }, success: true } }),
-    prisma.loginEvent.count({ where: { createdAt: { gte: since7 }, success: true } }),
-    prisma.loginEvent.findMany({
-      where: { success: true },
+    prisma.auditLog.count({
+      where: { createdAt: { gte: since30 }, action: 'auth.login.success' },
+    }),
+    prisma.auditLog.count({
+      where: { createdAt: { gte: since7 }, action: 'auth.login.success' },
+    }),
+    prisma.auditLog.findMany({
       orderBy: { createdAt: 'desc' },
-      take: 25,
-      select: {
-        id: true,
-        email: true,
-        provider: true,
-        ip: true,
-        createdAt: true,
-        userId: true,
-      },
+      take: 100,
     }),
     prisma.aiTranslateRun.count({ where: { createdAt: { gte: since30 } } }),
     prisma.aiTranslateRun.aggregate({
@@ -76,7 +73,6 @@ export async function GET() {
             organization: { select: { id: true, name: true, plan: true, slug: true } },
           },
         },
-        _count: { select: { loginEvents: true } },
       },
     }),
     prisma.organization.findMany({
@@ -94,7 +90,24 @@ export async function GET() {
     }),
   ]);
 
-  // CDN by day last 14d
+  const userIds = users.map((u) => u.id);
+  const loginCounts =
+    userIds.length === 0
+      ? []
+      : await prisma.auditLog.groupBy({
+          by: ['actorUserId'],
+          where: {
+            action: 'auth.login.success',
+            actorUserId: { in: userIds },
+          },
+          _count: { _all: true },
+        });
+  const loginCountMap = new Map(
+    loginCounts
+      .filter((r) => r.actorUserId)
+      .map((r) => [r.actorUserId as string, r._count._all])
+  );
+
   const cdnDays = await prisma.cdnDownloadDaily.groupBy({
     by: ['day'],
     where: { day: { gte: new Date(Date.now() - 14 * 24 * 60 * 60 * 1000) } },
@@ -122,7 +135,7 @@ export async function GET() {
       day: d.day.toISOString().slice(0, 10),
       hits: d._sum.hits || 0,
     })),
-    recentLogins,
+    auditLogs,
     users: users.map((u) => ({
       id: u.id,
       email: u.email,
@@ -133,7 +146,7 @@ export async function GET() {
       lastLoginAt: u.lastLoginAt,
       createdAt: u.createdAt,
       providers: u.accounts.map((a) => a.provider),
-      loginCount: u._count.loginEvents,
+      loginCount: loginCountMap.get(u.id) || 0,
       orgs: u.memberships.map((m) => ({
         role: m.role,
         id: m.organization.id,
@@ -160,13 +173,27 @@ export async function PATCH(req: Request) {
   const target = await prisma.user.findUnique({ where: { id: userId } });
   if (!target) return NextResponse.json({ error: 'Not found' }, { status: 404 });
   if (target.id === admin.id) {
-    return NextResponse.json({ error: 'Cannot modify your own admin account this way' }, { status: 400 });
+    return NextResponse.json(
+      { error: 'Cannot modify your own admin account this way' },
+      { status: 400 }
+    );
   }
+
+  const ip = clientIp(req);
+  const userAgent = req.headers.get('user-agent');
+  const actor = { actorUserId: admin.id, actorEmail: admin.email, ip, userAgent };
 
   if (action === 'disable') {
     await prisma.user.update({
       where: { id: userId },
       data: { disabledAt: new Date() },
+    });
+    await writeAuditLog({
+      action: 'user.disable',
+      ...actor,
+      targetUserId: target.id,
+      targetEmail: target.email,
+      targetName: target.name,
     });
     return NextResponse.json({ ok: true, disabled: true });
   }
@@ -174,6 +201,13 @@ export async function PATCH(req: Request) {
     await prisma.user.update({
       where: { id: userId },
       data: { disabledAt: null },
+    });
+    await writeAuditLog({
+      action: 'user.enable',
+      ...actor,
+      targetUserId: target.id,
+      targetEmail: target.email,
+      targetName: target.name,
     });
     return NextResponse.json({ ok: true, disabled: false });
   }
@@ -191,7 +225,10 @@ export async function PATCH(req: Request) {
         { status: 400 }
       );
     }
-    const result = await hardDeleteUser(userId);
+    const result = await hardDeleteUser(userId, {
+      action: 'account.delete.admin',
+      ...actor,
+    });
     return NextResponse.json({
       ok: true,
       removed: true,
@@ -203,12 +240,26 @@ export async function PATCH(req: Request) {
       where: { id: userId },
       data: { isPlatformAdmin: true },
     });
+    await writeAuditLog({
+      action: 'user.make_admin',
+      ...actor,
+      targetUserId: target.id,
+      targetEmail: target.email,
+      targetName: target.name,
+    });
     return NextResponse.json({ ok: true, isPlatformAdmin: true });
   }
   if (action === 'revoke_admin') {
     await prisma.user.update({
       where: { id: userId },
       data: { isPlatformAdmin: false },
+    });
+    await writeAuditLog({
+      action: 'user.revoke_admin',
+      ...actor,
+      targetUserId: target.id,
+      targetEmail: target.email,
+      targetName: target.name,
     });
     return NextResponse.json({ ok: true, isPlatformAdmin: false });
   }

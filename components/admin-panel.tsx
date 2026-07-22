@@ -20,11 +20,17 @@ type Overview = {
     publish30: number;
   };
   cdnByDay: { day: string; hits: number }[];
-  recentLogins: {
+  auditLogs: {
     id: string;
-    email: string | null;
-    provider: string | null;
+    action: string;
+    actorUserId: string | null;
+    actorEmail: string | null;
+    targetUserId: string | null;
+    targetEmail: string | null;
+    targetName: string | null;
     ip: string | null;
+    userAgent: string | null;
+    meta: Record<string, unknown> | null;
     createdAt: string;
   }[];
   users: {
@@ -63,7 +69,7 @@ export function AdminPanel() {
   const [data, setData] = useState<Overview | null>(null);
   const [error, setError] = useState('');
   const [busy, setBusy] = useState<string | null>(null);
-  const [tab, setTab] = useState<'stats' | 'users' | 'orgs' | 'logins'>('stats');
+  const [tab, setTab] = useState<'stats' | 'users' | 'orgs' | 'audit'>('stats');
   const [deleteTarget, setDeleteTarget] = useState<{ id: string; email: string } | null>(null);
   const [deleteEmail, setDeleteEmail] = useState('');
   const [deleteError, setDeleteError] = useState('');
@@ -159,7 +165,7 @@ export function AdminPanel() {
             ['stats', 'Overview'],
             ['users', 'Accounts'],
             ['orgs', 'Organizations'],
-            ['logins', 'Logins'],
+            ['audit', 'Audit log'],
           ] as const
         ).map(([id, label]) => (
           <button
@@ -344,28 +350,66 @@ export function AdminPanel() {
         </div>
       )}
 
-      {tab === 'logins' && (
+      {tab === 'audit' && (
         <div className="overflow-x-auto rounded-xl border border-slate-200 bg-white">
-          <table className="w-full min-w-[32rem] text-sm">
+          <table className="w-full min-w-[44rem] text-sm">
             <thead className="bg-slate-50 text-left text-slate-600">
               <tr>
                 <th className="px-3 py-3 font-medium sm:px-4">When</th>
-                <th className="px-3 py-3 font-medium sm:px-4">Email</th>
-                <th className="px-3 py-3 font-medium sm:px-4">Provider</th>
-                <th className="px-3 py-3 font-medium sm:px-4">IP</th>
+                <th className="px-3 py-3 font-medium sm:px-4">Action</th>
+                <th className="px-3 py-3 font-medium sm:px-4">Actor</th>
+                <th className="px-3 py-3 font-medium sm:px-4">Target</th>
+                <th className="px-3 py-3 font-medium sm:px-4">IP / meta</th>
               </tr>
             </thead>
             <tbody>
-              {data.recentLogins.map((l) => (
-                <tr key={l.id} className="border-t border-slate-100">
-                  <td className="whitespace-nowrap px-3 py-2 text-xs sm:px-4">
-                    {new Date(l.createdAt).toLocaleString()}
+              {(data.auditLogs || []).length === 0 ? (
+                <tr>
+                  <td colSpan={5} className="px-4 py-8 text-center text-slate-500">
+                    No audit events yet.
                   </td>
-                  <td className="break-all px-3 py-2 sm:px-4">{l.email || '—'}</td>
-                  <td className="px-3 py-2 capitalize sm:px-4">{l.provider || '—'}</td>
-                  <td className="px-3 py-2 font-mono text-xs sm:px-4">{l.ip || '—'}</td>
                 </tr>
-              ))}
+              ) : (
+                data.auditLogs.map((e) => {
+                  const meta = e.meta || {};
+                  const provider =
+                    typeof meta.provider === 'string' ? meta.provider : null;
+                  const deletedOrgs = Array.isArray(meta.deletedOrgs)
+                    ? (meta.deletedOrgs as { slug?: string }[])
+                        .map((o) => o.slug)
+                        .filter(Boolean)
+                        .join(', ')
+                    : null;
+                  return (
+                    <tr key={e.id} className="border-t border-slate-100 align-top">
+                      <td className="whitespace-nowrap px-3 py-2 text-xs sm:px-4">
+                        {new Date(e.createdAt).toLocaleString()}
+                      </td>
+                      <td className="px-3 py-2 sm:px-4">
+                        <code className="rounded bg-slate-100 px-1.5 py-0.5 text-xs text-slate-800">
+                          {e.action}
+                        </code>
+                      </td>
+                      <td className="break-all px-3 py-2 text-xs sm:px-4">
+                        {e.actorEmail || e.actorUserId || '—'}
+                      </td>
+                      <td className="break-all px-3 py-2 text-xs sm:px-4">
+                        <div>{e.targetEmail || e.targetName || '—'}</div>
+                        {e.targetName && e.targetEmail && (
+                          <div className="text-slate-400">{e.targetName}</div>
+                        )}
+                      </td>
+                      <td className="px-3 py-2 font-mono text-xs text-slate-600 sm:px-4">
+                        <div>{e.ip || '—'}</div>
+                        {provider && <div className="text-slate-400">provider: {provider}</div>}
+                        {deletedOrgs && (
+                          <div className="text-slate-400">orgs wiped: {deletedOrgs}</div>
+                        )}
+                      </td>
+                    </tr>
+                  );
+                })
+              )}
             </tbody>
           </table>
         </div>

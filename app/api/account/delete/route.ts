@@ -2,11 +2,13 @@ import { NextResponse } from 'next/server';
 import { getSession } from '@/lib/session';
 import prisma from '@/lib/prisma';
 import { emailsMatch, hardDeleteUser } from '@/lib/delete-account';
+import { clientIp } from '@/lib/rate-limit';
 
 /**
  * GDPR: authenticated user permanently deletes their own account.
  * Requires body.confirmEmail to match the session user's email exactly (case-insensitive).
  * Cannot delete another user via this route.
+ * Writes AuditLog action=account.delete.self before wipe.
  */
 export async function POST(req: Request) {
   const session = await getSession();
@@ -37,7 +39,6 @@ export async function POST(req: Request) {
     return NextResponse.json({ error: 'User not found' }, { status: 404 });
   }
 
-  // Server-side identity check — never trust client userId
   if (!emailsMatch(confirmEmail, user.email)) {
     return NextResponse.json(
       { error: 'Email confirmation does not match this account' },
@@ -45,9 +46,14 @@ export async function POST(req: Request) {
     );
   }
 
-  const result = await hardDeleteUser(user.id);
+  const result = await hardDeleteUser(user.id, {
+    action: 'account.delete.self',
+    actorUserId: user.id,
+    actorEmail: user.email,
+    ip: clientIp(req),
+    userAgent: req.headers.get('user-agent'),
+  });
 
-  // Destroy session cookie
   session.destroy();
   await session.save();
 

@@ -6,7 +6,7 @@ import {
 } from '@/lib/oauth';
 import { getSession } from '@/lib/session';
 import prisma from '@/lib/prisma';
-import { recordLoginEvent } from '@/lib/platform-admin';
+import { recordLoginEvent } from '@/lib/audit-log';
 
 export const runtime = 'nodejs';
 

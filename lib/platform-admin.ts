@@ -75,27 +75,3 @@ export async function requirePlatformAdmin() {
   if (!user.isPlatformAdmin) return null;
   return user;
 }
-
-export async function recordLoginEvent(opts: {
-  userId?: string | null;
-  email?: string | null;
-  provider?: string | null;
-  ip?: string | null;
-  userAgent?: string | null;
-  success?: boolean;
-}) {
-  try {
-    await prisma.loginEvent.create({
-      data: {
-        userId: opts.userId || undefined,
-        email: opts.email || undefined,
-        provider: opts.provider || undefined,
-        ip: opts.ip || undefined,
-        userAgent: opts.userAgent?.slice(0, 500) || undefined,
-        success: opts.success !== false,
-      },
-    });
-  } catch (e) {
-    console.error('[loginEvent]', e);
-  }
-}

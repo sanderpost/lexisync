@@ -23,25 +23,8 @@ model User {
   updatedAt        DateTime     @updatedAt
   accounts         Account[]
   memberships      Membership[]
-  loginEvents      LoginEvent[]
 
   @@map("User")
-}
-
-model LoginEvent {
-  id        String   @id @default(cuid())
-  userId    String?
-  user      User?    @relation(fields: [userId], references: [id], onDelete: SetNull)
-  email     String?
-  provider  String?
-  ip        String?
-  userAgent String?  @db.Text
-  success   Boolean  @default(true)
-  createdAt DateTime @default(now())
-
-  @@index([createdAt])
-  @@index([userId])
-  @@map("LoginEvent")
 }
 
 model Account {
@@ -259,4 +242,29 @@ model CdnDownloadDaily {
 
   @@unique([projectId, version, day])
   @@index([projectId, day])
+}
+
+/// Unified platform audit trail (logins, account lifecycle, admin actions).
+/// No FK to User — rows survive hard deletes (GDPR).
+model AuditLog {
+  id           String   @id @default(cuid())
+  /// auth.login.success | auth.login.failure | account.delete.self | account.delete.admin | user.disable | …
+  action       String
+  actorUserId  String?
+  actorEmail   String?
+  targetUserId String?
+  targetEmail  String?
+  targetName   String?
+  ip           String?
+  userAgent    String?  @db.Text
+  /// Extra context (provider, deletedOrgs, success flag, etc.)
+  meta         Json?
+  createdAt    DateTime @default(now())
+
+  @@index([createdAt])
+  @@index([action])
+  @@index([targetEmail])
+  @@index([actorEmail])
+  @@index([actorUserId])
+  @@map("AuditLog")
 }
