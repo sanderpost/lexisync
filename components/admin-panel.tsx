@@ -76,16 +76,26 @@ export function AdminPanel() {
 
   const load = useCallback(async () => {
     setError('');
-    const res = await fetch('/api/admin/overview');
-    if (res.status === 403) {
-      setError('Forbidden — platform admin only');
-      return;
+    try {
+      const res = await fetch('/api/admin/overview', { credentials: 'same-origin' });
+      const body = (await res.json().catch(() => ({}))) as {
+        error?: string;
+        detail?: string;
+      };
+      if (res.status === 403) {
+        setError(body.error || 'Forbidden — platform admin only');
+        return;
+      }
+      if (!res.ok) {
+        setError(
+          [body.error || 'Failed to load admin data', body.detail].filter(Boolean).join(': ')
+        );
+        return;
+      }
+      setData(body as Overview);
+    } catch (e) {
+      setError(e instanceof Error ? e.message : 'Failed to load admin data');
     }
-    if (!res.ok) {
-      setError('Failed to load admin data');
-      return;
-    }
-    setData(await res.json());
   }, []);
 
   useEffect(() => {
