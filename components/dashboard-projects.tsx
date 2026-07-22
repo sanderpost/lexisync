@@ -28,9 +28,9 @@ export function DashboardProjects({
 }) {
   const t = useAppT();
   return (
-    <div className="p-8">
-      <h1 className="text-3xl font-bold text-slate-900 mb-2">{t('projects.title')}</h1>
-      <p className="text-slate-500 mb-8">
+    <div className="p-4 sm:p-6 lg:p-8">
+      <h1 className="mb-2 text-2xl font-bold text-slate-900 sm:text-3xl">{t('projects.title')}</h1>
+      <p className="mb-6 text-sm text-slate-500 sm:mb-8 sm:text-base">
         {t('projects.usage', {
           keys: usage.keys,
           maxKeys: usage.maxKeys,
@@ -41,15 +41,15 @@ export function DashboardProjects({
         })}
       </p>
 
-      <div className="grid md:grid-cols-2 xl:grid-cols-3 gap-6">
+      <div className="grid grid-cols-1 gap-4 sm:gap-6 md:grid-cols-2 xl:grid-cols-3">
         {projects.map((p) => (
-          <div key={p.id} className="bg-white border border-slate-200 rounded-xl p-6 shadow-sm">
-            <h2 className="font-bold text-lg">{p.name}</h2>
-            <p className="text-sm text-slate-500 mt-1">{p.description || t('projects.noDescription')}</p>
-            <p className="text-xs font-mono text-slate-400 mt-4 truncate">ID: {p.id}</p>
+          <div key={p.id} className="rounded-xl border border-slate-200 bg-white p-5 shadow-sm sm:p-6">
+            <h2 className="text-lg font-bold break-words">{p.name}</h2>
+            <p className="mt-1 text-sm text-slate-500">{p.description || t('projects.noDescription')}</p>
+            <p className="mt-4 truncate font-mono text-xs text-slate-400">ID: {p.id}</p>
             <Link
               href={`/dashboard/projects/${p.id}`}
-              className="inline-block mt-4 text-sm font-medium text-sky-600 hover:text-sky-700"
+              className="mt-4 inline-block text-sm font-medium text-sky-600 hover:text-sky-700"
             >
               {t('projects.open')}
             </Link>
@@ -58,14 +58,14 @@ export function DashboardProjects({
         {canAddProject ? (
           <Link
             href="/onboarding/4"
-            className="border-2 border-dashed border-slate-200 rounded-xl p-8 flex flex-col items-center justify-center text-slate-400 hover:border-sky-300 hover:text-sky-600"
+            className="flex min-h-[8rem] flex-col items-center justify-center rounded-xl border-2 border-dashed border-slate-200 p-6 text-slate-400 hover:border-sky-300 hover:text-sky-600 sm:p-8"
           >
             <Plus className="mb-2" />
             <span className="text-sm font-medium">{t('projects.add')}</span>
           </Link>
         ) : (
-          <div className="border-2 border-dashed border-slate-100 rounded-xl p-8 flex flex-col items-center justify-center text-slate-400">
-            <span className="text-sm font-medium text-center">{t('projects.freeLimit')}</span>
+          <div className="flex min-h-[8rem] flex-col items-center justify-center rounded-xl border-2 border-dashed border-slate-100 p-6 text-slate-400 sm:p-8">
+            <span className="text-center text-sm font-medium">{t('projects.freeLimit')}</span>
           </div>
         )}
       </div>

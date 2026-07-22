@@ -328,7 +328,7 @@ export function CatalogEditor({ projectId }: { projectId: string }) {
 
   if (error && !catalog) {
     return (
-      <div className="p-8">
+      <div className="p-4 sm:p-6 lg:p-8">
         <p className="text-red-600">{error}</p>
         <Link href="/dashboard" className="text-sky-600 text-sm">
           ← Dashboard
@@ -338,11 +338,11 @@ export function CatalogEditor({ projectId }: { projectId: string }) {
   }
 
   if (!catalog) {
-    return <div className="p-8 text-slate-500">Loading catalog…</div>;
+    return <div className="p-4 sm:p-6 lg:p-8 text-slate-500">Loading catalog…</div>;
   }
 
   return (
-    <div className="p-8 max-w-7xl">
+    <div className="p-4 sm:p-6 lg:p-8 max-w-7xl mx-auto w-full">
       <div className="flex flex-wrap items-start justify-between gap-4 mb-6">
         <div>
           <Link href="/dashboard" className="text-sm text-sky-600">

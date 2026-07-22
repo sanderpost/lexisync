@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server';
 import prisma from '@/lib/prisma';
 import { requirePlatformAdmin } from '@/lib/platform-admin';
+import { emailsMatch, hardDeleteUser } from '@/lib/delete-account';
 
 export async function GET() {
   const admin = await requirePlatformAdmin();
@@ -177,9 +178,25 @@ export async function PATCH(req: Request) {
     return NextResponse.json({ ok: true, disabled: false });
   }
   if (action === 'remove') {
-    // Cascade deletes accounts/memberships; orgs may remain if other members
-    await prisma.user.delete({ where: { id: userId } });
-    return NextResponse.json({ ok: true, removed: true });
+    const confirmEmail = typeof body.confirmEmail === 'string' ? body.confirmEmail : '';
+    if (!confirmEmail.trim()) {
+      return NextResponse.json(
+        { error: 'Type the target user email to confirm permanent deletion' },
+        { status: 400 }
+      );
+    }
+    if (!emailsMatch(confirmEmail, target.email)) {
+      return NextResponse.json(
+        { error: 'Email confirmation does not match the target account' },
+        { status: 400 }
+      );
+    }
+    const result = await hardDeleteUser(userId);
+    return NextResponse.json({
+      ok: true,
+      removed: true,
+      deletedOrganizations: result.deletedOrgIds.length,
+    });
   }
   if (action === 'make_admin') {
     await prisma.user.update({

@@ -66,7 +66,7 @@ export default function BillingClient({
 
   return (
     <DashboardShell orgName={orgName} plan={plan} userName={userName} isPlatformAdmin={isPlatformAdmin}>
-      <div className="p-8 max-w-2xl">
+      <div className="p-4 sm:p-6 lg:p-8 max-w-2xl">
         <h1 className="text-3xl font-bold text-slate-900 mb-2">Billing</h1>
         <p className="text-slate-600 mb-8">
           Free vs Pro. Manage payment methods and invoices in Stripe when subscribed.

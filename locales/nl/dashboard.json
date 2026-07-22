@@ -18,5 +18,15 @@
   "settings.orgId": "Organisatie-id",
   "settings.orgTitle": "Organisatie",
   "settings.slug": "Slug",
-  "settings.plan": "Plan"
+  "settings.plan": "Plan",
+  "settings.dangerTitle": "Gevarenzone",
+  "settings.dangerBody": "Verwijder je LexiSync-account en persoonlijke gegevens permanent (AVG). Organisaties waar jij het enige lid bent worden ook verwijderd, inclusief projecten en catalogs. Dit kan niet ongedaan worden gemaakt.",
+  "settings.deleteOpen": "Account verwijderen",
+  "settings.deleteConfirmHint": "Typ ter bevestiging je account-e-mailadres hieronder. Autofill staat uit zodat je het bewust intypt.",
+  "settings.deleteTypeEmail": "Jouw e-mail",
+  "settings.deleteSubmit": "Ik begrijp het, verwijder mijn account",
+  "settings.deleteBusy": "Verwijderen…",
+  "settings.deleteCancel": "Annuleren",
+  "settings.deleteEmailMismatch": "E-mail komt niet overeen met je account.",
+  "settings.deleteFailed": "Account verwijderen mislukt. Probeer opnieuw."
 }

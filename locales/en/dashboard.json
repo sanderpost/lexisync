@@ -18,5 +18,15 @@
   "settings.orgId": "Organization id",
   "settings.orgTitle": "Organization",
   "settings.slug": "Slug",
-  "settings.plan": "Plan"
+  "settings.plan": "Plan",
+  "settings.dangerTitle": "Danger zone",
+  "settings.dangerBody": "Permanently delete your LexiSync account and personal data (GDPR). Organizations where you are the only member are deleted too, including projects and catalogs. This cannot be undone.",
+  "settings.deleteOpen": "Delete your account",
+  "settings.deleteConfirmHint": "To confirm, type your account email address below. Autofill is disabled so you enter it intentionally.",
+  "settings.deleteTypeEmail": "Your email",
+  "settings.deleteSubmit": "I understand, delete my account",
+  "settings.deleteBusy": "Deleting…",
+  "settings.deleteCancel": "Cancel",
+  "settings.deleteEmailMismatch": "Email does not match your account.",
+  "settings.deleteFailed": "Could not delete account. Try again."
 }
