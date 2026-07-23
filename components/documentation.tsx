@@ -140,10 +140,10 @@ export function Documentation() {
 
   return (
     <MarketingShell active="docs" wide>
-      <div className="flex gap-10">
+      <div className="flex items-start gap-10">
         <DocsSidebar sections={nav} />
 
-        <article className="flex-1 min-w-0 max-w-3xl pb-24">
+        <article className="min-w-0 max-w-3xl flex-1 pb-24">
           {/* Hero */}
           <div className="mb-10">
             <p className="text-sky-600 font-medium text-sm mb-2">Documentation</p>

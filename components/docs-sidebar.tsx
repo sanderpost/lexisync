@@ -157,10 +157,10 @@ export function DocsSidebar({ sections }: { sections: readonly Section[] }) {
   }
 
   return (
-    <aside className="hidden lg:block w-56 shrink-0">
+    <aside className="hidden w-56 shrink-0 self-start lg:block">
       <nav
         ref={navRef}
-        className="sticky top-24 text-sm max-h-[calc(100vh-8rem)] overflow-y-auto pr-1"
+        className="sticky top-24 z-10 max-h-[calc(100vh-7rem)] overflow-y-auto overscroll-contain pr-1 text-sm"
         aria-label="On this page"
       >
         <p className="text-xs font-semibold uppercase tracking-wide text-slate-400 mb-3 px-3">
