@@ -1,7 +1,7 @@
 'use client';
 
 import Link from 'next/link';
-import { useEffect, useState } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 import { useAppT } from '@/components/i18n-provider';
 
 type AuthUser = {
@@ -121,7 +121,7 @@ export function AuthPrimaryCta({
   variant?: Variant;
   className?: string;
   /** Guest-only label (e.g. free start + arrow) */
-  children: React.ReactNode;
+  children: ReactNode;
 }) {
   const t = useAppT();
   const [loggedIn, setLoggedIn] = useState<boolean | null>(null);
