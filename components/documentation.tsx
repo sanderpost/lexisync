@@ -10,6 +10,7 @@ const SECTIONS = [
   { id: 'dashboard', label: 'Dashboard UI' },
   { id: 'concepts', label: 'Concepts' },
   { id: 'workflow', label: 'Publish workflow' },
+  { id: 'revisions', label: 'Revisions & rollback' },
   { id: 'npm', label: 'npm: lexisync' },
   { id: 'cli', label: 'CLI reference' },
   { id: 'i18next', label: 'i18next backend' },
@@ -251,7 +252,8 @@ npx lexisync publish -p YOUR_PROJECT_ID -v production`}</Code>
           <Ul>
             <li>
               <strong>Columns to show</strong> — toggle languages (e.g. <Inline>en</Inline> +{' '}
-              <Inline>nl</Inline>) side by side. Blur a cell to save the working copy.
+              <Inline>nl</Inline>) side by side. Blur a cell to save the working copy (creates a
+              revision).
             </li>
             <li>
               <strong>Add language</strong> — register a new locale code; fill translations then
@@ -259,32 +261,50 @@ npx lexisync publish -p YOUR_PROJECT_ID -v production`}</Code>
             </li>
             <li>
               <strong>AI translate</strong> (Pro) — fills only missing/empty targets (or keys where
-              source changed after a prior AI run). 60s cooldown bar between runs.
+              source changed after a prior AI run). 60s cooldown bar between runs. Origin tagged{' '}
+              <Inline>ai</Inline>.
             </li>
             <li>
               <strong>Publish catalog</strong> — freezes the <em>entire</em> catalog (all namespaces
-              × all languages) into a named version such as <Inline>production</Inline>. Not just
-              the visible columns.
+              × all languages) into a named version such as <Inline>production</Inline>. Creates a{' '}
+              <strong>PublicationManifest</strong> (exact revision IDs + value snapshots) then
+              materializes CDN via an outbox job.
+            </li>
+            <li>
+              <strong>Releases & history</strong> — list publication manifests, <em>Restore to CDN</em>{' '}
+              (rollback without editing the working copy), diff two manifests, per-key revision
+              history + restore into the editor.
             </li>
             <li>
               <strong>CDN stats & audit</strong> — download hits per version; who published when.
             </li>
+            <li>
+              Cell badges: <Inline>stale</Inline> when source changed after a target was last set;
+              origin (<Inline>ai</Inline>, <Inline>sync</Inline>, …).
+            </li>
           </Ul>
 
           <Callout title="Working copy vs published" tone="violet">
-            Edits land on version <Inline>latest</Inline> (live working copy). CDN apps should pin{' '}
-            <Inline>production</Inline> (or a semver tag) after you click Publish — that snapshot is
-            immutable and long-cached.
+            Edits land on the live working copy (conceptually version <Inline>latest</Inline>). CDN
+            apps should pin <Inline>production</Inline> (or a tag) after Publish. That snapshot is
+            reconstructible from its <strong>PublicationManifest</strong>. Rolling back a CDN tag
+            does <em>not</em> rewrite editor strings — only the published catalog.
           </Callout>
 
           <H3>API keys (Settings)</H3>
           <Ul>
             <li>
-              <Inline>sk_…</Inline> — secret, write + read. CLI, CI, server only.
+              <Inline>sk_…</Inline> — legacy org secret: full scopes (read + write + publish). CLI,
+              CI, server only.
             </li>
             <li>
-              <Inline>pub_…</Inline> — public, read-only (safe-ish for browser if you accept
-              catalog exposure).
+              <Inline>pub_…</Inline> — public, read-only API (CDN usually needs no key).
+            </li>
+            <li>
+              <strong>Scoped credentials</strong> — create extra <Inline>sk_…</Inline> keys with a
+              subset of scopes: <Inline>read</Inline>, <Inline>source:write</Inline>,{' '}
+              <Inline>translation:write</Inline>, <Inline>publish</Inline>. Full key shown once at
+              creation.
             </li>
           </Ul>
 
@@ -301,45 +321,215 @@ npx lexisync publish -p YOUR_PROJECT_ID -v production`}</Code>
           </P>
 
           {/* CONCEPTS */}
-          <H2 id="concepts">Concepts</H2>
-          <Table
-            headers={['Term', 'Meaning']}
-            rows={[
-              ['Organization', 'Your workspace: plan, billing, API keys, members.'],
-              ['Project', 'One product or app (own keys, languages, CDN catalogs).'],
-              ['Namespace', 'Bucket of keys — e.g. common, auth, marketing.'],
-              ['Key', 'Stable id inside a namespace, e.g. nav.signIn.'],
-              ['Translation', 'String for a key in one language (en, nl, …).'],
-              ['Version latest', 'Editable working copy (dev / saveMissing).'],
-              ['Published version', 'Immutable CDN snapshot (production, 1.2.0, …).'],
-            ]}
-          />
+                    <H2 id="concepts">Concepts</H2>
+                    <Table
+                      headers={['Term', 'Meaning']}
+                      rows={[
+                        ['Organization', 'Your workspace: plan, billing, API keys, members.'],
+                        ['Project', 'One product or app (own keys, languages, CDN catalogs).'],
+                        ['Namespace', 'Bucket of keys — e.g. common, auth, marketing.'],
+                        ['Key', 'Stable id inside a namespace, e.g. nav.signIn.'],
+                        ['Translation (head)', 'Current working-copy value for a key × language.'],
+                        ['Source revision', 'Immutable snapshot when the reference language changes.'],
+                        [
+                          'Translation revision',
+                          'Append-only history of a target (or source) value + origin + actor.',
+                        ],
+                        [
+                          'Stale',
+                          'Target marked when source advanced after the target was last written.',
+                        ],
+                        ['Version latest', 'Editable working copy (dev / saveMissing).'],
+                        [
+                          'Publication manifest',
+                          'Exact revision IDs + value snapshots for one publish; CDN is built from this.',
+                        ],
+                        [
+                          'Published version / tag',
+                          'CDN floating tag (production, staging, …) materialised from a manifest.',
+                        ],
+                        [
+                          'Outbox event',
+                          'DB-side job after commit (e.g. publish.artifacts) — retry-safe side effects.',
+                        ],
+                      ]}
+                    />
 
-          {/* WORKFLOW */}
-          <H2 id="workflow">Locize-style publish workflow</H2>
-          <Table
-            headers={['Step', 'Where', 'What']}
-            rows={[
-              ['1. Keys', 'Dashboard / CLI', 'Create project; copy projectId + sk_'],
-              ['2. Source', 'CLI sync / saveMissing', 'Push en (or reference) into latest'],
-              ['3. Translate', 'Dashboard editor / AI', 'Fill target languages'],
-              ['4. Publish', 'UI or lexisync publish', 'Freeze → production'],
-              ['5. Ship', 'App CDN client', 'version: "production"'],
-            ]}
-          />
-          <Code>{`# 1) Source
-npx lexisync sync -p $PROJECT_ID -f ./locales/en/common.json -l en -n common
+                    {/* WORKFLOW */}
+                    <H2 id="workflow">Locize-style publish workflow</H2>
+                    <Table
+                      headers={['Step', 'Where', 'What']}
+                      rows={[
+                        ['1. Keys', 'Dashboard / CLI', 'Create project; copy projectId + sk_'],
+                        ['2. Source', 'CLI sync / saveMissing', 'Push en (or reference) into working copy'],
+                        ['3. Translate', 'Dashboard editor / AI', 'Fill targets; revisions + stale flags'],
+                        ['4. Publish', 'UI or lexisync publish', 'Manifest → outbox → CDN tag'],
+                        ['5. Ship', 'App CDN client', 'version: "production"'],
+                        ['6. Rollback (optional)', 'Releases tab', 'Restore CDN from older manifest'],
+                      ]}
+                    />
+                    <Code>{`# 1) Source
+          npx lexisync sync -p $PROJECT_ID -f ./locales/en/common.json -l en -n common
 
-# 2) Optional: more namespaces / languages
-npx lexisync sync -p $PROJECT_ID -f ./locales/nl/common.json -l nl -n common
+          # 2) Optional: more namespaces / languages
+          npx lexisync sync -p $PROJECT_ID -f ./locales/nl/common.json -l nl -n common
 
-# 3) After UI review…
-npx lexisync publish -p $PROJECT_ID -v production
+          # 3) After UI review…
+          npx lexisync publish -p $PROJECT_ID -v production
 
-# 4) App loads:
-# GET ${apiBase}/api/cdn/$PROJECT_ID/production/en/common`}</Code>
+          # 4) App loads:
+          # GET ${apiBase}/api/cdn/$PROJECT_ID/production/en/common`}</Code>
 
-          {/* NPM */}
+                    {/* REVISIONS */}
+                    <H2 id="revisions">Revisions, manifests & rollback</H2>
+                    <P>
+                      LexiSync treats every meaningful write and every publish as reproducible history — not a
+                      silent overwrite. That lets you inspect origin, diff releases, and restore a CDN tag
+                      without rewriting the editor.
+                    </P>
+
+                    <H3>What happens on write</H3>
+                    <Ul>
+                      <li>
+                        Dashboard cell save, CLI <Inline>sync</Inline>, and AI translate all go through one
+                        write path.
+                      </li>
+                      <li>
+                        Each change appends a <strong>TranslationRevision</strong> (value, origin, actor).
+                        Origins: <Inline>human</Inline>, <Inline>ai</Inline>, <Inline>sync</Inline>,{' '}
+                        <Inline>import</Inline>, <Inline>restore</Inline>, <Inline>system</Inline>.
+                      </li>
+                      <li>
+                        When the <strong>source / reference language</strong> changes, a{' '}
+                        <strong>SourceRevision</strong> is created and other languages for that key are marked{' '}
+                        <Inline>stale</Inline> (plus a quality issue <Inline>stale_target</Inline>).
+                      </li>
+                    </Ul>
+
+                    <H3>What happens on publish</H3>
+                    <Ol>
+                      <li>
+                        Build a <strong>PublicationManifest</strong> with one entry per key × language:
+                        revision IDs + a frozen value snapshot.
+                      </li>
+                      <li>
+                        Enqueue an <strong>OutboxEvent</strong> <Inline>publish.artifacts</Inline> in the same
+                        DB transaction.
+                      </li>
+                      <li>
+                        Process the outbox: upload Blob slices and upsert <Inline>PublishedCatalog</Inline>.
+                        Retries are idempotent (content-hash objects; same outbox key).
+                      </li>
+                    </Ol>
+                    <Callout title="Idempotency" tone="sky">
+                      Pass optional <Inline>idempotencyKey</Inline> on <Inline>POST /api/publish</Inline> so a
+                      retried client request does not create a duplicate successful publish. Failed materialize
+                      can be retried with <Inline>{`{ "action": "retry_outbox" }`}</Inline>.
+                    </Callout>
+
+                    <H3>Two kinds of “restore”</H3>
+                    <Table
+                      headers={['Action', 'Touches working copy?', 'Touches CDN?', 'Where']}
+                      rows={[
+                        [
+                          'Restore to CDN',
+                          'No',
+                          'Yes — rewrites the version tag from a prior manifest',
+                          'Project → Releases & history',
+                        ],
+                        [
+                          'Restore revision',
+                          'Yes — new revision with origin=restore',
+                          'No (until you publish again)',
+                          'Key history drawer',
+                        ],
+                      ]}
+                    />
+                    <P>
+                      <strong>Restore to CDN</strong> is the safe production rollback: apps pinned to{' '}
+                      <Inline>production</Inline> serve the frozen snapshot again. Your in-progress editor
+                      strings stay as they are.
+                    </P>
+
+                    <H3>Dashboard: Releases & history</H3>
+                    <Ul>
+                      <li>List every publication manifest (status, source, actor, entry count).</li>
+                      <li>
+                        <strong>Restore to CDN</strong> on a published manifest (confirm dialog).
+                      </li>
+                      <li>
+                        <strong>Diff A vs B</strong> — added / removed / changed entries between two freezes.
+                      </li>
+                      <li>
+                        Per-cell <strong>history</strong> — revision list with inline diff vs previous + restore
+                        into the working copy.
+                      </li>
+                    </Ul>
+
+                    <H3>HTTP API (session or API key)</H3>
+                    <Code>{`# List manifests
+          curl -H "Cookie: …" \\
+            "${apiBase}/api/publish?projectId=$PROJECT_ID&manifests=1"
+
+          # Manifest detail (entries + snapshots)
+          curl -H "x-api-key: $LEXISYNC_API_KEY" \\
+            "${apiBase}/api/publish?projectId=$PROJECT_ID&manifestId=$MANIFEST_ID"
+
+          # Diff two manifests
+          curl -H "x-api-key: $LEXISYNC_API_KEY" \\
+            "${apiBase}/api/publish?projectId=$PROJECT_ID&compareA=$ID_A&compareB=$ID_B"
+
+          # Publish (optional idempotencyKey)
+          curl -X POST -H "x-api-key: $LEXISYNC_API_KEY" -H "Content-Type: application/json" \\
+            -d '{"projectId":"…","version":"production","idempotencyKey":"release-2026-03-01"}' \\
+            ${apiBase}/api/publish
+
+          # Rollback CDN tag from a prior manifest (does NOT edit working copy)
+          curl -X POST -H "x-api-key: $LEXISYNC_API_KEY" -H "Content-Type: application/json" \\
+            -d '{"action":"rollback","manifestId":"…","targetVersion":"production"}' \\
+            ${apiBase}/api/publish
+
+          # Retry failed outbox materialize
+          curl -X POST -H "x-api-key: $LEXISYNC_API_KEY" -H "Content-Type: application/json" \\
+            -d '{"action":"retry_outbox"}' \\
+            ${apiBase}/api/publish
+
+          # Key revision history
+          curl -H "x-api-key: $LEXISYNC_API_KEY" \\
+            "${apiBase}/api/history?projectId=$PROJECT_ID&keyId=$KEY_ID&languageCode=nl"
+
+          # Open quality issues (e.g. stale_target)
+          curl -H "x-api-key: $LEXISYNC_API_KEY" \\
+            "${apiBase}/api/history?projectId=$PROJECT_ID&issues=1"
+
+          # Restore a translation revision into the working copy
+          curl -X POST -H "Cookie: …" -H "Content-Type: application/json" \\
+            -d '{"action":"restore","revisionId":"…"}' \\
+            ${apiBase}/api/history`}</Code>
+
+                    <H3>Scoped API keys</H3>
+                    <P>
+                      Legacy org <Inline>sk_</Inline> has all scopes. Create narrower keys from Settings (or{' '}
+                      <Inline>POST /api/org/keys</Inline>):
+                    </P>
+                    <Table
+                      headers={['Scope', 'Allows']}
+                      rows={[
+                        [<Inline key="r">read</Inline>, 'Read catalogs / project metadata via API'],
+                        [<Inline key="s">source:write</Inline>, 'Write reference-language strings (sync EN, …)'],
+                        [
+                          <Inline key="t">translation:write</Inline>,
+                          'Write target languages (sync NL, AI, editor via key)',
+                        ],
+                        [<Inline key="p">publish</Inline>, 'Publish and rollback CDN manifests'],
+                      ]}
+                    />
+                    <Code>{`curl -X POST -H "Cookie: …" -H "Content-Type: application/json" \\
+            -d '{"name":"CI publish","scopes":["read","publish"]}' \\
+            ${apiBase}/api/org/keys
+          # → { "key": "sk_…", "scopes": ["read","publish"], … }  # store once`}</Code>
+
+                    {/* NPM */}
           <H2 id="npm">npm package: lexisync</H2>
           <P>
             Official package: <strong>CLI</strong>, <strong>i18next backend</strong>, and small{' '}
@@ -389,8 +579,9 @@ lexisync versions -p <projectId>
           </P>
           <H3>publish</H3>
           <P>
-            Snapshots the full working copy to a named version. Overwriting the same version name
-            replaces the CDN catalog for that tag.
+            Snapshots the full working copy into a <strong>PublicationManifest</strong>, then
+            materializes CDN slices via the outbox. Re-publishing the same version name replaces the
+            floating tag; previous manifests remain for rollback/diff.
           </P>
           <H3>pull</H3>
           <P>Downloads one namespace × language for offline builds or git commits.</P>
@@ -549,9 +740,15 @@ await publishVersion({ apiUrl, apiKey, projectId, version: 'production' });`}</C
             rows={[
               ['GET', '/api/v1/me', 'Org + plan'],
               ['GET/POST', '/api/v1/projects', 'List / create'],
-              ['POST', '/api/v1/projects/:id/versions', 'Publish'],
+              ['POST', '/api/v1/projects/:id/versions', 'Publish (v1)'],
               ['GET', '/api/v1/projects/:id/languages', 'Locales'],
-              ['POST', '/api/sync', 'Legacy bulk sync (CLI)'],
+              ['POST', '/api/sync', 'Bulk sync working copy (CLI); writes revisions'],
+              ['POST', '/api/publish', 'Publish / rollback / retry_outbox'],
+              ['GET', '/api/publish?manifests=1', 'List publication manifests'],
+              ['GET', '/api/publish?compareA&compareB', 'Diff two manifests'],
+              ['GET', '/api/history', 'Key revisions or quality issues'],
+              ['POST', '/api/history', 'Restore a translation revision'],
+              ['GET/POST/DELETE', '/api/org/keys', 'Legacy + scoped API credentials'],
               ['GET', '/api/cdn/...', 'Public catalogs'],
             ]}
           />
@@ -560,14 +757,24 @@ await publishVersion({ apiUrl, apiKey, projectId, version: 'production' });`}</C
           <H2 id="keys">API keys & security</H2>
           <Ul>
             <li>
-              <strong>Secret <Inline>sk_</Inline></strong> — full write. CI secrets, server env,
+              <strong>
+                Secret <Inline>sk_</Inline> (org default)
+              </strong>{' '}
+              — full scopes: read, source:write, translation:write, publish. CI secrets, server env,
               local CLI. Never ship to browsers in production.
             </li>
             <li>
-              <strong>Public <Inline>pub_</Inline></strong> — read-only API. CDN often needs no key
-              at all.
+              <strong>
+                Public <Inline>pub_</Inline>
+              </strong>{' '}
+              — read-only API. CDN often needs no key at all.
             </li>
-            <li>Rotate keys from Settings if leaked.</li>
+            <li>
+              <strong>Scoped credentials</strong> — additional <Inline>sk_</Inline> keys with a
+              subset of scopes (e.g. CI that may only <Inline>publish</Inline>). Create via Settings
+              or <Inline>POST /api/org/keys</Inline>; revoke with{' '}
+              <Inline>DELETE /api/org/keys?id=…</Inline>.
+            </li>
             <li>Prefer env vars over committing <Inline>~/.lexisync/config.json</Inline>.</li>
           </Ul>
 
@@ -629,10 +836,10 @@ await publishVersion({ apiUrl, apiKey, projectId, version: 'production' });`}</C
             headers={['Status', 'Meaning']}
             rows={[
               ['401', 'Missing/invalid API key or session'],
-              ['403', 'Plan limit, public key on write, or Pro-only feature'],
-              ['404', 'Project / version / resource not found'],
+              ['403', 'Plan limit, missing API scope, public key on write, or Pro-only feature'],
+              ['404', 'Project / version / manifest / resource not found'],
               ['413', 'Translation value too large for plan'],
-              ['429', 'CDN rate or monthly quota exceeded'],
+              ['429', 'CDN rate, monthly quota, or AI cooldown'],
               ['503', 'Checkout requested but Stripe not configured'],
             ]}
           />
