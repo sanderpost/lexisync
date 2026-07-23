@@ -7,8 +7,11 @@ type Section = { id: string; label: string };
 type Indicator = { top: number; left: number; width: number; ready: boolean };
 
 /**
- * Sticky docs TOC with a single sliding underline + stable scroll-spy.
- * Avoids dual observers, font-weight layout thrash, and per-item scale toggles.
+ * Docs TOC that stays in view while the article scrolls.
+ *
+ * Sticky is applied on the <aside> (not an inner nav). A short parent box
+ * would clip sticky movement; sticking the aside itself to the viewport
+ * avoids that. items-start on the docs flex row is fine with this pattern.
  */
 export function DocsSidebar({ sections }: { sections: readonly Section[] }) {
   const [activeId, setActiveId] = useState(sections[0]?.id ?? '');
@@ -40,7 +43,6 @@ export function DocsSidebar({ sections }: { sections: readonly Section[] }) {
     const targetRect = target.getBoundingClientRect();
 
     setIndicator({
-      // 2px below the text baseline area
       top: targetRect.bottom - listRect.top + list.scrollTop + 2,
       left: targetRect.left - listRect.left + list.scrollLeft,
       width: targetRect.width,
@@ -48,7 +50,6 @@ export function DocsSidebar({ sections }: { sections: readonly Section[] }) {
     });
   }
 
-  // Keep underline glued to active link (resize / font load / nav scroll)
   useLayoutEffect(() => {
     measureIndicator(activeId);
   }, [activeId, sections]);
@@ -64,7 +65,6 @@ export function DocsSidebar({ sections }: { sections: readonly Section[] }) {
     };
   }, []);
 
-  // Stable scroll-spy: one rAF loop, heading past a fixed "read line"
   useEffect(() => {
     const ids = sections.map((s) => s.id);
 
@@ -80,14 +80,12 @@ export function DocsSidebar({ sections }: { sections: readonly Section[] }) {
 
       if (!nodes.length) return;
 
-      // Read line ~ below sticky header
       const line = 112;
       let next = nodes[0].id;
       for (const n of nodes) {
         if (n.top <= line) next = n.id;
       }
 
-      // Bottom of page → last section
       const doc = document.documentElement;
       if (window.scrollY + window.innerHeight >= doc.scrollHeight - 64) {
         next = ids[ids.length - 1];
@@ -107,7 +105,6 @@ export function DocsSidebar({ sections }: { sections: readonly Section[] }) {
       });
     };
 
-    // Hash on load
     const hash = window.location.hash.slice(1);
     if (hash && ids.includes(hash)) {
       activeRef.current = hash;
@@ -124,7 +121,6 @@ export function DocsSidebar({ sections }: { sections: readonly Section[] }) {
     };
   }, [sections]);
 
-  // Soft keep-in-view for long TOCs — only when clipped, no smooth (avoids fight)
   useEffect(() => {
     const link = linkRefs.current.get(activeId);
     const nav = navRef.current;
@@ -147,7 +143,6 @@ export function DocsSidebar({ sections }: { sections: readonly Section[] }) {
     clickingRef.current = true;
     activeRef.current = id;
     setActiveId(id);
-    // measure immediately so underline jumps with click, then CSS eases
     requestAnimationFrame(() => measureIndicator(id));
 
     if (clickTimerRef.current) clearTimeout(clickTimerRef.current);
@@ -157,22 +152,20 @@ export function DocsSidebar({ sections }: { sections: readonly Section[] }) {
   }
 
   return (
-    <aside className="hidden w-56 shrink-0 lg:block">
-      {/*
-        Aside must stretch to the full flex row height (do NOT use self-start).
-        Sticky is constrained by its parent box — a short parent = TOC scrolls away.
-      */}
+    <aside
+      className="sticky top-24 z-10 hidden w-56 shrink-0 self-start lg:block"
+      style={{ maxHeight: 'calc(100vh - 7rem)' }}
+    >
       <nav
         ref={navRef}
-        className="sticky top-24 z-10 max-h-[calc(100vh-7rem)] overflow-y-auto overscroll-contain pr-1 text-sm"
+        className="h-full max-h-[calc(100vh-7rem)] overflow-y-auto overscroll-contain pr-1 text-sm"
         aria-label="On this page"
       >
-        <p className="text-xs font-semibold uppercase tracking-wide text-slate-400 mb-3 px-3">
+        <p className="mb-3 px-3 text-xs font-semibold uppercase tracking-wide text-slate-400">
           Contents
         </p>
 
         <div ref={listRef} className="relative">
-          {/* Single sliding underline — text-width, soft */}
           <span
             aria-hidden
             className="pointer-events-none absolute z-10 h-px rounded-full bg-sky-600/35"
@@ -203,7 +196,7 @@ export function DocsSidebar({ sections }: { sections: readonly Section[] }) {
                     onClick={() => onNavClick(s.id)}
                     aria-current={active ? 'location' : undefined}
                     className={[
-                      'block py-1.5 px-3 text-[13px] leading-snug tracking-tight',
+                      'block px-3 py-1.5 text-[13px] leading-snug tracking-tight',
                       'transition-colors duration-200 ease-out',
                       active ? 'text-slate-900' : 'text-slate-500 hover:text-slate-800',
                     ].join(' ')}
