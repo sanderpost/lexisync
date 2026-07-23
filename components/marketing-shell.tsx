@@ -1,6 +1,7 @@
 import Link from 'next/link';
 import { ReactNode } from 'react';
 import { isPricingEnabled } from '@/lib/features';
+import { AuthNav } from '@/components/auth-nav';
 
 /**
  * Shared light marketing chrome for /docs, /pricing, etc.
@@ -48,15 +49,7 @@ export function MarketingShell({
           <nav className="flex max-w-full flex-wrap items-center justify-end gap-2 text-sm sm:gap-4">
             {link('/docs', 'Docs', 'docs', 'hidden sm:inline')}
             {pricing && link('/pricing', 'Pricing', 'pricing', 'hidden sm:inline')}
-            <Link href="/login" className="text-slate-600 hover:text-sky-600">
-              Sign in
-            </Link>
-            <Link
-              href="/login?returnTo=/onboarding/1"
-              className="whitespace-nowrap rounded-lg bg-sky-600 px-3 py-1.5 font-medium text-white hover:bg-sky-500"
-            >
-              Get started
-            </Link>
+            <AuthNav variant="light" />
           </nav>
         </div>
       </header>
@@ -73,7 +66,7 @@ export function MarketingShell({
             </span>
             LexiSync
           </div>
-          <div className="flex flex-wrap gap-4 sm:gap-5">
+          <div className="flex flex-wrap items-center gap-4 sm:gap-5">
             <Link href="/docs" className="hover:text-sky-600">
               Docs
             </Link>
@@ -82,9 +75,8 @@ export function MarketingShell({
                 Pricing
               </Link>
             )}
-            <Link href="/login" className="hover:text-sky-600">
-              Sign in
-            </Link>
+            {/* Footer: compact — Dashboard when signed in, else Sign in */}
+            <AuthNav variant="light" showGetStarted={false} />
           </div>
           <p className="text-xs text-slate-400">© {new Date().getFullYear()} LexiSync</p>
         </div>

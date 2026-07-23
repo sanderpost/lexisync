@@ -4,6 +4,7 @@ import Link from 'next/link';
 import { useSearchParams } from 'next/navigation';
 import { useEffect, useState, Suspense } from 'react';
 import { LanguageSwitcher, useAppT } from '@/components/i18n-provider';
+import { AuthNav } from '@/components/auth-nav';
 
 type Provider = 'google' | 'github' | 'microsoft';
 
@@ -43,6 +44,7 @@ function LoginInner() {
   const [providers, setProviders] = useState<Provider[]>([]);
   const [loading, setLoading] = useState(true);
   const [providersError, setProvidersError] = useState('');
+  const [alreadyIn, setAlreadyIn] = useState(false);
   const errorCode = search.get('error') || '';
   const returnTo = search.get('returnTo') || '/dashboard';
 
@@ -67,7 +69,9 @@ function LoginInner() {
           return;
         }
         if (d.loggedIn) {
-          window.location.href = returnTo;
+          setAlreadyIn(true);
+          // Soft redirect — still show Dashboard CTA if navigation is slow
+          window.location.replace(returnTo.startsWith('/') ? returnTo : '/dashboard');
           return;
         }
         setProviders((d.providers || []) as Provider[]);
@@ -98,14 +102,17 @@ function LoginInner() {
 
   return (
     <div className="min-h-screen bg-slate-950 text-white flex flex-col">
-      <header className="px-6 py-6 max-w-lg mx-auto w-full flex items-center justify-between">
+      <header className="px-6 py-6 max-w-lg mx-auto w-full flex items-center justify-between gap-3">
         <Link href="/" className="inline-flex items-center gap-2 font-bold text-lg">
           <span className="w-8 h-8 rounded-lg bg-sky-500 flex items-center justify-center text-xs">
             LX
           </span>
           {t('brand')}
         </Link>
-        <LanguageSwitcher variant="dark" />
+        <div className="flex items-center gap-3">
+          <LanguageSwitcher variant="dark" />
+          <AuthNav variant="dark" showGetStarted={false} />
+        </div>
       </header>
 
       <main className="flex-1 flex items-start justify-center px-6 pb-16">
@@ -121,6 +128,16 @@ function LoginInner() {
 
           {loading ? (
             <p className="text-slate-500 text-sm">{t('loadingProviders')}</p>
+          ) : alreadyIn ? (
+            <div className="space-y-4">
+              <p className="text-sm text-emerald-200/90">{t('alreadySignedIn')}</p>
+              <Link
+                href={returnTo.startsWith('/') ? returnTo : '/dashboard'}
+                className="flex w-full items-center justify-center rounded-xl bg-sky-500 px-4 py-3 text-sm font-semibold text-white hover:bg-sky-400"
+              >
+                {t('continueDashboard')}
+              </Link>
+            </div>
           ) : providers.length === 0 ? (
             <div className="space-y-3 text-sm text-amber-100/90 bg-amber-950/40 border border-amber-900/60 rounded-lg p-4">
               <p className="font-medium">{t('noProvidersTitle')}</p>

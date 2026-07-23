@@ -16,5 +16,7 @@
   "lang.switch": "Language",
   "loading.translations": "Loading translations…",
   "copy": "Copy",
-  "copied": "Copied"
+  "copied": "Copied",
+  "nav.dashboard": "Dashboard",
+  "nav.openDashboard": "Open dashboard"
 }

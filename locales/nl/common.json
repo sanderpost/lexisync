@@ -16,5 +16,7 @@
   "lang.switch": "Taal",
   "loading.translations": "Vertalingen laden…",
   "copy": "Kopieer",
-  "copied": "Gekopieerd"
+  "copied": "Gekopieerd",
+  "nav.dashboard": "Dashboard",
+  "nav.openDashboard": "Naar dashboard"
 }

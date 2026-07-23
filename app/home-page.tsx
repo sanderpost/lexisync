@@ -3,6 +3,7 @@
 import Link from 'next/link';
 import { ArrowRight, Cloud, GitBranch, Languages, Zap } from 'lucide-react';
 import { LanguageSwitcher, useAppT, usePricingEnabled } from '@/components/i18n-provider';
+import { AuthNav, AuthPrimaryCta } from '@/components/auth-nav';
 
 export default function HomePage() {
   const t = useAppT();
@@ -34,15 +35,7 @@ export default function HomePage() {
               {t('nav.pricing')}
             </Link>
           )}
-          <Link href="/login" className="hover:text-white">
-            {t('nav.signIn')}
-          </Link>
-          <Link
-            href="/login?returnTo=/onboarding/1"
-            className="whitespace-nowrap rounded-lg bg-sky-500 px-3 py-1.5 font-medium text-white hover:bg-sky-400 sm:px-4 sm:py-2"
-          >
-            {t('nav.getStarted')}
-          </Link>
+          <AuthNav variant="dark" />
         </nav>
       </header>
 
@@ -55,12 +48,9 @@ export default function HomePage() {
           </h1>
           <p className="mb-8 text-base leading-relaxed text-slate-400 sm:mb-10 sm:text-lg">{t('subhead')}</p>
           <div className="flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:gap-4">
-            <Link
-              href="/login?returnTo=/onboarding/1"
-              className="inline-flex items-center justify-center gap-2 rounded-xl bg-sky-500 px-5 py-3 font-semibold hover:bg-sky-400 sm:px-6"
-            >
+            <AuthPrimaryCta variant="dark">
               {t('cta.start')} <ArrowRight size={18} className="shrink-0" />
-            </Link>
+            </AuthPrimaryCta>
             <Link
               href="/docs"
               className="inline-flex items-center justify-center gap-2 rounded-xl border border-slate-700 px-5 py-3 text-slate-200 hover:border-slate-500 sm:px-6"
