@@ -157,7 +157,11 @@ export function DocsSidebar({ sections }: { sections: readonly Section[] }) {
   }
 
   return (
-    <aside className="hidden w-56 shrink-0 self-start lg:block">
+    <aside className="hidden w-56 shrink-0 lg:block">
+      {/*
+        Aside must stretch to the full flex row height (do NOT use self-start).
+        Sticky is constrained by its parent box — a short parent = TOC scrolls away.
+      */}
       <nav
         ref={navRef}
         className="sticky top-24 z-10 max-h-[calc(100vh-7rem)] overflow-y-auto overscroll-contain pr-1 text-sm"
