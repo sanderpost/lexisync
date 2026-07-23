@@ -21,7 +21,15 @@ export type ProviderProfile = {
 };
 
 function appUrl() {
-  return (process.env.NEXT_PUBLIC_APP_URL || 'http://localhost:3000').replace(/\/$/, '');
+  const raw =
+    process.env.NEXT_PUBLIC_APP_URL ||
+    process.env.APP_URL ||
+    (process.env.VERCEL_PROJECT_PRODUCTION_URL
+      ? `https://${process.env.VERCEL_PROJECT_PRODUCTION_URL}`
+      : '') ||
+    (process.env.VERCEL_URL ? `https://${process.env.VERCEL_URL}` : '') ||
+    'http://localhost:3000';
+  return raw.replace(/\/$/, '');
 }
 
 export function callbackUrl(provider: OAuthProvider) {
@@ -30,8 +38,8 @@ export function callbackUrl(provider: OAuthProvider) {
 
 export function getProviderConfig(provider: OAuthProvider) {
   if (provider === 'google') {
-    const clientId = process.env.GOOGLE_CLIENT_ID;
-    const clientSecret = process.env.GOOGLE_CLIENT_SECRET;
+    const clientId = process.env.GOOGLE_CLIENT_ID?.trim();
+    const clientSecret = process.env.GOOGLE_CLIENT_SECRET?.trim();
     if (!clientId || !clientSecret) return null;
     return {
       clientId,
@@ -43,8 +51,8 @@ export function getProviderConfig(provider: OAuthProvider) {
     };
   }
   if (provider === 'github') {
-    const clientId = process.env.GITHUB_CLIENT_ID;
-    const clientSecret = process.env.GITHUB_CLIENT_SECRET;
+    const clientId = process.env.GITHUB_CLIENT_ID?.trim();
+    const clientSecret = process.env.GITHUB_CLIENT_SECRET?.trim();
     if (!clientId || !clientSecret) return null;
     return {
       clientId,
@@ -56,9 +64,9 @@ export function getProviderConfig(provider: OAuthProvider) {
     };
   }
   // microsoft
-  const clientId = process.env.MICROSOFT_CLIENT_ID;
-  const clientSecret = process.env.MICROSOFT_CLIENT_SECRET;
-  const tenant = process.env.MICROSOFT_TENANT_ID || 'common';
+  const clientId = process.env.MICROSOFT_CLIENT_ID?.trim();
+  const clientSecret = process.env.MICROSOFT_CLIENT_SECRET?.trim();
+  const tenant = process.env.MICROSOFT_TENANT_ID?.trim() || 'common';
   if (!clientId || !clientSecret) return null;
   return {
     clientId,

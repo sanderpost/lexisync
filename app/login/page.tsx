@@ -42,20 +42,46 @@ function LoginInner() {
   const t = useAppT();
   const [providers, setProviders] = useState<Provider[]>([]);
   const [loading, setLoading] = useState(true);
+  const [providersError, setProvidersError] = useState('');
   const errorCode = search.get('error') || '';
   const returnTo = search.get('returnTo') || '/dashboard';
 
   useEffect(() => {
-    fetch('/api/auth/providers')
-      .then((r) => r.json())
-      .then((d) => {
+    let cancelled = false;
+    (async () => {
+      setProvidersError('');
+      try {
+        const res = await fetch('/api/auth/providers', {
+          cache: 'no-store',
+          credentials: 'same-origin',
+        });
+        const d = (await res.json().catch(() => ({}))) as {
+          providers?: Provider[];
+          loggedIn?: boolean;
+          error?: string;
+        };
+        if (cancelled) return;
+        if (!res.ok) {
+          setProvidersError(d.error || `Providers unavailable (${res.status})`);
+          setProviders([]);
+          return;
+        }
         if (d.loggedIn) {
           window.location.href = returnTo;
           return;
         }
         setProviders((d.providers || []) as Provider[]);
-      })
-      .finally(() => setLoading(false));
+      } catch (e) {
+        if (cancelled) return;
+        setProvidersError(e instanceof Error ? e.message : 'Failed to load providers');
+        setProviders([]);
+      } finally {
+        if (!cancelled) setLoading(false);
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
   }, [returnTo]);
 
   const errorMsg = errorCode
@@ -99,7 +125,30 @@ function LoginInner() {
             <div className="space-y-3 text-sm text-amber-100/90 bg-amber-950/40 border border-amber-900/60 rounded-lg p-4">
               <p className="font-medium">{t('noProvidersTitle')}</p>
               <p className="text-amber-200/80">{t('noProvidersBody')}</p>
-              <Link href="/docs" className="text-sky-400 underline">
+              {providersError ? (
+                <p className="text-xs text-red-300 font-mono break-all">{providersError}</p>
+              ) : null}
+              <button
+                type="button"
+                className="text-sky-400 underline"
+                onClick={() => {
+                  setLoading(true);
+                  setProvidersError('');
+                  void fetch('/api/auth/providers', { cache: 'no-store' })
+                    .then(async (r) => {
+                      const d = await r.json();
+                      setProviders((d.providers || []) as Provider[]);
+                      if (d.loggedIn) window.location.href = returnTo;
+                    })
+                    .catch((e) =>
+                      setProvidersError(e instanceof Error ? e.message : 'Retry failed')
+                    )
+                    .finally(() => setLoading(false));
+                }}
+              >
+                Retry
+              </button>
+              <Link href="/docs" className="block text-sky-400 underline">
                 {t('configGuide')}
               </Link>
             </div>
