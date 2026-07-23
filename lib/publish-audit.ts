@@ -1,5 +1,9 @@
 import prisma from '@/lib/prisma';
-import { publishProjectVersion } from '@/lib/catalog';
+import {
+  publishWithManifest,
+  rollbackToManifest,
+  type ManifestPublishResult,
+} from '@/lib/publish-manifest';
 
 export type PublishActor = {
   userId?: string | null;
@@ -8,28 +12,26 @@ export type PublishActor = {
   source?: 'dashboard' | 'api' | 'cli';
 };
 
-/** Full-catalog publish + audit row (all languages/namespaces unless filtered). */
+/** Full-catalog publish via manifest + outbox (reproducible, retry-safe). */
 export async function publishWithAudit(
   projectId: string,
   version: string,
   actor: PublishActor = {},
-  languages?: string[]
-) {
-  const result = await publishProjectVersion(projectId, version, languages);
-  const event = await prisma.publishEvent.create({
-    data: {
-      projectId,
-      version: result.version,
-      userId: actor.userId || null,
-      userEmail: actor.userEmail || null,
-      userName: actor.userName || null,
-      source: actor.source || 'dashboard',
-      languages: result.languages,
-      namespaces: result.namespaces,
-      slices: result.slices,
-    },
+  languages?: string[],
+  opts?: { idempotencyKey?: string }
+): Promise<ManifestPublishResult & { eventId?: string }> {
+  return publishWithManifest(projectId, version, actor, languages, {
+    idempotencyKey: opts?.idempotencyKey,
+    source: actor.source,
   });
-  return { ...result, eventId: event.id, publishedAt: event.createdAt.toISOString() };
+}
+
+export async function rollbackPublish(
+  manifestId: string,
+  actor: PublishActor = {},
+  targetVersion?: string
+) {
+  return rollbackToManifest(manifestId, actor, targetVersion);
 }
 
 export async function listPublishEvents(projectId: string, limit = 50) {
@@ -48,6 +50,34 @@ export async function listPublishEvents(projectId: string, limit = 50) {
     languages: r.languages,
     namespaces: r.namespaces,
     slices: r.slices,
+    createdAt: r.createdAt.toISOString(),
+  }));
+}
+
+export async function listManifests(projectId: string, limit = 30) {
+  const rows = await prisma.publicationManifest.findMany({
+    where: { projectId },
+    orderBy: { createdAt: 'desc' },
+    take: Math.min(limit, 100),
+    select: {
+      id: true,
+      version: true,
+      status: true,
+      source: true,
+      languages: true,
+      namespaces: true,
+      entryCount: true,
+      restoredFromId: true,
+      actorEmail: true,
+      publishedAt: true,
+      createdAt: true,
+      error: true,
+      idempotencyKey: true,
+    },
+  });
+  return rows.map((r) => ({
+    ...r,
+    publishedAt: r.publishedAt?.toISOString() || null,
     createdAt: r.createdAt.toISOString(),
   }));
 }

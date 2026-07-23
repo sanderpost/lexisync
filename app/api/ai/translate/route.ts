@@ -248,25 +248,21 @@ export async function POST(req: Request) {
     });
 
     let saved = 0;
+    const { writeTranslationValue } = await import('@/lib/revisions');
     for (const j of batch) {
       const val = translated[`${j.namespace}::${j.identifier}`];
       if (typeof val !== 'string') continue;
       const sizeErr = assertValueSize(val, auth.plan);
       if (sizeErr) continue;
-      await prisma.translation.upsert({
-        where: {
-          keyId_languageCode: { keyId: j.keyId, languageCode },
-        },
-        create: {
-          keyId: j.keyId,
-          languageCode,
-          value: val,
-          aiSourceHash: j.sourceHash,
-        },
-        update: {
-          value: val,
-          aiSourceHash: j.sourceHash,
-        },
+      await writeTranslationValue({
+        projectId,
+        keyId: j.keyId,
+        languageCode,
+        value: val,
+        origin: 'ai',
+        referenceLng: sourceLng,
+        aiSourceHash: j.sourceHash,
+        actor: { userId: auth.userId, email: null },
       });
       saved += 1;
     }

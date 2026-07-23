@@ -1,4 +1,10 @@
 import prisma from '@/lib/prisma';
+import {
+  ensureKey,
+  writeTranslationValue,
+  type ContentOrigin,
+  type WriteActor,
+} from '@/lib/revisions';
 
 export type SyncEntry = {
   namespace: string;
@@ -7,64 +13,66 @@ export type SyncEntry = {
   value: string;
 };
 
-export async function applySyncBatch(projectId: string, entries: SyncEntry[]) {
+export async function applySyncBatch(
+  projectId: string,
+  entries: SyncEntry[],
+  opts?: { origin?: ContentOrigin; actor?: WriteActor }
+) {
   const project = await prisma.project.findUnique({ where: { id: projectId } });
   if (!project) throw new Error('Project not found');
+  const referenceLng = project.referenceLng || 'en';
+  const origin = opts?.origin || 'sync';
 
   let created = 0;
   let updated = 0;
+  let revisions = 0;
+  let staleMarked = 0;
 
-  for (const entry of entries) {
-    let ns = await prisma.namespace.findFirst({
-      where: { projectId, name: entry.namespace },
-    });
-    if (!ns) {
-      ns = await prisma.namespace.create({
-        data: { name: entry.namespace, projectId },
-      });
-    }
-
-    let key = await prisma.key.findFirst({
-      where: { namespaceId: ns.id, identifier: entry.identifier },
-    });
-    if (!key) {
-      key = await prisma.key.create({
-        data: { identifier: entry.identifier, namespaceId: ns.id },
-      });
-      created += 1;
-    }
-
-    const existing = await prisma.translation.findUnique({
-      where: {
-        keyId_languageCode: {
-          keyId: key.id,
-          languageCode: entry.languageCode,
-        },
-      },
-    });
-
-    await prisma.translation.upsert({
-      where: {
-        keyId_languageCode: {
-          keyId: key.id,
-          languageCode: entry.languageCode,
-        },
-      },
-      update: { value: entry.value },
+  // Register languages seen
+  const langs = new Set(entries.map((e) => e.languageCode));
+  for (const code of langs) {
+    await prisma.projectLanguage.upsert({
+      where: { projectId_code: { projectId, code } },
       create: {
-        keyId: key.id,
-        languageCode: entry.languageCode,
-        value: entry.value,
-        isReference: entry.languageCode === 'en',
+        projectId,
+        code,
+        name: code,
+        isSource: code === referenceLng,
       },
+      update: {},
     });
-    if (existing) updated += 1;
   }
 
-  return { created, updated, total: entries.length };
+  for (const entry of entries) {
+    const before = await prisma.key.findFirst({
+      where: {
+        identifier: entry.identifier,
+        namespace: { projectId, name: entry.namespace },
+      },
+    });
+    const { keyId } = await ensureKey(projectId, entry.namespace, entry.identifier);
+    if (!before) created += 1;
+
+    const result = await writeTranslationValue({
+      projectId,
+      keyId,
+      languageCode: entry.languageCode,
+      value: entry.value,
+      origin,
+      actor: opts?.actor,
+      referenceLng,
+    });
+    if (result.changed) {
+      updated += 1;
+      revisions += 1;
+      staleMarked += result.staleMarked;
+    }
+  }
+
+  return { created, updated, total: entries.length, revisions, staleMarked };
 }
 
-/** Flatten nested JSON like { common: { hello: "Hi" } } into sync entries */
+/** Flatten nested JSON like { common: { hello: \"Hi\" } } into sync entries */
 export function flattenLocaleJson(
   data: Record<string, unknown>,
   languageCode: string,

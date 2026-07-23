@@ -1,0 +1,525 @@
+import { createHash } from 'crypto';
+import prisma from '@/lib/prisma';
+import { putCdnLanguages, putCdnSlice } from '@/lib/cdn-storage';
+import { enqueueOutbox, processOutboxEvent } from '@/lib/outbox';
+import { valueHash } from '@/lib/revisions';
+import type { PublishActor } from '@/lib/publish-audit';
+
+function hashKey(parts: string[]): string {
+  return createHash('sha256').update(parts.join('|'), 'utf8').digest('hex').slice(0, 40);
+}
+
+export type ManifestPublishResult = {
+  manifestId: string;
+  version: string;
+  status: string;
+  languages: string[];
+  namespaces: string[];
+  slices: number;
+  entryCount: number;
+  blobOk: boolean;
+  sampleUrls: { tag: string; hash: string; language: string; namespace: string }[];
+  languagesUrl?: string;
+  error?: string;
+  idempotencyKey: string;
+  eventId?: string;
+  publishedAt?: string;
+};
+
+/**
+ * TX: build PublicationManifest + entries from working copy heads + outbox event.
+ * Then process outbox (blob + PublishedCatalog) idempotently.
+ */
+export async function publishWithManifest(
+  projectId: string,
+  version: string,
+  actor: PublishActor = {},
+  languages?: string[],
+  opts?: { idempotencyKey?: string; restoredFromId?: string; source?: string }
+): Promise<ManifestPublishResult> {
+  const idempotencyKey =
+    opts?.idempotencyKey ||
+    hashKey([
+      'publish',
+      projectId,
+      version,
+      (languages || []).slice().sort().join(','),
+      opts?.restoredFromId || 'head',
+      // bucket by minute so explicit client keys can still dedupe; without client key allow new publish
+      opts?.idempotencyKey ? '' : String(Date.now()),
+    ]);
+
+  // Idempotent return if this key already fully published
+  const existing = await prisma.publicationManifest.findUnique({
+    where: { idempotencyKey },
+    include: { entries: { take: 1 } },
+  });
+  if (existing?.status === 'published') {
+    return {
+      manifestId: existing.id,
+      version: existing.version,
+      status: existing.status,
+      languages: existing.languages,
+      namespaces: existing.namespaces,
+      slices: existing.entryCount, // approx
+      entryCount: existing.entryCount,
+      blobOk: true,
+      sampleUrls: [],
+      idempotencyKey,
+      publishedAt: existing.publishedAt?.toISOString(),
+    };
+  }
+
+  // ── Build manifest from working copy (or restore path uses separate function)
+  const project = await prisma.project.findUnique({
+    where: { id: projectId },
+    select: { referenceLng: true },
+  });
+  const referenceLng = project?.referenceLng || 'en';
+
+  const [namespaces, projectLangs] = await Promise.all([
+    prisma.namespace.findMany({
+      where: { projectId },
+      include: {
+        keys: {
+          include: {
+            translations: true,
+          },
+        },
+      },
+    }),
+    prisma.projectLanguage.findMany({ where: { projectId } }),
+  ]);
+
+  const langSet = new Set<string>();
+  for (const pl of projectLangs) langSet.add(pl.code);
+  for (const ns of namespaces) {
+    for (const key of ns.keys) {
+      for (const t of key.translations) langSet.add(t.languageCode);
+    }
+  }
+  const langs = languages?.length ? languages : [...langSet];
+  if (!langs.length) langs.push(referenceLng);
+  const nsNames = namespaces.map((n) => n.name);
+
+  type EntryRow = {
+    keyId: string;
+    namespace: string;
+    identifier: string;
+    languageCode: string;
+    translationRevisionId: string | null;
+    sourceRevisionId: string | null;
+    value: string;
+    valueHash: string;
+  };
+  const entries: EntryRow[] = [];
+
+  for (const ns of namespaces) {
+    for (const key of ns.keys) {
+      for (const lang of langs) {
+        const hit = key.translations.find((t) => t.languageCode === lang);
+        if (!hit) continue;
+        let revId = hit.currentRevisionId;
+        // Backfill head revision if legacy row has no revision yet
+        if (!revId) {
+          const { writeTranslationValue } = await import('@/lib/revisions');
+          const r = await writeTranslationValue({
+            projectId,
+            keyId: key.id,
+            languageCode: lang,
+            value: hit.value,
+            origin: (hit.origin as 'human') || 'system',
+            referenceLng,
+            skipIfUnchanged: false,
+            actor: { userId: actor.userId, email: actor.userEmail },
+          });
+          revId = r.revisionId;
+        }
+        entries.push({
+          keyId: key.id,
+          namespace: ns.name,
+          identifier: key.identifier,
+          languageCode: lang,
+          translationRevisionId: revId,
+          sourceRevisionId: hit.basedOnSourceRevisionId,
+          value: hit.value,
+          valueHash: valueHash(hit.value),
+        });
+      }
+    }
+  }
+
+  // System validation issues (non-blocking)
+  for (const e of entries) {
+    if (!e.value.trim()) {
+      await prisma.qualityIssue.create({
+        data: {
+          projectId,
+          keyId: e.keyId,
+          languageCode: e.languageCode,
+          code: 'empty_target',
+          severity: 'warning',
+          message: `Empty value at publish (${e.namespace}.${e.identifier} / ${e.languageCode})`,
+          status: 'open',
+        },
+      });
+    }
+  }
+
+  const { manifestId, outboxId } = await prisma.$transaction(async (tx) => {
+    const manifest = await tx.publicationManifest.upsert({
+      where: { idempotencyKey },
+      create: {
+        projectId,
+        version,
+        status: 'pending',
+        idempotencyKey,
+        actorUserId: actor.userId || null,
+        actorEmail: actor.userEmail || null,
+        actorName: actor.userName || null,
+        source: opts?.source || actor.source || 'dashboard',
+        restoredFromId: opts?.restoredFromId || null,
+        languages: langs,
+        namespaces: nsNames,
+        entryCount: entries.length,
+      },
+      update: {
+        status: 'pending',
+        error: null,
+        languages: langs,
+        namespaces: nsNames,
+        entryCount: entries.length,
+      },
+    });
+
+    // Replace entries on retry of same idempotency key
+    await tx.publicationManifestEntry.deleteMany({ where: { manifestId: manifest.id } });
+    if (entries.length) {
+      // createMany in chunks
+      const chunk = 200;
+      for (let i = 0; i < entries.length; i += chunk) {
+        const slice = entries.slice(i, i + chunk);
+        await tx.publicationManifestEntry.createMany({
+          data: slice.map((e) => ({
+            manifestId: manifest.id,
+            keyId: e.keyId,
+            namespace: e.namespace,
+            identifier: e.identifier,
+            languageCode: e.languageCode,
+            translationRevisionId: e.translationRevisionId,
+            sourceRevisionId: e.sourceRevisionId,
+            value: e.value,
+            valueHash: e.valueHash,
+          })),
+        });
+      }
+    }
+
+    await tx.publishEvent.create({
+      data: {
+        projectId,
+        version,
+        userId: actor.userId || null,
+        userEmail: actor.userEmail || null,
+        userName: actor.userName || null,
+        source: opts?.source || actor.source || 'dashboard',
+        languages: langs,
+        namespaces: nsNames,
+        slices: entries.length,
+      },
+    });
+
+    const outbox = await enqueueOutbox(
+      {
+        type: 'publish.artifacts',
+        projectId,
+        aggregateType: 'PublicationManifest',
+        aggregateId: manifest.id,
+        payload: { manifestId: manifest.id },
+        idempotencyKey: `outbox:publish.artifacts:${manifest.id}`,
+      },
+      tx
+    );
+
+    return { manifestId: manifest.id, outboxId: outbox.id };
+  });
+
+  const processed = await processOutboxEvent(outboxId);
+  const manifest = await prisma.publicationManifest.findUniqueOrThrow({
+    where: { id: manifestId },
+  });
+
+  // Collect sample URLs from published catalog
+  const samples = await prisma.publishedCatalog.findMany({
+    where: { projectId, version },
+    take: 6,
+    orderBy: { publishedAt: 'desc' },
+  });
+
+  return {
+    manifestId,
+    version: manifest.version,
+    status: manifest.status,
+    languages: manifest.languages,
+    namespaces: manifest.namespaces,
+    slices: samples.length || manifest.entryCount,
+    entryCount: manifest.entryCount,
+    blobOk: manifest.status === 'published' && processed.ok,
+    sampleUrls: samples
+      .filter((s) => s.blobUrl && s.blobHashUrl)
+      .map((s) => ({
+        tag: s.blobUrl!,
+        hash: s.blobHashUrl!,
+        language: s.languageCode,
+        namespace: s.namespace,
+      })),
+    error: manifest.error || (!processed.ok ? processed.error : undefined),
+    idempotencyKey,
+    publishedAt: manifest.publishedAt?.toISOString(),
+  };
+}
+
+/** Rebuild CDN + PublishedCatalog from manifest entry snapshots (idempotent). */
+export async function materializeManifestArtifacts(manifestId: string) {
+  const manifest = await prisma.publicationManifest.findUnique({
+    where: { id: manifestId },
+    include: { entries: true, project: { select: { referenceLng: true } } },
+  });
+  if (!manifest) throw new Error('Manifest not found');
+  if (manifest.status === 'published') return;
+
+  await prisma.publicationManifest.update({
+    where: { id: manifestId },
+    data: { status: 'processing' },
+  });
+
+  const { projectId, version, entries } = manifest;
+  const bySlice = new Map<string, Record<string, string>>();
+  for (const e of entries) {
+    const k = `${e.languageCode}::${e.namespace}`;
+    let map = bySlice.get(k);
+    if (!map) {
+      map = {};
+      bySlice.set(k, map);
+    }
+    map[e.identifier] = e.value;
+  }
+
+  let blobError: string | undefined;
+  for (const [sliceKey, data] of bySlice) {
+    const [languageCode, namespace] = sliceKey.split('::');
+    let meta: Awaited<ReturnType<typeof putCdnSlice>> | null = null;
+    try {
+      meta = await putCdnSlice({ projectId, version, languageCode, namespace, data });
+    } catch (e) {
+      blobError = e instanceof Error ? e.message : 'blob failed';
+      console.error('[manifest materialize blob]', blobError);
+    }
+
+    await prisma.publishedCatalog.upsert({
+      where: {
+        projectId_version_languageCode_namespace: {
+          projectId,
+          version,
+          languageCode,
+          namespace,
+        },
+      },
+      create: {
+        projectId,
+        version,
+        languageCode,
+        namespace,
+        data,
+        blobUrl: meta?.tagUrl,
+        blobHashUrl: meta?.hashUrl,
+        contentHash: meta?.contentHash,
+        bytes: meta?.bytes ?? Buffer.byteLength(JSON.stringify(data), 'utf8'),
+      },
+      update: {
+        data,
+        publishedAt: new Date(),
+        blobUrl: meta?.tagUrl ?? undefined,
+        blobHashUrl: meta?.hashUrl ?? undefined,
+        contentHash: meta?.contentHash ?? undefined,
+        bytes: meta?.bytes ?? Buffer.byteLength(JSON.stringify(data), 'utf8'),
+      },
+    });
+  }
+
+  // languages file
+  let languagesUrl: string | undefined;
+  try {
+    const langCodes = [...new Set(entries.map((e) => e.languageCode))];
+    const projectLangs = await prisma.projectLanguage.findMany({ where: { projectId } });
+    const nameByCode = new Map(projectLangs.map((l) => [l.code, l.name || l.code]));
+    const ref = manifest.project.referenceLng || 'en';
+    const langPut = await putCdnLanguages({
+      projectId,
+      version,
+      payload: {
+        projectId,
+        version,
+        referenceLng: ref,
+        languages: langCodes.map((code) => ({
+          code,
+          name: nameByCode.get(code) || code,
+          isSource: code === ref,
+        })),
+        publishedAt: new Date().toISOString(),
+        manifestId,
+      },
+    });
+    languagesUrl = langPut.url;
+  } catch (e) {
+    blobError = e instanceof Error ? e.message : 'languages blob failed';
+  }
+
+  if (blobError) {
+    await prisma.publicationManifest.update({
+      where: { id: manifestId },
+      data: { status: 'failed', error: blobError },
+    });
+    throw new Error(blobError);
+  }
+
+  await prisma.publicationManifest.update({
+    where: { id: manifestId },
+    data: {
+      status: 'published',
+      publishedAt: new Date(),
+      error: null,
+    },
+  });
+
+  return { languagesUrl, slices: bySlice.size };
+}
+
+/**
+ * Republish a prior manifest onto a version tag (default: same version).
+ * Does NOT edit working-copy translations — only CDN/PublishedCatalog.
+ */
+export async function rollbackToManifest(
+  manifestId: string,
+  actor: PublishActor = {},
+  targetVersion?: string
+): Promise<ManifestPublishResult> {
+  const prior = await prisma.publicationManifest.findUnique({
+    where: { id: manifestId },
+    include: { entries: true },
+  });
+  if (!prior) throw new Error('Manifest not found');
+  if (!prior.entries.length) throw new Error('Manifest has no entries');
+
+  const version = targetVersion || prior.version;
+  const idempotencyKey = hashKey([
+    'rollback',
+    prior.projectId,
+    version,
+    prior.id,
+    String(Date.now()),
+  ]);
+
+  const { newManifestId, outboxId } = await prisma.$transaction(async (tx) => {
+    const manifest = await tx.publicationManifest.create({
+      data: {
+        projectId: prior.projectId,
+        version,
+        status: 'pending',
+        idempotencyKey,
+        actorUserId: actor.userId || null,
+        actorEmail: actor.userEmail || null,
+        actorName: actor.userName || null,
+        source: 'rollback',
+        restoredFromId: prior.id,
+        languages: prior.languages,
+        namespaces: prior.namespaces,
+        entryCount: prior.entries.length,
+        entries: {
+          create: prior.entries.map((e) => ({
+            keyId: e.keyId,
+            namespace: e.namespace,
+            identifier: e.identifier,
+            languageCode: e.languageCode,
+            translationRevisionId: e.translationRevisionId,
+            sourceRevisionId: e.sourceRevisionId,
+            value: e.value,
+            valueHash: e.valueHash,
+          })),
+        },
+      },
+    });
+
+    await tx.publishEvent.create({
+      data: {
+        projectId: prior.projectId,
+        version,
+        userId: actor.userId || null,
+        userEmail: actor.userEmail || null,
+        userName: actor.userName || null,
+        source: 'dashboard',
+        languages: prior.languages,
+        namespaces: prior.namespaces,
+        slices: prior.entries.length,
+      },
+    });
+
+    const outbox = await enqueueOutbox(
+      {
+        type: 'publish.artifacts',
+        projectId: prior.projectId,
+        aggregateType: 'PublicationManifest',
+        aggregateId: manifest.id,
+        payload: { manifestId: manifest.id },
+        idempotencyKey: `outbox:publish.artifacts:${manifest.id}`,
+      },
+      tx
+    );
+
+    return { newManifestId: manifest.id, outboxId: outbox.id };
+  });
+
+  const processed = await processOutboxEvent(outboxId);
+  const manifest = await prisma.publicationManifest.findUniqueOrThrow({
+    where: { id: newManifestId },
+  });
+
+  return {
+    manifestId: manifest.id,
+    version: manifest.version,
+    status: manifest.status,
+    languages: manifest.languages,
+    namespaces: manifest.namespaces,
+    slices: manifest.entryCount,
+    entryCount: manifest.entryCount,
+    blobOk: manifest.status === 'published' && processed.ok,
+    sampleUrls: [],
+    idempotencyKey,
+    error: manifest.error || (!processed.ok ? processed.error : undefined),
+    publishedAt: manifest.publishedAt?.toISOString(),
+  };
+}
+
+/** Restore a translation revision into the working copy (creates new revision with origin=restore). */
+export async function restoreTranslationRevision(
+  revisionId: string,
+  actor: PublishActor = {}
+) {
+  const rev = await prisma.translationRevision.findUnique({ where: { id: revisionId } });
+  if (!rev) throw new Error('Revision not found');
+  const project = await prisma.project.findUniqueOrThrow({
+    where: { id: rev.projectId },
+    select: { referenceLng: true },
+  });
+  const { writeTranslationValue } = await import('@/lib/revisions');
+  return writeTranslationValue({
+    projectId: rev.projectId,
+    keyId: rev.keyId,
+    languageCode: rev.languageCode,
+    value: rev.value,
+    origin: 'restore',
+    referenceLng: project.referenceLng || 'en',
+    actor: { userId: actor.userId, email: actor.userEmail },
+    skipIfUnchanged: false,
+  });
+}

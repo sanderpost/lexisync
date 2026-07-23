@@ -63,7 +63,7 @@ function extractApiKey(req: Request): string | null {
   return m?.[1]?.trim() || null;
 }
 
-/** Secret key (sk_) = write+read. Public key (pub_) = read-only. */
+/** Secret key (sk_) = write+read. Public key (pub_) = read-only. Scoped credentials supported. */
 export async function authenticateRequest(
   req: Request,
   need: AuthScope = 'read'
@@ -79,16 +79,34 @@ export async function authenticateRequest(
     };
   }
 
-  const bySecret = await prisma.organization.findFirst({ where: { apiKey: key } });
-  if (bySecret) {
-    const { effectivePlanId } = await import('@/lib/billing');
+  const { getOrganizationByKey, hasScope } = await import('@/lib/auth');
+  const { effectivePlanId } = await import('@/lib/billing');
+
+  const scoped = await getOrganizationByKey(key);
+  if (scoped) {
+    const writeOk =
+      hasScope(scoped, 'source:write') ||
+      hasScope(scoped, 'translation:write') ||
+      hasScope(scoped, 'publish');
+    const readOk = hasScope(scoped, 'read') || writeOk;
+    if (need === 'write' && !writeOk) {
+      return {
+        error: apiError('forbidden', 'API key lacks write scopes.', 403),
+      };
+    }
+    if (need === 'read' && !readOk) {
+      return {
+        error: apiError('forbidden', 'API key lacks read scope.', 403),
+      };
+    }
+    const orgRow = await prisma.organization.findUnique({ where: { id: scoped.id } });
     return {
       org: {
-        id: bySecret.id,
-        name: bySecret.name,
-        slug: bySecret.slug,
-        plan: effectivePlanId(bySecret),
-        scope: 'write',
+        id: scoped.id,
+        name: scoped.name,
+        slug: scoped.slug,
+        plan: orgRow ? effectivePlanId(orgRow) : scoped.plan,
+        scope: writeOk ? 'write' : 'read',
       },
     };
   }
@@ -104,7 +122,6 @@ export async function authenticateRequest(
         ),
       };
     }
-    const { effectivePlanId } = await import('@/lib/billing');
     return {
       org: {
         id: byPublic.id,

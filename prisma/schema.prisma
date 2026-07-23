@@ -84,6 +84,7 @@ model Organization {
   projects            Project[]
   memberships         Membership[]
   billingEvents       BillingEvent[]
+  apiCredentials      ApiCredential[]
 
   @@map("Organization")
 }
@@ -103,20 +104,25 @@ model BillingEvent {
 }
 
 model Project {
-  id             String             @id @default(cuid())
-  name           String
-  description    String?
-  organizationId String
-  organization   Organization       @relation(fields: [organizationId], references: [id], onDelete: Cascade)
-  referenceLng   String             @default("en")
-  namespaces     Namespace[]
-  languages      ProjectLanguage[]
-  publications   PublishedCatalog[]
-  publishEvents  PublishEvent[]
-  cdnDownloads   CdnDownloadDaily[]
+  id              String                @id @default(cuid())
+  name            String
+  description     String?
+  organizationId  String
+  organization    Organization          @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  referenceLng    String                @default("en")
+  namespaces      Namespace[]
+  languages       ProjectLanguage[]
+  publications    PublishedCatalog[]
+  publishEvents   PublishEvent[]
+  cdnDownloads    CdnDownloadDaily[]
   aiTranslateRuns AiTranslateRun[]
-  createdAt      DateTime           @default(now())
-  updatedAt      DateTime           @updatedAt
+  sourceRevisions SourceRevision[]
+  translationRevisions TranslationRevision[]
+  publicationManifests PublicationManifest[]
+  qualityIssues   QualityIssue[]
+  outboxEvents    OutboxEvent[]
+  createdAt       DateTime              @default(now())
+  updatedAt       DateTime              @updatedAt
 
   @@index([organizationId])
 }
@@ -154,6 +160,9 @@ model Key {
   namespaceId  String
   namespace    Namespace     @relation(fields: [namespaceId], references: [id], onDelete: Cascade)
   translations Translation[]
+  sourceRevisions SourceRevision[]
+  translationRevisions TranslationRevision[]
+  qualityIssues QualityIssue[]
   createdAt    DateTime      @default(now())
   updatedAt    DateTime      @updatedAt
 
@@ -162,19 +171,31 @@ model Key {
 }
 
 model Translation {
-  id           String   @id @default(cuid())
-  keyId        String
-  key          Key      @relation(fields: [keyId], references: [id], onDelete: Cascade)
-  languageCode String
-  value        String   @db.Text
-  isReference  Boolean  @default(false) @map("is_reference")
+  id                      String                @id @default(cuid())
+  keyId                   String
+  key                     Key                   @relation(fields: [keyId], references: [id], onDelete: Cascade)
+  languageCode            String
+  value                   String                @db.Text
+  isReference             Boolean               @default(false) @map("is_reference")
   /// SHA-256 hex of source text used when this value was last AI-translated (dirty detection)
-  aiSourceHash String?
-  createdAt    DateTime @default(now())
-  updatedAt    DateTime @updatedAt
+  aiSourceHash            String?
+  /// draft | active
+  contentStatus           String                @default("active")
+  /// unreviewed | approved | rejected
+  reviewStatus            String                @default("unreviewed")
+  /// human | ai | sync | import | restore | system
+  origin                  String                @default("human")
+  /// Targets marked stale when source revision advances
+  stale                   Boolean               @default(false)
+  currentRevisionId       String?
+  basedOnSourceRevisionId String?
+  createdAt               DateTime              @default(now())
+  updatedAt               DateTime              @updatedAt
+  revisions               TranslationRevision[]
 
   @@unique([keyId, languageCode])
   @@index([keyId])
+  @@index([stale])
 }
 
 /// Cooldown / rate-limit markers for AI translate per project + target language.
@@ -267,4 +288,164 @@ model AuditLog {
   @@index([actorEmail])
   @@index([actorUserId])
   @@map("AuditLog")
+}
+
+// ─── Reproducible content model (revisions, manifests, outbox) ───────────────
+
+/// Immutable source (reference-language) revision for a key.
+model SourceRevision {
+  id           String   @id @default(cuid())
+  projectId    String
+  project      Project  @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  keyId        String
+  key          Key      @relation(fields: [keyId], references: [id], onDelete: Cascade)
+  languageCode String
+  /// Monotonic per key (1, 2, 3…)
+  revision     Int
+  value        String   @db.Text
+  valueHash    String
+  origin       String   @default("human") // human | sync | import | restore | system
+  actorUserId  String?
+  actorEmail   String?
+  createdAt    DateTime @default(now())
+
+  @@unique([keyId, revision])
+  @@index([projectId, createdAt])
+  @@index([keyId, createdAt])
+}
+
+/// Append-only translation value history.
+model TranslationRevision {
+  id                String      @id @default(cuid())
+  projectId         String
+  project           Project     @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  keyId             String
+  key               Key         @relation(fields: [keyId], references: [id], onDelete: Cascade)
+  translationId     String?
+  translation       Translation? @relation(fields: [translationId], references: [id], onDelete: SetNull)
+  languageCode      String
+  revision          Int
+  value             String      @db.Text
+  valueHash         String
+  origin            String      @default("human") // human | ai | sync | import | restore | system
+  actorUserId       String?
+  actorEmail        String?
+  /// Source revision this translation was based on (when known)
+  sourceRevisionId  String?
+  createdAt         DateTime    @default(now())
+
+  @@unique([keyId, languageCode, revision])
+  @@index([projectId, createdAt])
+  @@index([translationId])
+  @@index([keyId, languageCode, createdAt])
+}
+
+/// One publish attempt = one manifest of exact revision pointers (+ value snapshots).
+model PublicationManifest {
+  id              String                     @id @default(cuid())
+  projectId       String
+  project         Project                    @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  version         String
+  /// pending | processing | published | failed
+  status          String                     @default("pending")
+  /// Client/server key so retries do not create duplicate manifests/artifacts
+  idempotencyKey  String                     @unique
+  actorUserId     String?
+  actorEmail      String?
+  actorName       String?
+  source          String                     @default("dashboard") // dashboard | api | cli | rollback
+  /// Optional: this publish restores a prior manifest
+  restoredFromId  String?
+  languages       String[]                   @default([])
+  namespaces      String[]                   @default([])
+  entryCount      Int                        @default(0)
+  error           String?                    @db.Text
+  publishedAt     DateTime?
+  createdAt       DateTime                   @default(now())
+  entries         PublicationManifestEntry[]
+
+  @@index([projectId, version, createdAt])
+  @@index([projectId, status])
+}
+
+model PublicationManifestEntry {
+  id                     String              @id @default(cuid())
+  manifestId             String
+  manifest               PublicationManifest @relation(fields: [manifestId], references: [id], onDelete: Cascade)
+  keyId                  String
+  namespace             String
+  identifier             String
+  languageCode           String
+  translationRevisionId  String?
+  sourceRevisionId       String?
+  /// Snapshot so catalogs are reconstructible without joining live revisions
+  value                  String              @db.Text
+  valueHash              String
+
+  @@index([manifestId])
+  @@index([keyId, languageCode])
+  @@unique([manifestId, keyId, languageCode])
+}
+
+/// Generic issue entity (validation, QA, system checks).
+model QualityIssue {
+  id           String    @id @default(cuid())
+  projectId    String
+  project      Project   @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  keyId        String?
+  key          Key?      @relation(fields: [keyId], references: [id], onDelete: SetNull)
+  languageCode String?
+  /// e.g. empty_target | stale_target | missing_interpolation | system_validation
+  code         String
+  severity     String    @default("warning") // info | warning | error
+  message      String
+  meta         Json?
+  /// open | resolved | ignored
+  status       String    @default("open")
+  createdAt    DateTime  @default(now())
+  resolvedAt   DateTime?
+
+  @@index([projectId, status])
+  @@index([projectId, code])
+  @@index([keyId])
+}
+
+/// Scoped API credentials (in addition to legacy org.apiKey = full access).
+model ApiCredential {
+  id             String       @id @default(cuid())
+  organizationId String
+  organization   Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  name           String
+  /// sk_… secret shown once at creation
+  key            String       @unique
+  /// space-separated or stored as array: source:write translation:write publish read
+  scopes         String[]     @default([])
+  revokedAt      DateTime?
+  lastUsedAt     DateTime?
+  createdAt      DateTime     @default(now())
+
+  @@index([organizationId])
+}
+
+/// Transactional outbox — DB write + event in one TX; worker runs side effects.
+model OutboxEvent {
+  id             String    @id @default(cuid())
+  projectId      String?
+  project        Project?  @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  /// e.g. publish.artifacts | quality.validate
+  type           String
+  aggregateType  String?
+  aggregateId    String?
+  payload        Json
+  /// pending | processing | processed | failed
+  status         String    @default("pending")
+  attempts       Int       @default(0)
+  idempotencyKey String    @unique
+  lastError      String?   @db.Text
+  createdAt      DateTime  @default(now())
+  processedAt    DateTime?
+
+  @@index([status, createdAt])
+  @@index([type, status])
+  @@index([projectId])
 }

@@ -1,0 +1,85 @@
+import prisma from '@/lib/prisma';
+import type { Prisma } from '@prisma/client';
+
+export type OutboxType = 'publish.artifacts' | 'quality.validate';
+
+type Tx = Prisma.TransactionClient;
+
+export async function enqueueOutbox(
+  data: {
+    type: OutboxType;
+    projectId?: string | null;
+    aggregateType?: string | null;
+    aggregateId?: string | null;
+    payload: Prisma.InputJsonValue;
+    idempotencyKey: string;
+  },
+  tx?: Tx
+) {
+  const db = tx || prisma;
+  return db.outboxEvent.upsert({
+    where: { idempotencyKey: data.idempotencyKey },
+    create: {
+      type: data.type,
+      projectId: data.projectId || null,
+      aggregateType: data.aggregateType || null,
+      aggregateId: data.aggregateId || null,
+      payload: data.payload,
+      idempotencyKey: data.idempotencyKey,
+      status: 'pending',
+    },
+    update: {},
+  });
+}
+
+/** Process a single outbox row idempotently. Safe to call multiple times. */
+export async function processOutboxEvent(eventId: string) {
+  const event = await prisma.outboxEvent.findUnique({ where: { id: eventId } });
+  if (!event) return { ok: false as const, reason: 'not_found' };
+  if (event.status === 'processed') return { ok: true as const, reason: 'already_processed' };
+
+  await prisma.outboxEvent.update({
+    where: { id: eventId },
+    data: { status: 'processing', attempts: { increment: 1 } },
+  });
+
+  try {
+    if (event.type === 'publish.artifacts') {
+      const payload = event.payload as { manifestId?: string };
+      if (!payload.manifestId) throw new Error('manifestId missing in outbox payload');
+      const { materializeManifestArtifacts } = await import('@/lib/publish-manifest');
+      await materializeManifestArtifacts(payload.manifestId);
+    } else if (event.type === 'quality.validate') {
+      // reserved
+    } else {
+      throw new Error(`Unknown outbox type: ${event.type}`);
+    }
+
+    await prisma.outboxEvent.update({
+      where: { id: eventId },
+      data: { status: 'processed', processedAt: new Date(), lastError: null },
+    });
+    return { ok: true as const, reason: 'processed' };
+  } catch (e) {
+    const msg = e instanceof Error ? e.message : String(e);
+    await prisma.outboxEvent.update({
+      where: { id: eventId },
+      data: { status: 'failed', lastError: msg },
+    });
+    return { ok: false as const, reason: 'failed', error: msg };
+  }
+}
+
+/** Drain pending/failed publish events (retry). */
+export async function drainOutbox(limit = 20) {
+  const rows = await prisma.outboxEvent.findMany({
+    where: { status: { in: ['pending', 'failed'] }, attempts: { lt: 8 } },
+    orderBy: { createdAt: 'asc' },
+    take: limit,
+  });
+  const results = [];
+  for (const r of rows) {
+    results.push({ id: r.id, ...(await processOutboxEvent(r.id)) });
+  }
+  return results;
+}

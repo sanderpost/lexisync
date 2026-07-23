@@ -1,14 +1,99 @@
 import prisma from '@/lib/prisma';
-import { generateApiKey, slugify } from '@/lib/utils';
+import { generateApiKey } from '@/lib/utils';
 
-export async function getOrganizationByKey(apiKey: string) {
-  return prisma.organization.findFirst({
-    where: { apiKey },
-    include: { projects: true },
+export type ApiScope = 'read' | 'source:write' | 'translation:write' | 'publish';
+
+export const ALL_SCOPES: ApiScope[] = ['read', 'source:write', 'translation:write', 'publish'];
+
+export type AuthOrg = {
+  id: string;
+  plan: string;
+  apiKey: string | null;
+  publicApiKey: string | null;
+  name: string;
+  slug: string;
+  scopes: ApiScope[];
+  credentialId: string | null;
+  /** true when using legacy org.apiKey (full access) */
+  legacyKey: boolean;
+};
+
+export function parseScopes(scopes: string[] | undefined | null): ApiScope[] {
+  if (!scopes?.length) return [];
+  const allowed = new Set(ALL_SCOPES);
+  return scopes.filter((s): s is ApiScope => allowed.has(s as ApiScope));
+}
+
+export function hasScope(org: AuthOrg | null | undefined, scope: ApiScope): boolean {
+  if (!org) return false;
+  return org.scopes.includes(scope);
+}
+
+export function assertScope(org: AuthOrg, scope: ApiScope) {
+  if (!hasScope(org, scope)) {
+    const err = new Error(`Missing required scope: ${scope}`);
+    (err as Error & { status: number }).status = 403;
+    throw err;
+  }
+}
+
+export async function getOrganizationByKey(apiKey: string): Promise<AuthOrg | null> {
+  // Scoped credential first
+  const cred = await prisma.apiCredential.findFirst({
+    where: { key: apiKey, revokedAt: null },
+    include: {
+      organization: {
+        select: {
+          id: true,
+          plan: true,
+          apiKey: true,
+          publicApiKey: true,
+          name: true,
+          slug: true,
+        },
+      },
+    },
   });
+  if (cred) {
+    await prisma.apiCredential.update({
+      where: { id: cred.id },
+      data: { lastUsedAt: new Date() },
+    });
+    return {
+      id: cred.organization.id,
+      plan: cred.organization.plan,
+      apiKey: cred.organization.apiKey,
+      publicApiKey: cred.organization.publicApiKey,
+      name: cred.organization.name,
+      slug: cred.organization.slug,
+      scopes: parseScopes(cred.scopes),
+      credentialId: cred.id,
+      legacyKey: false,
+    };
+  }
+
+  const org = await prisma.organization.findFirst({
+    where: { apiKey },
+    select: {
+      id: true,
+      plan: true,
+      apiKey: true,
+      publicApiKey: true,
+      name: true,
+      slug: true,
+    },
+  });
+  if (!org) return null;
+  return {
+    ...org,
+    scopes: [...ALL_SCOPES],
+    credentialId: null,
+    legacyKey: true,
+  };
 }
 
 export async function createOrganization(name: string) {
+  const { slugify } = await import('@/lib/utils');
   const baseSlug = slugify(name) || 'org';
   let slug = baseSlug;
   let n = 0;
@@ -32,8 +117,27 @@ export async function createOrganization(name: string) {
   });
 }
 
-export async function requireOrgFromApiKey(req: Request) {
+export async function requireOrgFromApiKey(req: Request): Promise<AuthOrg | null> {
   const apiKey = req.headers.get('x-api-key');
   if (!apiKey) return null;
   return getOrganizationByKey(apiKey);
+}
+
+export async function createScopedCredential(opts: {
+  organizationId: string;
+  name: string;
+  scopes: ApiScope[];
+}) {
+  const scopes = parseScopes(opts.scopes);
+  if (!scopes.length) throw new Error('At least one scope required');
+  const key = generateApiKey('sk');
+  const row = await prisma.apiCredential.create({
+    data: {
+      organizationId: opts.organizationId,
+      name: opts.name.trim() || 'API key',
+      key,
+      scopes,
+    },
+  });
+  return row;
 }

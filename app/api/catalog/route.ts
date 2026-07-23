@@ -91,6 +91,19 @@ export async function GET(req: Request) {
           id: k.id,
           identifier: k.identifier,
           translations: Object.fromEntries(k.translations.map((t) => [t.languageCode, t.value])),
+          meta: Object.fromEntries(
+            k.translations.map((t) => [
+              t.languageCode,
+              {
+                origin: t.origin,
+                stale: t.stale,
+                reviewStatus: t.reviewStatus,
+                contentStatus: t.contentStatus,
+                currentRevisionId: t.currentRevisionId,
+                basedOnSourceRevisionId: t.basedOnSourceRevisionId,
+              },
+            ])
+          ),
         })),
       })),
     });
@@ -132,22 +145,32 @@ export async function PATCH(req: Request) {
       update: {},
     });
 
-    let ns = await prisma.namespace.findFirst({ where: { projectId, name: namespace } });
-    if (!ns) {
-      ns = await prisma.namespace.create({ data: { projectId, name: namespace } });
-    }
-    let key = await prisma.key.findFirst({ where: { namespaceId: ns.id, identifier } });
-    if (!key) {
-      key = await prisma.key.create({ data: { namespaceId: ns.id, identifier } });
-    }
-
-    const translation = await prisma.translation.upsert({
-      where: { keyId_languageCode: { keyId: key.id, languageCode } },
-      update: { value: String(value) },
-      create: { keyId: key.id, languageCode, value: String(value) },
+    const session = await getSession();
+    const { ensureKey, writeTranslationValue } = await import('@/lib/revisions');
+    const { keyId } = await ensureKey(projectId, namespace, identifier);
+    const result = await writeTranslationValue({
+      projectId,
+      keyId,
+      languageCode,
+      value: String(value),
+      origin: 'human',
+      referenceLng: project.referenceLng || 'en',
+      actor: {
+        userId: session.userId || null,
+        email: session.email || null,
+      },
     });
 
-    return NextResponse.json(translation);
+    const translation = await prisma.translation.findUniqueOrThrow({
+      where: { id: result.translationId },
+    });
+
+    return NextResponse.json({
+      ...translation,
+      revisionId: result.revisionId,
+      changed: result.changed,
+      staleMarked: result.staleMarked,
+    });
   } catch {
     return NextResponse.json({ error: 'Internal Server Error' }, { status: 500 });
   }

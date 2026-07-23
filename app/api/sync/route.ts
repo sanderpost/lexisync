@@ -32,7 +32,17 @@ export async function POST(req: Request) {
       return NextResponse.json({ error: 'Project not found' }, { status: 404 });
     }
 
-    const planId = (await import('@/lib/billing')).effectivePlanId(org);
+    const { hasScope } = await import('@/lib/auth');
+    const isSource = languageCode === (project.referenceLng || 'en');
+    if (isSource && !hasScope(org, 'source:write')) {
+      return NextResponse.json({ error: 'Missing scope: source:write' }, { status: 403 });
+    }
+    if (!isSource && !hasScope(org, 'translation:write')) {
+      return NextResponse.json({ error: 'Missing scope: translation:write' }, { status: 403 });
+    }
+
+    const orgRow = await prisma.organization.findUniqueOrThrow({ where: { id: org.id } });
+    const planId = (await import('@/lib/billing')).effectivePlanId(orgRow);
     const entries = flattenLocaleJson(payload, languageCode);
     const sizeErr = assertBatchValueSizes(
       entries.map((e) => e.value),
@@ -56,7 +66,7 @@ export async function POST(req: Request) {
       );
     }
 
-    const result = await applySyncBatch(projectId, entries);
+    const result = await applySyncBatch(projectId, entries, { origin: 'sync' });
     return NextResponse.json({ ok: true, ...result });
   } catch (e) {
     console.error(e);
