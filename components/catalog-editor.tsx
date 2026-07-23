@@ -5,12 +5,79 @@ import Link from 'next/link';
 
 type Lang = { code: string; name: string; isSource?: boolean };
 
+type CellMeta = {
+  origin?: string;
+  stale?: boolean;
+  reviewStatus?: string;
+  contentStatus?: string;
+  currentRevisionId?: string | null;
+  basedOnSourceRevisionId?: string | null;
+};
+
 type Catalog = {
   project: { id: string; name: string; referenceLng: string };
   languages: Lang[];
   namespaces: {
     name: string;
-    keys: { id: string; identifier: string; translations: Record<string, string> }[];
+    keys: {
+      id: string;
+      identifier: string;
+      translations: Record<string, string>;
+      meta?: Record<string, CellMeta>;
+    }[];
+  }[];
+};
+
+type ManifestRow = {
+  id: string;
+  version: string;
+  status: string;
+  source: string;
+  languages: string[];
+  namespaces: string[];
+  entryCount: number;
+  restoredFromId: string | null;
+  actorEmail: string | null;
+  publishedAt: string | null;
+  createdAt: string;
+  error: string | null;
+  idempotencyKey?: string;
+};
+
+type HistoryPayload = {
+  sourceRevisions: {
+    id: string;
+    revision: number;
+    languageCode: string;
+    value: string;
+    origin: string;
+    actorEmail: string | null;
+    createdAt: string;
+  }[];
+  translationRevisions: {
+    id: string;
+    revision: number;
+    languageCode: string;
+    value: string;
+    origin: string;
+    actorEmail: string | null;
+    sourceRevisionId: string | null;
+    createdAt: string;
+  }[];
+};
+
+type ComparePayload = {
+  a: { id: string; version: string; createdAt: string; entryCount: number };
+  b: { id: string; version: string; createdAt: string; entryCount: number };
+  summary: { added: number; removed: number; changed: number; unchanged: number };
+  added: { namespace: string; identifier: string; languageCode: string; value: string }[];
+  removed: { namespace: string; identifier: string; languageCode: string; value: string }[];
+  changed: {
+    namespace: string;
+    identifier: string;
+    languageCode: string;
+    from: string;
+    to: string;
   }[];
 };
 
@@ -44,7 +111,7 @@ export function CatalogEditor({ projectId }: { projectId: string }) {
   const [visibleLangs, setVisibleLangs] = useState<string[]>([]);
   const [newLangCode, setNewLangCode] = useState('');
   const [newLangName, setNewLangName] = useState('');
-  const [tab, setTab] = useState<'editor' | 'stats'>('editor');
+  const [tab, setTab] = useState<'editor' | 'stats' | 'releases'>('editor');
   const [aiTarget, setAiTarget] = useState('');
   const [aiStatus, setAiStatus] = useState<{
     enabled: boolean;
@@ -64,7 +131,20 @@ export function CatalogEditor({ projectId }: { projectId: string }) {
     languagesUrl?: string;
     publishedAt?: string;
     error?: string;
+    manifestId?: string;
   } | null>(null);
+  const [manifests, setManifests] = useState<ManifestRow[]>([]);
+  const [manifestsLoading, setManifestsLoading] = useState(false);
+  const [compareA, setCompareA] = useState('');
+  const [compareB, setCompareB] = useState('');
+  const [compare, setCompare] = useState<ComparePayload | null>(null);
+  const [historyKey, setHistoryKey] = useState<{
+    keyId: string;
+    identifier: string;
+    languageCode: string;
+  } | null>(null);
+  const [history, setHistory] = useState<HistoryPayload | null>(null);
+  const [historyLoading, setHistoryLoading] = useState(false);
 
   const load = useCallback(async () => {
     setError('');
@@ -95,10 +175,126 @@ export function CatalogEditor({ projectId }: { projectId: string }) {
     setInsights((await res.json()) as Insights);
   }, [projectId]);
 
+  const loadManifests = useCallback(async () => {
+    setManifestsLoading(true);
+    try {
+      const res = await fetch(
+        `/api/publish?projectId=${encodeURIComponent(projectId)}&manifests=1&limit=40`
+      );
+      if (!res.ok) return;
+      const data = (await res.json()) as { manifests: ManifestRow[] };
+      setManifests(data.manifests || []);
+      setCompareA((prev) => prev || data.manifests?.[1]?.id || data.manifests?.[0]?.id || '');
+      setCompareB((prev) => prev || data.manifests?.[0]?.id || '');
+    } finally {
+      setManifestsLoading(false);
+    }
+  }, [projectId]);
+
   useEffect(() => {
     void load();
     void loadInsights();
   }, [load, loadInsights]);
+
+  useEffect(() => {
+    if (tab === 'releases') void loadManifests();
+  }, [tab, loadManifests]);
+
+  async function openHistory(keyId: string, identifier: string, languageCode: string) {
+    setHistoryKey({ keyId, identifier, languageCode });
+    setHistory(null);
+    setHistoryLoading(true);
+    try {
+      const res = await fetch(
+        `/api/history?projectId=${encodeURIComponent(projectId)}&keyId=${encodeURIComponent(keyId)}&languageCode=${encodeURIComponent(languageCode)}`
+      );
+      if (!res.ok) throw new Error((await res.json().catch(() => ({}))).error || 'History failed');
+      setHistory((await res.json()) as HistoryPayload);
+    } catch (e) {
+      setError(e instanceof Error ? e.message : 'History failed');
+      setHistoryKey(null);
+    } finally {
+      setHistoryLoading(false);
+    }
+  }
+
+  async function restoreRevision(revisionId: string) {
+    if (!window.confirm('Restore this revision into the working copy? Creates a new revision (origin=restore).')) {
+      return;
+    }
+    setBusy(true);
+    setError('');
+    try {
+      const res = await fetch('/api/history', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ action: 'restore', revisionId }),
+      });
+      const body = await res.json();
+      if (!res.ok) throw new Error(body.error || 'Restore failed');
+      setMsg('Working copy restored from revision');
+      await load();
+      if (historyKey) await openHistory(historyKey.keyId, historyKey.identifier, historyKey.languageCode);
+    } catch (e) {
+      setError(e instanceof Error ? e.message : 'Restore failed');
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function rollbackManifest(manifestId: string, versionTag: string) {
+    const ok = window.confirm(
+      `Restore CDN tag “${versionTag}” from this publication manifest?\n\n` +
+        `• Working-copy translations are NOT changed\n` +
+        `• CDN / PublishedCatalog are rewritten from frozen snapshots\n` +
+        `• Apps on “${versionTag}” will serve the restored catalog`
+    );
+    if (!ok) return;
+    setBusy(true);
+    setError('');
+    setMsg('');
+    try {
+      const res = await fetch('/api/publish', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          action: 'rollback',
+          manifestId,
+          targetVersion: versionTag,
+        }),
+      });
+      const body = await res.json();
+      if (!res.ok) throw new Error(body.error || 'Rollback failed');
+      setMsg(
+        `CDN “${body.version}” restored from manifest ${body.manifestId?.slice(0, 8)}… (${body.entryCount} entries)`
+      );
+      setLastPublish(body);
+      await loadManifests();
+      await loadInsights();
+    } catch (e) {
+      setError(e instanceof Error ? e.message : 'Rollback failed');
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function runCompare() {
+    if (!compareA || !compareB) return;
+    setBusy(true);
+    setError('');
+    try {
+      const res = await fetch(
+        `/api/publish?projectId=${encodeURIComponent(projectId)}&compareA=${encodeURIComponent(compareA)}&compareB=${encodeURIComponent(compareB)}`
+      );
+      const body = await res.json();
+      if (!res.ok) throw new Error(body.error || 'Compare failed');
+      setCompare(body as ComparePayload);
+    } catch (e) {
+      setError(e instanceof Error ? e.message : 'Compare failed');
+    } finally {
+      setBusy(false);
+    }
+  }
 
   const refLang = catalog?.project.referenceLng || 'en';
 
@@ -431,10 +627,11 @@ export function CatalogEditor({ projectId }: { projectId: string }) {
         </div>
       )}
 
-      <div className="flex gap-2 mb-6 border-b border-slate-200">
+      <div className="flex gap-2 mb-6 border-b border-slate-200 overflow-x-auto">
         {(
           [
             ['editor', 'Translations'],
+            ['releases', 'Releases & history'],
             ['stats', 'CDN stats & audit'],
           ] as const
         ).map(([id, label]) => (
@@ -442,7 +639,7 @@ export function CatalogEditor({ projectId }: { projectId: string }) {
             key={id}
             type="button"
             onClick={() => setTab(id)}
-            className={`px-4 py-2 text-sm font-medium border-b-2 -mb-px ${
+            className={`px-4 py-2 text-sm font-medium border-b-2 -mb-px shrink-0 ${
               tab === id
                 ? 'border-sky-600 text-sky-700'
                 : 'border-transparent text-slate-500 hover:text-slate-800'
@@ -455,6 +652,234 @@ export function CatalogEditor({ projectId }: { projectId: string }) {
 
       {(msg || error) && (
         <p className={`mb-4 text-sm ${error ? 'text-red-600' : 'text-emerald-600'}`}>{error || msg}</p>
+      )}
+
+      {tab === 'releases' && (
+        <div className="space-y-8">
+          <section className="rounded-xl border border-slate-200 bg-white p-4 sm:p-6">
+            <h2 className="mb-1 font-semibold text-slate-900">How rollback works</h2>
+            <p className="mb-3 max-w-3xl text-sm text-slate-600">
+              Each publish freezes a <strong>PublicationManifest</strong>: exact values + revision IDs.
+              <strong> Restore to CDN</strong> rewrites only the published CDN tag from those snapshots.
+              Your editor working copy stays as-is — apps on that version tag get the old catalog back.
+            </p>
+            <p className="text-xs text-slate-500">
+              Working-copy undo is separate: open a key’s history → Restore revision (creates a new
+              revision with origin <code className="rounded bg-slate-100 px-1">restore</code>).
+            </p>
+          </section>
+
+          <section className="rounded-xl border border-slate-200 bg-white p-4 sm:p-6">
+            <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
+              <div>
+                <h2 className="font-semibold text-slate-900">Publication manifests</h2>
+                <p className="text-sm text-slate-500">Every publish / rollback attempt.</p>
+              </div>
+              <button
+                type="button"
+                disabled={manifestsLoading || busy}
+                onClick={() => void loadManifests()}
+                className="rounded-lg border border-slate-200 px-3 py-1.5 text-sm text-slate-700"
+              >
+                {manifestsLoading ? 'Loading…' : 'Refresh'}
+              </button>
+            </div>
+            {manifestsLoading && !manifests.length ? (
+              <p className="text-sm text-slate-500">Loading manifests…</p>
+            ) : !manifests.length ? (
+              <p className="text-sm text-slate-500">No manifests yet — publish once to create the first freeze.</p>
+            ) : (
+              <div className="overflow-x-auto">
+                <table className="w-full min-w-[44rem] text-sm">
+                  <thead className="text-left text-slate-500">
+                    <tr>
+                      <th className="pb-2 font-medium">When</th>
+                      <th className="pb-2 font-medium">Version</th>
+                      <th className="pb-2 font-medium">Status</th>
+                      <th className="pb-2 font-medium">Source</th>
+                      <th className="pb-2 font-medium">Entries</th>
+                      <th className="pb-2 font-medium">Who</th>
+                      <th className="pb-2 font-medium">Actions</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {manifests.map((m) => (
+                      <tr key={m.id} className="border-t border-slate-100 align-top">
+                        <td className="whitespace-nowrap py-2 text-xs text-slate-600">
+                          {new Date(m.publishedAt || m.createdAt).toLocaleString()}
+                        </td>
+                        <td className="py-2 font-mono text-xs">
+                          {m.version}
+                          {m.restoredFromId ? (
+                            <span className="mt-0.5 block text-[10px] text-amber-700">rollback</span>
+                          ) : null}
+                        </td>
+                        <td className="py-2">
+                          <span
+                            className={`rounded px-1.5 py-0.5 text-[11px] font-medium ${
+                              m.status === 'published'
+                                ? 'bg-emerald-50 text-emerald-800'
+                                : m.status === 'failed'
+                                  ? 'bg-red-50 text-red-700'
+                                  : 'bg-slate-100 text-slate-600'
+                            }`}
+                          >
+                            {m.status}
+                          </span>
+                          {m.error ? (
+                            <span className="mt-1 block max-w-[12rem] text-[10px] text-red-600">{m.error}</span>
+                          ) : null}
+                        </td>
+                        <td className="py-2 text-xs capitalize text-slate-600">{m.source}</td>
+                        <td className="py-2 text-xs">{m.entryCount}</td>
+                        <td className="break-all py-2 text-xs text-slate-500">{m.actorEmail || '—'}</td>
+                        <td className="py-2">
+                          <div className="flex flex-wrap gap-1">
+                            <button
+                              type="button"
+                              disabled={busy || m.status !== 'published'}
+                              onClick={() => void rollbackManifest(m.id, m.version)}
+                              className="rounded border border-amber-200 bg-amber-50 px-2 py-1 text-xs text-amber-900 disabled:opacity-40"
+                              title="Rewrite CDN tag from this frozen snapshot"
+                            >
+                              Restore to CDN
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setCompareA(m.id);
+                                setTab('releases');
+                              }}
+                              className="rounded border border-slate-200 px-2 py-1 text-xs text-slate-600"
+                            >
+                              Use as A
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => setCompareB(m.id)}
+                              className="rounded border border-slate-200 px-2 py-1 text-xs text-slate-600"
+                            >
+                              Use as B
+                            </button>
+                          </div>
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            )}
+          </section>
+
+          <section className="rounded-xl border border-slate-200 bg-white p-4 sm:p-6">
+            <h2 className="mb-1 font-semibold text-slate-900">Diff two publications</h2>
+            <p className="mb-4 text-sm text-slate-500">
+              Compare frozen catalogs (not the live editor). B is typically the newer publish.
+            </p>
+            <div className="mb-4 flex flex-wrap items-end gap-3">
+              <label className="text-xs text-slate-500">
+                Manifest A (older)
+                <select
+                  className="mt-1 block max-w-full rounded-lg border border-slate-300 px-2 py-2 font-mono text-xs sm:min-w-[16rem]"
+                  value={compareA}
+                  onChange={(e) => setCompareA(e.target.value)}
+                >
+                  <option value="">—</option>
+                  {manifests.map((m) => (
+                    <option key={m.id} value={m.id}>
+                      {m.version} · {new Date(m.createdAt).toLocaleString()} · {m.id.slice(0, 8)}
+                    </option>
+                  ))}
+                </select>
+              </label>
+              <label className="text-xs text-slate-500">
+                Manifest B (newer)
+                <select
+                  className="mt-1 block max-w-full rounded-lg border border-slate-300 px-2 py-2 font-mono text-xs sm:min-w-[16rem]"
+                  value={compareB}
+                  onChange={(e) => setCompareB(e.target.value)}
+                >
+                  <option value="">—</option>
+                  {manifests.map((m) => (
+                    <option key={m.id} value={m.id}>
+                      {m.version} · {new Date(m.createdAt).toLocaleString()} · {m.id.slice(0, 8)}
+                    </option>
+                  ))}
+                </select>
+              </label>
+              <button
+                type="button"
+                disabled={busy || !compareA || !compareB || compareA === compareB}
+                onClick={() => void runCompare()}
+                className="rounded-lg bg-slate-900 px-4 py-2 text-sm font-medium text-white disabled:opacity-40"
+              >
+                Compare
+              </button>
+            </div>
+            {compare && (
+              <div className="space-y-4">
+                <div className="flex flex-wrap gap-3 text-sm">
+                  <span className="rounded-lg bg-emerald-50 px-3 py-1 text-emerald-800">
+                    +{compare.summary.added} added
+                  </span>
+                  <span className="rounded-lg bg-red-50 px-3 py-1 text-red-800">
+                    −{compare.summary.removed} removed
+                  </span>
+                  <span className="rounded-lg bg-amber-50 px-3 py-1 text-amber-900">
+                    ~{compare.summary.changed} changed
+                  </span>
+                  <span className="rounded-lg bg-slate-100 px-3 py-1 text-slate-600">
+                    {compare.summary.unchanged} unchanged
+                  </span>
+                </div>
+                {compare.changed.length > 0 && (
+                  <div>
+                    <h3 className="mb-2 text-sm font-medium text-slate-800">Changed</h3>
+                    <ul className="max-h-64 space-y-2 overflow-y-auto text-xs">
+                      {compare.changed.map((c, i) => (
+                        <li
+                          key={`${c.namespace}-${c.identifier}-${c.languageCode}-${i}`}
+                          className="rounded-lg border border-slate-100 bg-slate-50 p-2"
+                        >
+                          <p className="font-mono text-slate-700">
+                            {c.namespace}.{c.identifier}{' '}
+                            <span className="text-slate-400">[{c.languageCode}]</span>
+                          </p>
+                          <p className="mt-1 text-red-700/90 line-through">{c.from || '∅'}</p>
+                          <p className="text-emerald-800">{c.to || '∅'}</p>
+                        </li>
+                      ))}
+                    </ul>
+                  </div>
+                )}
+                {compare.added.length > 0 && (
+                  <div>
+                    <h3 className="mb-2 text-sm font-medium text-slate-800">Added in B</h3>
+                    <ul className="max-h-40 space-y-1 overflow-y-auto text-xs text-slate-600">
+                      {compare.added.map((c, i) => (
+                        <li key={`a-${i}`} className="font-mono">
+                          + {c.namespace}.{c.identifier} [{c.languageCode}]: {c.value.slice(0, 80)}
+                        </li>
+                      ))}
+                    </ul>
+                  </div>
+                )}
+                {compare.removed.length > 0 && (
+                  <div>
+                    <h3 className="mb-2 text-sm font-medium text-slate-800">Removed in B</h3>
+                    <ul className="max-h-40 space-y-1 overflow-y-auto text-xs text-slate-600">
+                      {compare.removed.map((c, i) => (
+                        <li key={`r-${i}`} className="font-mono">
+                          − {c.namespace}.{c.identifier} [{c.languageCode}]: {c.value.slice(0, 80)}
+                        </li>
+                      ))}
+                    </ul>
+                  </div>
+                )}
+              </div>
+            )}
+          </section>
+        </div>
       )}
 
       {tab === 'stats' && (
@@ -711,27 +1136,66 @@ export function CatalogEditor({ projectId }: { projectId: string }) {
                   <tbody>
                     {ns.keys.map((k) => (
                       <tr key={k.id} className="border-t border-slate-100">
-                        <td className="px-4 py-2 font-mono text-xs text-slate-600 align-top sticky left-0 bg-white z-10 w-48 max-w-[12rem] break-all">
-                          {k.identifier}
+                        <td className="sticky left-0 z-10 w-48 max-w-[12rem] break-all bg-white px-4 py-2 align-top font-mono text-xs text-slate-600">
+                          <button
+                            type="button"
+                            className="text-left hover:text-sky-700 hover:underline"
+                            onClick={() =>
+                              void openHistory(
+                                k.id,
+                                k.identifier,
+                                sortedVisible.find((c) => c !== refLang) || refLang
+                              )
+                            }
+                            title="Open revision history"
+                          >
+                            {k.identifier}
+                          </button>
                         </td>
-                        {sortedVisible.map((code) => (
-                          <td key={code} className="px-4 py-2 min-w-[14rem]">
-                            <textarea
-                              className="w-full border border-slate-200 rounded-lg px-3 py-2 text-sm min-h-[2.5rem] resize-y"
-                              defaultValue={k.translations[code] || ''}
-                              key={`${k.id}-${code}-${k.translations[code] || ''}`}
-                              disabled={busy}
-                              rows={2}
-                              placeholder={code === refLang ? '' : k.translations[refLang] || ''}
-                              onBlur={(e) => {
-                                const v = e.target.value;
-                                if (v !== (k.translations[code] || '')) {
-                                  void saveCell(ns.name, k.identifier, code, v);
-                                }
-                              }}
-                            />
-                          </td>
-                        ))}
+                        {sortedVisible.map((code) => {
+                          const meta = k.meta?.[code];
+                          return (
+                            <td key={code} className="min-w-[14rem] px-4 py-2">
+                              <div className="mb-1 flex flex-wrap items-center gap-1">
+                                {meta?.stale ? (
+                                  <span className="rounded bg-amber-100 px-1.5 py-0.5 text-[10px] font-medium text-amber-900">
+                                    stale
+                                  </span>
+                                ) : null}
+                                {meta?.origin && meta.origin !== 'human' ? (
+                                  <span className="rounded bg-slate-100 px-1.5 py-0.5 text-[10px] text-slate-600">
+                                    {meta.origin}
+                                  </span>
+                                ) : null}
+                                <button
+                                  type="button"
+                                  className="text-[10px] text-sky-600 hover:underline"
+                                  onClick={() => void openHistory(k.id, k.identifier, code)}
+                                >
+                                  history
+                                </button>
+                              </div>
+                              <textarea
+                                className={`w-full resize-y rounded-lg border px-3 py-2 text-sm min-h-[2.5rem] ${
+                                  meta?.stale
+                                    ? 'border-amber-300 bg-amber-50/40'
+                                    : 'border-slate-200'
+                                }`}
+                                defaultValue={k.translations[code] || ''}
+                                key={`${k.id}-${code}-${k.translations[code] || ''}-${meta?.currentRevisionId || ''}`}
+                                disabled={busy}
+                                rows={2}
+                                placeholder={code === refLang ? '' : k.translations[refLang] || ''}
+                                onBlur={(e) => {
+                                  const v = e.target.value;
+                                  if (v !== (k.translations[code] || '')) {
+                                    void saveCell(ns.name, k.identifier, code, v);
+                                  }
+                                }}
+                              />
+                            </td>
+                          );
+                        })}
                       </tr>
                     ))}
                   </tbody>
@@ -740,6 +1204,124 @@ export function CatalogEditor({ projectId }: { projectId: string }) {
             </section>
           ))}
         </>
+      )}
+
+      {/* Key revision history drawer */}
+      {historyKey && (
+        <div className="fixed inset-0 z-[70] flex justify-end bg-slate-900/40">
+          <button
+            type="button"
+            className="absolute inset-0 cursor-default"
+            aria-label="Close history"
+            onClick={() => {
+              setHistoryKey(null);
+              setHistory(null);
+            }}
+          />
+          <div className="relative flex h-full w-full max-w-md flex-col border-l border-slate-200 bg-white shadow-xl">
+            <div className="border-b border-slate-200 p-4">
+              <div className="flex items-start justify-between gap-2">
+                <div>
+                  <p className="text-xs uppercase tracking-wide text-slate-500">Revision history</p>
+                  <h2 className="mt-1 break-all font-mono text-sm font-semibold text-slate-900">
+                    {historyKey.identifier}
+                  </h2>
+                  <p className="mt-1 text-xs text-slate-500">language: {historyKey.languageCode}</p>
+                </div>
+                <button
+                  type="button"
+                  className="rounded-lg border border-slate-200 px-2 py-1 text-sm text-slate-600"
+                  onClick={() => {
+                    setHistoryKey(null);
+                    setHistory(null);
+                  }}
+                >
+                  Close
+                </button>
+              </div>
+            </div>
+            <div className="flex-1 overflow-y-auto p-4">
+              {historyLoading && <p className="text-sm text-slate-500">Loading…</p>}
+              {history && (
+                <div className="space-y-6">
+                  <div>
+                    <h3 className="mb-2 text-sm font-medium text-slate-800">
+                      Translations ({historyKey.languageCode})
+                    </h3>
+                    {history.translationRevisions.filter(
+                      (r) => r.languageCode === historyKey.languageCode
+                    ).length === 0 ? (
+                      <p className="text-xs text-slate-500">No revisions yet for this language.</p>
+                    ) : (
+                      <ul className="space-y-2">
+                        {history.translationRevisions
+                          .filter((r) => r.languageCode === historyKey.languageCode)
+                          .map((r, idx, arr) => {
+                            const prev = arr[idx + 1];
+                            return (
+                              <li
+                                key={r.id}
+                                className="rounded-lg border border-slate-200 bg-slate-50 p-3 text-xs"
+                              >
+                                <div className="mb-1 flex flex-wrap items-center justify-between gap-1">
+                                  <span className="font-mono text-slate-700">rev {r.revision}</span>
+                                  <span className="text-slate-500">
+                                    {new Date(r.createdAt).toLocaleString()}
+                                  </span>
+                                </div>
+                                <p className="mb-1 text-slate-500">
+                                  {r.origin}
+                                  {r.actorEmail ? ` · ${r.actorEmail}` : ''}
+                                </p>
+                                {prev && prev.value !== r.value ? (
+                                  <div className="mb-2 space-y-1">
+                                    <p className="text-red-700/80 line-through">{prev.value || '∅'}</p>
+                                    <p className="font-medium text-slate-900">{r.value || '∅'}</p>
+                                  </div>
+                                ) : (
+                                  <p className="mb-2 whitespace-pre-wrap text-slate-800">{r.value || '∅'}</p>
+                                )}
+                                <button
+                                  type="button"
+                                  disabled={busy}
+                                  onClick={() => void restoreRevision(r.id)}
+                                  className="rounded border border-sky-200 bg-sky-50 px-2 py-1 text-[11px] text-sky-800 disabled:opacity-40"
+                                >
+                                  Restore to working copy
+                                </button>
+                              </li>
+                            );
+                          })}
+                      </ul>
+                    )}
+                  </div>
+                  <div>
+                    <h3 className="mb-2 text-sm font-medium text-slate-800">Source revisions</h3>
+                    {history.sourceRevisions.length === 0 ? (
+                      <p className="text-xs text-slate-500">No source revisions recorded yet.</p>
+                    ) : (
+                      <ul className="space-y-2">
+                        {history.sourceRevisions.map((r) => (
+                          <li
+                            key={r.id}
+                            className="rounded-lg border border-slate-100 p-2 text-xs text-slate-700"
+                          >
+                            <span className="font-mono">rev {r.revision}</span>
+                            <span className="text-slate-400">
+                              {' '}
+                              · {new Date(r.createdAt).toLocaleString()}
+                            </span>
+                            <p className="mt-1 whitespace-pre-wrap">{r.value}</p>
+                          </li>
+                        ))}
+                      </ul>
+                    )}
+                  </div>
+                </div>
+              )}
+            </div>
+          </div>
+        </div>
       )}
     </div>
   );
