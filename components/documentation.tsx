@@ -306,6 +306,13 @@ npx lexisync publish -p YOUR_PROJECT_ID -v production`}</Code>
               <Inline>translation:write</Inline>, <Inline>publish</Inline>. Full key shown once at
               creation.
             </li>
+            <li>
+              <strong>Rotate</strong> secret and/or public org keys from Dashboard → Settings
+              (confirm dialog). Old values stop working immediately — update{' '}
+              <Inline>LEXISYNC_API_KEY</Inline> in CLI/CI. API:{' '}
+              <Inline>{`POST /api/org/keys { "action":"rotate", "which":"secret"|"public"|"both" }`}</Inline>
+              .
+            </li>
           </Ul>
 
           <H3>Billing</H3>

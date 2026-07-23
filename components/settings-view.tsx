@@ -22,9 +22,49 @@ export function SettingsView(props: {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const [open, setOpen] = useState(false);
+  const [secretKey, setSecretKey] = useState(props.secretKey);
+  const [publicKey, setPublicKey] = useState(props.publicKey);
+  const [keyMsg, setKeyMsg] = useState('');
+  const [keyBusy, setKeyBusy] = useState<'secret' | 'public' | 'both' | null>(null);
 
   const emailOk =
     confirmEmail.trim().toLowerCase() === props.email.trim().toLowerCase();
+
+  async function rotateKey(which: 'secret' | 'public' | 'both') {
+    setKeyMsg('');
+    setError('');
+    const warn =
+      which === 'secret'
+        ? t('settings.rotateSecretConfirm')
+        : which === 'public'
+          ? t('settings.rotatePublicConfirm')
+          : t('settings.rotateBothConfirm');
+    if (!window.confirm(warn)) return;
+
+    setKeyBusy(which);
+    try {
+      const res = await fetch('/api/org/keys', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ action: 'rotate', which }),
+      });
+      const body = (await res.json().catch(() => ({}))) as {
+        error?: string;
+        apiKey?: string;
+        publicApiKey?: string;
+        note?: string;
+      };
+      if (!res.ok) throw new Error(body.error || t('settings.rotateFailed'));
+      if (body.apiKey) setSecretKey(body.apiKey);
+      if (body.publicApiKey) setPublicKey(body.publicApiKey);
+      setKeyMsg(body.note || t('settings.rotateOk'));
+      router.refresh();
+    } catch (e) {
+      setError(e instanceof Error ? e.message : t('settings.rotateFailed'));
+    } finally {
+      setKeyBusy(null);
+    }
+  }
 
   async function deleteAccount() {
     setError('');
@@ -78,9 +118,41 @@ export function SettingsView(props: {
         <h2 className="mb-1 font-semibold text-slate-900">{t('settings.keysTitle')}</h2>
         <p className="mb-4 text-sm text-slate-500">{t('settings.keysHint')}</p>
         <div className="space-y-4">
-          <CopyField label={t('settings.secretKey')} value={props.secretKey} mono />
-          <CopyField label={t('settings.publicKey')} value={props.publicKey} mono />
+          <div>
+            <CopyField label={t('settings.secretKey')} value={secretKey} mono />
+            <button
+              type="button"
+              disabled={keyBusy !== null}
+              onClick={() => void rotateKey('secret')}
+              className="mt-2 rounded-lg border border-slate-200 bg-slate-50 px-3 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-100 disabled:opacity-40"
+            >
+              {keyBusy === 'secret' ? t('settings.rotateBusy') : t('settings.rotateSecret')}
+            </button>
+          </div>
+          <div>
+            <CopyField label={t('settings.publicKey')} value={publicKey} mono />
+            <button
+              type="button"
+              disabled={keyBusy !== null}
+              onClick={() => void rotateKey('public')}
+              className="mt-2 rounded-lg border border-slate-200 bg-slate-50 px-3 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-100 disabled:opacity-40"
+            >
+              {keyBusy === 'public' ? t('settings.rotateBusy') : t('settings.rotatePublic')}
+            </button>
+          </div>
           <CopyField label={t('settings.orgId')} value={props.orgId} mono />
+          <div className="flex flex-wrap gap-2 border-t border-slate-100 pt-4">
+            <button
+              type="button"
+              disabled={keyBusy !== null}
+              onClick={() => void rotateKey('both')}
+              className="rounded-lg border border-amber-200 bg-amber-50 px-3 py-1.5 text-xs font-medium text-amber-900 hover:bg-amber-100 disabled:opacity-40"
+            >
+              {keyBusy === 'both' ? t('settings.rotateBusy') : t('settings.rotateBoth')}
+            </button>
+          </div>
+          {keyMsg ? <p className="text-sm text-emerald-700">{keyMsg}</p> : null}
+          {error && !open ? <p className="text-sm text-red-600">{error}</p> : null}
         </div>
       </section>
 
