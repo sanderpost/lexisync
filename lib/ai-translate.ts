@@ -3,7 +3,8 @@ import OpenAI from 'openai';
 
 export const AI_TRANSLATE_COOLDOWN_MS = 60_000;
 export const AI_TRANSLATE_MAX_KEYS = 80;
-export const AI_MODEL = process.env.AI_TRANSLATE_MODEL || 'openai/gpt-5-nano';
+/** Prefer gateway-friendly small model; override with AI_TRANSLATE_MODEL */
+export const AI_MODEL = process.env.AI_TRANSLATE_MODEL || 'openai/gpt-4.1-nano';
 
 export function hashSource(text: string): string {
   return createHash('sha256').update(text, 'utf8').digest('hex').slice(0, 32);
@@ -38,14 +39,36 @@ Goals:
 - If a source is an identifier-like technical term with no user-facing meaning, keep it.
 
 Output rules:
-- Respond with a single JSON object only (no markdown fences).
+- Respond with a single JSON object only (no markdown fences, no prose).
 - Keys must match the input keys exactly.
 - Values are the translated strings only.`;
 
 export type TranslateItem = { key: string; source: string };
 
+function parseJsonObject(raw: string): Record<string, unknown> {
+  const trimmed = raw.trim();
+  try {
+    const parsed = JSON.parse(trimmed);
+    if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) {
+      return parsed as Record<string, unknown>;
+    }
+  } catch {
+    /* fall through */
+  }
+  const m = trimmed.match(/\{[\s\S]*\}/);
+  if (!m) throw new Error('AI returned non-JSON translation payload');
+  const parsed = JSON.parse(m[0]);
+  if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
+    throw new Error('AI returned invalid translation object');
+  }
+  return parsed as Record<string, unknown>;
+}
+
 /**
- * Batch-translate flat key→source map into target language via Vercel AI Gateway (GPT-5 nano).
+ * Batch-translate flat key→source map into target language via Vercel AI Gateway.
+ *
+ * Note: do NOT send OpenAI `response_format` — Vercel AI Gateway rejects it
+ * with 400 Invalid input (param: response_format) for several models.
  */
 export async function aiTranslateBatch(opts: {
   items: TranslateItem[];
@@ -64,39 +87,40 @@ export async function aiTranslateBatch(opts: {
     `Source language (BCP-47): ${sourceLang}`,
     `Target language (BCP-47): ${targetLang}`,
     productContext ? `Product context: ${productContext}` : null,
-    'Translate each value. Return JSON object with the same keys.',
+    'Translate each value. Return ONLY a JSON object with the same keys (no markdown).',
     JSON.stringify(payload),
   ]
     .filter(Boolean)
     .join('\n\n');
 
-  const completion = await client.chat.completions.create({
-    model: AI_MODEL,
-    temperature: 0.2,
-    response_format: { type: 'json_object' },
-    messages: [
-      { role: 'system', content: SYSTEM_PROMPT },
-      { role: 'user', content: userPrompt },
-    ],
-  });
+  let completion;
+  try {
+    completion = await client.chat.completions.create({
+      model: AI_MODEL,
+      temperature: 0.2,
+      messages: [
+        { role: 'system', content: SYSTEM_PROMPT },
+        { role: 'user', content: userPrompt },
+      ],
+    });
+  } catch (e: unknown) {
+    const err = e as {
+      status?: number;
+      message?: string;
+      error?: { message?: string; param?: string };
+    };
+    const detail =
+      err?.error?.message ||
+      err?.message ||
+      (e instanceof Error ? e.message : 'AI Gateway request failed');
+    const param = err?.error?.param ? ` (param: ${err.error.param})` : '';
+    throw new Error(`AI Gateway error${param}: ${detail}`);
+  }
 
   const raw = completion.choices[0]?.message?.content || '{}';
-  let parsed: unknown;
-  try {
-    parsed = JSON.parse(raw);
-  } catch {
-    // try extract JSON object
-    const m = raw.match(/\{[\s\S]*\}/);
-    if (!m) throw new Error('AI returned non-JSON translation payload');
-    parsed = JSON.parse(m[0]);
-  }
-
-  if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
-    throw new Error('AI returned invalid translation object');
-  }
+  const obj = parseJsonObject(raw);
 
   const out: Record<string, string> = {};
-  const obj = parsed as Record<string, unknown>;
   for (const it of items) {
     const v = obj[it.key];
     if (typeof v === 'string' && v.length) {

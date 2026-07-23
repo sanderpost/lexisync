@@ -292,8 +292,14 @@ export async function POST(req: Request) {
       maxSourceWords: plan.maxSourceWords,
     });
   } catch (e) {
-    console.error(e);
+    console.error('[ai/translate]', e);
     const msg = e instanceof Error ? e.message : 'AI translate failed';
-    return NextResponse.json({ error: msg }, { status: 500 });
+    // Surface gateway/config errors clearly (not opaque 500 body-less)
+    const status =
+      /not configured/i.test(msg) ? 503 :
+      /cooldown/i.test(msg) ? 429 :
+      /Gateway error|Invalid input|401|403/i.test(msg) ? 502 :
+      500;
+    return NextResponse.json({ error: msg }, { status });
   }
 }
