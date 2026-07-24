@@ -63,7 +63,7 @@ export function DashboardShell({
       ? [{ href: '/dashboard/billing', label: t('nav.billing'), icon: CreditCard }]
       : []),
     ...(isPlatformAdmin
-      ? [{ href: '/dashboard/admin', label: 'Admin', icon: Shield }]
+      ? [{ href: '/dashboard/admin', label: t('nav.admin'), icon: Shield }]
       : []),
     { href: '/docs', label: t('nav.docs'), icon: BookOpen },
   ];
@@ -78,14 +78,16 @@ export function DashboardShell({
     <div className="flex h-full max-h-svh flex-col overflow-hidden bg-slate-900 text-white">
       <div className="flex shrink-0 items-center justify-between p-4 sm:p-6 pb-0">
         <Link href="/" className="flex items-center gap-2 text-xl font-bold" onClick={() => setMobileOpen(false)}>
-          <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-sky-500 text-xs">LX</span>
+          <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-sky-500 text-xs font-bold tracking-tight">
+            LX
+          </span>
           {t('brand')}
         </Link>
         <button
           type="button"
           className="rounded-lg p-2 text-slate-300 hover:bg-slate-800 hover:text-white md:hidden"
           onClick={() => setMobileOpen(false)}
-          aria-label="Close menu"
+          aria-label={t('nav.closeMenu')}
         >
           <X size={20} />
         </button>
@@ -136,9 +138,9 @@ export function DashboardShell({
   );
 
   return (
-    <div className="flex min-h-svh bg-slate-50">
+    <div className="flex min-h-svh bg-[var(--lx-canvas)]">
       {/* Desktop sidebar */}
-      <aside className="sticky top-0 hidden h-svh max-h-svh w-64 shrink-0 overflow-hidden md:block">
+      <aside className="sticky top-0 hidden h-svh max-h-svh w-64 shrink-0 overflow-hidden border-r border-slate-800/80 md:block">
         {sidebar}
       </aside>
 
@@ -152,7 +154,7 @@ export function DashboardShell({
           className={`absolute inset-0 bg-slate-900/50 transition-opacity ${
             mobileOpen ? 'opacity-100' : 'opacity-0'
           }`}
-          aria-label="Close menu overlay"
+          aria-label={t('nav.closeMenu')}
           onClick={() => setMobileOpen(false)}
         />
         <aside
@@ -166,12 +168,12 @@ export function DashboardShell({
 
       <div className="flex min-w-0 flex-1 flex-col">
         {/* Mobile top bar */}
-        <header className="sticky top-0 z-30 flex items-center gap-3 border-b border-slate-200 bg-white/95 px-3 py-2.5 backdrop-blur md:hidden">
+        <header className="sticky top-0 z-30 flex items-center gap-3 border-b border-slate-200/80 bg-white/90 px-3 py-2.5 backdrop-blur md:hidden">
           <button
             type="button"
             onClick={() => setMobileOpen(true)}
             className="inline-flex h-10 w-10 items-center justify-center rounded-lg border border-slate-200 text-slate-700 hover:bg-slate-50"
-            aria-label="Open menu"
+            aria-label={t('nav.openMenu')}
             aria-expanded={mobileOpen}
           >
             <Menu size={20} />

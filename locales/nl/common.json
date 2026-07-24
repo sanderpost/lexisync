@@ -18,5 +18,8 @@
   "copy": "Kopieer",
   "copied": "Gekopieerd",
   "nav.dashboard": "Dashboard",
-  "nav.openDashboard": "Naar dashboard"
+  "nav.openDashboard": "Naar dashboard",
+  "nav.admin": "Admin",
+  "nav.closeMenu": "Menu sluiten",
+  "nav.openMenu": "Menu openen"
 }

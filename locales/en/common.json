@@ -18,5 +18,8 @@
   "copy": "Copy",
   "copied": "Copied",
   "nav.dashboard": "Dashboard",
-  "nav.openDashboard": "Open dashboard"
+  "nav.openDashboard": "Open dashboard",
+  "nav.admin": "Admin",
+  "nav.closeMenu": "Close menu",
+  "nav.openMenu": "Open menu"
 }
