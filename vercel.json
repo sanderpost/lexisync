@@ -1,5 +1,5 @@
 {
-  "buildCommand": "prisma generate && next build",
+  "buildCommand": "npm run build:packages && prisma generate && next build",
   "framework": "nextjs",
   "regions": ["fra1"],
   "headers": [
