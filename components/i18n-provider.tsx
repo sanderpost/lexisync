@@ -9,76 +9,40 @@ import {
   useState,
   type ReactNode,
 } from 'react';
-import { LexiSyncProvider, useLexiSync } from 'lexisync-react';
-import commonEn from '@/locales/en/common.json';
-import commonNl from '@/locales/nl/common.json';
-import marketingEn from '@/locales/en/marketing.json';
-import marketingNl from '@/locales/nl/marketing.json';
-import authEn from '@/locales/en/auth.json';
-import authNl from '@/locales/nl/auth.json';
-import dashboardEn from '@/locales/en/dashboard.json';
-import dashboardNl from '@/locales/nl/dashboard.json';
+import i18next, { type i18n as I18nInstance } from 'i18next';
+import { I18nextProvider, useTranslation } from 'react-i18next';
+import LexiSyncBackend from 'lexisync';
+import { isPricingEnabledPublic } from '@/lib/features';
+
+/**
+ * App i18n — LexiSync dogfoods itself.
+ *
+ * Pipeline:
+ *   1. <I18nInit> mounts. On the client, it builds an i18next instance wired to
+ *      the LexiSync backend (CDN catalog for read, API for write via saveMissing).
+ *   2. <I18nextProvider i18n={i18n}> wraps the app.
+ *   3. Components use react-i18next's useTranslation() — t('key', { defaultValue: '…' }).
+ *      The defaultValue is the source-of-truth EN copy in code; missing keys are
+ *      pushed to the working copy (version: 'latest') via i18next saveMissing.
+ *   4. Translation → publish → production version is served by the CDN on next load.
+ *
+ * No bundled fallback .json files in the repo: source strings live as defaultValue
+ * in the components themselves. LexiSync is the canonical store.
+ */
 
 const NS = ['common', 'marketing', 'auth', 'dashboard'] as const;
 
-type Dict = Record<string, string>;
-type Bundles = Record<string, Record<string, Dict>>;
+const DEFAULT_API_URL = 'https://lexisync.app';
+const DEFAULT_CDN_URL = 'https://cdn.lexisync.app';
+
 type LangOption = { code: string; name: string };
-
-const FALLBACK_RESOURCES: Bundles = {
-  en: {
-    common: commonEn as Dict,
-    marketing: marketingEn as Dict,
-    auth: authEn as Dict,
-    dashboard: dashboardEn as Dict,
-  },
-  nl: {
-    common: commonNl as Dict,
-    marketing: marketingNl as Dict,
-    auth: authNl as Dict,
-    dashboard: dashboardNl as Dict,
-  },
-};
-
-const DEFAULT_LANGS: LangOption[] = [
-  { code: 'en', name: 'English' },
-  { code: 'nl', name: 'Nederlands' },
-];
 
 const STORAGE_KEY = 'lexisync.lng';
 
-type TFn = (key: string, options?: Record<string, unknown>) => string;
-
-type AppI18nValue = {
-  lng: string;
-  setLng: (lng: string) => void;
-  t: TFn;
-  pricingEnabled: boolean;
-  languages: LangOption[];
-  /** true once remote CDN catalog is ready (optional polish). Shell never waits on this. */
-  remoteReady: boolean;
-};
-
-const AppI18nCtx = createContext<AppI18nValue | null>(null);
-
-export function useAppI18n(): AppI18nValue {
-  const ctx = useContext(AppI18nCtx);
-  if (!ctx) throw new Error('useAppI18n must be used within AppI18nProvider');
-  return ctx;
-}
-
-export function useAppT(): TFn {
-  return useAppI18n().t;
-}
-
-export function useLocale() {
-  const { lng, setLng, languages } = useAppI18n();
-  return { lng, setLng, languages };
-}
-
-export function usePricingEnabled() {
-  return useAppI18n().pricingEnabled;
-}
+const SUPPORTED_LANGS: LangOption[] = [
+  { code: 'en', name: 'English' },
+  { code: 'nl', name: 'Nederlands' },
+];
 
 function detectLng(available: string[]): string {
   if (typeof window === 'undefined') return available[0] || 'en';
@@ -96,186 +60,123 @@ function detectLng(available: string[]): string {
   return partial || available[0] || 'en';
 }
 
-function interpolate(template: string, opts?: Record<string, unknown>) {
-  if (!opts) return template;
-  let s = template;
-  for (const [k, v] of Object.entries(opts)) {
-    s = s.replace(new RegExp(`{{${k}}}`, 'g'), String(v));
-  }
-  return s;
-}
-
-function lookupBundled(lng: string, key: string): string | undefined {
-  if (key.includes(':')) {
-    const [ns, ...rest] = key.split(':');
-    const k = rest.join(':');
-    return FALLBACK_RESOURCES[lng]?.[ns]?.[k] ?? FALLBACK_RESOURCES.en?.[ns]?.[k];
-  }
-  for (const ns of NS) {
-    const hit = FALLBACK_RESOURCES[lng]?.[ns]?.[key];
-    if (hit) return hit;
-  }
-  for (const ns of NS) {
-    const hit = FALLBACK_RESOURCES.en?.[ns]?.[key];
-    if (hit) return hit;
-  }
-  return undefined;
-}
-
-function bundleT(lng: string): TFn {
-  return (key, opts) => {
-    const raw = lookupBundled(lng, key) ?? key;
-    return interpolate(raw, opts);
-  };
-}
-
-function LexiSyncBridge({
-  children,
-  lng,
-  setLng,
-  pricingEnabled,
-  languages,
-}: {
-  children: ReactNode;
+/**
+ * Small context for locale switching UI (current language + the project's
+ * published language list). Translation strings themselves come straight from
+ * useTranslation() — no custom t() wrapper needed.
+ */
+type LocaleCtx = {
   lng: string;
-  setLng: (l: string) => void;
-  pricingEnabled: boolean;
+  setLng: (lng: string) => void;
   languages: LangOption[];
-}) {
-  const { i18n, status, t: lxT, changeLanguage } = useLexiSync();
+  pricingEnabled: boolean;
+};
 
-  // Seed bundled EN/NL so first paint + offline always have full UI copy
-  useEffect(() => {
-    if (!i18n || typeof i18n.addResourceBundle !== 'function') return;
-    for (const [l, nss] of Object.entries(FALLBACK_RESOURCES)) {
-      for (const [ns, data] of Object.entries(nss)) {
-        i18n.addResourceBundle(l, ns, data, true, false);
-      }
-    }
-  }, [i18n, status]);
+const LocaleContext = createContext<LocaleCtx | null>(null);
 
-  useEffect(() => {
-    if (status !== 'ready' || !i18n) return;
-    if (i18n.language !== lng) {
-      void changeLanguage(lng);
-    }
-  }, [lng, i18n, status, changeLanguage]);
-
-  const t = useCallback<TFn>(
-    (key, options) => {
-      // Prefer explicit locale bundle for the selected language first.
-      // Remote CDN can return EN via i18n fallback while lng is nl — that
-      // used to "stick" English and made the language switcher look broken.
-      const exact = key.includes(':')
-        ? (() => {
-            const [ns, ...rest] = key.split(':');
-            return FALLBACK_RESOURCES[lng]?.[ns]?.[rest.join(':')];
-          })()
-        : (() => {
-            for (const ns of NS) {
-              const hit = FALLBACK_RESOURCES[lng]?.[ns]?.[key];
-              if (hit) return hit;
-            }
-            return undefined;
-          })();
-      if (exact !== undefined) return interpolate(exact, options);
-
-      if (status === 'ready') {
-        if (key.includes(':')) {
-          const [ns, ...rest] = key.split(':');
-          const k = rest.join(':');
-          const v = String(lxT(k, { ...(options || {}), ns }));
-          if (v !== k && v !== key) return v;
-        } else {
-          const v = String(lxT(key, options));
-          if (v !== key) return v;
-          for (const ns of NS) {
-            const cand = String(lxT(key, { ...(options || {}), ns }));
-            if (cand !== key) return cand;
-          }
-        }
-      }
-
-      // EN (or other) bundled fallback
-      return bundleT(lng)(key, options);
-    },
-    [lxT, status, lng],
-  );
-
-  const value = useMemo(
-    () => ({
-      lng,
-      setLng: (next: string) => {
-        setLng(next);
-        // Always try to sync i18n instance; no-op until ready
-        void changeLanguage(next);
-      },
-      t,
-      pricingEnabled,
-      languages,
-      remoteReady: status === 'ready',
-    }),
-    [lng, setLng, t, pricingEnabled, changeLanguage, languages, status],
-  );
-
-  return <AppI18nCtx.Provider value={value}>{children}</AppI18nCtx.Provider>;
+export function useLocaleCtx(): LocaleCtx {
+  const ctx = useContext(LocaleContext);
+  if (!ctx) throw new Error('useLocaleCtx must be used within <I18nInit>');
+  return ctx;
 }
 
 /**
- * App shell always paints immediately with bundled EN (default) copy.
- * Browser language / localStorage is applied after mount (no blank gate).
- * CDN/remote strings hydrate in the background when projectId is set.
+ * Client-only wrapper. Mounts the i18next instance with the LexiSync backend,
+ * fetches the published language list from the CDN catalog, and provides the
+ * locale context for the LanguageSwitcher + lang state.
+ *
+ * SSR: render a minimal stub so first paint always has the shell. The real
+ * i18n instance is created on mount and replaces the stub once ready.
  */
-export function AppI18nProvider({
+export function I18nInit({
   children,
-  pricingEnabled = false,
+  projectId,
+  version,
+  apiUrl,
+  cdnUrl,
+  apiKey,
+  saveMissing,
 }: {
   children: ReactNode;
-  pricingEnabled?: boolean;
+  projectId?: string;
+  version?: string;
+  apiUrl?: string;
+  cdnUrl?: string;
+  /** Server-side only — passed in by the server component, never inlined. */
+  apiKey?: string;
+  /** Auto-push missing keys (only effective with apiKey + version === 'latest'). */
+  saveMissing?: boolean;
 }) {
-  // SSR + first client paint: always English bundled defaults (stable shell)
-  const [lng, setLngState] = useState('en');
-  const [languages, setLanguages] = useState<LangOption[]>(DEFAULT_LANGS);
-  const projectId = process.env.NEXT_PUBLIC_LEXISYNC_PROJECT_ID || '';
-  const version = process.env.NEXT_PUBLIC_LEXISYNC_VERSION || 'production';
-  const apiUrl = (process.env.NEXT_PUBLIC_APP_URL || 'https://lexisync.app').replace(/\/$/, '');
-  const cdnBase = (process.env.NEXT_PUBLIC_CDN_URL || 'https://cdn.lexisync.app').replace(
-    /\/$/,
-    '',
-  );
+  const resolvedApiUrl = (apiUrl || DEFAULT_API_URL).replace(/\/$/, '');
+  const resolvedCdnUrl = (cdnUrl || DEFAULT_CDN_URL).replace(/\/$/, '');
+  const resolvedVersion = version || 'production';
 
-  // Detect preferred language after mount — never block first paint
+  const [lng, setLngState] = useState<string>('en');
+  const [languages, setLanguages] = useState<LangOption[]>(SUPPORTED_LANGS);
+  const [i18nInstance, setI18nInstance] = useState<I18nInstance | null>(null);
+
+  // Build the i18next instance once, on mount.
   useEffect(() => {
-    const d = detectLng(DEFAULT_LANGS.map((l) => l.code));
-    setLngState(d);
-    document.documentElement.lang = d;
+    if (!projectId) {
+      // No project → minimal stub. t() will return the defaultValue or the key.
+      setI18nInstance(null);
+      return;
+    }
+    const wantSaveMissing = Boolean(saveMissing && apiKey && resolvedVersion === 'latest');
+    const instance = i18next.createInstance();
+    void instance
+      .use(LexiSyncBackend as never)
+      .init({
+        lng,
+        fallbackLng: 'en',
+        ns: [...NS],
+        defaultNS: 'common',
+        interpolation: { escapeValue: false },
+        backend: {
+          projectId,
+          apiKey,
+          apiUrl: resolvedApiUrl,
+          cdnUrl: resolvedCdnUrl,
+          version: resolvedVersion,
+        },
+        saveMissing: wantSaveMissing,
+        saveMissingTo: 'current',
+        react: { useSuspense: false } as never,
+      })
+      .then(() => setI18nInstance(instance));
+    return () => {
+      // Don't tear down on every prop change — the instance is stable.
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- intentional mount-once
   }, []);
 
-  // Optional: enrich language list from published CDN catalog
+  // Detect preferred language once on mount.
+  useEffect(() => {
+    const d = detectLng(languages.map((l) => l.code));
+    setLngState(d);
+    if (typeof document !== 'undefined') document.documentElement.lang = d;
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  // Enrich language list from the published CDN catalog.
   useEffect(() => {
     if (!projectId) return;
     let cancelled = false;
     (async () => {
       try {
-        const res = await fetch(`${cdnBase}/${projectId}/${version}/languages`, {
+        const res = await fetch(`${resolvedCdnUrl}/${projectId}/${resolvedVersion}/languages`, {
           cache: 'no-store',
         });
         if (!res.ok) return;
-        const data = (await res.json()) as {
-          languages?: { code: string; name?: string }[];
-        };
+        const data = (await res.json()) as { languages?: { code: string; name?: string }[] };
         if (cancelled || !data.languages?.length) return;
-        const langs = data.languages.map((l) => ({
-          code: l.code,
-          name: l.name || l.code,
-        }));
+        const langs = data.languages.map((l) => ({ code: l.code, name: l.name || l.code }));
         setLanguages(langs);
-        // If user has no saved preference yet, re-detect against fuller list
         try {
           if (!localStorage.getItem(STORAGE_KEY)) {
             const d = detectLng(langs.map((l) => l.code));
             setLngState(d);
-            document.documentElement.lang = d;
+            if (typeof document !== 'undefined') document.documentElement.lang = d;
           }
         } catch {
           /* ignore */
@@ -287,7 +188,15 @@ export function AppI18nProvider({
     return () => {
       cancelled = true;
     };
-  }, [projectId, version, cdnBase]);
+  }, [projectId, resolvedVersion, resolvedCdnUrl]);
+
+  // Sync lng → i18next instance once it's ready.
+  useEffect(() => {
+    if (!i18nInstance) return;
+    if (i18nInstance.language !== lng) {
+      void i18nInstance.changeLanguage(lng);
+    }
+  }, [lng, i18nInstance]);
 
   const setLng = useCallback((next: string) => {
     setLngState(next);
@@ -299,47 +208,40 @@ export function AppI18nProvider({
     if (typeof document !== 'undefined') document.documentElement.lang = next;
   }, []);
 
-  const offlineValue = useMemo(
-    () => ({
-      lng,
-      setLng,
-      t: bundleT(lng),
-      pricingEnabled,
-      languages,
-      remoteReady: false,
-    }),
-    [lng, setLng, pricingEnabled, languages],
+  const localeValue = useMemo<LocaleCtx>(
+    () => ({ lng, setLng, languages, pricingEnabled: isPricingEnabledPublic() }),
+    [lng, setLng, languages],
   );
 
-  // No project → pure bundled offline UI (instant)
-  if (!projectId) {
-    return <AppI18nCtx.Provider value={offlineValue}>{children}</AppI18nCtx.Provider>;
+  const tree = <LocaleContext.Provider value={localeValue}>{children}</LocaleContext.Provider>;
+  if (!i18nInstance) {
+    // First paint (or no project configured) — render without an i18next provider.
+    // t() calls fall through to the i18next default which returns defaultValue or the key.
+    return tree;
   }
+  return <I18nextProvider i18n={i18nInstance}>{tree}</I18nextProvider>;
+}
 
-  // With project: shell still instant via bridge bundled t until CDN ready
-  return (
-    <LexiSyncProvider
-      projectId={projectId}
-      apiUrl={apiUrl}
-      cdnUrl={cdnBase}
-      version={version}
-      lng={lng}
-      fallbackLng="en"
-      ns={[...NS]}
-      defaultNS="common"
-      saveMissing={false}
-      suspense={false}
-    >
-      <LexiSyncBridge
-        lng={lng}
-        setLng={setLng}
-        pricingEnabled={pricingEnabled}
-        languages={languages}
-      >
-        {children}
-      </LexiSyncBridge>
-    </LexiSyncProvider>
-  );
+/** Public hooks used by the rest of the app. */
+
+export function useAppT() {
+  const { t } = useTranslation();
+  return t;
+}
+
+export function useAppI18n() {
+  const ctx = useLocaleCtx();
+  const { i18n } = useTranslation();
+  return { ...ctx, i18n };
+}
+
+export function useLocale() {
+  const { lng, setLng, languages } = useLocaleCtx();
+  return { lng, setLng, languages };
+}
+
+export function usePricingEnabled() {
+  return useLocaleCtx().pricingEnabled;
 }
 
 export function LanguageSwitcher({
@@ -347,26 +249,26 @@ export function LanguageSwitcher({
   variant = 'auto',
 }: {
   className?: string;
-  /** dark = slate UI on dark bg; light = on white; auto = CSS that works on both */
   variant?: 'dark' | 'light' | 'auto';
 }) {
-  const { lng, setLng, t, languages } = useAppI18n();
+  const { lng, setLng, languages } = useLocaleCtx();
+  const { t } = useTranslation();
 
   const styles =
     variant === 'dark'
       ? 'bg-slate-900/80 text-slate-100 border-slate-600 hover:border-slate-400 focus:ring-sky-500/40'
       : variant === 'light'
-        ? 'bg-white text-slate-800 border-slate-300 hover:border-slate-400 focus:ring-sky-500/30'
+        ? 'bg-white text-slate-800 border-slate-300 hover:border-sky-300 focus:ring-sky-500/30'
         : 'bg-white/10 dark:bg-slate-900/70 text-current border-current/25 hover:border-current/50 backdrop-blur-sm focus:ring-sky-500/30';
 
   return (
     <label className={`inline-flex items-center gap-2 text-sm ${className}`}>
-      <span className="sr-only">{t('lang.switch')}</span>
+      <span className="sr-only">{t('common:lang.switch')}</span>
       <select
         value={languages.some((l) => l.code === lng) ? lng : languages[0]?.code || lng}
         onChange={(e) => setLng(e.target.value)}
         className={`border rounded-md px-2.5 py-1.5 text-sm cursor-pointer outline-none focus:ring-2 transition-colors ${styles}`}
-        aria-label={t('lang.switch')}
+        aria-label={t('common:lang.switch')}
       >
         {languages.map((l) => (
           <option key={l.code} value={l.code} className="text-slate-900 bg-white">

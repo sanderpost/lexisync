@@ -1,7 +1,6 @@
 import type { Metadata } from 'next';
 import './globals.css';
-import { AppI18nProvider } from '@/components/i18n-provider';
-import { isPricingEnabled } from '@/lib/features';
+import { I18nInit } from '@/components/i18n-provider';
 
 const SITE = (process.env.NEXT_PUBLIC_APP_URL || 'https://lexisync.app').replace(/\/$/, '');
 
@@ -55,11 +54,20 @@ export const metadata: Metadata = {
 };
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
-  const pricing = isPricingEnabled();
   return (
     <html lang="en" suppressHydrationWarning>
       <body className="antialiased min-h-screen">
-        <AppI18nProvider pricingEnabled={pricing}>{children}</AppI18nProvider>
+        <I18nInit
+          projectId={process.env.NEXT_PUBLIC_LEXISYNC_PROJECT_ID}
+          version={process.env.NEXT_PUBLIC_LEXISYNC_VERSION}
+          apiUrl={process.env.NEXT_PUBLIC_APP_URL}
+          cdnUrl={process.env.NEXT_PUBLIC_CDN_URL}
+          // apiKey MUST stay server-side only — never NEXT_PUBLIC_*
+          apiKey={process.env.LEXISYNC_API_KEY}
+          saveMissing={process.env.NEXT_PUBLIC_LEXISYNC_SAVE_MISSING === 'true'}
+        >
+          {children}
+        </I18nInit>
       </body>
     </html>
   );
