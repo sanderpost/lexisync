@@ -49,7 +49,7 @@ export function LexiSyncProvider(props: LexiSyncProviderProps) {
       rawConfig.ns,
       rawConfig.defaultNS,
       rawConfig.saveMissing,
-    ]
+    ],
   );
 
   const [instance, setInstance] = useState<I18nInstance | null>(() => externalI18n ?? null);
@@ -104,7 +104,7 @@ export function LexiSyncProvider(props: LexiSyncProviderProps) {
       void tick;
       return instance ? String(instance.t(key, options)) : key;
     },
-    [instance, tick]
+    [instance, tick],
   );
 
   const value = useMemo<LexiSyncContextValue>(
@@ -117,7 +117,7 @@ export function LexiSyncProvider(props: LexiSyncProviderProps) {
       changeLanguage,
       reload,
     }),
-    [instance, status, error, config, t, changeLanguage, reload]
+    [instance, status, error, config, t, changeLanguage, reload],
   );
 
   // Optional hard gate (legacy). Default: always paint children.
@@ -125,7 +125,7 @@ export function LexiSyncProvider(props: LexiSyncProviderProps) {
     return createElement(
       'div',
       { 'data-lexisync-status': status, role: 'status' },
-      'Loading translations…'
+      'Loading translations…',
     );
   }
 

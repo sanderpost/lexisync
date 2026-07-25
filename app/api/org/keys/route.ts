@@ -1,11 +1,7 @@
 import { NextResponse } from 'next/server';
 import prisma from '@/lib/prisma';
 import { getSession } from '@/lib/session';
-import {
-  createScopedCredential,
-  ALL_SCOPES,
-  parseScopes,
-} from '@/lib/auth';
+import { createScopedCredential, ALL_SCOPES, parseScopes } from '@/lib/auth';
 import { generateApiKey } from '@/lib/utils';
 import { writeAuditLog } from '@/lib/audit-log';
 import { clientIp } from '@/lib/rate-limit';
@@ -78,10 +74,7 @@ export async function POST(req: Request) {
   if (action === 'rotate') {
     const which = body.which as string | undefined;
     if (which !== 'secret' && which !== 'public' && which !== 'both') {
-      return NextResponse.json(
-        { error: 'which must be secret | public | both' },
-        { status: 400 }
-      );
+      return NextResponse.json({ error: 'which must be secret | public | both' }, { status: 400 });
     }
 
     const data: { apiKey?: string; publicApiKey?: string } = {};
@@ -128,7 +121,7 @@ export async function POST(req: Request) {
   if (!scopes.length) {
     return NextResponse.json(
       { error: `scopes required (one of: ${ALL_SCOPES.join(', ')})` },
-      { status: 400 }
+      { status: 400 },
     );
   }
 

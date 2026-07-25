@@ -4,12 +4,12 @@ Developer-first translation management (Locize-style): working copy → translat
 
 ## Monorepo
 
-| Path | What |
-|------|------|
-| `/` (Next.js) | SaaS app, dashboard, catalog editor, CDN API |
-| `packages/lexisync` | npm CLI + i18next backend |
+| Path                      | What                                            |
+| ------------------------- | ----------------------------------------------- |
+| `/` (Next.js)             | SaaS app, dashboard, catalog editor, CDN API    |
+| `packages/lexisync`       | npm CLI + i18next backend                       |
 | `packages/lexisync-react` | React Provider/hooks (**100% vitest coverage**) |
-| `examples/basic-app` | Node + Vite React demo of the full workflow |
+| `examples/basic-app`      | Node + Vite React demo of the full workflow     |
 
 ## Locize-style workflow
 

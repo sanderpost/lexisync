@@ -40,8 +40,8 @@ export default function PricingPage() {
           Simple pricing
         </h1>
         <p className="text-lg text-slate-600 leading-relaxed">
-          Free forever for small catalogs. Pro unlocks 30k source words, 3M CDN downloads/mo, unlimited
-          languages, and AI translate.
+          Free forever for small catalogs. Pro unlocks 30k source words, 3M CDN downloads/mo,
+          unlimited languages, and AI translate.
         </p>
       </div>
 
@@ -75,9 +75,7 @@ export default function PricingPage() {
               </ul>
               <Link
                 href={
-                  isPro
-                    ? '/login?returnTo=/dashboard/billing'
-                    : '/login?returnTo=/onboarding/1'
+                  isPro ? '/login?returnTo=/dashboard/billing' : '/login?returnTo=/onboarding/1'
                 }
                 className={`mt-8 block text-center py-2.5 rounded-lg font-medium transition-colors ${
                   isPro
@@ -95,8 +93,8 @@ export default function PricingPage() {
       <div className="mt-16 max-w-3xl p-6 rounded-2xl bg-sky-50 border border-sky-100">
         <p className="font-semibold text-slate-900 mb-2">Questions about limits?</p>
         <p className="text-slate-600 text-sm mb-4">
-          See plans, CDN quotas, and API error codes in the docs. Billing is managed via Stripe after you
-          upgrade.
+          See plans, CDN quotas, and API error codes in the docs. Billing is managed via Stripe
+          after you upgrade.
         </p>
         <div className="flex flex-wrap gap-3">
           <Link

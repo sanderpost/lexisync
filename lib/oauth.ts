@@ -128,9 +128,7 @@ async function exchangeCode(provider: OAuthProvider, code: string) {
   });
   const data = (await res.json()) as Record<string, unknown>;
   if (!res.ok) {
-    throw new Error(
-      `Token exchange failed (${res.status}): ${JSON.stringify(data).slice(0, 300)}`
-    );
+    throw new Error(`Token exchange failed (${res.status}): ${JSON.stringify(data).slice(0, 300)}`);
   }
   return data as {
     access_token: string;
@@ -157,7 +155,7 @@ async function fetchGithubEmail(accessToken: string): Promise<string | null> {
     verified?: boolean;
   }>;
   const real = emails.filter(
-    (e) => e.verified && e.email && !e.email.endsWith('@users.noreply.github.com')
+    (e) => e.verified && e.email && !e.email.endsWith('@users.noreply.github.com'),
   );
   const primaryReal = real.find((e) => e.primary);
   if (primaryReal) return primaryReal.email;
@@ -168,7 +166,7 @@ async function fetchGithubEmail(accessToken: string): Promise<string | null> {
 
 export async function fetchProviderProfile(
   provider: OAuthProvider,
-  code: string
+  code: string,
 ): Promise<ProviderProfile> {
   const tokens = await exchangeCode(provider, code);
   const accessToken = tokens.access_token;

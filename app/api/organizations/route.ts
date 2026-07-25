@@ -8,10 +8,7 @@ export async function POST(req: Request) {
     const session = await getSession();
     // Prefer authenticated users; legacy cookie-only still allowed for migration
     if (!session.isLoggedIn) {
-      return NextResponse.json(
-        { error: 'Sign in required', login: '/login' },
-        { status: 401 }
-      );
+      return NextResponse.json({ error: 'Sign in required', login: '/login' }, { status: 401 });
     }
 
     const body = await req.json();

@@ -3,11 +3,7 @@ import { redirect } from 'next/navigation';
 import { OnboardingWizard } from '@/components/onboarding-wizard';
 import { getSession } from '@/lib/session';
 
-export default async function OnboardingPage({
-  params,
-}: {
-  params: Promise<{ step: string }>;
-}) {
+export default async function OnboardingPage({ params }: { params: Promise<{ step: string }> }) {
   const session = await getSession();
   if (!session.isLoggedIn || !session.userId) {
     const { step } = await params;

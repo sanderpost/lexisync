@@ -13,10 +13,7 @@ async function resolveOrgId(req: Request) {
 }
 
 /** Project insights: CDN downloads + publish audit. */
-export async function GET(
-  req: Request,
-  ctx: { params: Promise<{ projectId: string }> }
-) {
+export async function GET(req: Request, ctx: { params: Promise<{ projectId: string }> }) {
   try {
     const organizationId = await resolveOrgId(req);
     if (!organizationId) {

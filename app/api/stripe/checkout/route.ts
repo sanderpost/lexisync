@@ -29,7 +29,7 @@ export async function POST(req: Request) {
         {
           error: `Stripe price not configured for ${planId}. Set env STRIPE_PRICE_PRO / STRIPE_PRICE_ENTERPRISE.`,
         },
-        { status: 503 }
+        { status: 503 },
       );
     }
 

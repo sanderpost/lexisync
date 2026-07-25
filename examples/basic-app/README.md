@@ -2,10 +2,10 @@
 
 Demonstrates the **Locize-style** workflow end-to-end:
 
-1. **API keys** — org secret key (`sk_…`) + project id from dashboard / onboarding  
-2. **Working copy (`latest`)** — `lexisync sync` + optional `saveMissing` builds the catalog  
-3. **Translate** — dashboard **Translate & publish** UI (`/dashboard/projects/:id`)  
-4. **Publish version** — `lexisync publish -v production` freezes CDN snapshots  
+1. **API keys** — org secret key (`sk_…`) + project id from dashboard / onboarding
+2. **Working copy (`latest`)** — `lexisync sync` + optional `saveMissing` builds the catalog
+3. **Translate** — dashboard **Translate & publish** UI (`/dashboard/projects/:id`)
+4. **Publish version** — `lexisync publish -v production` freezes CDN snapshots
 5. **Consume** — React via `lexisync-react` (realtime CDN) or `lexisync pull -v production`
 
 ## Setup
@@ -49,7 +49,7 @@ CDN shape (after publish):
 
 ## Packages used
 
-| Package | Role |
-|---------|------|
-| `lexisync` | CLI + i18next backend + CDN client |
+| Package          | Role                                          |
+| ---------------- | --------------------------------------------- |
+| `lexisync`       | CLI + i18next backend + CDN client            |
 | `lexisync-react` | `<LexiSyncProvider>` / `useT` / `useLexiSync` |

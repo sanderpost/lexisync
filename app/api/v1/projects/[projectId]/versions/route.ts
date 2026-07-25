@@ -1,11 +1,5 @@
 import prisma from '@/lib/prisma';
-import {
-  authenticateRequest,
-  apiOk,
-  apiError,
-  corsPreflight,
-  requireProject,
-} from '@/lib/api';
+import { authenticateRequest, apiOk, apiError, corsPreflight, requireProject } from '@/lib/api';
 import { publishWithAudit } from '@/lib/publish-audit';
 
 export const runtime = 'nodejs';
@@ -83,7 +77,7 @@ export async function POST(req: Request, ctx: Ctx) {
     projectId,
     version,
     { source: 'api', userEmail: null, userName: null, userId: null },
-    body.languages
+    body.languages,
   );
   return apiOk(
     {
@@ -92,6 +86,6 @@ export async function POST(req: Request, ctx: Ctx) {
       ...result,
       note: 'Published full catalog snapshot (all namespaces × languages unless filtered).',
     },
-    { status: 201 }
+    { status: 201 },
   );
 }

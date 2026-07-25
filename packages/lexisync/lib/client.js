@@ -55,7 +55,14 @@ function cdnUrl({ apiUrl, cdnUrl: cdnBase, projectId, version, language, namespa
   return `${root}/${encodeURIComponent(projectId)}/${v}/${lng}/${ns}.json`;
 }
 
-async function getTranslations({ apiUrl, cdnUrl: cdnBase, projectId, namespace, language, version }) {
+async function getTranslations({
+  apiUrl,
+  cdnUrl: cdnBase,
+  projectId,
+  namespace,
+  language,
+  version,
+}) {
   const ver = version || 'latest';
   const url = cdnUrl({ apiUrl, cdnUrl: cdnBase, projectId, version: ver, language, namespace });
   const res = await fetch(url);
@@ -206,18 +213,31 @@ async function addLanguage({ apiUrl, apiKey, projectId, code, name }) {
   });
 }
 
-async function downloadCatalog({ apiUrl, apiKey, projectId, version = 'latest', format = 'nested', language, namespace }) {
+async function downloadCatalog({
+  apiUrl,
+  apiKey,
+  projectId,
+  version = 'latest',
+  format = 'nested',
+  language,
+  namespace,
+}) {
   const q = new URLSearchParams({ version, format });
   if (language) q.set('language', language);
   if (namespace) q.set('namespace', namespace);
-  return v1Fetch(
-    apiUrl,
-    `/api/v1/projects/${encodeURIComponent(projectId)}/download?${q}`,
-    { apiKey }
-  );
+  return v1Fetch(apiUrl, `/api/v1/projects/${encodeURIComponent(projectId)}/download?${q}`, {
+    apiKey,
+  });
 }
 
-async function reportMissing({ apiUrl, apiKey, projectId, namespace = 'common', languageCode = 'en', keys }) {
+async function reportMissing({
+  apiUrl,
+  apiKey,
+  projectId,
+  namespace = 'common',
+  languageCode = 'en',
+  keys,
+}) {
   return v1Fetch(apiUrl, `/api/v1/projects/${encodeURIComponent(projectId)}/missing`, {
     apiKey,
     method: 'POST',

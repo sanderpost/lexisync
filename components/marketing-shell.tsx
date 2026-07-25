@@ -39,7 +39,10 @@ export function MarketingShell({
         <div
           className={`${max} relative mx-auto flex flex-wrap items-center justify-between gap-3 px-4 py-3 sm:px-6 sm:py-4`}
         >
-          <Link href="/" className="flex min-w-0 items-center gap-2 font-semibold tracking-tight text-slate-900">
+          <Link
+            href="/"
+            className="flex min-w-0 items-center gap-2 font-semibold tracking-tight text-slate-900"
+          >
             <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-[var(--lx-ink)] text-[10px] font-bold text-[var(--lx-canvas)]">
               LX
             </span>

@@ -75,10 +75,7 @@ export default function DocsIndexPage() {
             { t: 'npm CLI + backend', d: 'sync · pull · publish · i18next' },
             { t: 'CDN', d: 'Versioned JSON, no auth, edge-cache' },
           ].map((c) => (
-            <div
-              key={c.t}
-              className="rounded-xl border border-slate-200 bg-white p-4 shadow-sm"
-            >
+            <div key={c.t} className="rounded-xl border border-slate-200 bg-white p-4 shadow-sm">
               <p className="text-sm font-semibold text-slate-900">{c.t}</p>
               <p className="mt-1 text-xs text-slate-500">{c.d}</p>
             </div>
@@ -115,8 +112,8 @@ export default function DocsIndexPage() {
 
         <aside className="mt-16 rounded-2xl border border-slate-200 bg-slate-50 p-6 text-sm leading-relaxed text-slate-600">
           <p className="mb-1 font-semibold text-slate-900">Looking for the API reference?</p>
-          Each topic page contains the relevant HTTP calls, with copy-pasteable curl examples.
-          The full OpenAPI schema is served at{' '}
+          Each topic page contains the relevant HTTP calls, with copy-pasteable curl examples. The
+          full OpenAPI schema is served at{' '}
           <a
             className="text-sky-600 underline"
             href="https://lexisync.app/api/v1/openapi.json"

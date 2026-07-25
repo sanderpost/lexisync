@@ -34,8 +34,8 @@ function AppBody() {
         </button>
       </div>
       <p className="hint">
-        Missing keys with <code>saveMissing</code> go to working copy (<code>latest</code>), then publish a
-        version for CDN.
+        Missing keys with <code>saveMissing</code> go to working copy (<code>latest</code>), then
+        publish a version for CDN.
       </p>
     </div>
   );
@@ -72,5 +72,5 @@ function Root() {
 createRoot(document.getElementById('root')).render(
   <React.StrictMode>
     <Root />
-  </React.StrictMode>
+  </React.StrictMode>,
 );

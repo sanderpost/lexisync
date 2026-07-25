@@ -9,7 +9,7 @@ export function blobHashPath(
   _version: string,
   lng: string,
   ns: string,
-  hash: string
+  hash: string,
 ) {
   return `cdn/${projectId}/immutable/${hash}/${lng}/${ns}.json`;
 }
@@ -30,7 +30,7 @@ export function appCdnSliceUrl(
   version: string,
   lng: string,
   ns: string,
-  opts?: { hash?: string }
+  opts?: { hash?: string },
 ) {
   const base = publicCdnBase();
   if (opts?.hash) {

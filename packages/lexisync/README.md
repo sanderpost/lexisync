@@ -35,14 +35,14 @@ Config is stored in `~/.lexisync/config.json`. Override API host with `LEXISYNC_
 
 ## Locize-style workflow
 
-| Step | What |
-|------|------|
-| 1. Keys | Dashboard → `projectId` + `sk_…` / `pub_…` |
+| Step            | What                                                              |
+| --------------- | ----------------------------------------------------------------- |
+| 1. Keys         | Dashboard → `projectId` + `sk_…` / `pub_…`                        |
 | 2. Working copy | `lexisync sync` and/or `saveMissing: true` → version **`latest`** |
-| 3. Translate | Dashboard → project → Translate & publish |
-| 4. Publish | `lexisync publish -v production` → PublicationManifest + CDN tag |
-| 5. Ship | App loads `version: "production"` (live tag) or `latest` (dev) |
-| 6. Rollback | Dashboard **Releases** → Restore to CDN (working copy untouched) |
+| 3. Translate    | Dashboard → project → Translate & publish                         |
+| 4. Publish      | `lexisync publish -v production` → PublicationManifest + CDN tag  |
+| 5. Ship         | App loads `version: "production"` (live tag) or `latest` (dev)    |
+| 6. Rollback     | Dashboard **Releases** → Restore to CDN (working copy untouched)  |
 
 See full docs: https://lexisync.app/docs#revisions
 
@@ -80,7 +80,7 @@ await i18next.use(LexiSyncBackend).init({
   backend: {
     projectId: 'YOUR_PROJECT_ID',
     apiKey: process.env.LEXISYNC_API_KEY, // needed for saveMissing
-    apiUrl: 'https://lexisync.app',       // optional — this is the default
+    apiUrl: 'https://lexisync.app', // optional — this is the default
     // cdnUrl: 'https://cdn.lexisync.app', // optional — auto when apiUrl is lexisync.app
     version: 'latest', // use "production" after publish
   },

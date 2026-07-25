@@ -18,7 +18,11 @@ export async function DELETE(req: Request, ctx: Ctx) {
   if (!project) return apiError('not_found', 'Project not found', 404);
 
   if (code === project.referenceLng) {
-    return apiError('conflict', 'Cannot remove the reference/source language. Change referenceLng first.', 409);
+    return apiError(
+      'conflict',
+      'Cannot remove the reference/source language. Change referenceLng first.',
+      409,
+    );
   }
 
   const existing = await prisma.projectLanguage.findUnique({

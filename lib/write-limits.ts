@@ -68,7 +68,7 @@ export async function checkWriteBudget(opts: {
 export async function checkLanguageBudget(
   projectId: string,
   orgId: string,
-  planId: string
+  planId: string,
 ): Promise<WriteLimitError | null> {
   const plan = PLANS[(planId as PlanId) || 'free'] ?? PLANS.free;
   if (isUnlimited(plan.maxLanguages)) return null;
@@ -86,7 +86,7 @@ export async function checkLanguageBudget(
 
 export async function checkNamespaceBudget(
   projectId: string,
-  planId: string
+  planId: string,
 ): Promise<WriteLimitError | null> {
   const plan = PLANS[(planId as PlanId) || 'free'] ?? PLANS.free;
   if (isUnlimited(plan.maxNamespaces)) return null;

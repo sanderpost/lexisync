@@ -3,16 +3,7 @@
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
 import { useEffect, useState } from 'react';
-import {
-  BookOpen,
-  CreditCard,
-  KeyRound,
-  LayoutGrid,
-  LogOut,
-  Menu,
-  Shield,
-  X,
-} from 'lucide-react';
+import { BookOpen, CreditCard, KeyRound, LayoutGrid, LogOut, Menu, Shield, X } from 'lucide-react';
 import { LanguageSwitcher, useAppT, usePricingEnabled } from '@/components/i18n-provider';
 
 export function DashboardShell({
@@ -62,9 +53,7 @@ export function DashboardShell({
     ...(pricingEnabled
       ? [{ href: '/dashboard/billing', label: t('nav.billing'), icon: CreditCard }]
       : []),
-    ...(isPlatformAdmin
-      ? [{ href: '/dashboard/admin', label: t('nav.admin'), icon: Shield }]
-      : []),
+    ...(isPlatformAdmin ? [{ href: '/dashboard/admin', label: t('nav.admin'), icon: Shield }] : []),
     { href: '/docs', label: t('nav.docs'), icon: BookOpen },
   ];
 
@@ -77,7 +66,11 @@ export function DashboardShell({
   const sidebar = (
     <div className="flex h-full max-h-svh flex-col overflow-hidden bg-slate-900 text-white">
       <div className="flex shrink-0 items-center justify-between p-4 sm:p-6 pb-0">
-        <Link href="/" className="flex items-center gap-2 text-xl font-bold" onClick={() => setMobileOpen(false)}>
+        <Link
+          href="/"
+          className="flex items-center gap-2 text-xl font-bold"
+          onClick={() => setMobileOpen(false)}
+        >
           <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-sky-500 text-xs font-bold tracking-tight">
             LX
           </span>
@@ -178,7 +171,10 @@ export function DashboardShell({
           >
             <Menu size={20} />
           </button>
-          <Link href="/dashboard" className="flex min-w-0 items-center gap-2 font-semibold text-slate-900">
+          <Link
+            href="/dashboard"
+            className="flex min-w-0 items-center gap-2 font-semibold text-slate-900"
+          >
             <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-md bg-sky-500 text-[10px] text-white">
               LX
             </span>

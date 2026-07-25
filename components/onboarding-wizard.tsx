@@ -230,7 +230,9 @@ export function OnboardingWizard({ step }: { step: number }) {
 
       <main className="flex-1 max-w-2xl mx-auto w-full px-6 py-12">
         {error && (
-          <div className="mb-6 p-4 bg-red-50 text-red-700 rounded-lg text-sm border border-red-100">{error}</div>
+          <div className="mb-6 p-4 bg-red-50 text-red-700 rounded-lg text-sm border border-red-100">
+            {error}
+          </div>
         )}
 
         {step === 1 && (
@@ -276,7 +278,9 @@ export function OnboardingWizard({ step }: { step: number }) {
         {step === 3 && pricingEnabled && (
           <>
             <h1 className="text-3xl font-bold text-slate-900 mb-2">Choose your plan</h1>
-            <p className="text-slate-600 mb-8">You can change this anytime in the billing portal.</p>
+            <p className="text-slate-600 mb-8">
+              You can change this anytime in the billing portal.
+            </p>
             <div className="space-y-4">
               {(Object.keys(PLANS) as PlanId[]).map((id) => {
                 const plan = PLANS[id];
@@ -287,7 +291,9 @@ export function OnboardingWizard({ step }: { step: number }) {
                     onClick={() => selectPlan(id)}
                     disabled={loading}
                     className={`w-full text-left border rounded-xl p-5 hover:border-sky-400 transition ${
-                      selectedPlan === id ? 'border-sky-500 ring-2 ring-sky-100' : 'border-slate-200 bg-white'
+                      selectedPlan === id
+                        ? 'border-sky-500 ring-2 ring-sky-100'
+                        : 'border-slate-200 bg-white'
                     }`}
                   >
                     <div className="flex justify-between items-center">
@@ -312,7 +318,9 @@ export function OnboardingWizard({ step }: { step: number }) {
           <>
             <h1 className="text-3xl font-bold text-slate-900 mb-2">Create your first project</h1>
             {checkoutSuccess && (
-              <p className="text-emerald-600 mb-4 text-sm font-medium">Payment successful — you&apos;re on a paid plan.</p>
+              <p className="text-emerald-600 mb-4 text-sm font-medium">
+                Payment successful — you&apos;re on a paid plan.
+              </p>
             )}
             <input
               className="w-full border border-slate-300 rounded-lg px-4 py-3 mb-6"
@@ -332,7 +340,9 @@ export function OnboardingWizard({ step }: { step: number }) {
         {step === 5 && (
           <>
             <h1 className="text-3xl font-bold text-slate-900 mb-2">Connect the CLI</h1>
-            <p className="text-slate-600 mb-6">Save these keys — the secret key is shown once here.</p>
+            <p className="text-slate-600 mb-6">
+              Save these keys — the secret key is shown once here.
+            </p>
             {keys && (
               <div className="space-y-4 mb-8 font-mono text-sm bg-slate-900 text-slate-100 p-5 rounded-xl">
                 <div>
@@ -348,7 +358,10 @@ export function OnboardingWizard({ step }: { step: number }) {
             <pre className="bg-slate-100 p-4 rounded-lg text-sm mb-8 overflow-x-auto">{`npm install -g lexisync
 # or: npx lexisync sync -p <projectId> -f ./locales/en.json -l en
 lexisync sync -p <projectId> -f ./locales/en.json -l en`}</pre>
-            <button onClick={finish} className="bg-sky-600 text-white px-6 py-3 rounded-lg font-medium">
+            <button
+              onClick={finish}
+              className="bg-sky-600 text-white px-6 py-3 rounded-lg font-medium"
+            >
               Open dashboard
             </button>
           </>

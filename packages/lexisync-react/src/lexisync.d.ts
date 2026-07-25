@@ -11,7 +11,7 @@ declare module 'lexisync' {
       languages: string | string[],
       namespace: string,
       key: string,
-      fallbackValue: string
+      fallbackValue: string,
     ): void;
   }
 

@@ -56,14 +56,9 @@ export async function putCdnSlice(opts: {
     opts.version,
     opts.languageCode,
     opts.namespace,
-    contentHash
+    contentHash,
   );
-  const tagPathname = blobTagPath(
-    opts.projectId,
-    opts.version,
-    opts.languageCode,
-    opts.namespace
-  );
+  const tagPathname = blobTagPath(opts.projectId, opts.version, opts.languageCode, opts.namespace);
 
   const token = process.env.BLOB_READ_WRITE_TOKEN;
   if (!token) {

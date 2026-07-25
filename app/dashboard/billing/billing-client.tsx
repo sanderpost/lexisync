@@ -65,7 +65,12 @@ export default function BillingClient({
   const suspended = !!suspendedAt || status === 'unpaid' || status === 'canceled';
 
   return (
-    <DashboardShell orgName={orgName} plan={plan} userName={userName} isPlatformAdmin={isPlatformAdmin}>
+    <DashboardShell
+      orgName={orgName}
+      plan={plan}
+      userName={userName}
+      isPlatformAdmin={isPlatformAdmin}
+    >
       <div className="p-4 sm:p-6 lg:p-8 max-w-2xl">
         <h1 className="text-3xl font-bold text-slate-900 mb-2">Billing</h1>
         <p className="text-slate-600 mb-8">
@@ -106,7 +111,8 @@ export default function BillingClient({
           <p className="text-sm text-slate-500">Stored plan</p>
           <p className="text-2xl font-bold capitalize">{plan}</p>
           <p className="text-sm text-slate-500 mt-2">
-            Effective entitlements: <strong className="text-slate-800 capitalize">{effectivePlan}</strong>
+            Effective entitlements:{' '}
+            <strong className="text-slate-800 capitalize">{effectivePlan}</strong>
           </p>
           <p className="text-sm text-slate-500 mt-1">
             Subscription status: {status || 'none (free)'}

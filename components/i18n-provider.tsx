@@ -166,19 +166,18 @@ function LexiSyncBridge({
       // Prefer explicit locale bundle for the selected language first.
       // Remote CDN can return EN via i18n fallback while lng is nl — that
       // used to "stick" English and made the language switcher look broken.
-      const exact =
-        key.includes(':')
-          ? (() => {
-              const [ns, ...rest] = key.split(':');
-              return FALLBACK_RESOURCES[lng]?.[ns]?.[rest.join(':')];
-            })()
-          : (() => {
-              for (const ns of NS) {
-                const hit = FALLBACK_RESOURCES[lng]?.[ns]?.[key];
-                if (hit) return hit;
-              }
-              return undefined;
-            })();
+      const exact = key.includes(':')
+        ? (() => {
+            const [ns, ...rest] = key.split(':');
+            return FALLBACK_RESOURCES[lng]?.[ns]?.[rest.join(':')];
+          })()
+        : (() => {
+            for (const ns of NS) {
+              const hit = FALLBACK_RESOURCES[lng]?.[ns]?.[key];
+              if (hit) return hit;
+            }
+            return undefined;
+          })();
       if (exact !== undefined) return interpolate(exact, options);
 
       if (status === 'ready') {
@@ -200,7 +199,7 @@ function LexiSyncBridge({
       // EN (or other) bundled fallback
       return bundleT(lng)(key, options);
     },
-    [lxT, status, lng]
+    [lxT, status, lng],
   );
 
   const value = useMemo(
@@ -216,7 +215,7 @@ function LexiSyncBridge({
       languages,
       remoteReady: status === 'ready',
     }),
-    [lng, setLng, t, pricingEnabled, changeLanguage, languages, status]
+    [lng, setLng, t, pricingEnabled, changeLanguage, languages, status],
   );
 
   return <AppI18nCtx.Provider value={value}>{children}</AppI18nCtx.Provider>;
@@ -240,7 +239,10 @@ export function AppI18nProvider({
   const projectId = process.env.NEXT_PUBLIC_LEXISYNC_PROJECT_ID || '';
   const version = process.env.NEXT_PUBLIC_LEXISYNC_VERSION || 'production';
   const apiUrl = (process.env.NEXT_PUBLIC_APP_URL || 'https://lexisync.app').replace(/\/$/, '');
-  const cdnBase = (process.env.NEXT_PUBLIC_CDN_URL || 'https://cdn.lexisync.app').replace(/\/$/, '');
+  const cdnBase = (process.env.NEXT_PUBLIC_CDN_URL || 'https://cdn.lexisync.app').replace(
+    /\/$/,
+    '',
+  );
 
   // Detect preferred language after mount — never block first paint
   useEffect(() => {
@@ -306,7 +308,7 @@ export function AppI18nProvider({
       languages,
       remoteReady: false,
     }),
-    [lng, setLng, pricingEnabled, languages]
+    [lng, setLng, pricingEnabled, languages],
   );
 
   // No project → pure bundled offline UI (instant)

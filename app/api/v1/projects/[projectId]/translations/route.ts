@@ -1,11 +1,5 @@
 import prisma from '@/lib/prisma';
-import {
-  authenticateRequest,
-  apiOk,
-  apiError,
-  corsPreflight,
-  requireProject,
-} from '@/lib/api';
+import { authenticateRequest, apiOk, apiError, corsPreflight, requireProject } from '@/lib/api';
 import { buildWorkingNamespace, getPublishedNamespace } from '@/lib/catalog';
 import { checkWriteBudget } from '@/lib/write-limits';
 import type { PlanId } from '@/lib/plans';
@@ -39,7 +33,7 @@ export async function GET(req: Request, ctx: Ctx) {
       return apiError(
         'not_found',
         `No published catalog for version=${version} language=${language} ns=${namespace}`,
-        404
+        404,
       );
     }
     entries = pub;

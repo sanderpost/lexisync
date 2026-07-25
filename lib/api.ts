@@ -27,7 +27,7 @@ export function apiError(
   code: string,
   message: string,
   status = 400,
-  extra?: Record<string, unknown>
+  extra?: Record<string, unknown>,
 ) {
   return NextResponse.json(
     { error: { code, message, ...extra } },
@@ -38,7 +38,7 @@ export function apiError(
         'Access-Control-Allow-Headers': 'Content-Type, x-api-key, Authorization',
         'Access-Control-Allow-Methods': 'GET,POST,PUT,PATCH,DELETE,OPTIONS',
       },
-    }
+    },
   );
 }
 
@@ -66,7 +66,7 @@ function extractApiKey(req: Request): string | null {
 /** Secret key (sk_) = write+read. Public key (pub_) = read-only. Scoped credentials supported. */
 export async function authenticateRequest(
   req: Request,
-  need: AuthScope = 'read'
+  need: AuthScope = 'read',
 ): Promise<{ org: ApiOrg } | { error: NextResponse }> {
   const key = extractApiKey(req);
   if (!key) {
@@ -74,7 +74,7 @@ export async function authenticateRequest(
       error: apiError(
         'unauthorized',
         'Missing API key. Pass x-api-key or Authorization: Bearer <key>.',
-        401
+        401,
       ),
     };
   }
@@ -118,7 +118,7 @@ export async function authenticateRequest(
         error: apiError(
           'forbidden',
           'Public API key is read-only. Use the secret key (sk_…) for writes.',
-          403
+          403,
         ),
       };
     }

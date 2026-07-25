@@ -45,14 +45,12 @@ export const metadata: Metadata = {
     url: SITE,
     siteName: 'LexiSync',
     title: 'LexiSync — Translation management for modern teams',
-    description:
-      'Manage i18n keys, sync locale files from CI, and ship multilingual apps via CDN.',
+    description: 'Manage i18n keys, sync locale files from CI, and ship multilingual apps via CDN.',
   },
   twitter: {
     card: 'summary_large_image',
     title: 'LexiSync — Translation management for modern teams',
-    description:
-      'Manage i18n keys, sync locale files from CI, and ship multilingual apps via CDN.',
+    description: 'Manage i18n keys, sync locale files from CI, and ship multilingual apps via CDN.',
   },
 };
 

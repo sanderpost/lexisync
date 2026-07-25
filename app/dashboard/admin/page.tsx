@@ -208,7 +208,12 @@ export default async function AdminPage() {
   }
 
   return (
-    <DashboardShell orgName={orgName} plan={plan} userName={session.name || session.email} isPlatformAdmin>
+    <DashboardShell
+      orgName={orgName}
+      plan={plan}
+      userName={session.name || session.email}
+      isPlatformAdmin
+    >
       <AdminPanel initialData={initialData} initialError={loadError} />
     </DashboardShell>
   );

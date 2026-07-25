@@ -1,12 +1,5 @@
 import prisma from '@/lib/prisma';
-import {
-  PLANS,
-  type PlanId,
-  utf8Bytes,
-  countWords,
-  withinCap,
-  isUnlimited,
-} from '@/lib/plans';
+import { PLANS, type PlanId, utf8Bytes, countWords, withinCap, isUnlimited } from '@/lib/plans';
 import { utcDay } from '@/lib/cdn-stats';
 
 export async function countOrgKeys(orgId: string) {
@@ -121,7 +114,7 @@ export async function updateSubscription(
     subscriptionPriceId?: string | null;
     stripeCustomerId?: string | null;
     plan?: PlanId;
-  }
+  },
 ) {
   return prisma.organization.update({
     where: { id: orgId },

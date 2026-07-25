@@ -19,7 +19,7 @@ export const runtime = 'nodejs';
  */
 export async function GET(
   req: Request,
-  ctx: { params: Promise<{ projectId: string; version: string; lng: string; ns: string }> }
+  ctx: { params: Promise<{ projectId: string; version: string; lng: string; ns: string }> },
 ) {
   try {
     const { projectId, version, lng, ns } = await ctx.params;
@@ -65,7 +65,7 @@ export async function GET(
             'Retry-After': '3600',
             'Access-Control-Allow-Origin': '*',
           },
-        }
+        },
       );
     }
 
@@ -79,7 +79,7 @@ export async function GET(
           {
             status: 429,
             headers: { 'Access-Control-Allow-Origin': '*', 'Retry-After': '86400' },
-          }
+          },
         );
       }
     } catch {

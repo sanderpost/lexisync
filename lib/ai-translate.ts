@@ -12,12 +12,10 @@ export function hashSource(text: string): string {
 
 function getGatewayClient() {
   const apiKey =
-    process.env.AI_GATEWAY_API_KEY ||
-    process.env.VERCEL_OIDC_TOKEN ||
-    process.env.OPENAI_API_KEY;
+    process.env.AI_GATEWAY_API_KEY || process.env.VERCEL_OIDC_TOKEN || process.env.OPENAI_API_KEY;
   if (!apiKey) {
     throw new Error(
-      'AI Gateway not configured. Set AI_GATEWAY_API_KEY (or deploy on Vercel with AI Gateway).'
+      'AI Gateway not configured. Set AI_GATEWAY_API_KEY (or deploy on Vercel with AI Gateway).',
     );
   }
   return new OpenAI({

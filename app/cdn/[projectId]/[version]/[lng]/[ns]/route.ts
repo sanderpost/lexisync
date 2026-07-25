@@ -37,10 +37,13 @@ async function proxyBlob(
   blobUrl: string,
   cacheControl: string,
   req: Request,
-  meter?: { origin: string; projectId: string; version: string }
+  meter?: { origin: string; projectId: string; version: string },
 ) {
   if (!blobUrl) {
-    return NextResponse.json({ error: 'CDN storage not configured' }, { status: 503, headers: corsHeaders() });
+    return NextResponse.json(
+      { error: 'CDN storage not configured' },
+      { status: 503, headers: corsHeaders() },
+    );
   }
 
   const incomingEtag = req.headers.get('if-none-match');
@@ -52,12 +55,15 @@ async function proxyBlob(
   });
 
   if (res.status === 404) {
-    return NextResponse.json({ error: 'Catalog not found' }, { status: 404, headers: corsHeaders() });
+    return NextResponse.json(
+      { error: 'Catalog not found' },
+      { status: 404, headers: corsHeaders() },
+    );
   }
   if (!res.ok) {
     return NextResponse.json(
       { error: 'CDN upstream error', status: res.status },
-      { status: 502, headers: corsHeaders() }
+      { status: 502, headers: corsHeaders() },
     );
   }
 
@@ -83,13 +89,13 @@ async function proxyBlob(
 /** GET /cdn/:projectId/:version/:lng/:ns  OR  .../:ns.json */
 export async function GET(
   req: Request,
-  ctx: { params: Promise<{ projectId: string; version: string; lng: string; ns: string }> }
+  ctx: { params: Promise<{ projectId: string; version: string; lng: string; ns: string }> },
 ) {
   const base = blobBase();
   if (!base) {
     return NextResponse.json(
       { error: 'BLOB_PUBLIC_BASE_URL not configured' },
-      { status: 503, headers: corsHeaders() }
+      { status: 503, headers: corsHeaders() },
     );
   }
 
@@ -131,7 +137,7 @@ export async function OPTIONS() {
 
 export async function HEAD(
   req: Request,
-  ctx: { params: Promise<{ projectId: string; version: string; lng: string; ns: string }> }
+  ctx: { params: Promise<{ projectId: string; version: string; lng: string; ns: string }> },
 ) {
   const res = await GET(req, ctx);
   return new NextResponse(null, { status: res.status, headers: res.headers });

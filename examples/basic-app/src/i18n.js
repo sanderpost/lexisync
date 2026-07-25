@@ -16,7 +16,7 @@ async function createI18n() {
 
   if (!projectId) {
     throw new Error(
-      'Missing LEXISYNC_PROJECT_ID. Copy .env.example → .env and paste your project id from the dashboard.'
+      'Missing LEXISYNC_PROJECT_ID. Copy .env.example → .env and paste your project id from the dashboard.',
     );
   }
 

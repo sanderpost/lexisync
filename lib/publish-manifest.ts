@@ -35,7 +35,7 @@ export async function publishWithManifest(
   version: string,
   actor: PublishActor = {},
   languages?: string[],
-  opts?: { idempotencyKey?: string; restoredFromId?: string; source?: string }
+  opts?: { idempotencyKey?: string; restoredFromId?: string; source?: string },
 ): Promise<ManifestPublishResult> {
   const idempotencyKey =
     opts?.idempotencyKey ||
@@ -238,7 +238,7 @@ export async function publishWithManifest(
         payload: { manifestId: manifest.id },
         idempotencyKey: `outbox:publish.artifacts:${manifest.id}`,
       },
-      tx
+      tx,
     );
 
     return { manifestId: manifest.id, outboxId: outbox.id };
@@ -402,7 +402,7 @@ export async function materializeManifestArtifacts(manifestId: string) {
 export async function rollbackToManifest(
   manifestId: string,
   actor: PublishActor = {},
-  targetVersion?: string
+  targetVersion?: string,
 ): Promise<ManifestPublishResult> {
   const prior = await prisma.publicationManifest.findUnique({
     where: { id: manifestId },
@@ -473,7 +473,7 @@ export async function rollbackToManifest(
         payload: { manifestId: manifest.id },
         idempotencyKey: `outbox:publish.artifacts:${manifest.id}`,
       },
-      tx
+      tx,
     );
 
     return { newManifestId: manifest.id, outboxId: outbox.id };
@@ -501,10 +501,7 @@ export async function rollbackToManifest(
 }
 
 /** Restore a translation revision into the working copy (creates new revision with origin=restore). */
-export async function restoreTranslationRevision(
-  revisionId: string,
-  actor: PublishActor = {}
-) {
+export async function restoreTranslationRevision(revisionId: string, actor: PublishActor = {}) {
   const rev = await prisma.translationRevision.findUnique({ where: { id: revisionId } });
   if (!rev) throw new Error('Revision not found');
   const project = await prisma.project.findUniqueOrThrow({

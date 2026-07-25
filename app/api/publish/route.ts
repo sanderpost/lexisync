@@ -57,7 +57,10 @@ export async function POST(req: Request) {
 
     // Scoped key checks
     if ('scopes' in org && org.scopes) {
-      if ((action === 'rollback' || !action || action === 'publish') && !hasScope(org as AuthOrg, 'publish')) {
+      if (
+        (action === 'rollback' || !action || action === 'publish') &&
+        !hasScope(org as AuthOrg, 'publish')
+      ) {
         return NextResponse.json({ error: 'Missing scope: publish' }, { status: 403 });
       }
     }
@@ -95,7 +98,7 @@ export async function POST(req: Request) {
     if (version === 'latest') {
       return NextResponse.json(
         { error: 'version "latest" is reserved for the working copy' },
-        { status: 400 }
+        { status: 400 },
       );
     }
 
@@ -107,13 +110,9 @@ export async function POST(req: Request) {
     }
 
     const actor = await actorFromRequest(req, 'scopes' in org);
-    const result = await publishWithAudit(
-      projectId,
-      String(version).trim(),
-      actor,
-      languages,
-      { idempotencyKey }
-    );
+    const result = await publishWithAudit(projectId, String(version).trim(), actor, languages, {
+      idempotencyKey,
+    });
 
     const { appCdnSliceUrl, appCdnLanguagesUrl, publicCdnBase } = await import('@/lib/cdn-storage');
     const firstNs = result.namespaces[0] || 'common';
@@ -131,7 +130,7 @@ export async function POST(req: Request) {
     console.error(e);
     return NextResponse.json(
       { error: e instanceof Error ? e.message : 'Internal Server Error' },
-      { status: 500 }
+      { status: 500 },
     );
   }
 }
@@ -258,8 +257,18 @@ export async function GET(req: Request) {
         }
       }
       return NextResponse.json({
-        a: { id: a.id, version: a.version, createdAt: a.createdAt.toISOString(), entryCount: a.entryCount },
-        b: { id: b.id, version: b.version, createdAt: b.createdAt.toISOString(), entryCount: b.entryCount },
+        a: {
+          id: a.id,
+          version: a.version,
+          createdAt: a.createdAt.toISOString(),
+          entryCount: a.entryCount,
+        },
+        b: {
+          id: b.id,
+          version: b.version,
+          createdAt: b.createdAt.toISOString(),
+          entryCount: b.entryCount,
+        },
         summary: {
           added: added.length,
           removed: removed.length,

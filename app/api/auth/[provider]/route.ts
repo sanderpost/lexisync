@@ -23,7 +23,7 @@ export async function GET(req: Request, ctx: Ctx) {
   const url = buildAuthorizeUrl(provider, state);
   if (!url) {
     return NextResponse.redirect(
-      new URL(`/login?error=provider_not_configured&provider=${provider}`, req.url)
+      new URL(`/login?error=provider_not_configured&provider=${provider}`, req.url),
     );
   }
 

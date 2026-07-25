@@ -9,7 +9,7 @@ export const runtime = 'nodejs';
  */
 export async function GET(
   _req: Request,
-  ctx: { params: Promise<{ projectId: string; version: string }> }
+  ctx: { params: Promise<{ projectId: string; version: string }> },
 ) {
   try {
     const { projectId, version } = await ctx.params;
@@ -39,7 +39,13 @@ export async function GET(
           isSource: l.isSource,
         }));
       } else {
-        languages = [{ code: project.referenceLng || 'en', name: project.referenceLng || 'en', isSource: true }];
+        languages = [
+          {
+            code: project.referenceLng || 'en',
+            name: project.referenceLng || 'en',
+            isSource: true,
+          },
+        ];
       }
     } else {
       const rows = await prisma.publishedCatalog.findMany({
@@ -70,7 +76,7 @@ export async function GET(
               : 'public, max-age=300, stale-while-revalidate=600',
           'Access-Control-Allow-Origin': '*',
         },
-      }
+      },
     );
   } catch {
     return NextResponse.json({ error: 'Internal Server Error' }, { status: 500 });

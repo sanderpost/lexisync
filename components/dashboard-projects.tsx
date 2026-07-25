@@ -43,10 +43,17 @@ export function DashboardProjects({
 
       <div className="grid grid-cols-1 gap-4 sm:gap-6 md:grid-cols-2 xl:grid-cols-3">
         {projects.map((p) => (
-          <div key={p.id} className="rounded-xl border border-[var(--lx-line)] bg-[var(--lx-surface)] p-5 shadow-sm sm:p-6">
+          <div
+            key={p.id}
+            className="rounded-xl border border-[var(--lx-line)] bg-[var(--lx-surface)] p-5 shadow-sm sm:p-6"
+          >
             <h2 className="text-lg font-bold break-words">{p.name}</h2>
-            <p className="mt-1 text-sm text-slate-500">{p.description || t('projects.noDescription')}</p>
-            <p className="mt-4 truncate font-mono text-xs text-slate-400">{t('projects.id', { id: p.id })}</p>
+            <p className="mt-1 text-sm text-slate-500">
+              {p.description || t('projects.noDescription')}
+            </p>
+            <p className="mt-4 truncate font-mono text-xs text-slate-400">
+              {t('projects.id', { id: p.id })}
+            </p>
             <Link
               href={`/dashboard/projects/${p.id}`}
               className="mt-4 inline-block text-sm font-medium text-sky-600 hover:text-sky-700"

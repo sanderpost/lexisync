@@ -24,10 +24,7 @@ function Inline({ children }: { children: ReactNode }) {
 
 function H2({ id, children }: { id?: string; children: ReactNode }) {
   return (
-    <h2
-      id={id}
-      className="mb-4 mt-12 scroll-mt-28 text-2xl font-bold first:mt-0 text-slate-900"
-    >
+    <h2 id={id} className="mb-4 mt-12 scroll-mt-28 text-2xl font-bold first:mt-0 text-slate-900">
       {children}
     </h2>
   );
@@ -49,13 +46,7 @@ function Ol({ children }: { children: ReactNode }) {
   return <ol className="mb-6 list-decimal space-y-3 pl-5 text-slate-600">{children}</ol>;
 }
 
-function Table({
-  headers,
-  rows,
-}: {
-  headers: string[];
-  rows: ReactNode[][];
-}) {
+function Table({ headers, rows }: { headers: string[]; rows: ReactNode[][] }) {
   return (
     <div className="mb-6 overflow-x-auto rounded-xl border border-slate-200 shadow-sm">
       <table className="w-full text-left text-sm">
@@ -125,8 +116,8 @@ export function StartSection() {
   return (
     <>
       <P>
-        LexiSync is a <strong>hosted SaaS</strong>. You don’t install a server — create an
-        account, grab keys, and point your app at the cloud API / CDN.
+        LexiSync is a <strong>hosted SaaS</strong>. You don’t install a server — create an account,
+        grab keys, and point your app at the cloud API / CDN.
       </P>
       <div className="mb-8 grid gap-4">
         <StepCard n={1} title="Sign in">
@@ -144,8 +135,8 @@ export function StartSection() {
           <Inline>saveMissing</Inline> in the app against version <Inline>latest</Inline>.
         </StepCard>
         <StepCard n={4} title="Translate & publish">
-          Edit in <strong>Dashboard → project → Translate & publish</strong>, then publish a
-          version (e.g. <Inline>production</Inline>). Apps load that version from the CDN.
+          Edit in <strong>Dashboard → project → Translate & publish</strong>, then publish a version
+          (e.g. <Inline>production</Inline>). Apps load that version from the CDN.
         </StepCard>
       </div>
       <Code>{`npm install lexisync
@@ -203,8 +194,8 @@ export function DashboardSection() {
         </li>
         <li>
           <strong>Releases & history</strong> — list publication manifests, <em>Restore to CDN</em>{' '}
-          (rollback without editing the working copy), diff two manifests, per-key revision
-          history + restore into the editor.
+          (rollback without editing the working copy), diff two manifests, per-key revision history
+          + restore into the editor.
         </li>
         <li>
           <strong>CDN stats & audit</strong> — download hits per version; who published when.
@@ -239,8 +230,8 @@ export function DashboardSection() {
         </li>
         <li>
           <strong>Rotate</strong> secret and/or public org keys from Dashboard → Settings (confirm
-          dialog). Old values stop working immediately — update <Inline>LEXISYNC_API_KEY</Inline>{' '}
-          in CLI/CI. API:{' '}
+          dialog). Old values stop working immediately — update <Inline>LEXISYNC_API_KEY</Inline> in
+          CLI/CI. API:{' '}
           <Inline>{`POST /api/org/keys { "action":"rotate", "which":"secret"|"public"|"both" }`}</Inline>
           .
         </li>
@@ -248,8 +239,8 @@ export function DashboardSection() {
 
       <H3>Language switcher (platform UI)</H3>
       <P>
-        The LexiSync product UI itself is localized. The switcher loads available languages from
-        the published catalog CDN for the dogfood project — same mechanism your apps use.
+        The LexiSync product UI itself is localized. The switcher loads available languages from the
+        published catalog CDN for the dogfood project — same mechanism your apps use.
       </P>
     </>
   );
@@ -323,15 +314,15 @@ export function RevisionsSection() {
     <>
       <P>
         LexiSync treats every meaningful write and every publish as reproducible history — not a
-        silent overwrite. That lets you inspect origin, diff releases, and restore a CDN tag
-        without rewriting the editor.
+        silent overwrite. That lets you inspect origin, diff releases, and restore a CDN tag without
+        rewriting the editor.
       </P>
 
       <H3>What happens on write</H3>
       <Ul>
         <li>
-          Dashboard cell save, CLI <Inline>sync</Inline>, and AI translate all go through one
-          write path.
+          Dashboard cell save, CLI <Inline>sync</Inline>, and AI translate all go through one write
+          path.
         </li>
         <li>
           Each change appends a <strong>TranslationRevision</strong> (value, origin, actor).
@@ -386,8 +377,8 @@ export function RevisionsSection() {
       />
       <P>
         <strong>Restore to CDN</strong> is the safe production rollback: apps pinned to{' '}
-        <Inline>production</Inline> serve the frozen snapshot again. Your in-progress editor
-        strings stay as they are.
+        <Inline>production</Inline> serve the frozen snapshot again. Your in-progress editor strings
+        stay as they are.
       </P>
 
       <H3>Dashboard: Releases & history</H3>
@@ -411,9 +402,7 @@ export function RevisionsSection() {
 export function NpmSection() {
   return (
     <>
-      <P>
-        Install the official package: CLI, i18next backend, and a small HTTP client.
-      </P>
+      <P>Install the official package: CLI, i18next backend, and a small HTTP client.</P>
       <Code>{`npm install lexisync
 # or yarn
 yarn add lexisync`}</Code>
@@ -440,8 +429,8 @@ export function CliSection() {
   return (
     <>
       <P>
-        <Inline>lexisync</Inline> ships a CLI in the same package. It talks to the v1 API using
-        the secret key from your environment.
+        <Inline>lexisync</Inline> ships a CLI in the same package. It talks to the v1 API using the
+        secret key from your environment.
       </P>
       <Code>{`npx lexisync sync \\
   -p $PROJECT_ID              # project id
@@ -459,8 +448,8 @@ export function CliSection() {
       </P>
       <Code>{`npx lexisync pull -p $PROJECT_ID -d ./locales -v production`}</Code>
       <P>
-        <strong>Publish</strong> takes a snapshot of the working copy and pushes it to the CDN
-        under the given version tag.
+        <strong>Publish</strong> takes a snapshot of the working copy and pushes it to the CDN under
+        the given version tag.
       </P>
       <Code>{`npx lexisync publish -p $PROJECT_ID -v production
 
@@ -525,8 +514,8 @@ function Greeting() {
   return <h1>{t('greeting')}</h1>;
 }`}</Code>
       <P>
-        Pair with <Inline>react-i18next</Inline> for the same translation API in components, or
-        read the raw bundle via <Inline>useResources</Inline>.
+        Pair with <Inline>react-i18next</Inline> for the same translation API in components, or read
+        the raw bundle via <Inline>useResources</Inline>.
       </P>
     </>
   );
@@ -551,11 +540,7 @@ export function CdnSection() {
             'Pinned builds',
             'immutable, 1 year',
           ],
-          [
-            `${API_BASE}/api/cdn/{projectId}/latest/{lng}/{ns}`,
-            'Dev / saveMissing',
-            'short TTL',
-          ],
+          [`${API_BASE}/api/cdn/{projectId}/latest/{lng}/{ns}`, 'Dev / saveMissing', 'short TTL'],
         ]}
       />
       <H3>Custom domains</H3>
@@ -581,8 +566,8 @@ export function ApiSection() {
   return (
     <>
       <P>
-        REST endpoints under <Inline>/api/v1</Inline>. Authenticate with either a session cookie
-        or an API key in the <Inline>x-api-key</Inline> header.
+        REST endpoints under <Inline>/api/v1</Inline>. Authenticate with either a session cookie or
+        an API key in the <Inline>x-api-key</Inline> header.
       </P>
       <Table
         headers={['Method', 'Path', 'Notes']}
@@ -636,10 +621,18 @@ export function KeysSection() {
         Create additional <Inline>sk_…</Inline> keys with a subset of scopes:
       </P>
       <Ul>
-        <li><Inline>read</Inline> — list, get, insights.</li>
-        <li><Inline>source:write</Inline> — upsert keys and source-language translations.</li>
-        <li><Inline>translation:write</Inline> — upsert non-source translations.</li>
-        <li><Inline>publish</Inline> — publish / rollback / retry outbox.</li>
+        <li>
+          <Inline>read</Inline> — list, get, insights.
+        </li>
+        <li>
+          <Inline>source:write</Inline> — upsert keys and source-language translations.
+        </li>
+        <li>
+          <Inline>translation:write</Inline> — upsert non-source translations.
+        </li>
+        <li>
+          <Inline>publish</Inline> — publish / rollback / retry outbox.
+        </li>
       </Ul>
       <Code>{`# Create a scoped credential
 curl -X POST -H "Cookie: $SESSION" \\
@@ -658,14 +651,20 @@ export function AiSection() {
   return (
     <>
       <P>
-        AI translate fills missing/empty targets via the Vercel AI Gateway. Manual translations
-        are never overwritten.
+        AI translate fills missing/empty targets via the Vercel AI Gateway. Manual translations are
+        never overwritten.
       </P>
       <H3>Behaviour</H3>
       <Ul>
-        <li>Targets filled only when missing or empty, or when source changed after a prior AI run.</li>
-        <li>Targets with no <Inline>aiSourceHash</Inline> (manual) are always left alone.</li>
-        <li>Each saved value stamps <Inline>aiSourceHash</Inline> + <Inline>origin=ai</Inline>.</li>
+        <li>
+          Targets filled only when missing or empty, or when source changed after a prior AI run.
+        </li>
+        <li>
+          Targets with no <Inline>aiSourceHash</Inline> (manual) are always left alone.
+        </li>
+        <li>
+          Each saved value stamps <Inline>aiSourceHash</Inline> + <Inline>origin=ai</Inline>.
+        </li>
         <li>60-second cooldown between runs per (project, language).</li>
       </Ul>
       <H3>API</H3>
@@ -673,9 +672,9 @@ export function AiSection() {
 Content-Type: application/json
 { "projectId": "…", "languageCode": "de" }`}</Code>
       <P>
-        Response includes <Inline>translated</Inline>, <Inline>remainingDirty</Inline>, and the
-        next <Inline>cooldownUntil</Inline>. Set <Inline>AI_GATEWAY_API_KEY</Inline> in your
-        environment to enable the AI translate feature.
+        Response includes <Inline>translated</Inline>, <Inline>remainingDirty</Inline>, and the next{' '}
+        <Inline>cooldownUntil</Inline>. Set <Inline>AI_GATEWAY_API_KEY</Inline> in your environment
+        to enable the AI translate feature.
       </P>
     </>
   );
@@ -688,8 +687,8 @@ export function PlansSection() {
   if (!pricing) {
     return (
       <P>
-        LexiSync currently runs without plan pricing. Quotas and limits are enforced at the
-        service level.
+        LexiSync currently runs without plan pricing. Quotas and limits are enforced at the service
+        level.
       </P>
     );
   }
@@ -701,7 +700,11 @@ export function PlansSection() {
         ['Keys', String(free.maxKeys), 'Unlimited'],
         ['Languages', String(free.maxLanguages), 'Unlimited'],
         ['Namespaces', String(free.maxNamespaces), 'Unlimited'],
-        ['CDN / month', free.maxCdnReadsPerMonth.toLocaleString(), pro.maxCdnReadsPerMonth.toLocaleString()],
+        [
+          'CDN / month',
+          free.maxCdnReadsPerMonth.toLocaleString(),
+          pro.maxCdnReadsPerMonth.toLocaleString(),
+        ],
         ['Source words', '—', pro.maxSourceWords.toLocaleString()],
         ['AI translate', '—', 'GPT-4.1 nano'],
         ['Price', '€0', '€4.99 / mo'],
@@ -713,9 +716,7 @@ export function PlansSection() {
 export function BillingSection() {
   return (
     <>
-      <P>
-        Upgrade to Pro via Stripe Checkout. Manage cards and invoices in the Customer Portal.
-      </P>
+      <P>Upgrade to Pro via Stripe Checkout. Manage cards and invoices in the Customer Portal.</P>
       <H3>Failure recovery</H3>
       <Ul>
         <li>Failed payment → grace window (default 7 days).</li>

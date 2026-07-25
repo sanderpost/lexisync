@@ -14,7 +14,7 @@ export async function enqueueOutbox(
     payload: Prisma.InputJsonValue;
     idempotencyKey: string;
   },
-  tx?: Tx
+  tx?: Tx,
 ) {
   const db = tx || prisma;
   return db.outboxEvent.upsert({

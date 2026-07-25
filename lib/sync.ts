@@ -16,7 +16,7 @@ export type SyncEntry = {
 export async function applySyncBatch(
   projectId: string,
   entries: SyncEntry[],
-  opts?: { origin?: ContentOrigin; actor?: WriteActor }
+  opts?: { origin?: ContentOrigin; actor?: WriteActor },
 ) {
   const project = await prisma.project.findUnique({ where: { id: projectId } });
   if (!project) throw new Error('Project not found');
@@ -76,14 +76,14 @@ export async function applySyncBatch(
 export function flattenLocaleJson(
   data: Record<string, unknown>,
   languageCode: string,
-  namespacePrefix?: string
+  namespacePrefix?: string,
 ): SyncEntry[] {
   const out: SyncEntry[] = [];
 
   for (const [key, val] of Object.entries(data)) {
     if (val && typeof val === 'object' && !Array.isArray(val)) {
       const isNamespaceLevel = Object.values(val).every(
-        (v) => typeof v === 'string' || typeof v === 'number'
+        (v) => typeof v === 'string' || typeof v === 'number',
       );
       if (isNamespaceLevel) {
         for (const [identifier, v] of Object.entries(val as Record<string, string>)) {

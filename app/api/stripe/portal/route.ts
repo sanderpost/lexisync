@@ -16,7 +16,7 @@ export async function POST() {
     if (!org?.stripeCustomerId) {
       return NextResponse.json(
         { error: 'No billing account. Subscribe to a paid plan first.' },
-        { status: 400 }
+        { status: 400 },
       );
     }
 

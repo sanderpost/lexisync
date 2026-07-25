@@ -102,7 +102,7 @@ export async function GET(req: Request) {
                 currentRevisionId: t.currentRevisionId,
                 basedOnSourceRevisionId: t.basedOnSourceRevisionId,
               },
-            ])
+            ]),
           ),
         })),
       })),
@@ -193,10 +193,7 @@ export async function POST(req: Request) {
       return NextResponse.json({ error: 'projectId and code required' }, { status: 400 });
     }
     if (!/^[a-z]{2,3}(-[a-z0-9]+)?$/i.test(codeRaw)) {
-      return NextResponse.json(
-        { error: 'code must look like en, nl, en-US' },
-        { status: 400 }
-      );
+      return NextResponse.json({ error: 'code must look like en, nl, en-US' }, { status: 400 });
     }
 
     const project = await prisma.project.findFirst({
@@ -215,12 +212,12 @@ export async function POST(req: Request) {
       const budget = await checkLanguageBudget(
         projectId,
         organizationId,
-        project.organization.plan || 'free'
+        project.organization.plan || 'free',
       );
       if (budget) {
         return NextResponse.json(
           { error: budget.message, code: budget.code },
-          { status: budget.status }
+          { status: budget.status },
         );
       }
     }
@@ -238,7 +235,7 @@ export async function POST(req: Request) {
 
     return NextResponse.json(
       { code: lang.code, name: lang.name, isSource: lang.isSource },
-      { status: 201 }
+      { status: 201 },
     );
   } catch {
     return NextResponse.json({ error: 'Internal Server Error' }, { status: 500 });

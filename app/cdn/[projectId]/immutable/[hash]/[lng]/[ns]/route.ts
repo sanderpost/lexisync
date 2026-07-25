@@ -23,7 +23,7 @@ function corsHeaders(extra: Record<string, string> = {}) {
  */
 export async function GET(
   req: Request,
-  ctx: { params: Promise<{ projectId: string; hash: string; lng: string; ns: string }> }
+  ctx: { params: Promise<{ projectId: string; hash: string; lng: string; ns: string }> },
 ) {
   const base = blobBase();
   if (!base) {
@@ -51,7 +51,7 @@ export async function GET(
       method: 'POST',
       headers: { 'content-type': 'application/json', 'x-cdn-hit-secret': secret },
       body: JSON.stringify({ projectId, version: `hash:${hash}` }),
-    }).catch(() => undefined)
+    }).catch(() => undefined),
   );
 
   const body = await res.arrayBuffer();

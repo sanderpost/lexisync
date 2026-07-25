@@ -80,7 +80,9 @@ export function AuthNav({
   if (status === 'user') {
     const label = user?.name?.split(' ')[0] || user?.email?.split('@')[0] || '';
     return (
-      <div className={`flex max-w-full flex-wrap items-center justify-end gap-2 sm:gap-3 ${className}`}>
+      <div
+        className={`flex max-w-full flex-wrap items-center justify-end gap-2 sm:gap-3 ${className}`}
+      >
         {label ? (
           <span
             className={`hidden max-w-[10rem] truncate text-xs sm:inline ${
@@ -99,7 +101,9 @@ export function AuthNav({
   }
 
   return (
-    <div className={`flex max-w-full flex-wrap items-center justify-end gap-2 sm:gap-3 ${className}`}>
+    <div
+      className={`flex max-w-full flex-wrap items-center justify-end gap-2 sm:gap-3 ${className}`}
+    >
       <Link href="/login" className={muted}>
         {t('nav.signIn')}
       </Link>

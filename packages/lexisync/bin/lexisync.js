@@ -65,7 +65,9 @@ program
     const apiKey = config.get('apiKey');
     const projectId = options.project || config.get('projectId');
     if (!apiKey) {
-      console.error('Error: Not authenticated. Run lexisync init or set apiKey in ~/.lexisync/config.json');
+      console.error(
+        'Error: Not authenticated. Run lexisync init or set apiKey in ~/.lexisync/config.json',
+      );
       process.exitCode = 1;
       return;
     }
@@ -83,7 +85,7 @@ program
       const response = await axios.post(
         `${apiBase()}/api/sync`,
         { projectId, languageCode: options.lang, data },
-        { headers: { 'x-api-key': apiKey } }
+        { headers: { 'x-api-key': apiKey } },
       );
 
       console.log('Sync complete:', response.data);
@@ -119,9 +121,7 @@ program
       const outPath = path.resolve(options.out);
       fs.mkdirSync(path.dirname(outPath), { recursive: true });
       fs.writeFileSync(outPath, JSON.stringify(resource, null, 2) + '\n');
-      console.log(
-        `Wrote ${Object.keys(resource).length} keys → ${outPath} (v=${options.version})`
-      );
+      console.log(`Wrote ${Object.keys(resource).length} keys → ${outPath} (v=${options.version})`);
       console.log(
         'CDN URL:',
         cdnUrl({
@@ -130,7 +130,7 @@ program
           version: options.version,
           language: options.lang,
           namespace: options.namespace,
-        })
+        }),
       );
     } catch (err) {
       console.error(`Error: ${err.message}`);

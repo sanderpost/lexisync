@@ -11,11 +11,11 @@ const buckets = new Map<string, Bucket>();
 /** Prevent unbounded Map growth on long-lived isolates */
 const MAX_KEYS = 20_000;
 
-export function rateLimit(opts: {
-  key: string;
-  limit: number;
-  windowMs: number;
-}): { ok: boolean; remaining: number; resetAt: number } {
+export function rateLimit(opts: { key: string; limit: number; windowMs: number }): {
+  ok: boolean;
+  remaining: number;
+  resetAt: number;
+} {
   const now = Date.now();
   if (buckets.size > MAX_KEYS) {
     // drop expired

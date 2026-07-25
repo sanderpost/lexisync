@@ -107,7 +107,7 @@ export async function POST(req: Request) {
     if (body.action !== 'restore' || !body.revisionId) {
       return NextResponse.json(
         { error: 'action=restore and revisionId required' },
-        { status: 400 }
+        { status: 400 },
       );
     }
 
@@ -131,7 +131,7 @@ export async function POST(req: Request) {
     console.error(e);
     return NextResponse.json(
       { error: e instanceof Error ? e.message : 'Internal Server Error' },
-      { status: 500 }
+      { status: 500 },
     );
   }
 }

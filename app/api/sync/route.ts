@@ -2,10 +2,7 @@ import { NextResponse } from 'next/server';
 import prisma from '@/lib/prisma';
 import { requireOrgFromApiKey } from '@/lib/auth';
 import { applySyncBatch, flattenLocaleJson } from '@/lib/sync';
-import {
-  assertBatchValueSizes,
-  assertWithinLimits,
-} from '@/lib/subscription';
+import { assertBatchValueSizes, assertWithinLimits } from '@/lib/subscription';
 import type { PlanId } from '@/lib/plans';
 import { utf8Bytes } from '@/lib/plans';
 
@@ -46,7 +43,7 @@ export async function POST(req: Request) {
     const entries = flattenLocaleJson(payload, languageCode);
     const sizeErr = assertBatchValueSizes(
       entries.map((e) => e.value),
-      planId
+      planId,
     );
     if (sizeErr) {
       return NextResponse.json({ error: sizeErr }, { status: 413 });
@@ -62,7 +59,7 @@ export async function POST(req: Request) {
         {
           error: `Storage limit exceeded (${limits.storageBytes} + ${batchBytes} > ${limits.limits.maxStorageBytes} bytes)`,
         },
-        { status: 403 }
+        { status: 403 },
       );
     }
 

@@ -27,8 +27,7 @@ export function SettingsView(props: {
   const [keyMsg, setKeyMsg] = useState('');
   const [keyBusy, setKeyBusy] = useState<'secret' | 'public' | 'both' | null>(null);
 
-  const emailOk =
-    confirmEmail.trim().toLowerCase() === props.email.trim().toLowerCase();
+  const emailOk = confirmEmail.trim().toLowerCase() === props.email.trim().toLowerCase();
 
   async function rotateKey(which: 'secret' | 'public' | 'both') {
     setKeyMsg('');

@@ -45,7 +45,7 @@ export async function requirePlatformAdmin() {
   if (!user || user.disabledAt) return null;
 
   const githubMatch = user.accounts.some(
-    (a) => a.provider === 'github' && platformAdminGithubIds().includes(a.providerAccountId)
+    (a) => a.provider === 'github' && platformAdminGithubIds().includes(a.providerAccountId),
   );
 
   // Bootstrap: promote matching emails or github ids

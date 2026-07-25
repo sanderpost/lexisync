@@ -158,7 +158,7 @@ function LoginInner() {
                       if (d.loggedIn) window.location.href = returnTo;
                     })
                     .catch((e) =>
-                      setProvidersError(e instanceof Error ? e.message : 'Retry failed')
+                      setProvidersError(e instanceof Error ? e.message : 'Retry failed'),
                     )
                     .finally(() => setLoading(false));
                 }}

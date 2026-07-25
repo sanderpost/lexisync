@@ -19,7 +19,9 @@
 body {
   color: var(--foreground);
   background: var(--background);
-  font-feature-settings: 'ss01' on, 'cv11' on;
+  font-feature-settings:
+    'ss01' on,
+    'cv11' on;
 }
 
 /* Soft paper grain for marketing surfaces */

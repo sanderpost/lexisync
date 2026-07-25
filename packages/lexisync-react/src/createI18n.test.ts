@@ -15,7 +15,11 @@ vi.mock('lexisync', () => {
     init(_s: unknown, opts: Record<string, unknown> = {}) {
       this.options = { ...this.options, ...opts };
     }
-    read(lng: string, ns: string, cb: (err: Error | null, data: Record<string, string> | null) => void) {
+    read(
+      lng: string,
+      ns: string,
+      cb: (err: Error | null, data: Record<string, string> | null) => void,
+    ) {
       readMock(lng, ns);
       cb(null, { greeting: `hi-${lng}`, title: 'Title' });
     }
@@ -49,12 +53,16 @@ describe('resolveConfig', () => {
 
   it('enables saveMissing only with apiKey + latest', () => {
     expect(
-      resolveConfig({ projectId: 'p1', apiKey: 'sk', saveMissing: true, version: 'latest' }).saveMissing
+      resolveConfig({ projectId: 'p1', apiKey: 'sk', saveMissing: true, version: 'latest' })
+        .saveMissing,
     ).toBe(true);
     expect(
-      resolveConfig({ projectId: 'p1', apiKey: 'sk', saveMissing: true, version: 'production' }).saveMissing
+      resolveConfig({ projectId: 'p1', apiKey: 'sk', saveMissing: true, version: 'production' })
+        .saveMissing,
     ).toBe(false);
-    expect(resolveConfig({ projectId: 'p1', saveMissing: true, version: 'latest' }).saveMissing).toBe(false);
+    expect(
+      resolveConfig({ projectId: 'p1', saveMissing: true, version: 'latest' }).saveMissing,
+    ).toBe(false);
   });
 
   it('defaultNS from ns array first element', () => {

@@ -1,9 +1,5 @@
 import { NextResponse } from 'next/server';
-import {
-  fetchProviderProfile,
-  upsertUserFromOAuth,
-  type OAuthProvider,
-} from '@/lib/oauth';
+import { fetchProviderProfile, upsertUserFromOAuth, type OAuthProvider } from '@/lib/oauth';
 import { getSession } from '@/lib/session';
 import prisma from '@/lib/prisma';
 import { recordLoginEvent } from '@/lib/audit-log';

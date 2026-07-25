@@ -43,7 +43,10 @@ export async function GET(req: Request, ctx: Ctx) {
     referenceLng: project.referenceLng,
     languages,
     namespaces: namespaces.map((n) => ({ name: n.name, keyCount: n._count.keys })),
-    versions: versions.map((v) => ({ version: v.version, publishedAt: v.publishedAt.toISOString() })),
+    versions: versions.map((v) => ({
+      version: v.version,
+      publishedAt: v.publishedAt.toISOString(),
+    })),
     createdAt: project.createdAt.toISOString(),
     updatedAt: project.updatedAt.toISOString(),
     links: {

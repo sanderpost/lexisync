@@ -11,9 +11,7 @@ import { NextRequest, NextResponse } from 'next/server';
 export function middleware(req: NextRequest) {
   const host = (req.headers.get('host') || '').toLowerCase();
   const isCdnHost =
-    host === 'cdn.lexisync.app' ||
-    host.startsWith('cdn.') ||
-    host.startsWith('cdn-');
+    host === 'cdn.lexisync.app' || host.startsWith('cdn.') || host.startsWith('cdn-');
 
   if (!isCdnHost) {
     return NextResponse.next();
@@ -37,7 +35,7 @@ export function middleware(req: NextRequest) {
 
   // /{projectId}/immutable/{hash}/{lng}/{ns}.json
   const hashMatch = pathname.match(
-    /^\/([^/]+)\/immutable\/([^/]+)\/([^/]+)\/([^/]+?)(?:\.json)?\/?$/
+    /^\/([^/]+)\/immutable\/([^/]+)\/([^/]+)\/([^/]+?)(?:\.json)?\/?$/,
   );
   if (hashMatch) {
     const [, projectId, hash, lng, ns] = hashMatch;
@@ -56,9 +54,7 @@ export function middleware(req: NextRequest) {
   }
 
   // /{projectId}/{version}/{lng}/{ns}.json
-  const sliceMatch = pathname.match(
-    /^\/([^/]+)\/([^/]+)\/([^/]+)\/([^/]+?)(?:\.json)?\/?$/
-  );
+  const sliceMatch = pathname.match(/^\/([^/]+)\/([^/]+)\/([^/]+)\/([^/]+?)(?:\.json)?\/?$/);
   if (sliceMatch) {
     const [, projectId, version, lng, ns] = sliceMatch;
     const url = req.nextUrl.clone();

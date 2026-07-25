@@ -26,7 +26,10 @@ export async function getCdnStats(projectId: string, days = 30) {
     orderBy: [{ day: 'desc' }, { version: 'asc' }],
   });
 
-  const byVersion = new Map<string, { version: string; hits: number; days: { day: string; hits: number }[] }>();
+  const byVersion = new Map<
+    string,
+    { version: string; hits: number; days: { day: string; hits: number }[] }
+  >();
   let total = 0;
   for (const r of rows) {
     total += r.hits;

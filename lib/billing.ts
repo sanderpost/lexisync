@@ -125,12 +125,11 @@ export async function logBillingEvent(opts: {
 export async function applySubscriptionSnapshot(
   orgId: string,
   sub: Stripe.Subscription,
-  opts?: { stripeEventId?: string; eventType?: string }
+  opts?: { stripeEventId?: string; eventType?: string },
 ) {
   const priceId = sub.items.data[0]?.price?.id ?? null;
   const status = sub.status;
-  const customerId =
-    typeof sub.customer === 'string' ? sub.customer : sub.customer?.id || null;
+  const customerId = typeof sub.customer === 'string' ? sub.customer : sub.customer?.id || null;
 
   const paidOk = status === 'active' || status === 'trialing';
   const pastDue = status === 'past_due';
@@ -210,7 +209,7 @@ export async function applyPaymentFailed(
     invoiceId?: string;
     subscriptionId?: string | null;
     attemptCount?: number | null;
-  }
+  },
 ) {
   const org = await prisma.organization.findUnique({
     where: { id: orgId },
@@ -259,7 +258,7 @@ export async function applyPaymentSucceeded(
     stripeEventId?: string;
     invoiceId?: string;
     subscription?: Stripe.Subscription | null;
-  }
+  },
 ) {
   const sub = opts.subscription;
   const priceId = sub?.items.data[0]?.price?.id;

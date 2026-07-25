@@ -51,14 +51,10 @@ cfg.projectId = projectId;
 fs.writeFileSync(cfgPath, JSON.stringify(cfg, null, 2) + '\n');
 
 const bin = path.join(__dirname, '..', '..', '..', 'packages', 'lexisync', 'bin', 'lexisync.js');
-const r = spawnSync(
-  process.execPath,
-  [bin, 'sync', '-p', projectId, '-f', file, '-l', lang],
-  {
-    env: { ...process.env, LEXISYNC_API_URL: apiUrl },
-    encoding: 'utf8',
-    stdio: 'inherit',
-  }
-);
+const r = spawnSync(process.execPath, [bin, 'sync', '-p', projectId, '-f', file, '-l', lang], {
+  env: { ...process.env, LEXISYNC_API_URL: apiUrl },
+  encoding: 'utf8',
+  stdio: 'inherit',
+});
 
 process.exit(r.status ?? 1);

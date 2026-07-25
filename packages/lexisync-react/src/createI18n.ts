@@ -4,8 +4,13 @@ import type { LexiSyncConfig } from './types';
 
 const DEFAULT_API_URL = 'https://lexisync.app';
 
-export function resolveConfig(config: LexiSyncConfig): Required<
-  Pick<LexiSyncConfig, 'projectId' | 'apiUrl' | 'version' | 'lng' | 'defaultNS' | 'saveMissing' | 'ns'>
+export function resolveConfig(
+  config: LexiSyncConfig,
+): Required<
+  Pick<
+    LexiSyncConfig,
+    'projectId' | 'apiUrl' | 'version' | 'lng' | 'defaultNS' | 'saveMissing' | 'ns'
+  >
 > &
   LexiSyncConfig {
   if (!config.projectId || !String(config.projectId).trim()) {

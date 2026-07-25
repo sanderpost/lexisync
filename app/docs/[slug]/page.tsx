@@ -50,9 +50,10 @@ export default async function DocSlugPage({ params }: { params: Promise<Params> 
   const Renderer = SECTION_RENDERERS[section.slug];
   if (!Renderer) notFound();
 
-  const sidebar = DOC_SECTIONS.filter(
-    (s) => !s.requiresPricing || isPricingEnabled()
-  ).map((s) => ({ id: s.slug, label: s.label }));
+  const sidebar = DOC_SECTIONS.filter((s) => !s.requiresPricing || isPricingEnabled()).map((s) => ({
+    id: s.slug,
+    label: s.label,
+  }));
 
   const idx = DOC_SECTIONS.findIndex((s) => s.slug === section.slug);
   const prev = DOC_SECTIONS[idx - 1];
@@ -88,11 +89,7 @@ export default async function DocSlugPage({ params }: { params: Promise<Params> 
           <footer className="mt-16 flex flex-wrap items-center justify-between gap-4 border-t border-slate-200 pt-6 text-sm">
             <div className="flex gap-6">
               {prev && (
-                <Link
-                  href={`/docs/${prev.slug}`}
-                  className="group"
-                  rel="prev"
-                >
+                <Link href={`/docs/${prev.slug}`} className="group" rel="prev">
                   <span className="text-xs uppercase tracking-wide text-slate-400">Previous</span>
                   <p className="font-semibold text-slate-800 group-hover:text-sky-700">
                     ← {prev.label}

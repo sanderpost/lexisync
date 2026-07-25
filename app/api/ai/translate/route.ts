@@ -139,7 +139,7 @@ export async function POST(req: Request) {
     if (!plan.aiTranslate) {
       return NextResponse.json(
         { error: 'AI translate is a Pro feature. Upgrade to unlock.' },
-        { status: 403 }
+        { status: 403 },
       );
     }
 
@@ -150,7 +150,10 @@ export async function POST(req: Request) {
 
     const sourceLng = project.referenceLng || 'en';
     if (languageCode === sourceLng) {
-      return NextResponse.json({ error: 'Cannot AI-translate the source language' }, { status: 400 });
+      return NextResponse.json(
+        { error: 'Cannot AI-translate the source language' },
+        { status: 400 },
+      );
     }
 
     // Cooldown
@@ -168,7 +171,7 @@ export async function POST(req: Request) {
             cooldownMs: left,
             cooldownUntil: new Date(until).toISOString(),
           },
-          { status: 429 }
+          { status: 429 },
         );
       }
     }
@@ -276,7 +279,9 @@ export async function POST(req: Request) {
       },
     });
 
-    const cooldownUntil = new Date(run.createdAt.getTime() + AI_TRANSLATE_COOLDOWN_MS).toISOString();
+    const cooldownUntil = new Date(
+      run.createdAt.getTime() + AI_TRANSLATE_COOLDOWN_MS,
+    ).toISOString();
 
     // Source-word quota is informational here (AI doesn't add source words)
     const sourceWords = await sumOrgSourceWords(auth.orgId);
@@ -295,11 +300,13 @@ export async function POST(req: Request) {
     console.error('[ai/translate]', e);
     const msg = e instanceof Error ? e.message : 'AI translate failed';
     // Surface gateway/config errors clearly (not opaque 500 body-less)
-    const status =
-      /not configured/i.test(msg) ? 503 :
-      /cooldown/i.test(msg) ? 429 :
-      /Gateway error|Invalid input|401|403/i.test(msg) ? 502 :
-      500;
+    const status = /not configured/i.test(msg)
+      ? 503
+      : /cooldown/i.test(msg)
+        ? 429
+        : /Gateway error|Invalid input|401|403/i.test(msg)
+          ? 502
+          : 500;
     return NextResponse.json({ error: msg }, { status });
   }
 }

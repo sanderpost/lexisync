@@ -2,11 +2,11 @@
 
 React bindings for [LexiSync](https://lexisync.app) — Locize-style workflow:
 
-1. Create org + API keys in the dashboard  
-2. Load **working copy** (`version: "latest"`) with optional `saveMissing`  
-3. Translate in the dashboard  
-4. **Publish** a version (`production`, `1.0.0`, …)  
-5. Pin the app to that version (CDN) or keep `latest` in dev  
+1. Create org + API keys in the dashboard
+2. Load **working copy** (`version: "latest"`) with optional `saveMissing`
+3. Translate in the dashboard
+4. **Publish** a version (`production`, `1.0.0`, …)
+5. Pin the app to that version (CDN) or keep `latest` in dev
 
 ## Install
 
@@ -25,7 +25,9 @@ function Copy() {
   return (
     <>
       <h1>{t('title')}</h1>
-      <button type="button" onClick={() => void changeLanguage('nl')}>NL</button>
+      <button type="button" onClick={() => void changeLanguage('nl')}>
+        NL
+      </button>
       <p>{status}</p>
     </>
   );
@@ -36,7 +38,7 @@ export function App() {
     <LexiSyncProvider
       projectId={import.meta.env.VITE_LEXISYNC_PROJECT_ID}
       apiKey={import.meta.env.VITE_LEXISYNC_API_KEY}
-      apiUrl="https://lexisync.app"       // optional default
+      apiUrl="https://lexisync.app" // optional default
       // cdnUrl="https://cdn.lexisync.app" // optional — auto for lexisync.app
       version="latest" // or "production" after publish
       lng="en"

@@ -16,7 +16,7 @@ export type DeleteAuditContext = {
  */
 export async function hardDeleteUser(
   userId: string,
-  audit?: DeleteAuditContext
+  audit?: DeleteAuditContext,
 ): Promise<{
   deletedUserId: string;
   deletedOrgIds: string[];

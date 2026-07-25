@@ -23,7 +23,12 @@ export async function GET() {
           method: 'POST',
           path: '/api/v1/projects',
           auth: 'secret',
-          body: { name: 'string', description: 'string?', referenceLng: 'string?', languages: 'string[]?' },
+          body: {
+            name: 'string',
+            description: 'string?',
+            referenceLng: 'string?',
+            languages: 'string[]?',
+          },
         },
         get: { method: 'GET', path: '/api/v1/projects/{projectId}', auth: 'any' },
         update: { method: 'PATCH', path: '/api/v1/projects/{projectId}', auth: 'secret' },

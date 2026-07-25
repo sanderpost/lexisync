@@ -35,9 +35,7 @@ export async function GET(req: Request, ctx: Ctx) {
   const languageFilter = searchParams.get('language')?.toLowerCase();
   const namespaceFilter = searchParams.get('namespace');
 
-  const languages = languageFilter
-    ? [languageFilter]
-    : await listProjectLanguages(projectId);
+  const languages = languageFilter ? [languageFilter] : await listProjectLanguages(projectId);
 
   let namespaces = (
     await prisma.namespace.findMany({

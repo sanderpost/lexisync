@@ -172,10 +172,7 @@ export async function GET() {
   } catch (e) {
     const msg = e instanceof Error ? e.message : 'Unknown error';
     console.error('[admin/overview GET]', e);
-    return NextResponse.json(
-      { error: 'Failed to load admin data', detail: msg },
-      { status: 500 }
-    );
+    return NextResponse.json({ error: 'Failed to load admin data', detail: msg }, { status: 500 });
   }
 }
 
@@ -196,7 +193,7 @@ export async function PATCH(req: Request) {
     if (target.id === admin.id) {
       return NextResponse.json(
         { error: 'Cannot modify your own admin account this way' },
-        { status: 400 }
+        { status: 400 },
       );
     }
 
@@ -237,13 +234,13 @@ export async function PATCH(req: Request) {
       if (!confirmEmail.trim()) {
         return NextResponse.json(
           { error: 'Type the target user email to confirm permanent deletion' },
-          { status: 400 }
+          { status: 400 },
         );
       }
       if (!emailsMatch(confirmEmail, target.email)) {
         return NextResponse.json(
           { error: 'Email confirmation does not match the target account' },
-          { status: 400 }
+          { status: 400 },
         );
       }
       const result = await hardDeleteUser(userId, {

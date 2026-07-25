@@ -1,5 +1,11 @@
 import prisma from '@/lib/prisma';
-import { authenticateRequest, apiOk, apiError, corsPreflight, listProjectLanguages } from '@/lib/api';
+import {
+  authenticateRequest,
+  apiOk,
+  apiError,
+  corsPreflight,
+  listProjectLanguages,
+} from '@/lib/api';
 
 export const runtime = 'nodejs';
 
@@ -31,7 +37,7 @@ export async function GET(req: Request) {
         createdAt: p.createdAt.toISOString(),
         updatedAt: p.updatedAt.toISOString(),
       };
-    })
+    }),
   );
 
   return apiOk({ projects: out });
@@ -89,6 +95,6 @@ export async function POST(req: Request) {
       namespaces: project.namespaces.map((n) => n.name),
       createdAt: project.createdAt.toISOString(),
     },
-    { status: 201 }
+    { status: 201 },
   );
 }

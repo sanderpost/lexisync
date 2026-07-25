@@ -7,7 +7,7 @@ export type ResourceMap = Record<string, string>;
 export async function buildWorkingNamespace(
   projectId: string,
   namespace: string,
-  languageCode: string
+  languageCode: string,
 ): Promise<ResourceMap> {
   const ns = await prisma.namespace.findFirst({
     where: { projectId, name: namespace },
@@ -44,7 +44,7 @@ export type PublishResult = {
 export async function publishProjectVersion(
   projectId: string,
   version: string,
-  languages?: string[]
+  languages?: string[],
 ): Promise<PublishResult> {
   const [namespaces, projectLangs, project] = await Promise.all([
     prisma.namespace.findMany({
@@ -185,7 +185,7 @@ export async function getPublishedNamespace(
   projectId: string,
   version: string,
   languageCode: string,
-  namespace: string
+  namespace: string,
 ): Promise<ResourceMap | null> {
   const row = await prisma.publishedCatalog.findUnique({
     where: {

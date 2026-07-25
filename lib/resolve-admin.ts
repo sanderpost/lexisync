@@ -1,8 +1,5 @@
 import prisma from '@/lib/prisma';
-import {
-  isPlatformAdminEmail,
-  platformAdminGithubIds,
-} from '@/lib/platform-admin';
+import { isPlatformAdminEmail, platformAdminGithubIds } from '@/lib/platform-admin';
 
 /** Resolve platform-admin flag; auto-promotes bootstrap emails / github ids. */
 export async function resolveIsPlatformAdmin(userId: string | undefined | null): Promise<boolean> {
@@ -21,7 +18,7 @@ export async function resolveIsPlatformAdmin(userId: string | undefined | null):
   if (user.isPlatformAdmin) return true;
 
   const githubMatch = user.accounts.some(
-    (a) => a.provider === 'github' && platformAdminGithubIds().includes(a.providerAccountId)
+    (a) => a.provider === 'github' && platformAdminGithubIds().includes(a.providerAccountId),
   );
   if (isPlatformAdminEmail(user.email) || githubMatch) {
     await prisma.user.update({

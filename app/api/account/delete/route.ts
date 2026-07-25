@@ -27,7 +27,7 @@ export async function POST(req: Request) {
   if (!confirmEmail.trim()) {
     return NextResponse.json(
       { error: 'Type your account email to confirm deletion' },
-      { status: 400 }
+      { status: 400 },
     );
   }
 
@@ -42,7 +42,7 @@ export async function POST(req: Request) {
   if (!emailsMatch(confirmEmail, user.email)) {
     return NextResponse.json(
       { error: 'Email confirmation does not match this account' },
-      { status: 400 }
+      { status: 400 },
     );
   }
 

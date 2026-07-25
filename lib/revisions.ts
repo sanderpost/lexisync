@@ -27,7 +27,7 @@ async function nextSourceRevision(tx: Tx, keyId: string): Promise<number> {
 async function nextTranslationRevision(
   tx: Tx,
   keyId: string,
-  languageCode: string
+  languageCode: string,
 ): Promise<number> {
   const last = await tx.translationRevision.findFirst({
     where: { keyId, languageCode },
@@ -69,7 +69,7 @@ export type WriteTranslationResult = {
  */
 export async function writeTranslationValue(
   input: WriteTranslationInput,
-  externalTx?: Tx
+  externalTx?: Tx,
 ): Promise<WriteTranslationResult> {
   const run = async (tx: Tx): Promise<WriteTranslationResult> => {
     const languageCode = input.languageCode;
@@ -251,7 +251,7 @@ export async function ensureKey(
   projectId: string,
   namespaceName: string,
   identifier: string,
-  tx?: Tx
+  tx?: Tx,
 ): Promise<{ keyId: string; namespaceId: string }> {
   const db = tx || prisma;
   let ns = await db.namespace.findFirst({ where: { projectId, name: namespaceName } });

@@ -102,11 +102,7 @@ type Insights = {
   }[];
 };
 
-export function CatalogEditor({
-  projectId,
-}: {
-  projectId: string;
-}) {
+export function CatalogEditor({ projectId }: { projectId: string }) {
   const t = useAppT();
   const [catalog, setCatalog] = useState<Catalog | null>(null);
   const [insights, setInsights] = useState<Insights | null>(null);
@@ -185,7 +181,7 @@ export function CatalogEditor({
     setManifestsLoading(true);
     try {
       const res = await fetch(
-        `/api/publish?projectId=${encodeURIComponent(projectId)}&manifests=1&limit=40`
+        `/api/publish?projectId=${encodeURIComponent(projectId)}&manifests=1&limit=40`,
       );
       if (!res.ok) return;
       const data = (await res.json()) as { manifests: ManifestRow[] };
@@ -212,9 +208,10 @@ export function CatalogEditor({
     setHistoryLoading(true);
     try {
       const res = await fetch(
-        `/api/history?projectId=${encodeURIComponent(projectId)}&keyId=${encodeURIComponent(keyId)}&languageCode=${encodeURIComponent(languageCode)}`
+        `/api/history?projectId=${encodeURIComponent(projectId)}&keyId=${encodeURIComponent(keyId)}&languageCode=${encodeURIComponent(languageCode)}`,
       );
-      if (!res.ok) throw new Error((await res.json().catch(() => ({}))).error || t('editor.historyFailed'));
+      if (!res.ok)
+        throw new Error((await res.json().catch(() => ({}))).error || t('editor.historyFailed'));
       setHistory((await res.json()) as HistoryPayload);
     } catch (e) {
       setError(e instanceof Error ? e.message : t('editor.historyFailed'));
@@ -240,7 +237,8 @@ export function CatalogEditor({
       if (!res.ok) throw new Error(body.error || t('editor.restoreFailed'));
       setMsg(t('editor.restoreOk'));
       await load();
-      if (historyKey) await openHistory(historyKey.keyId, historyKey.identifier, historyKey.languageCode);
+      if (historyKey)
+        await openHistory(historyKey.keyId, historyKey.identifier, historyKey.languageCode);
     } catch (e) {
       setError(e instanceof Error ? e.message : t('editor.restoreFailed'));
     } finally {
@@ -267,7 +265,7 @@ export function CatalogEditor({
       const body = await res.json();
       if (!res.ok) throw new Error(body.error || 'Rollback failed');
       setMsg(
-        `CDN “${body.version}” restored from manifest ${body.manifestId?.slice(0, 8)}… (${body.entryCount} entries)`
+        `CDN “${body.version}” restored from manifest ${body.manifestId?.slice(0, 8)}… (${body.entryCount} entries)`,
       );
       setLastPublish(body);
       await loadManifests();
@@ -285,7 +283,7 @@ export function CatalogEditor({
     setError('');
     try {
       const res = await fetch(
-        `/api/publish?projectId=${encodeURIComponent(projectId)}&compareA=${encodeURIComponent(compareA)}&compareB=${encodeURIComponent(compareB)}`
+        `/api/publish?projectId=${encodeURIComponent(projectId)}&compareA=${encodeURIComponent(compareA)}&compareB=${encodeURIComponent(compareB)}`,
       );
       const body = await res.json();
       if (!res.ok) throw new Error(body.error || 'Compare failed');
@@ -304,9 +302,7 @@ export function CatalogEditor({
     if (!catalog) return;
     if (aiTarget && catalog.languages.some((l) => l.code === aiTarget)) return;
     const pick =
-      catalog.languages.find((l) => l.code !== refLang)?.code ||
-      catalog.languages[0]?.code ||
-      '';
+      catalog.languages.find((l) => l.code !== refLang)?.code || catalog.languages[0]?.code || '';
     setAiTarget(pick === refLang ? '' : pick);
   }, [catalog, refLang, aiTarget]);
 
@@ -316,7 +312,7 @@ export function CatalogEditor({
       return;
     }
     const res = await fetch(
-      `/api/ai/translate?projectId=${encodeURIComponent(projectId)}&language=${encodeURIComponent(aiTarget)}`
+      `/api/ai/translate?projectId=${encodeURIComponent(projectId)}&language=${encodeURIComponent(aiTarget)}`,
     );
     if (!res.ok) return;
     const data = await res.json();
@@ -346,7 +342,12 @@ export function CatalogEditor({
     return () => window.clearInterval(t);
   }, [cooldownLeft > 0, refreshAiStatus]);
 
-  async function saveCell(namespace: string, identifier: string, languageCode: string, value: string) {
+  async function saveCell(
+    namespace: string,
+    identifier: string,
+    languageCode: string,
+    value: string,
+  ) {
     setBusy(true);
     setMsg('');
     try {
@@ -370,9 +371,9 @@ export function CatalogEditor({
                   keys: ns.keys.map((k) =>
                     k.identifier !== identifier
                       ? k
-                      : { ...k, translations: { ...k.translations, [languageCode]: value } }
+                      : { ...k, translations: { ...k.translations, [languageCode]: value } },
                   ),
-                }
+                },
           ),
         };
       });
@@ -425,7 +426,7 @@ export function CatalogEditor({
         `• All namespaces × all languages\n` +
         `• Uploads to CDN (Vercel Blob)\n` +
         `• Floating tag is live immediately (max-age=0)\n` +
-        `• Overwrites previous “${v}” if it exists`
+        `• Overwrites previous “${v}” if it exists`,
     );
     if (!ok) return;
 
@@ -445,7 +446,7 @@ export function CatalogEditor({
       setMsg(
         body.blobOk === false
           ? `Published “${body.version}” to DB but CDN blob upload had issues: ${body.error || 'unknown'}`
-          : `Live now: “${body.version}” — ${body.languages?.length || 0} languages × ${body.namespaces?.length || 0} namespaces (${body.slices} CDN slices)`
+          : `Live now: “${body.version}” — ${body.languages?.length || 0} languages × ${body.namespaces?.length || 0} namespaces (${body.slices} CDN slices)`,
       );
       await loadInsights();
     } catch (e) {
@@ -475,16 +476,12 @@ export function CatalogEditor({
         t('editor.aiDone', {
           n: body.translated,
           lng: aiTarget,
-          extra: body.remainingDirty
-            ? t('editor.aiRemaining', { n: body.remainingDirty })
-            : '',
-        })
+          extra: body.remainingDirty ? t('editor.aiRemaining', { n: body.remainingDirty }) : '',
+        }),
       );
       setCooldownLeft(body.cooldownMs || 60_000);
       setAiStatus((s) =>
-        s
-          ? { ...s, dirty: body.remainingDirty ?? 0, cooldownMs: body.cooldownMs || 60_000 }
-          : s
+        s ? { ...s, dirty: body.remainingDirty ?? 0, cooldownMs: body.cooldownMs || 60_000 } : s,
       );
       await load();
     } catch (e) {
@@ -622,9 +619,7 @@ export function CatalogEditor({
               </p>
             )}
           </div>
-          <p className="text-[11px] text-emerald-900/70 mt-3">
-            {t('editor.verifyCdn')}
-          </p>
+          <p className="text-[11px] text-emerald-900/70 mt-3">{t('editor.verifyCdn')}</p>
         </div>
       )}
 
@@ -652,7 +647,9 @@ export function CatalogEditor({
       </div>
 
       {(msg || error) && (
-        <p className={`mb-4 text-sm ${error ? 'text-red-600' : 'text-emerald-600'}`}>{error || msg}</p>
+        <p className={`mb-4 text-sm ${error ? 'text-red-600' : 'text-emerald-600'}`}>
+          {error || msg}
+        </p>
       )}
 
       {tab === 'releases' && (
@@ -705,7 +702,9 @@ export function CatalogEditor({
                         <td className="py-2 font-mono text-xs">
                           {m.version}
                           {m.restoredFromId ? (
-                            <span className="mt-0.5 block text-[10px] text-amber-700">{t('editor.rollback')}</span>
+                            <span className="mt-0.5 block text-[10px] text-amber-700">
+                              {t('editor.rollback')}
+                            </span>
                           ) : null}
                         </td>
                         <td className="py-2">
@@ -721,12 +720,16 @@ export function CatalogEditor({
                             {m.status}
                           </span>
                           {m.error ? (
-                            <span className="mt-1 block max-w-[12rem] text-[10px] text-red-600">{m.error}</span>
+                            <span className="mt-1 block max-w-[12rem] text-[10px] text-red-600">
+                              {m.error}
+                            </span>
                           ) : null}
                         </td>
                         <td className="py-2 text-xs capitalize text-slate-600">{m.source}</td>
                         <td className="py-2 text-xs">{m.entryCount}</td>
-                        <td className="break-all py-2 text-xs text-slate-500">{m.actorEmail || '—'}</td>
+                        <td className="break-all py-2 text-xs text-slate-500">
+                          {m.actorEmail || '—'}
+                        </td>
                         <td className="py-2">
                           <div className="flex flex-wrap gap-1">
                             <button
@@ -881,8 +884,8 @@ export function CatalogEditor({
           <section className="bg-white border border-slate-200 rounded-xl p-6">
             <h2 className="font-semibold text-slate-900 mb-1">CDN downloads (last 30 days)</h2>
             <p className="text-sm text-slate-500 mb-4">
-              Successful GETs on <code className="text-xs bg-slate-100 px-1 rounded">/api/cdn/…</code> per
-              version.
+              Successful GETs on{' '}
+              <code className="text-xs bg-slate-100 px-1 rounded">/api/cdn/…</code> per version.
             </p>
             {!insights ? (
               <p className="text-slate-400 text-sm">Loading…</p>
@@ -928,7 +931,9 @@ export function CatalogEditor({
             <h2 className="font-semibold text-slate-900 mb-1">Publish audit log</h2>
             <p className="text-sm text-slate-500 mb-4">Who published which version, and when.</p>
             {!insights?.audit?.length ? (
-              <p className="text-sm text-slate-500">No publishes recorded yet (new audit starts now).</p>
+              <p className="text-sm text-slate-500">
+                No publishes recorded yet (new audit starts now).
+              </p>
             ) : (
               <div className="overflow-x-auto">
                 <table className="w-full text-sm">
@@ -950,7 +955,9 @@ export function CatalogEditor({
                         <td className="py-2 font-mono text-xs">{e.version}</td>
                         <td className="py-2">
                           <div className="font-medium">{e.userName || '—'}</div>
-                          <div className="text-xs text-slate-500">{e.userEmail || e.userId || t('editor.apiKey')}</div>
+                          <div className="text-xs text-slate-500">
+                            {e.userEmail || e.userId || t('editor.apiKey')}
+                          </div>
                         </td>
                         <td className="py-2 capitalize text-xs">{e.source}</td>
                         <td className="py-2 text-xs text-slate-600">
@@ -1087,20 +1094,24 @@ export function CatalogEditor({
           <div className="mb-6 p-4 bg-slate-50 border border-slate-200 rounded-xl text-sm text-slate-600">
             <p className="font-medium text-slate-800 mb-1">CDN (after publish)</p>
             <code className="break-all text-xs">
-              {cdnBase}/api/cdn/{projectId}/{version || 'production'}/
-              {sortedVisible[0] || refLang}/{catalog.namespaces[0]?.name || 'common'}
+              {cdnBase}/api/cdn/{projectId}/{version || 'production'}/{sortedVisible[0] || refLang}/
+              {catalog.namespaces[0]?.name || 'common'}
             </code>
           </div>
 
           {catalog.namespaces.length === 0 && (
-            <p className="text-slate-500">No keys yet. Sync via CLI or enable saveMissing in your app.</p>
+            <p className="text-slate-500">
+              No keys yet. Sync via CLI or enable saveMissing in your app.
+            </p>
           )}
 
           {catalog.namespaces.map((ns) => (
             <section key={ns.name} className="mb-10">
               <h2 className="text-lg font-semibold text-slate-800 mb-3">
                 Namespace <code className="text-sky-700">{ns.name}</code>
-                <span className="text-slate-400 font-normal text-sm ml-2">{ns.keys.length} keys</span>
+                <span className="text-slate-400 font-normal text-sm ml-2">
+                  {ns.keys.length} keys
+                </span>
               </h2>
               <div className="bg-white border border-slate-200 rounded-xl overflow-x-auto">
                 <table className="w-full text-sm min-w-[640px]">
@@ -1130,7 +1141,7 @@ export function CatalogEditor({
                               void openHistory(
                                 k.id,
                                 k.identifier,
-                                sortedVisible.find((c) => c !== refLang) || refLang
+                                sortedVisible.find((c) => c !== refLang) || refLang,
                               )
                             }
                             title="Open revision history"
@@ -1208,13 +1219,13 @@ export function CatalogEditor({
             <div className="border-b border-slate-200 p-4">
               <div className="flex items-start justify-between gap-2">
                 <div>
-                  <p className="text-xs uppercase tracking-wide text-slate-500">{t('editor.revisions')}</p>
+                  <p className="text-xs uppercase tracking-wide text-slate-500">
+                    {t('editor.revisions')}
+                  </p>
                   <h2 className="mt-1 break-all font-mono text-sm font-semibold text-slate-900">
                     {historyKey.identifier}
                   </h2>
-                  <p className="mt-1 text-xs text-slate-500">
-                    {historyKey.languageCode}
-                  </p>
+                  <p className="mt-1 text-xs text-slate-500">{historyKey.languageCode}</p>
                 </div>
                 <button
                   type="button"
@@ -1229,7 +1240,9 @@ export function CatalogEditor({
               </div>
             </div>
             <div className="flex-1 overflow-y-auto p-4">
-              {historyLoading && <p className="text-sm text-slate-500">{t('editor.loadingShort')}</p>}
+              {historyLoading && (
+                <p className="text-sm text-slate-500">{t('editor.loadingShort')}</p>
+              )}
               {history && (
                 <div className="space-y-6">
                   <div>
@@ -1237,7 +1250,7 @@ export function CatalogEditor({
                       {t('editor.tab.translations')} ({historyKey.languageCode})
                     </h3>
                     {history.translationRevisions.filter(
-                      (r) => r.languageCode === historyKey.languageCode
+                      (r) => r.languageCode === historyKey.languageCode,
                     ).length === 0 ? (
                       <p className="text-xs text-slate-500">{t('editor.noHistory')}</p>
                     ) : (
@@ -1263,11 +1276,15 @@ export function CatalogEditor({
                                 </p>
                                 {prev && prev.value !== r.value ? (
                                   <div className="mb-2 space-y-1">
-                                    <p className="text-red-700/80 line-through">{prev.value || '∅'}</p>
+                                    <p className="text-red-700/80 line-through">
+                                      {prev.value || '∅'}
+                                    </p>
                                     <p className="font-medium text-slate-900">{r.value || '∅'}</p>
                                   </div>
                                 ) : (
-                                  <p className="mb-2 whitespace-pre-wrap text-slate-800">{r.value || '∅'}</p>
+                                  <p className="mb-2 whitespace-pre-wrap text-slate-800">
+                                    {r.value || '∅'}
+                                  </p>
                                 )}
                                 <button
                                   type="button"

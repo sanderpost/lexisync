@@ -70,7 +70,10 @@ export async function POST(req: Request, ctx: Ctx) {
 
   const code = body.code?.trim().toLowerCase();
   if (!code || !/^[a-z]{2,3}(-[a-z0-9]+)?$/i.test(code)) {
-    return apiError('validation_error', 'code must be a BCP-47-like language tag (e.g. en, nl, en-US)');
+    return apiError(
+      'validation_error',
+      'code must be a BCP-47-like language tag (e.g. en, nl, en-US)',
+    );
   }
 
   // Ensure source language exists
@@ -106,8 +109,5 @@ export async function POST(req: Request, ctx: Ctx) {
     });
   }
 
-  return apiOk(
-    { code: lang.code, name: lang.name, isSource: lang.isSource },
-    { status: 201 }
-  );
+  return apiOk({ code: lang.code, name: lang.name, isSource: lang.isSource }, { status: 201 });
 }

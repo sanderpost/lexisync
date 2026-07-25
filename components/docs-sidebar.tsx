@@ -54,9 +54,7 @@ export function DocsSidebar({
                   href={`/docs/${s.id}`}
                   aria-current={active ? 'page' : undefined}
                   className={`block px-3 py-1.5 text-[13px] leading-snug tracking-tight transition-colors duration-200 ease-out ${
-                    active
-                      ? 'font-medium text-slate-900'
-                      : 'text-slate-500 hover:text-slate-800'
+                    active ? 'font-medium text-slate-900' : 'text-slate-500 hover:text-slate-800'
                   }`}
                 >
                   <span className="inline-block">{s.label}</span>

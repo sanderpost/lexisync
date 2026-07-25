@@ -59,8 +59,7 @@ export const DOC_SECTIONS: DocSection[] = [
     label: 'Publish workflow',
     group: 'publish',
     title: 'Locize-style publish workflow',
-    description:
-      'The end-to-end flow: push source, translate, publish, ship, rollback.',
+    description: 'The end-to-end flow: push source, translate, publish, ship, rollback.',
   },
   {
     slug: 'revisions',
@@ -99,8 +98,7 @@ export const DOC_SECTIONS: DocSection[] = [
     label: 'React SDK',
     group: 'sdk',
     title: 'React SDK — lexisync-react',
-    description:
-      'Provider, hooks, and components for loading translations in React apps.',
+    description: 'Provider, hooks, and components for loading translations in React apps.',
   },
   {
     slug: 'cdn',

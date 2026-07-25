@@ -23,7 +23,10 @@ export default function HomePage() {
   return (
     <div className="relative min-h-screen overflow-x-hidden bg-[var(--lx-canvas)] text-[var(--lx-ink)]">
       <div className="pointer-events-none absolute inset-0 lx-grain" aria-hidden />
-      <div className="pointer-events-none absolute inset-x-0 top-0 h-[36rem] lx-grid-fade" aria-hidden />
+      <div
+        className="pointer-events-none absolute inset-x-0 top-0 h-[36rem] lx-grid-fade"
+        aria-hidden
+      />
 
       {/* ink wash accent */}
       <div
@@ -93,7 +96,10 @@ export default function HomePage() {
           {/* Abstract panel — locale map feel */}
           <div className="lg:col-span-5">
             <div className="relative overflow-hidden rounded-3xl border border-[var(--lx-line)] bg-[var(--lx-surface)] p-6 shadow-[0_24px_60px_-28px_rgb(15_23_42/0.35)] sm:p-8">
-              <div className="absolute -right-8 -top-8 h-32 w-32 rounded-full border border-sky-200/80" aria-hidden />
+              <div
+                className="absolute -right-8 -top-8 h-32 w-32 rounded-full border border-sky-200/80"
+                aria-hidden
+              />
               <div className="absolute bottom-6 left-6 font-mono text-[10px] uppercase tracking-widest text-slate-400">
                 en → nl · de · fr
               </div>
@@ -109,7 +115,9 @@ export default function HomePage() {
                     className="flex items-baseline justify-between gap-4 border-b border-dashed border-slate-200 pb-3 last:border-0"
                   >
                     <code className="text-xs text-slate-500">{row.k}</code>
-                    <span className="text-sm font-medium tracking-tight text-slate-900">{row.v}</span>
+                    <span className="text-sm font-medium tracking-tight text-slate-900">
+                      {row.v}
+                    </span>
                   </li>
                 ))}
               </ul>
@@ -130,7 +138,9 @@ export default function HomePage() {
             {features.map((f) => (
               <div key={f.n} className="min-w-0">
                 <p className="font-mono text-xs text-sky-700/90">{f.n}</p>
-                <h3 className="mt-2 text-base font-semibold tracking-tight text-slate-900">{f.title}</h3>
+                <h3 className="mt-2 text-base font-semibold tracking-tight text-slate-900">
+                  {f.title}
+                </h3>
                 <p className="mt-2 text-sm leading-relaxed text-slate-600">{f.desc}</p>
               </div>
             ))}

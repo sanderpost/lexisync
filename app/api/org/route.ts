@@ -45,7 +45,8 @@ export async function PATCH(req: Request) {
   const data: Record<string, unknown> = {};
 
   if (typeof body.onboardingStep === 'number') data.onboardingStep = body.onboardingStep;
-  if (typeof body.onboardingComplete === 'boolean') data.onboardingComplete = body.onboardingComplete;
+  if (typeof body.onboardingComplete === 'boolean')
+    data.onboardingComplete = body.onboardingComplete;
   if (typeof body.name === 'string') data.name = body.name.trim();
 
   // Only allow free plan via this endpoint; paid plans go through Stripe

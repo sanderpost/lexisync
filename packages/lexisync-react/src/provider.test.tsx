@@ -40,7 +40,7 @@ function Probe() {
           void changeLanguage('nl');
         },
       },
-      'nl'
+      'nl',
     ),
     createElement(
       'button',
@@ -50,8 +50,8 @@ function Probe() {
           void reload();
         },
       },
-      'reload'
-    )
+      'reload',
+    ),
   );
 }
 
@@ -70,7 +70,9 @@ describe('LexiSyncProvider', () => {
   });
 
   it('renders children immediately while loading, then ready', async () => {
-    render(createElement(LexiSyncProvider, { projectId: 'p1', version: 'latest' }, createElement(Probe)));
+    render(
+      createElement(LexiSyncProvider, { projectId: 'p1', version: 'latest' }, createElement(Probe)),
+    );
     // No blank "Loading translations…" gate — shell is visible with status=loading
     expect(screen.getByTestId('status').textContent).toBe('loading');
     await waitFor(() => expect(screen.getByTestId('status').textContent).toBe('ready'));
@@ -80,11 +82,7 @@ describe('LexiSyncProvider', () => {
 
   it('suspense=true keeps legacy loading gate', () => {
     render(
-      createElement(
-        LexiSyncProvider,
-        { projectId: 'p1', suspense: true },
-        createElement(Probe)
-      )
+      createElement(LexiSyncProvider, { projectId: 'p1', suspense: true }, createElement(Probe)),
     );
     expect(screen.getByRole('status').textContent).toMatch(/Loading translations/i);
   });
@@ -120,7 +118,9 @@ describe('LexiSyncProvider', () => {
       ns: ['common'],
       defaultNS: 'common',
     });
-    render(createElement(LexiSyncProvider, { projectId: 'p1', i18n: external }, createElement(Probe)));
+    render(
+      createElement(LexiSyncProvider, { projectId: 'p1', i18n: external }, createElement(Probe)),
+    );
     await waitFor(() => expect(screen.getByTestId('hello').textContent).toBe('External'));
   });
 
@@ -133,7 +133,9 @@ describe('LexiSyncProvider', () => {
       defaultNS: 'common',
     });
     const spy = vi.spyOn(external, 'reloadResources').mockResolvedValue(external as never);
-    render(createElement(LexiSyncProvider, { projectId: 'p1', i18n: external }, createElement(Probe)));
+    render(
+      createElement(LexiSyncProvider, { projectId: 'p1', i18n: external }, createElement(Probe)),
+    );
     await waitFor(() => expect(screen.getByTestId('status').textContent).toBe('ready'));
     await act(async () => {
       screen.getByText('reload').click();
@@ -161,8 +163,8 @@ describe('LexiSyncProvider', () => {
               void changeLanguage('de');
             },
           },
-          'de'
-        )
+          'de',
+        ),
       );
     }
 
@@ -186,7 +188,7 @@ describe('LexiSyncProvider', () => {
         'div',
         null,
         createElement('span', { 'data-testid': 'status' }, status),
-        createElement('span', { 'data-testid': 'err' }, error?.message || '')
+        createElement('span', { 'data-testid': 'err' }, error?.message || ''),
       );
     }
 

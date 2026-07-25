@@ -18,7 +18,7 @@ export async function publishWithAudit(
   version: string,
   actor: PublishActor = {},
   languages?: string[],
-  opts?: { idempotencyKey?: string }
+  opts?: { idempotencyKey?: string },
 ): Promise<ManifestPublishResult & { eventId?: string }> {
   return publishWithManifest(projectId, version, actor, languages, {
     idempotencyKey: opts?.idempotencyKey,
@@ -29,7 +29,7 @@ export async function publishWithAudit(
 export async function rollbackPublish(
   manifestId: string,
   actor: PublishActor = {},
-  targetVersion?: string
+  targetVersion?: string,
 ) {
   return rollbackToManifest(manifestId, actor, targetVersion);
 }

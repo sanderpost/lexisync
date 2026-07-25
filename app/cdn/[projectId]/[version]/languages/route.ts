@@ -16,7 +16,7 @@ function corsHeaders(extra: Record<string, string> = {}) {
 /** GET /cdn/:projectId/:version/languages */
 export async function GET(
   _req: Request,
-  ctx: { params: Promise<{ projectId: string; version: string }> }
+  ctx: { params: Promise<{ projectId: string; version: string }> },
 ) {
   const { projectId, version } = await ctx.params;
   const base = blobBase();
@@ -24,10 +24,9 @@ export async function GET(
   if (version === 'latest') {
     // Fall back to legacy API for live languages
     const origin = new URL(_req.url).origin;
-    const res = await fetch(
-      `${origin}/api/cdn/${encodeURIComponent(projectId)}/latest/languages`,
-      { cache: 'no-store' }
-    );
+    const res = await fetch(`${origin}/api/cdn/${encodeURIComponent(projectId)}/latest/languages`, {
+      cache: 'no-store',
+    });
     const body = await res.arrayBuffer();
     return new NextResponse(body, {
       status: res.status,
@@ -39,13 +38,19 @@ export async function GET(
   }
 
   if (!base) {
-    return NextResponse.json({ error: 'CDN not configured' }, { status: 503, headers: corsHeaders() });
+    return NextResponse.json(
+      { error: 'CDN not configured' },
+      { status: 503, headers: corsHeaders() },
+    );
   }
 
   const blobUrl = `${base}/cdn/${projectId}/${version}/_languages.json`;
   const res = await fetch(blobUrl, { cache: 'no-store' });
   if (res.status === 404) {
-    return NextResponse.json({ error: 'Version not found' }, { status: 404, headers: corsHeaders() });
+    return NextResponse.json(
+      { error: 'Version not found' },
+      { status: 404, headers: corsHeaders() },
+    );
   }
   if (!res.ok) {
     return NextResponse.json({ error: 'Upstream error' }, { status: 502, headers: corsHeaders() });

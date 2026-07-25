@@ -100,7 +100,8 @@ export async function POST(req: Request, ctx: Ctx) {
       if (!identifier?.trim()) return null;
       return {
         identifier: identifier.trim(),
-        value: typeof item === 'object' && item.value !== undefined ? String(item.value) : undefined,
+        value:
+          typeof item === 'object' && item.value !== undefined ? String(item.value) : undefined,
         languageCode:
           typeof item === 'object'
             ? (item.languageCode || project.referenceLng).toLowerCase()
@@ -153,7 +154,10 @@ export async function POST(req: Request, ctx: Ctx) {
     }
   }
 
-  return apiOk({ ok: true, namespace, created, updated, total: created + updated }, { status: 201 });
+  return apiOk(
+    { ok: true, namespace, created, updated, total: created + updated },
+    { status: 201 },
+  );
 }
 
 export async function DELETE(req: Request, ctx: Ctx) {

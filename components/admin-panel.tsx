@@ -94,7 +94,7 @@ export function AdminPanel({
       }
       if (!res.ok) {
         setError(
-          [body.error || 'Failed to load admin data', body.detail].filter(Boolean).join(': ')
+          [body.error || 'Failed to load admin data', body.detail].filter(Boolean).join(': '),
         );
         return;
       }
@@ -137,8 +137,7 @@ export function AdminPanel({
 
   async function confirmAdminDelete() {
     if (!deleteTarget) return;
-    const ok =
-      deleteEmail.trim().toLowerCase() === deleteTarget.email.trim().toLowerCase();
+    const ok = deleteEmail.trim().toLowerCase() === deleteTarget.email.trim().toLowerCase();
     if (!ok) {
       setDeleteError('Email does not match the target account');
       return;
@@ -229,7 +228,9 @@ export function AdminPanel({
                   const pct = Math.round((d.hits / max) * 100);
                   return (
                     <div key={d.day} className="flex items-center gap-3 text-sm">
-                      <span className="w-24 shrink-0 font-mono text-xs text-slate-500">{d.day}</span>
+                      <span className="w-24 shrink-0 font-mono text-xs text-slate-500">
+                        {d.day}
+                      </span>
                       <div className="h-2 min-w-0 flex-1 overflow-hidden rounded-full bg-slate-100">
                         <div className="h-full bg-sky-500" style={{ width: `${pct}%` }} />
                       </div>
@@ -390,8 +391,7 @@ export function AdminPanel({
               ) : (
                 data.auditLogs.map((e) => {
                   const meta = e.meta || {};
-                  const provider =
-                    typeof meta.provider === 'string' ? meta.provider : null;
+                  const provider = typeof meta.provider === 'string' ? meta.provider : null;
                   const deletedOrgs = Array.isArray(meta.deletedOrgs)
                     ? (meta.deletedOrgs as { slug?: string }[])
                         .map((o) => o.slug)
@@ -446,8 +446,8 @@ export function AdminPanel({
               Permanently delete user
             </h2>
             <p className="mt-2 text-sm text-slate-600">
-              This wipes the account and sole-owned orgs (GDPR hard delete). Type the user&apos;s email
-              to confirm:
+              This wipes the account and sole-owned orgs (GDPR hard delete). Type the user&apos;s
+              email to confirm:
             </p>
             <p className="mt-2 break-all font-mono text-sm font-medium text-slate-900">
               {deleteTarget.email}
@@ -500,4 +500,3 @@ export function AdminPanel({
     </div>
   );
 }
-

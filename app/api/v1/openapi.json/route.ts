@@ -54,7 +54,10 @@ export async function GET() {
         },
       },
       '/api/v1/me': {
-        get: { summary: 'Validate API key / org identity', responses: { '200': { description: 'Org + scope' } } },
+        get: {
+          summary: 'Validate API key / org identity',
+          responses: { '200': { description: 'Org + scope' } },
+        },
       },
       '/api/v1/projects': {
         get: { summary: 'List projects', responses: { '200': { description: 'projects[]' } } },
@@ -81,26 +84,52 @@ export async function GET() {
         },
       },
       '/api/v1/projects/{projectId}': {
-        get: { summary: 'Get project', parameters: [{ name: 'projectId', in: 'path', required: true, schema: { type: 'string' } }], responses: { '200': { description: 'Project detail + links' } } },
-        patch: { summary: 'Update project', parameters: [{ name: 'projectId', in: 'path', required: true, schema: { type: 'string' } }], responses: { '200': { description: 'Updated' } } },
-        delete: { summary: 'Delete project', parameters: [{ name: 'projectId', in: 'path', required: true, schema: { type: 'string' } }], responses: { '200': { description: 'Deleted' } } },
+        get: {
+          summary: 'Get project',
+          parameters: [
+            { name: 'projectId', in: 'path', required: true, schema: { type: 'string' } },
+          ],
+          responses: { '200': { description: 'Project detail + links' } },
+        },
+        patch: {
+          summary: 'Update project',
+          parameters: [
+            { name: 'projectId', in: 'path', required: true, schema: { type: 'string' } },
+          ],
+          responses: { '200': { description: 'Updated' } },
+        },
+        delete: {
+          summary: 'Delete project',
+          parameters: [
+            { name: 'projectId', in: 'path', required: true, schema: { type: 'string' } },
+          ],
+          responses: { '200': { description: 'Deleted' } },
+        },
       },
       '/api/v1/projects/{projectId}/languages': {
         get: {
           summary: 'List supported languages',
-          parameters: [{ name: 'projectId', in: 'path', required: true, schema: { type: 'string' } }],
+          parameters: [
+            { name: 'projectId', in: 'path', required: true, schema: { type: 'string' } },
+          ],
           responses: { '200': { description: 'languages[]' } },
         },
         post: {
           summary: 'Add supported language',
-          parameters: [{ name: 'projectId', in: 'path', required: true, schema: { type: 'string' } }],
+          parameters: [
+            { name: 'projectId', in: 'path', required: true, schema: { type: 'string' } },
+          ],
           requestBody: {
             content: {
               'application/json': {
                 schema: {
                   type: 'object',
                   required: ['code'],
-                  properties: { code: { type: 'string' }, name: { type: 'string' }, isSource: { type: 'boolean' } },
+                  properties: {
+                    code: { type: 'string' },
+                    name: { type: 'string' },
+                    isSource: { type: 'boolean' },
+                  },
                 },
               },
             },
@@ -119,12 +148,38 @@ export async function GET() {
         },
       },
       '/api/v1/projects/{projectId}/namespaces': {
-        get: { summary: 'List namespaces', parameters: [{ name: 'projectId', in: 'path', required: true, schema: { type: 'string' } }], responses: { '200': { description: 'namespaces[]' } } },
-        post: { summary: 'Create namespace', parameters: [{ name: 'projectId', in: 'path', required: true, schema: { type: 'string' } }], responses: { '201': { description: 'Created' } } },
+        get: {
+          summary: 'List namespaces',
+          parameters: [
+            { name: 'projectId', in: 'path', required: true, schema: { type: 'string' } },
+          ],
+          responses: { '200': { description: 'namespaces[]' } },
+        },
+        post: {
+          summary: 'Create namespace',
+          parameters: [
+            { name: 'projectId', in: 'path', required: true, schema: { type: 'string' } },
+          ],
+          responses: { '201': { description: 'Created' } },
+        },
       },
       '/api/v1/projects/{projectId}/namespaces/{ns}': {
-        get: { summary: 'Get namespace keys + translations', parameters: [{ name: 'projectId', in: 'path', required: true, schema: { type: 'string' } }, { name: 'ns', in: 'path', required: true, schema: { type: 'string' } }], responses: { '200': { description: 'Namespace detail' } } },
-        delete: { summary: 'Delete namespace', parameters: [{ name: 'projectId', in: 'path', required: true, schema: { type: 'string' } }, { name: 'ns', in: 'path', required: true, schema: { type: 'string' } }], responses: { '200': { description: 'Deleted' } } },
+        get: {
+          summary: 'Get namespace keys + translations',
+          parameters: [
+            { name: 'projectId', in: 'path', required: true, schema: { type: 'string' } },
+            { name: 'ns', in: 'path', required: true, schema: { type: 'string' } },
+          ],
+          responses: { '200': { description: 'Namespace detail' } },
+        },
+        delete: {
+          summary: 'Delete namespace',
+          parameters: [
+            { name: 'projectId', in: 'path', required: true, schema: { type: 'string' } },
+            { name: 'ns', in: 'path', required: true, schema: { type: 'string' } },
+          ],
+          responses: { '200': { description: 'Deleted' } },
+        },
       },
       '/api/v1/projects/{projectId}/keys': {
         get: {
@@ -132,12 +187,31 @@ export async function GET() {
           parameters: [
             { name: 'projectId', in: 'path', required: true, schema: { type: 'string' } },
             { name: 'namespace', in: 'query', schema: { type: 'string' } },
-            { name: 'q', in: 'query', schema: { type: 'string' }, description: 'Search identifier or value' },
+            {
+              name: 'q',
+              in: 'query',
+              schema: { type: 'string' },
+              description: 'Search identifier or value',
+            },
           ],
           responses: { '200': { description: 'keys[]' } },
         },
-        post: { summary: 'Create keys (bulk)', parameters: [{ name: 'projectId', in: 'path', required: true, schema: { type: 'string' } }], responses: { '201': { description: 'Created' } } },
-        delete: { summary: 'Delete key', parameters: [{ name: 'projectId', in: 'path', required: true, schema: { type: 'string' } }, { name: 'namespace', in: 'query', required: true, schema: { type: 'string' } }, { name: 'identifier', in: 'query', required: true, schema: { type: 'string' } }], responses: { '200': { description: 'Deleted' } } },
+        post: {
+          summary: 'Create keys (bulk)',
+          parameters: [
+            { name: 'projectId', in: 'path', required: true, schema: { type: 'string' } },
+          ],
+          responses: { '201': { description: 'Created' } },
+        },
+        delete: {
+          summary: 'Delete key',
+          parameters: [
+            { name: 'projectId', in: 'path', required: true, schema: { type: 'string' } },
+            { name: 'namespace', in: 'query', required: true, schema: { type: 'string' } },
+            { name: 'identifier', in: 'query', required: true, schema: { type: 'string' } },
+          ],
+          responses: { '200': { description: 'Deleted' } },
+        },
       },
       '/api/v1/projects/{projectId}/translations': {
         get: {
@@ -152,21 +226,26 @@ export async function GET() {
         },
         put: {
           summary: 'Upsert translation entries (working copy)',
-          parameters: [{ name: 'projectId', in: 'path', required: true, schema: { type: 'string' } }],
+          parameters: [
+            { name: 'projectId', in: 'path', required: true, schema: { type: 'string' } },
+          ],
           responses: { '200': { description: 'Upserted count' } },
         },
       },
       '/api/v1/projects/{projectId}/missing': {
         post: {
           summary: 'Register missing keys (saveMissing bulk)',
-          parameters: [{ name: 'projectId', in: 'path', required: true, schema: { type: 'string' } }],
+          parameters: [
+            { name: 'projectId', in: 'path', required: true, schema: { type: 'string' } },
+          ],
           responses: { '200': { description: 'created/skipped counts' } },
         },
       },
       '/api/v1/projects/{projectId}/download': {
         get: {
           summary: 'Download full multi-language catalog',
-          description: 'Primary bulk export for AI products and CI. format=nested|flat, version=latest|production, optional language/namespace filters.',
+          description:
+            'Primary bulk export for AI products and CI. format=nested|flat, version=latest|production, optional language/namespace filters.',
           parameters: [
             { name: 'projectId', in: 'path', required: true, schema: { type: 'string' } },
             { name: 'version', in: 'query', schema: { type: 'string', default: 'latest' } },
@@ -178,10 +257,18 @@ export async function GET() {
         },
       },
       '/api/v1/projects/{projectId}/versions': {
-        get: { summary: 'List published versions', parameters: [{ name: 'projectId', in: 'path', required: true, schema: { type: 'string' } }], responses: { '200': { description: 'versions[]' } } },
+        get: {
+          summary: 'List published versions',
+          parameters: [
+            { name: 'projectId', in: 'path', required: true, schema: { type: 'string' } },
+          ],
+          responses: { '200': { description: 'versions[]' } },
+        },
         post: {
           summary: 'Publish working copy to named version',
-          parameters: [{ name: 'projectId', in: 'path', required: true, schema: { type: 'string' } }],
+          parameters: [
+            { name: 'projectId', in: 'path', required: true, schema: { type: 'string' } },
+          ],
           requestBody: {
             content: {
               'application/json': {
