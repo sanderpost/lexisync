@@ -111,11 +111,12 @@ export function I18nInit({
   const resolvedCdnUrl = (cdnUrl || DEFAULT_CDN_URL).replace(/\/$/, '');
   const resolvedVersion = version || 'production';
 
-  const [lng, setLngState] = useState<string>('en');
+  const [lng, setLngState] = useState<string>(() => detectLng(SUPPORTED_LANGS.map((l) => l.code)));
   const [languages, setLanguages] = useState<LangOption[]>(SUPPORTED_LANGS);
   const [i18nInstance, setI18nInstance] = useState<I18nInstance | null>(null);
 
-  // Build the i18next instance once, on mount.
+  // Build the i18next instance once, on mount. Use the detected lng so the first
+  // bundle load matches the user's preference (no flash of EN before NL arrives).
   useEffect(() => {
     if (!projectId) {
       // No project → minimal stub. t() will return the defaultValue or the key.
@@ -143,7 +144,12 @@ export function I18nInit({
         saveMissingTo: 'current',
         react: { useSuspense: false } as never,
       })
-      .then(() => setI18nInstance(instance));
+      .then(() => setI18nInstance(instance))
+      .catch((err) => {
+        // Surface init failures so silent empty UIs don't look like a "switch doesn't work" bug.
+        console.error('LexiSync i18n init failed', err);
+        setI18nInstance(null);
+      });
     return () => {
       // Don't tear down on every prop change — the instance is stable.
     };
@@ -194,7 +200,9 @@ export function I18nInit({
   useEffect(() => {
     if (!i18nInstance) return;
     if (i18nInstance.language !== lng) {
-      void i18nInstance.changeLanguage(lng);
+      i18nInstance
+        .changeLanguage(lng)
+        .catch((err) => console.error('LexiSync changeLanguage failed', err));
     }
   }, [lng, i18nInstance]);
 
@@ -219,7 +227,11 @@ export function I18nInit({
     // t() calls fall through to the i18next default which returns defaultValue or the key.
     return tree;
   }
-  return <I18nextProvider i18n={i18nInstance}>{tree}</I18nextProvider>;
+  // key={i18nInstance.language} forces React to remount the subtree whenever the
+  // active i18next language changes. This guarantees that every useTranslation()
+  // consumer re-renders against the freshly loaded bundle, even if the changeLanguage
+  // event is missed or the CDN load is slow.
+  return <I18nextProvider key={i18nInstance.language} i18n={i18nInstance}>{tree}</I18nextProvider>;
 }
 
 /** Public hooks used by the rest of the app. */
