@@ -9,8 +9,7 @@ import {
   useState,
   type ReactNode,
 } from 'react';
-import i18next, { type i18n as I18nInstance } from 'i18next';
-import { I18nextProvider, useTranslation } from 'react-i18next';
+import { I18nextProvider, useTranslation, i18next, type I18n } from 'lexisync-react';
 import LexiSyncBackend from 'lexisync';
 import { isPricingEnabledPublic } from '@/lib/features';
 
@@ -113,7 +112,7 @@ export function I18nInit({
 
   const [lng, setLngState] = useState<string>(() => detectLng(SUPPORTED_LANGS.map((l) => l.code)));
   const [languages, setLanguages] = useState<LangOption[]>(SUPPORTED_LANGS);
-  const [i18nInstance, setI18nInstance] = useState<I18nInstance | null>(null);
+  const [i18nInstance, setI18nInstance] = useState<I18n | null>(null);
 
   // Build the i18next instance once, on mount. Use the detected lng so the first
   // bundle load matches the user's preference (no flash of EN before NL arrives).

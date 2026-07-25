@@ -36,7 +36,6 @@
     "openai": "^4.104.0",
     "react": "^19.0.0",
     "react-dom": "^19.0.0",
-    "react-i18next": "^17.0.10",
     "stripe": "^17.6.0",
     "tailwind-merge": "^2.6.0",
     "zod": "^3.24.1"
