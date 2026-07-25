@@ -2,7 +2,7 @@ import { ReactNode } from 'react';
 import { isPricingEnabled } from '@/lib/features';
 
 export type DocSectionId =
-  | 'start'
+  | 'get-started'
   | 'dashboard'
   | 'concepts'
   | 'workflow'
@@ -31,7 +31,7 @@ export type DocSection = {
 
 export const DOC_SECTIONS: DocSection[] = [
   {
-    slug: 'start',
+    slug: 'get-started',
     label: 'Get started',
     group: 'getting-started',
     title: 'Get started with LexiSync',

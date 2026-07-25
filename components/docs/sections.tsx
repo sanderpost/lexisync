@@ -748,7 +748,7 @@ export function ErrorsSection() {
 }
 
 export const SECTION_RENDERERS: Record<string, () => ReactNode> = {
-  start: StartSection,
+  'get-started': StartSection,
   dashboard: DashboardSection,
   concepts: ConceptsSection,
   workflow: WorkflowSection,
