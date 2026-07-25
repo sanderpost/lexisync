@@ -17,9 +17,9 @@
     "publish:lexisync": "npm publish -w lexisync --access public",
     "test:react": "npm run test -w lexisync-react",
     "build:packages": "npm run build -w lexisync-react",
-    "format": "npx prettier --write .",
-    "format:check": "npx prettier --check .",
-    "format:diff": "npx prettier --list-different ."
+    "format": "prettier --write .",
+    "format:check": "prettier --check .",
+    "format:diff": "prettier --list-different ."
   },
   "dependencies": {
     "@prisma/client": "^6.9.0",
