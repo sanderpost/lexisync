@@ -91,13 +91,13 @@ function LoginInner() {
   const errorMsg = errorCode
     ? t(`error.${errorCode}`) !== `error.${errorCode}`
       ? t(`error.${errorCode}`)
-      : t('error.generic', { code: errorCode })
+      : t('error.generic', { defaultValue: 'Login error: {{code}}', code: errorCode })
     : '';
 
   const labels: Record<Provider, string> = {
-    google: t('continueGoogle'),
-    github: t('continueGithub'),
-    microsoft: t('continueMicrosoft'),
+    google: t('continueGoogle', { defaultValue: 'Continue with Google' }),
+    github: t('continueGithub', { defaultValue: 'Continue with GitHub' }),
+    microsoft: t('continueMicrosoft', { defaultValue: 'Continue with Microsoft' }),
   };
 
   return (
@@ -107,7 +107,7 @@ function LoginInner() {
           <span className="w-8 h-8 rounded-lg bg-sky-500 flex items-center justify-center text-xs">
             LX
           </span>
-          {t('brand')}
+          {t('brand', { defaultValue: 'LexiSync' })}
         </Link>
         <div className="flex items-center gap-3">
           <LanguageSwitcher variant="dark" />
@@ -117,8 +117,8 @@ function LoginInner() {
 
       <main className="flex-1 flex items-start justify-center px-6 pb-16">
         <div className="w-full max-w-md bg-slate-900 border border-slate-800 rounded-2xl p-8 shadow-xl">
-          <h1 className="text-2xl font-bold mb-2">{t('title')}</h1>
-          <p className="text-slate-400 text-sm mb-8">{t('subtitle')}</p>
+          <h1 className="text-2xl font-bold mb-2">{t('title', { defaultValue: 'Sign in' })}</h1>
+          <p className="text-slate-400 text-sm mb-8">{t('subtitle', { defaultValue: 'Use your work account to manage projects, API keys, and published catalogs.' })}</p>
 
           {errorMsg && (
             <div className="mb-6 text-sm text-red-200 bg-red-950/50 border border-red-900 rounded-lg px-3 py-2">
@@ -127,21 +127,21 @@ function LoginInner() {
           )}
 
           {loading ? (
-            <p className="text-slate-500 text-sm">{t('loadingProviders')}</p>
+            <p className="text-slate-500 text-sm">{t('loadingProviders', { defaultValue: 'Loading providers…' })}</p>
           ) : alreadyIn ? (
             <div className="space-y-4">
-              <p className="text-sm text-emerald-200/90">{t('alreadySignedIn')}</p>
+              <p className="text-sm text-emerald-200/90">{t('alreadySignedIn', { defaultValue: 'You are already signed in.' })}</p>
               <Link
                 href={returnTo.startsWith('/') ? returnTo : '/dashboard'}
                 className="flex w-full items-center justify-center rounded-xl bg-sky-500 px-4 py-3 text-sm font-semibold text-white hover:bg-sky-400"
               >
-                {t('continueDashboard')}
+                {t('continueDashboard', { defaultValue: 'Continue to dashboard' })}
               </Link>
             </div>
           ) : providers.length === 0 ? (
             <div className="space-y-3 text-sm text-amber-100/90 bg-amber-950/40 border border-amber-900/60 rounded-lg p-4">
-              <p className="font-medium">{t('noProvidersTitle')}</p>
-              <p className="text-amber-200/80">{t('noProvidersBody')}</p>
+              <p className="font-medium">{t('noProvidersTitle', { defaultValue: 'No social providers configured' })}</p>
+              <p className="text-amber-200/80">{t('noProvidersBody', { defaultValue: 'Set OAuth env vars on the server (GOOGLE_CLIENT_*, GITHUB_CLIENT_*, MICROSOFT_CLIENT_*) and redeploy. See docs.' })}</p>
               {providersError ? (
                 <p className="text-xs text-red-300 font-mono break-all">{providersError}</p>
               ) : null}
@@ -166,7 +166,7 @@ function LoginInner() {
                 Retry
               </button>
               <Link href="/docs" className="block text-sky-400 underline">
-                {t('configGuide')}
+                {t('configGuide', { defaultValue: 'Configuration guide →' })}
               </Link>
             </div>
           ) : (
@@ -187,7 +187,7 @@ function LoginInner() {
             </div>
           )}
 
-          <p className="mt-8 text-xs text-slate-500 leading-relaxed">{t('footerNote')}</p>
+          <p className="mt-8 text-xs text-slate-500 leading-relaxed">{t('footerNote', { defaultValue: 'By continuing you agree to use LexiSync for your organization. API access still uses sk_ / pub_ keys — social login is only for the dashboard.' })}</p>
         </div>
       </main>
     </div>

@@ -48,13 +48,13 @@ export function DashboardShell({
   }, [mobileOpen]);
 
   const nav = [
-    { href: '/dashboard', label: t('nav.projects'), icon: LayoutGrid },
-    { href: '/dashboard/settings', label: t('nav.apiKeys'), icon: KeyRound },
+    { href: '/dashboard', label: t('nav.projects', { defaultValue: 'Projects' }), icon: LayoutGrid },
+    { href: '/dashboard/settings', label: t('nav.apiKeys', { defaultValue: 'API keys' }), icon: KeyRound },
     ...(pricingEnabled
-      ? [{ href: '/dashboard/billing', label: t('nav.billing'), icon: CreditCard }]
+      ? [{ href: '/dashboard/billing', label: t('nav.billing', { defaultValue: 'Billing' }), icon: CreditCard }]
       : []),
-    ...(isPlatformAdmin ? [{ href: '/dashboard/admin', label: t('nav.admin'), icon: Shield }] : []),
-    { href: '/docs', label: t('nav.docs'), icon: BookOpen },
+    ...(isPlatformAdmin ? [{ href: '/dashboard/admin', label: t('nav.admin', { defaultValue: 'Admin' }), icon: Shield }] : []),
+    { href: '/docs', label: t('nav.docs', { defaultValue: 'Docs' }), icon: BookOpen },
   ];
 
   async function logout() {
@@ -74,13 +74,13 @@ export function DashboardShell({
           <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-sky-500 text-xs font-bold tracking-tight">
             LX
           </span>
-          {t('brand')}
+          {t('brand', { defaultValue: 'LexiSync' })}
         </Link>
         <button
           type="button"
           className="rounded-lg p-2 text-slate-300 hover:bg-slate-800 hover:text-white md:hidden"
           onClick={() => setMobileOpen(false)}
-          aria-label={t('nav.closeMenu')}
+          aria-label={t('nav.closeMenu', { defaultValue: 'Close menu' })}
         >
           <X size={20} />
         </button>
@@ -109,13 +109,13 @@ export function DashboardShell({
       </nav>
       <div className="shrink-0 space-y-3 border-t border-slate-800 px-4 py-4 text-sm sm:px-6 sm:py-6">
         <div>
-          <p className="text-xs text-slate-400">{t('nav.organization')}</p>
+          <p className="text-xs text-slate-400">{t('nav.organization', { defaultValue: 'Organization' })}</p>
           <p className="truncate font-medium">{orgName}</p>
-          <p className="mt-1 text-xs text-slate-500">{t('nav.plan', { plan })}</p>
+          <p className="mt-1 text-xs text-slate-500">{t('nav.plan', { defaultValue: '{{plan}} plan', plan })}</p>
         </div>
         {userName && (
           <div>
-            <p className="text-xs text-slate-400">{t('nav.signedIn')}</p>
+            <p className="text-xs text-slate-400">{t('nav.signedIn', { defaultValue: 'Signed in' })}</p>
             <p className="truncate font-medium text-slate-200">{userName}</p>
           </div>
         )}
@@ -124,7 +124,7 @@ export function DashboardShell({
           onClick={logout}
           className="flex items-center gap-2 text-xs font-medium text-slate-400 hover:text-white"
         >
-          <LogOut size={14} /> {t('nav.signOut')}
+          <LogOut size={14} /> {t('nav.signOut', { defaultValue: 'Sign out' })}
         </button>
       </div>
     </div>
@@ -147,7 +147,7 @@ export function DashboardShell({
           className={`absolute inset-0 bg-slate-900/50 transition-opacity ${
             mobileOpen ? 'opacity-100' : 'opacity-0'
           }`}
-          aria-label={t('nav.closeMenu')}
+          aria-label={t('nav.closeMenu', { defaultValue: 'Close menu' })}
           onClick={() => setMobileOpen(false)}
         />
         <aside
@@ -166,7 +166,7 @@ export function DashboardShell({
             type="button"
             onClick={() => setMobileOpen(true)}
             className="inline-flex h-10 w-10 items-center justify-center rounded-lg border border-slate-200 text-slate-700 hover:bg-slate-50"
-            aria-label={t('nav.openMenu')}
+            aria-label={t('nav.openMenu', { defaultValue: 'Open menu' })}
             aria-expanded={mobileOpen}
           >
             <Menu size={20} />
@@ -178,7 +178,7 @@ export function DashboardShell({
             <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-md bg-sky-500 text-[10px] text-white">
               LX
             </span>
-            <span className="truncate">{t('brand')}</span>
+            <span className="truncate">{t('brand', { defaultValue: 'LexiSync' })}</span>
           </Link>
           <div className="ml-auto shrink-0">
             <LanguageSwitcher variant="light" />

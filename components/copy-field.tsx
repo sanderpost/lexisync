@@ -41,7 +41,7 @@ export function CopyField({
           className="shrink-0 inline-flex items-center gap-1 px-3 py-2 rounded-lg border border-slate-200 text-sm font-medium text-slate-700 hover:bg-slate-50 disabled:opacity-40"
         >
           {copied ? <Check size={16} className="text-emerald-600" /> : <Copy size={16} />}
-          {copied ? t('copied') : t('copy')}
+          {copied ? t('copied', { defaultValue: 'Copied' }) : t('copy', { defaultValue: 'Copy' })}
         </button>
       </div>
     </div>
