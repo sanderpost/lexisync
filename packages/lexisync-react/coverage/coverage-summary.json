@@ -1,4 +1,0 @@
-{"total": {"lines":{"total":152,"covered":152,"skipped":0,"pct":100},"statements":{"total":152,"covered":152,"skipped":0,"pct":100},"functions":{"total":6,"covered":6,"skipped":0,"pct":100},"branches":{"total":56,"covered":56,"skipped":0,"pct":100},"branchesTrue":{"total":0,"covered":0,"skipped":0,"pct":"Unknown"}}
-,"/Users/admin/projects/lexisync/packages/lexisync-react/src/createI18n.ts": {"lines":{"total":48,"covered":48,"skipped":0,"pct":100},"functions":{"total":2,"covered":2,"skipped":0,"pct":100},"statements":{"total":48,"covered":48,"skipped":0,"pct":100},"branches":{"total":18,"covered":18,"skipped":0,"pct":100}}
-,"/Users/admin/projects/lexisync/packages/lexisync-react/src/provider.tsx": {"lines":{"total":104,"covered":104,"skipped":0,"pct":100},"functions":{"total":4,"covered":4,"skipped":0,"pct":100},"statements":{"total":104,"covered":104,"skipped":0,"pct":100},"branches":{"total":38,"covered":38,"skipped":0,"pct":100}}
-}

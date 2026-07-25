@@ -9,3 +9,8 @@ node_modules
 *.tgz
 .env.production.local
 .env.vercel*
+
+# Build artifacts
+*.tsbuildinfo
+coverage/
+packages/*/dist/

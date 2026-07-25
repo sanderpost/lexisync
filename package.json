@@ -14,13 +14,9 @@
     "postinstall": "prisma generate",
     "db:push": "prisma db push",
     "db:studio": "prisma studio",
-    "setup:stripe": "node scripts/setup-stripe.mjs",
     "publish:lexisync": "npm publish -w lexisync --access public",
     "test:react": "npm run test -w lexisync-react",
-    "build:packages": "npm run build -w lexisync-react",
-    "oauth:github": "node scripts/create-github-oauth-app.cjs",
-    "oauth:github:vercel": "node scripts/create-github-oauth-app.cjs --vercel",
-    "i18n:sync": "node scripts/sync-platform-i18n.cjs"
+    "build:packages": "npm run build -w lexisync-react"
   },
   "dependencies": {
     "@prisma/client": "^6.9.0",
