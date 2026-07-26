@@ -196,12 +196,21 @@ export function I18nInit({
     let cancelled = false;
     (async () => {
       try {
-        const res = await fetch(`${resolvedCdnUrl}/${projectId}/${resolvedVersion}/languages`, {
-          cache: 'no-store',
-        });
-        if (!res.ok) return;
-        const data = (await res.json()) as { languages?: { code: string; name?: string }[] };
-        if (cancelled || !data.languages?.length) return;
+        // Primary read: the configured version (current/production/...).
+        // If it 404s (e.g. current has never been published yet), fall back
+        // to the production catalog so the language list is never empty.
+        const tryFetch = async (version: string) => {
+          const r = await fetch(`${resolvedCdnUrl}/${projectId}/${version}/languages`, {
+            cache: 'no-store',
+          });
+          if (!r.ok) return null;
+          return (await r.json()) as { languages?: { code: string; name?: string }[] };
+        };
+        let data = await tryFetch(resolvedVersion);
+        if (!data || !data.languages?.length) {
+          data = await tryFetch('production');
+        }
+        if (cancelled || !data?.languages?.length) return;
         const langs = data.languages.map((l) => ({ code: l.code, name: l.name || l.code }));
         setLanguages(langs);
         try {

@@ -774,13 +774,13 @@ export function CatalogEditor({ projectId }: { projectId: string }) {
             </p>
             <div className="mb-4 flex flex-wrap items-end gap-3">
               <label className="text-xs text-slate-500">
-                Manifest A (older)
+                {t('editor.diffALabel', { defaultValue: 'Manifest A (older)' })}
                 <select
                   className="mt-1 block max-w-full rounded-lg border border-slate-300 px-2 py-2 font-mono text-xs sm:min-w-[16rem]"
                   value={compareA}
                   onChange={(e) => setCompareA(e.target.value)}
                 >
-                  <option value="">—</option>
+                  <option value="" disabled>{t('editor.diffPickA', { defaultValue: 'Select manifest A' })}</option>
                   {manifests.map((m) => (
                     <option key={m.id} value={m.id}>
                       {m.version} · {new Date(m.createdAt).toLocaleString()} · {m.id.slice(0, 8)}
@@ -789,13 +789,13 @@ export function CatalogEditor({ projectId }: { projectId: string }) {
                 </select>
               </label>
               <label className="text-xs text-slate-500">
-                Manifest B (newer)
+                {t('editor.diffBLabel', { defaultValue: 'Manifest B (newer)' })}
                 <select
                   className="mt-1 block max-w-full rounded-lg border border-slate-300 px-2 py-2 font-mono text-xs sm:min-w-[16rem]"
                   value={compareB}
                   onChange={(e) => setCompareB(e.target.value)}
                 >
-                  <option value="">—</option>
+                  <option value="" disabled>{t('editor.diffPickB', { defaultValue: 'Select manifest B' })}</option>
                   {manifests.map((m) => (
                     <option key={m.id} value={m.id}>
                       {m.version} · {new Date(m.createdAt).toLocaleString()} · {m.id.slice(0, 8)}
@@ -1077,7 +1077,11 @@ export function CatalogEditor({ projectId }: { projectId: string }) {
                     ? t('editor.aiBusy', { defaultValue: 'Translating…' })
                     : cooldownLeft > 0
                       ? t('editor.aiCooldown', { defaultValue: 'Regenerating… {{s}}s', s: Math.ceil(cooldownLeft / 1000) })
-                      : t('editor.aiRun', { defaultValue: 'Translate dirty → {{lng}}', lng: aiTarget || '…' })}
+                      : catalog.languages.filter((l) => l.code !== refLang).length === 0
+                        ? t('editor.aiPickTarget', { defaultValue: 'Add a target language' })
+                        : !aiTarget
+                          ? t('editor.aiPickLanguageShort', { defaultValue: 'Pick a language' })
+                          : t('editor.aiRun', { defaultValue: 'Translate dirty → {{lng}}', lng: aiTarget })}
                 </button>
               </div>
               {cooldownLeft > 0 && (
@@ -1093,7 +1097,7 @@ export function CatalogEditor({ projectId }: { projectId: string }) {
               )}
               <p className="text-xs text-slate-600">
                 {aiStatus == null
-                  ? '…'
+                  ? t('editor.aiLoading', { defaultValue: 'Loading…' })
                   : !aiStatus.enabled
                     ? t('editor.aiPro', { defaultValue: 'Pro feature — upgrade in Billing to unlock AI translate.' })
                     : t('editor.aiDirty', { defaultValue: '{{n}} dirty key(s) for {{lng}}', n: aiStatus.dirty, lng: aiTarget })}
