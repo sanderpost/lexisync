@@ -128,6 +128,14 @@ export function CatalogEditor({ projectId }: { projectId: string }) {
   } | null>(null);
   const [aiBusy, setAiBusy] = useState(false);
   const [cooldownLeft, setCooldownLeft] = useState(0);
+  const [aiAllBusy, setAiAllBusy] = useState(false);
+  const [aiAllProgress, setAiAllProgress] = useState<{
+    done: number;
+    total: number;
+    current: string | null;
+    translated: number;
+    errors: string[];
+  } | null>(null);
   const [lastPublish, setLastPublish] = useState<{
     version?: string;
     slices?: number;
@@ -493,6 +501,63 @@ export function CatalogEditor({ projectId }: { projectId: string }) {
     } finally {
       setAiBusy(false);
     }
+  }
+
+  /**
+   * Translate dirty keys for every non-source language in this project.
+   * Runs sequentially because each language is rate-limited; we respect
+   * the cooldown between calls and surface a per-language error if any.
+   */
+  async function runAiTranslateAll() {
+    if (!catalog) return;
+    const targets = catalog.languages
+      .filter((l) => isRealLangCode(l.code) && l.code !== refLang)
+      .map((l) => l.code);
+    if (targets.length === 0) return;
+    setAiAllBusy(true);
+    setError('');
+    setAiAllProgress({ done: 0, total: targets.length, current: targets[0], translated: 0, errors: [] });
+    let translated = 0;
+    const errors: string[] = [];
+    for (let i = 0; i < targets.length; i++) {
+      const lng = targets[i];
+      setAiAllProgress({ done: i, total: targets.length, current: lng, translated, errors });
+      try {
+        const res = await fetch('/api/ai/translate', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ projectId, languageCode: lng }),
+        });
+        const body = await res.json().catch(() => ({}));
+        if (!res.ok) {
+          errors.push(`${lng}: ${body.error || `HTTP ${res.status}`}`);
+          // Honour cooldown even on failure — wait or break if explicitly throttled.
+          if (res.status === 429 && typeof body.cooldownMs === 'number' && body.cooldownMs > 0) {
+            await new Promise((r) => setTimeout(r, Math.min(body.cooldownMs, 60_000)));
+          }
+          continue;
+        }
+        translated += Number(body.translated) || 0;
+      } catch (e) {
+        errors.push(`${lng}: ${e instanceof Error ? e.message : 'unknown error'}`);
+      }
+      // Small spacing between requests so we don't trip the gateway.
+      if (i < targets.length - 1) {
+        await new Promise((r) => setTimeout(r, 600));
+      }
+    }
+    setAiAllProgress({ done: targets.length, total: targets.length, current: null, translated, errors });
+    setMsg(
+      t('editor.aiAllDone', {
+        defaultValue:
+          'AI translated {{n}} key(s) across {{langs}} languages ({{err}} errors)',
+        n: translated,
+        langs: targets.length,
+        err: errors.length,
+      }),
+    );
+    setAiAllBusy(false);
+    await load();
   }
 
   const cooldownTotal = 60_000;
@@ -1096,6 +1161,30 @@ export function CatalogEditor({ projectId }: { projectId: string }) {
                           ? t('editor.aiPickLanguageShort', { defaultValue: 'Pick a language' })
                           : t('editor.aiRun', { defaultValue: 'Translate dirty → {{lng}}', lng: aiTarget })}
                 </button>
+                <button
+                  type="button"
+                  disabled={
+                    aiAllBusy ||
+                    aiBusy ||
+                    !aiStatus?.enabled ||
+                    catalog.languages.filter((l) => isRealLangCode(l.code) && l.code !== refLang).length === 0
+                  }
+                  onClick={() => void runAiTranslateAll()}
+                  className="bg-violet-100 text-violet-800 px-4 py-2 rounded-lg text-sm font-medium disabled:opacity-50 hover:bg-violet-200"
+                  title={t('editor.aiAllTitle', {
+                    defaultValue:
+                      'Translate all dirty keys for every enabled target language (sequential, respects per-language cooldown).',
+                  })}
+                >
+                  {aiAllBusy
+                    ? t('editor.aiAllBusy', {
+                        defaultValue: 'Translating all… {{done}}/{{total}} ({{cur}})',
+                        done: aiAllProgress?.done ?? 0,
+                        total: aiAllProgress?.total ?? 0,
+                        cur: aiAllProgress?.current ?? '—',
+                      })
+                    : t('editor.aiAllRun', { defaultValue: 'Translate all languages' })}
+                </button>
               </div>
               {cooldownLeft > 0 && (
                 <div className="mb-2">
@@ -1115,6 +1204,30 @@ export function CatalogEditor({ projectId }: { projectId: string }) {
                     ? t('editor.aiPro', { defaultValue: 'Pro feature — upgrade in Billing to unlock AI translate.' })
                     : t('editor.aiDirty', { defaultValue: '{{n}} dirty key(s) for {{lng}}', n: aiStatus.dirty, lng: aiTarget })}
               </p>
+              {aiAllProgress && aiAllBusy && (
+                <div className="mt-3">
+                  <div className="h-1.5 rounded-full bg-slate-100 overflow-hidden">
+                    <div
+                      className="h-full bg-violet-400 transition-[width] duration-200"
+                      style={{
+                        width: `${Math.round(
+                          (aiAllProgress.done / Math.max(aiAllProgress.total, 1)) * 100,
+                        )}%`,
+                      }}
+                    />
+                  </div>
+                  <p className="text-[11px] text-slate-500 mt-1">
+                    {t('editor.aiAllProgress', {
+                      defaultValue:
+                        'All-languages progress: {{done}}/{{total}} — current {{cur}}, translated {{n}} so far',
+                      done: aiAllProgress.done,
+                      total: aiAllProgress.total,
+                      cur: aiAllProgress.current ?? '—',
+                      n: aiAllProgress.translated,
+                    })}
+                  </p>
+                </div>
+              )}
             </div>
           </div>
 
