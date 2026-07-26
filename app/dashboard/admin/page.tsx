@@ -204,7 +204,7 @@ export default async function AdminPage() {
     initialData = await loadOverview(admin);
   } catch (e) {
     console.error('[admin page] loadOverview', e);
-    loadError = e instanceof Error ? e.message : 'Failed to load admin data';
+    loadError = e instanceof Error ? e.message : 'Failed to load admin data'; // localized client-side
   }
 
   return (
