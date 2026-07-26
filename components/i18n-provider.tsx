@@ -19,12 +19,15 @@ import { usePricingEnabled } from '@/lib/features';
  *
  * Pipeline:
  *   1. <I18nInit> mounts. On the client, it builds an i18next instance wired to
- *      the LexiSync backend (CDN catalog for read, API for write via saveMissing).
+ *      the LexiSync backend. The CDN is read from the published version
+ *      (default "production") — clients always see a frozen, stable catalog.
  *   2. <I18nextProvider i18n={i18n}> wraps the app.
  *   3. Components use react-i18next's useTranslation() — t('key', { defaultValue: '…' }).
  *      The defaultValue is the source-of-truth EN copy in code; missing keys are
- *      pushed to the working copy (version: 'latest') via i18next saveMissing.
- *   4. Translation → publish → production version is served by the CDN on next load.
+ *      pushed via i18next saveMissing to the working copy (version: 'current').
+ *   4. Translation happens in the editor (which reads from "current"). When
+ *      you're happy, publish to "production" and the next load of the app
+ *      picks up the new strings.
  *
  * No bundled fallback .json files in the repo: source strings live as defaultValue
  * in the components themselves. LexiSync is the canonical store.
@@ -142,14 +145,14 @@ export function I18nInit({
         });
         return;
       }
-      // saveMissing writes new keys to the working copy so a translator can pick
-      // them up. Convention:
-      //   - "current" / "latest"  → working copy; safe to push missing keys
-      //   - "production"          → published catalog; saveMissing MUST be off
-      // We enforce this so a misconfigured prod can't accidentally rewrite
-      // strings on a published version.
-      const isWorking = resolvedVersion === 'current' || resolvedVersion === 'latest';
-      const wantSaveMissing = Boolean(saveMissing && apiKey && isWorking);
+      // READ version is the configured `version` (typically "production").
+      // saveMissing ALWAYS writes to the working copy ("current") regardless
+      // of what we read from — that is the Locize convention. The catalog
+      // editor reads from "current" (its own data API); the app reads from
+      // "production" (the CDN). saveMissing is gated on the env flag plus
+      // a writable API key — no version check needed because i18next's
+      // saveMissingTo is a write-side-only parameter.
+      const wantSaveMissing = Boolean(saveMissing && apiKey);
       const instance = i18next.createInstance();
       void instance
         .use(LexiSyncBackend as never)
@@ -164,10 +167,10 @@ export function I18nInit({
             apiKey,
             apiUrl: resolvedApiUrl,
             cdnUrl: resolvedCdnUrl,
-            version: resolvedVersion,
+            version: resolvedVersion, // read path
           },
           saveMissing: wantSaveMissing,
-          saveMissingTo: 'current',
+          saveMissingTo: 'current', // write path; decoupled from read version
           react: { useSuspense: false } as never,
         })
         .then(() => setI18nInstance(instance))
