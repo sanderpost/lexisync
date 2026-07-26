@@ -43,11 +43,21 @@ export async function GET(req: Request) {
       return NextResponse.json({ error: 'Not found' }, { status: 404 });
     }
 
-    const langCodes = new Set<string>([project.referenceLng || 'en']);
-    for (const pl of project.languages) langCodes.add(pl.code);
+    // Sanitize language codes: must be a non-empty BCP-47-ish token
+    // (2-3 letters optionally followed by a region). Anything else (an
+    // ellipsis from saveMissing, whitespace, empty strings) is dropped.
+    const isRealCode = (code: unknown): code is string =>
+      typeof code === 'string' && /^[a-zA-Z]{2,3}(-[a-zA-Z0-9]{2,8})?$/.test(code.trim());
+
+    const langCodes = new Set<string>([project.referenceLng || 'en'].filter(isRealCode));
+    for (const pl of project.languages) {
+      if (isRealCode(pl.code)) langCodes.add(pl.code.trim());
+    }
     for (const ns of project.namespaces) {
       for (const key of ns.keys) {
-        for (const t of key.translations) langCodes.add(t.languageCode);
+        for (const t of key.translations) {
+          if (isRealCode(t.languageCode)) langCodes.add(t.languageCode.trim());
+        }
       }
     }
 

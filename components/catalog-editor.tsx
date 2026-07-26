@@ -102,6 +102,11 @@ type Insights = {
   }[];
 };
 
+
+/** Filter out junk language codes (empty, ellipsis, whitespace, etc.). */
+function isRealLangCode(code: string): boolean {
+  return /^[a-zA-Z]{2,3}(-[a-zA-Z0-9]{2,8})?$/.test(code.trim());
+}
 export function CatalogEditor({ projectId }: { projectId: string }) {
   const { t } = useTranslation('dashboard');
   const [catalog, setCatalog] = useState<Catalog | null>(null);
@@ -1046,13 +1051,13 @@ export function CatalogEditor({ projectId }: { projectId: string }) {
                     value={aiTarget}
                     onChange={(e) => setAiTarget(e.target.value)}
                   >
-                    {catalog.languages.filter((l) => l.code !== refLang).length > 0 ? (
+                    {catalog.languages.filter((l) => isRealLangCode(l.code) && l.code !== refLang).length > 0 ? (
                       <>
                         <option value="" disabled>
                           {t('editor.aiPickLanguage', { defaultValue: 'Select a language…' })}
                         </option>
                         {catalog.languages
-                          .filter((l) => l.code !== refLang)
+                          .filter((l) => isRealLangCode(l.code) && l.code !== refLang)
                           .map((l) => (
                             <option key={l.code} value={l.code}>
                               {l.code}
@@ -1077,7 +1082,7 @@ export function CatalogEditor({ projectId }: { projectId: string }) {
                     ? t('editor.aiBusy', { defaultValue: 'Translating…' })
                     : cooldownLeft > 0
                       ? t('editor.aiCooldown', { defaultValue: 'Regenerating… {{s}}s', s: Math.ceil(cooldownLeft / 1000) })
-                      : catalog.languages.filter((l) => l.code !== refLang).length === 0
+                      : catalog.languages.filter((l) => isRealLangCode(l.code) && l.code !== refLang).length === 0
                         ? t('editor.aiPickTarget', { defaultValue: 'Add a target language' })
                         : !aiTarget
                           ? t('editor.aiPickLanguageShort', { defaultValue: 'Pick a language' })
