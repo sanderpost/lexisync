@@ -65,10 +65,11 @@ class LexiSyncBackend {
 
   /** i18next saveMissing → register new keys on the working copy (requires apiKey). */
   create(languages, namespace, key, fallbackValue) {
-    const { projectId, apiKey, apiUrl, referenceLng, version } = this.options;
+    const { projectId, apiKey, apiUrl, referenceLng } = this.options;
     if (!apiKey || !projectId) return;
-    // Never write into a published version via CDN path — always latest working copy
-    if (version && version !== 'latest') return;
+    // Always write to the working copy (latest), regardless of which version the
+    // READ path is configured for. Production users see the published catalog;
+    // new keys go to latest so a translator can pick them up.
 
     const lng = Array.isArray(languages) ? languages[0] : languages;
     const languageCode = lng || referenceLng || 'en';
