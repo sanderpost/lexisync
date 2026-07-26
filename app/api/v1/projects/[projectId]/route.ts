@@ -67,27 +67,53 @@ export async function PATCH(req: Request, ctx: Ctx) {
   const project = await requireProject(auth.org.id, projectId);
   if (!project) return apiError('not_found', 'Project not found', 404);
 
-  let body: { name?: string; description?: string | null; referenceLng?: string };
+  let body: {
+    name?: string;
+    description?: string | null;
+    referenceLng?: string;
+    /** Source language — where saveMissing lands. Flips ProjectLanguage.isSource. */
+    sourceLanguage?: string;
+  };
   try {
     body = await req.json();
   } catch {
     return apiError('invalid_json', 'Body must be JSON');
   }
 
+  const isRealLang = (c: unknown): c is string =>
+    typeof c === 'string' && /^[a-z]{2,3}(-[a-zA-Z0-9]{2,8})?$/.test(c.trim());
+
+  const updates: {
+    name?: string;
+    description?: string | null;
+    referenceLng?: string;
+    sourceLanguage?: string;
+  } = {};
+  if (body.name?.trim()) updates.name = body.name.trim();
+  if (body.description !== undefined) updates.description = body.description;
+  if (isRealLang(body.referenceLng)) updates.referenceLng = body.referenceLng.toLowerCase();
+  if (isRealLang(body.sourceLanguage)) updates.sourceLanguage = body.sourceLanguage.toLowerCase();
+
   const updated = await prisma.project.update({
     where: { id: project.id },
-    data: {
-      name: body.name?.trim() || undefined,
-      description: body.description === undefined ? undefined : body.description,
-      referenceLng: body.referenceLng?.toLowerCase() || undefined,
-    },
+    data: updates,
   });
 
-  if (body.referenceLng) {
-    const code = body.referenceLng.toLowerCase();
+  // After source/reference change, keep ProjectLanguage.isSource consistent.
+  const newSource =
+    (isRealLang(body.sourceLanguage) ? body.sourceLanguage.toLowerCase() : updated.sourceLanguage) ||
+    (isRealLang(body.referenceLng) ? body.referenceLng.toLowerCase() : updated.referenceLng);
+
+  if (newSource) {
+    // Clear all other isSource flags
+    await prisma.projectLanguage.updateMany({
+      where: { projectId: project.id, NOT: { code: newSource } },
+      data: { isSource: false },
+    });
+    // Ensure + flag the source language
     await prisma.projectLanguage.upsert({
-      where: { projectId_code: { projectId: project.id, code } },
-      create: { projectId: project.id, code, isSource: true },
+      where: { projectId_code: { projectId: project.id, code: newSource } },
+      create: { projectId: project.id, code: newSource, isSource: true },
       update: { isSource: true },
     });
   }
@@ -97,6 +123,7 @@ export async function PATCH(req: Request, ctx: Ctx) {
     name: updated.name,
     description: updated.description,
     referenceLng: updated.referenceLng,
+    sourceLanguage: updated.sourceLanguage,
     updatedAt: updated.updatedAt.toISOString(),
   });
 }

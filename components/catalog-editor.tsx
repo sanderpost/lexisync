@@ -552,7 +552,15 @@ export function CatalogEditor({ projectId }: { projectId: string }) {
             {t('editor.backProjects', { defaultValue: '← Projects' })}
           </Link>
           <h1 className="text-3xl font-bold text-slate-900 mt-2">{catalog.project.name}</h1>
-          <p className="text-slate-500 text-sm font-mono mt-1">{projectId}</p>
+          <div className="flex flex-wrap items-center gap-3 mt-2">
+            <p className="text-slate-500 text-sm font-mono">{projectId}</p>
+            <Link
+              href={`/dashboard/projects/${projectId}/settings`}
+              className="text-sm text-sky-600 hover:underline"
+            >
+              {t('editor.openSettings', { defaultValue: 'Project settings →' })}
+            </Link>
+          </div>
         </div>
         <div className="flex flex-wrap items-end gap-3 bg-white border border-slate-200 rounded-xl p-4">
           <label className="text-sm">
