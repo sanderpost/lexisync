@@ -3,7 +3,8 @@
 import Link from 'next/link';
 import { useSearchParams } from 'next/navigation';
 import { useEffect, useState, Suspense } from 'react';
-import { LanguageSwitcher, useAppT } from '@/components/i18n-provider';
+import { LanguageSwitcher } from '@/components/i18n-provider';
+import { useTranslation } from 'react-i18next';
 import { AuthNav } from '@/components/auth-nav';
 
 type Provider = 'google' | 'github' | 'microsoft';
@@ -40,7 +41,7 @@ const PROVIDER_STYLE: Record<Provider, string> = {
 
 function LoginInner() {
   const search = useSearchParams();
-  const t = useAppT();
+  const { t } = useTranslation('auth');
   const [providers, setProviders] = useState<Provider[]>([]);
   const [loading, setLoading] = useState(true);
   const [providersError, setProvidersError] = useState('');

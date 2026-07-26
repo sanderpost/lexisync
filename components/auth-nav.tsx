@@ -2,7 +2,7 @@
 
 import Link from 'next/link';
 import { useEffect, useState, type ReactNode } from 'react';
-import { useAppT } from '@/components/i18n-provider';
+import { useTranslation } from 'react-i18next';
 
 type AuthUser = {
   id: string;
@@ -27,7 +27,7 @@ export function AuthNav({
   showGetStarted?: boolean;
   className?: string;
 }) {
-  const t = useAppT();
+  const { t } = useTranslation('auth');
   const [status, setStatus] = useState<'loading' | 'guest' | 'user'>('loading');
   const [user, setUser] = useState<AuthUser | null>(null);
 
@@ -127,7 +127,7 @@ export function AuthPrimaryCta({
   /** Guest-only label (e.g. free start + arrow) */
   children: ReactNode;
 }) {
-  const t = useAppT();
+  const { t } = useTranslation('auth');
   const [loggedIn, setLoggedIn] = useState<boolean | null>(null);
 
   useEffect(() => {

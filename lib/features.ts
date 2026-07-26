@@ -12,3 +12,8 @@ export function isPricingEnabledPublic(): boolean {
   const v = process.env.NEXT_PUBLIC_FEATURE_PRICING ?? 'false';
   return v === '1' || v.toLowerCase() === 'true' || v.toLowerCase() === 'on';
 }
+
+/** Client hook — reads the inlined env var, safe in client components. */
+export function usePricingEnabled(): boolean {
+  return isPricingEnabledPublic();
+}

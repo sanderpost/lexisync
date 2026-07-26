@@ -2,7 +2,7 @@
 
 import { useState } from 'react';
 import { Check, Copy } from 'lucide-react';
-import { useAppT } from '@/components/i18n-provider';
+import { useTranslation } from 'react-i18next';
 
 export function CopyField({
   label,
@@ -14,7 +14,7 @@ export function CopyField({
   mono?: boolean;
 }) {
   const [copied, setCopied] = useState(false);
-  const t = useAppT();
+  const { t } = useTranslation();
 
   async function copy() {
     if (!value) return;

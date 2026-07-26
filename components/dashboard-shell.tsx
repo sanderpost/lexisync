@@ -4,7 +4,9 @@ import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
 import { useEffect, useState } from 'react';
 import { BookOpen, CreditCard, KeyRound, LayoutGrid, LogOut, Menu, Shield, X } from 'lucide-react';
-import { LanguageSwitcher, useAppT, usePricingEnabled } from '@/components/i18n-provider';
+import { LanguageSwitcher } from '@/components/i18n-provider';
+import { usePricingEnabled } from '@/lib/features';
+import { useTranslation } from 'react-i18next';
 
 export function DashboardShell({
   children,
@@ -21,7 +23,7 @@ export function DashboardShell({
 }) {
   const pathname = usePathname();
   const router = useRouter();
-  const t = useAppT();
+  const { t } = useTranslation('dashboard');
   const pricingEnabled = usePricingEnabled();
   const [mobileOpen, setMobileOpen] = useState(false);
 

@@ -2,7 +2,7 @@
 
 import Link from 'next/link';
 import { Plus } from 'lucide-react';
-import { useAppT } from '@/components/i18n-provider';
+import { useTranslation } from 'react-i18next';
 
 export type ProjectCard = {
   id: string;
@@ -26,7 +26,7 @@ export function DashboardProjects({
   };
   canAddProject: boolean;
 }) {
-  const t = useAppT();
+  const { t } = useTranslation('dashboard');
   return (
     <div className="p-4 sm:p-6 lg:p-8">
       <h1 className="mb-2 text-2xl font-bold text-slate-900 sm:text-3xl">{t('projects.title', { defaultValue: 'Projects' })}</h1>

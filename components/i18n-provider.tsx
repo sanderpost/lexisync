@@ -9,9 +9,10 @@ import {
   useState,
   type ReactNode,
 } from 'react';
-import { I18nextProvider, useTranslation, i18next, type I18n } from 'lexisync-react';
+import i18next, { type i18n as I18n } from 'i18next';
+import { I18nextProvider, useTranslation } from 'react-i18next';
 import LexiSyncBackend from 'lexisync';
-import { isPricingEnabledPublic } from '@/lib/features';
+import { usePricingEnabled } from '@/lib/features';
 
 /**
  * App i18n — LexiSync dogfoods itself.
@@ -238,9 +239,11 @@ export function I18nInit({
     if (typeof document !== 'undefined') document.documentElement.lang = next;
   }, []);
 
+  const pricingEnabled = usePricingEnabled();
+
   const localeValue = useMemo<LocaleCtx>(
-    () => ({ lng, setLng, languages, pricingEnabled: isPricingEnabledPublic() }),
-    [lng, setLng, languages],
+    () => ({ lng, setLng, languages, pricingEnabled }),
+    [lng, setLng, languages, pricingEnabled],
   );
 
   const tree = <LocaleContext.Provider value={localeValue}>{children}</LocaleContext.Provider>;
@@ -249,28 +252,6 @@ export function I18nInit({
   // consumer re-renders against the freshly loaded bundle, even if the changeLanguage
   // event is missed or the CDN load is slow.
   return <I18nextProvider key={i18nInstance.language} i18n={i18nInstance}>{tree}</I18nextProvider>;
-}
-
-/** Public hooks used by the rest of the app. */
-
-export function useAppT() {
-  const { t } = useTranslation();
-  return t;
-}
-
-export function useAppI18n() {
-  const ctx = useLocaleCtx();
-  const { i18n } = useTranslation();
-  return { ...ctx, i18n };
-}
-
-export function useLocale() {
-  const { lng, setLng, languages } = useLocaleCtx();
-  return { lng, setLng, languages };
-}
-
-export function usePricingEnabled() {
-  return useLocaleCtx().pricingEnabled;
 }
 
 export function LanguageSwitcher({

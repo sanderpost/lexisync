@@ -3,7 +3,7 @@
 import { useRouter } from 'next/navigation';
 import { useState } from 'react';
 import { CopyField } from '@/components/copy-field';
-import { useAppT } from '@/components/i18n-provider';
+import { useTranslation } from 'react-i18next';
 
 export function SettingsView(props: {
   userName: string;
@@ -16,7 +16,7 @@ export function SettingsView(props: {
   slug: string;
   plan: string;
 }) {
-  const t = useAppT();
+  const { t } = useTranslation('dashboard');
   const router = useRouter();
   const [confirmEmail, setConfirmEmail] = useState('');
   const [busy, setBusy] = useState(false);

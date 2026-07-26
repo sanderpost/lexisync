@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
-import { useAppT } from '@/components/i18n-provider';
+import { useTranslation } from 'react-i18next';
 
 type Lang = { code: string; name: string; isSource?: boolean };
 
@@ -103,7 +103,7 @@ type Insights = {
 };
 
 export function CatalogEditor({ projectId }: { projectId: string }) {
-  const t = useAppT();
+  const { t } = useTranslation('dashboard');
   const [catalog, setCatalog] = useState<Catalog | null>(null);
   const [insights, setInsights] = useState<Insights | null>(null);
   const [error, setError] = useState('');

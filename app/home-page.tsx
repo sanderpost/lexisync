@@ -2,7 +2,9 @@
 
 import Link from 'next/link';
 import { ArrowRight } from 'lucide-react';
-import { LanguageSwitcher, useAppT, usePricingEnabled } from '@/components/i18n-provider';
+import { useTranslation } from 'react-i18next';
+import { LanguageSwitcher } from '@/components/i18n-provider';
+import { usePricingEnabled } from '@/lib/features';
 import { AuthNav, AuthPrimaryCta } from '@/components/auth-nav';
 
 /**
@@ -10,7 +12,7 @@ import { AuthNav, AuthPrimaryCta } from '@/components/auth-nav';
  * (less generic dark SaaS hero).
  */
 export default function HomePage() {
-  const t = useAppT();
+  const { t } = useTranslation('marketing');
   const pricing = usePricingEnabled();
 
   const features = [
