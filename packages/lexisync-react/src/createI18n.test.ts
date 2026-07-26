@@ -51,18 +51,20 @@ describe('resolveConfig', () => {
     expect(c.apiUrl).toBe('https://x.test');
   });
 
-  it('enables saveMissing only with apiKey + latest', () => {
+  it('enables saveMissing with apiKey regardless of version', () => {
+    // saveMissing always writes to the working copy (latest), independent of
+    // the READ version. So a production read can still register new keys.
+    expect(
+      resolveConfig({ projectId: 'p1', apiKey: 'sk', saveMissing: true, version: 'production' })
+        .saveMissing,
+    ).toBe(true);
     expect(
       resolveConfig({ projectId: 'p1', apiKey: 'sk', saveMissing: true, version: 'latest' })
         .saveMissing,
     ).toBe(true);
-    expect(
-      resolveConfig({ projectId: 'p1', apiKey: 'sk', saveMissing: true, version: 'production' })
-        .saveMissing,
-    ).toBe(false);
-    expect(
-      resolveConfig({ projectId: 'p1', saveMissing: true, version: 'latest' }).saveMissing,
-    ).toBe(false);
+    expect(resolveConfig({ projectId: 'p1', saveMissing: true, version: 'latest' }).saveMissing).toBe(
+      false,
+    );
   });
 
   it('defaultNS from ns array first element', () => {

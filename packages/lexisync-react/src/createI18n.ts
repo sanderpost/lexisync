@@ -28,7 +28,7 @@ export function resolveConfig(
     fallbackLng: config.fallbackLng ?? 'en',
     ns,
     defaultNS,
-    saveMissing: Boolean(config.saveMissing && config.apiKey && version === 'latest'),
+    saveMissing: Boolean(config.saveMissing && config.apiKey),
   };
 }
 
