@@ -1,0 +1,15 @@
+# Default: maintainer reviews everything
+*                                       @sanderpost
+
+# Security-critical paths need an extra eye
+/lib/auth.ts                            @sanderpost
+/lib/oauth.ts                           @sanderpost
+/app/api/org/keys/                      @sanderpost
+/app/api/account/                       @sanderpost
+/app/api/admin/                         @sanderpost
+/middleware.ts                          @sanderpost
+/next.config.ts                         @sanderpost
+
+# Public packages are reviewed by the package owner
+/packages/lexisync/                     @sanderpost
+/packages/lexisync-react/               @sanderpost

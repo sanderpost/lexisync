@@ -46,5 +46,25 @@
     "tsup": "^8.3.6",
     "typescript": "^5.7.2",
     "vitest": "^3.0.5"
-  }
+  },
+  "author": "Sander Post",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/sanderpost/lexisync.git",
+    "directory": "packages/lexisync-react"
+  },
+  "homepage": "https://lexisync.app/docs/react",
+  "bugs": {
+    "url": "https://github.com/sanderpost/lexisync/issues"
+  },
+  "keywords": [
+    "lexisync",
+    "i18next",
+    "react",
+    "localization",
+    "translation",
+    "tms",
+    "i18n",
+    "provider"
+  ]
 }

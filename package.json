@@ -8,18 +8,19 @@
   ],
   "scripts": {
     "dev": "next dev",
-    "build": "prisma generate && next build",
+    "build": "npm run build:packages && prisma generate && next build",
     "start": "next start",
     "lint": "next lint",
-    "postinstall": "prisma generate",
-    "db:push": "prisma db push",
-    "db:studio": "prisma studio",
-    "publish:lexisync": "npm publish -w lexisync --access public",
-    "test:react": "npm run test -w lexisync-react",
-    "build:packages": "npm run build -w lexisync-react",
     "format": "prettier --write .",
     "format:check": "prettier --check .",
-    "format:diff": "prettier --list-different ."
+    "format:diff": "prettier --list-different .",
+    "test": "npm run test:react",
+    "db:push": "prisma db push",
+    "db:studio": "prisma studio",
+    "build:packages": "npm run build -w lexisync-react",
+    "test:react": "npm run test -w lexisync-react",
+    "publish:lexisync": "npm publish -w lexisync --access public",
+    "postinstall": "prisma generate"
   },
   "dependencies": {
     "@prisma/client": "^6.9.0",
@@ -46,5 +47,19 @@
     "tailwindcss": "^3.4.16",
     "autoprefixer": "^10.4.20",
     "postcss": "^8.4.49"
+  },
+  "description": "Developer-first translation management SaaS (Locize-style) \u2014 Next.js + npm monorepo + versioned CDN catalogs.",
+  "author": "Sander Post",
+  "license": "UNLICENSED",
+  "repository": {
+    "type": "git",
+    "url": "git+ssh://git@github.com/sanderpost/lexisync.git"
+  },
+  "homepage": "https://lexisync.app",
+  "bugs": {
+    "url": "https://github.com/sanderpost/lexisync/issues"
+  },
+  "engines": {
+    "node": ">=20.0.0"
   }
 }

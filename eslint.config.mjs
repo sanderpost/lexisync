@@ -1,11 +1,8 @@
-// ESLint flat config — Next 15 compatible
+// ESLint flat config — opt-in.
 //
-// Active once `npm install --save-dev eslint eslint-config-next prettier
-// @typescript-eslint/parser` has run. The lint script in package.json will
-// switch from `next lint` to `eslint .` once the deps are installed.
-//
-// For now this file is staged but unreferenced — `next lint` keeps working
-// with its built-in defaults until you migrate.
+// `npm run lint` currently runs `next lint` (built-in defaults). Switch to
+// `eslint .` once the eslint + eslint-config-next deps are installed and the
+// `lint` script in package.json is updated.
 //
 // Config choices:
 //   - next/core-web-vitals: Next's recommended ruleset
@@ -21,13 +18,12 @@ export default [
       'packages/*/dist/**',
       'packages/*/coverage/**',
       'examples/**/node_modules/**',
-      'examples/basic-app/src/**', // example app uses plain JS
+      'examples/basic-app/src/**', // example app is plain JS
     ],
   },
   ...next,
   {
     rules: {
-      // App-specific tightening
       '@typescript-eslint/no-unused-vars': [
         'warn',
         { argsIgnorePattern: '^_', varsIgnorePattern: '^_' },

@@ -1,55 +1,137 @@
 # LexiSync
 
-Developer-first translation management (Locize-style): working copy → translate → **publish versioned CDN catalogs** with reproducible manifests, Stripe subscriptions, 5-step onboarding.
+Developer-first translation management (Locize-style) — sync from your repo, edit in the
+dashboard, publish versioned CDN catalogs with reproducible manifests.
 
-## Monorepo
+> **Live**: <https://lexisync.app> · **Docs**: <https://lexisync.app/docs> · **Status**: <https://lexisync.app/api/health>
+> **Packages**: [`lexisync`](https://www.npmjs.com/package/lexisync) ·
+> [`lexisync-react`](https://www.npmjs.com/package/lexisync-react)
 
-| Path                      | What                                            |
-| ------------------------- | ----------------------------------------------- |
-| `/` (Next.js)             | SaaS app, dashboard, catalog editor, CDN API    |
-| `packages/lexisync`       | npm CLI + i18next backend                       |
-| `packages/lexisync-react` | React Provider/hooks (**100% vitest coverage**) |
-| `examples/basic-app`      | Node + Vite React demo of the full workflow     |
+---
 
-## Locize-style workflow
+## What you get
 
-1. Create org/project → copy **project id** + secret **apiKey**
-2. Fill working copy (`latest`) via `lexisync sync` and/or `saveMissing` (creates **revisions**)
-3. Translate in dashboard → cell history, stale badges, optional AI
-4. `lexisync publish -v production` → **PublicationManifest** + outbox → CDN tag
-5. App loads `version: "production"` (or pull into release)
-6. Optional: **Restore to CDN** from an older manifest without editing the working copy
+- **Working copy → publish → CDN** with one push (`lexisync publish -v production`).
+- **Reproducible history** — every write is a `TranslationRevision`, every publish is a
+  `PublicationManifest` (revision IDs + value snapshots). Roll back a CDN tag without
+  rewriting the editor.
+- **Versioned JSON over HTTPS** — `GET /cdn/{projectId}/{version}/{lng}/{ns}` from
+  edge-cached Blob storage. Long-cache immutable hash URLs for build-time pinning.
+- **Type-safe SDKs** — npm CLI + i18next backend + React Provider.
+- **Stripe-ready billing** — Free / Pro €4.99 plans, customer portal, grace window.
+- **Audit log + outbox** — every privileged action recorded; CDN writes idempotent.
 
-CDN: `GET /api/cdn/{projectId}/{version}/{lng}/{namespace}`  
-Docs: https://lexisync.app/docs (see **Revisions & rollback**)
+---
 
-## Reproducibility (short)
+## Monorepo layout
 
-- Every write → `TranslationRevision` (+ `SourceRevision` on reference language)
-- Every publish → `PublicationManifest` entries (revision IDs + value snapshots)
-- Side effects via `OutboxEvent` (`publish.artifacts`) — retry-safe
-- Rollback = rematerialize CDN from a prior manifest
-- Scoped API keys: `read` | `source:write` | `translation:write` | `publish`
+```
+.
+├── app/                     Next.js 15 SaaS (App Router)
+│   ├── (marketing)          /, /docs, /pricing
+│   ├── (auth)               /login
+│   ├── dashboard/           /dashboard, /projects/[id], /settings, /billing, /admin
+│   └── api/                 REST + v1 openapi.json
+├── components/              React UI primitives + docs sections
+├── lib/                     Server utilities: prisma, auth, revisions, publish, billing
+├── prisma/                  Prisma schema + migrations
+├── packages/
+│   ├── lexisync             npm CLI + i18next backend
+│   └── lexisync-react       React Provider + hooks (vitest, 100% coverage)
+└── examples/
+    └── basic-app            Node + Vite demo of the full sync → publish → CDN loop
+```
 
-## Develop
+---
+
+## Quick start (local)
 
 ```bash
-cp .env.example .env
+# 1. Clone + install
+git clone https://github.com/sanderpost/lexisync.git
+cd lexisync
 npm install
+
+# 2. Configure
+cp .env.example .env.local
+# Fill DATABASE_URL, SESSION_SECRET, OAuth + Stripe + AI Gateway keys.
+
+# 3. Database
 npx prisma db push
-npm run dev
 
-npm run test:react          # lexisync-react @ 100% coverage
-cd examples/basic-app && npm run dev:web
+# 4. Run
+npm run dev          # http://localhost:3000
+
+# 5. Try the example app
+cd examples/basic-app && npm install && npm run dev:web
 ```
 
-## Publish packages
+---
 
-```bash
-npm run publish:lexisync    # npm login required
-# lexisync-react: cd packages/lexisync-react && npm publish
+## Scripts
+
+| Command | What it does |
+| --- | --- |
+| `npm run dev` | Next.js dev server |
+| `npm run build` | Build packages, generate Prisma client, build app |
+| `npm run start` | Production server |
+| `npm run lint` | `next lint` |
+| `npm run format` / `format:check` / `format:diff` | Prettier |
+| `npm run db:push` / `db:studio` | Prisma push / GUI |
+| `npm run test:react` | vitest in `packages/lexisync-react` (coverage) |
+| `npm run build:packages` | Build all packages |
+| `npm run publish:lexisync` | Publish `lexisync` to npm |
+
+---
+
+## Architecture
+
+```text
+              ┌──────────────────────────────────────────────┐
+              │                  Web app                     │
+              │  Next.js 15 · App Router · TypeScript strict │
+              └─────────────┬─────────────┬──────────────────┘
+                            │             │
+                write path  │             │  read path
+                            ▼             ▼
+              ┌────────────────────┐   ┌─────────────────────┐
+              │  Postgres (Neon)   │   │  Vercel Blob CDN    │
+              │  revisions,        │   │  versioned JSON     │
+              │  manifests,        │   │  immutable hashes   │
+              │  outbox events     │   │                     │
+              └────────┬───────────┘   └────────▲────────────┘
+                       │                        │
+                       └─ outbox drains ────────┘
+                          (publish, AI validate)
 ```
 
-## Deploy
+Every meaningful write goes through `lib/revisions.ts → writeTranslationValue`, which:
+appends a `TranslationRevision` with origin + actor, marks other languages `stale`
+on source change, and dedupes `QualityIssue` rows.
 
-Vercel + Neon Postgres + Stripe webhook + Vercel Blob. See `/docs` on the live app.
+Publish builds a `PublicationManifest` (entries = revision IDs + value snapshots) inside
+the same transaction, enqueues `OutboxEvent('publish.artifacts')`, and the outbox drain
+uploads Blob slices + upserts `PublishedCatalog`. Retries are idempotent (content-hash
+URLs, same outbox key).
+
+---
+
+## Security & limits
+
+- Security policy: [`SECURITY.md`](./SECURITY.md).
+- Geo firewall: **EU + NA only** on Vercel.
+- Plan limits and abuse caps live in [`lib/plans.ts`](./lib/plans.ts) and
+  [`lib/write-limits.ts`](./lib/write-limits.ts).
+- CSP is in **report-only** mode today; flip to enforcing after triaging initial
+  violations. Headers are defined in `next.config.ts`.
+
+---
+
+## Contributing
+
+See [`CONTRIBUTING.md`](./CONTRIBUTING.md). For security issues, follow
+[`SECURITY.md`](./SECURITY.md). Code of conduct: [`CODE_OF_CONDUCT.md`](./CODE_OF_CONDUCT.md).
+
+## License
+
+[MIT](./LICENSE) © Sander Post.

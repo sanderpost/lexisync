@@ -1,0 +1,86 @@
+# Contributing to LexiSync
+
+Thanks for taking the time to contribute. This document covers local development,
+the pull-request process, and a few house rules so reviews go fast.
+
+## Code of conduct
+
+Everyone who interacts with the project is expected to follow
+[`CODE_OF_CONDUCT.md`](./CODE_OF_CONDUCT.md). Be specific, kind, and assume
+good faith.
+
+## Project layout
+
+This is an npm workspaces monorepo:
+
+```
+app/         Next.js SaaS
+components/  React UI primitives + docs sections
+lib/         Server utilities (Prisma, auth, revisions, publish, billing)
+prisma/      Prisma schema
+packages/    Published npm packages
+examples/    Demos that double as integration smoke tests
+```
+
+## Development setup
+
+```bash
+npm install
+cp .env.example .env.local        # then fill in real values
+npx prisma db push
+npm run dev                       # http://localhost:3000
+```
+
+You will need:
+
+- Node.js 20+ and npm 10+
+- A Postgres database (Neon dev branch works)
+- A Vercel Blob store (free tier is fine)
+- OAuth credentials for at least one provider (GitHub is the easiest)
+- Vercel AI Gateway key for AI translate
+
+## Pull-request checklist
+
+- [ ] `npm run lint` is clean
+- [ ] `npm run format:check` is clean (run `npm run format` first)
+- [ ] `npm run build` succeeds locally
+- [ ] Tests added or updated where behaviour changed
+- [ ] Commit message follows Conventional Commits (`feat:`, `fix:`, `chore:`, …)
+- [ ] PR description links any relevant issue
+
+## House rules
+
+- **Server code lives in `lib/`**, route handlers in `app/api/`. Do not embed
+  Prisma calls in components — go through a `lib/` helper so scopes, plans, and
+  audit-logging stay consistent.
+- **All writes go through `lib/revisions.ts`** (or `lib/cdn-storage.ts` for the
+  outbox). Avoid direct `prisma.translation.create/update` in route handlers.
+- **Privileged actions** (`/api/org/keys`, `/api/admin/*`, account delete)
+  call `lib/audit-log.ts`. Don’t skip it.
+- **No secrets in commits.** Use `.env.local` and Vercel project settings.
+- **TypeScript strict** — no `any` without a comment, no `// @ts-ignore`.
+
+## Adding API keys / scopes
+
+1. Add the scope literal in `lib/auth.ts` (`ALL_SCOPES`).
+2. Update `parseScopes` if the format is non-trivial.
+3. Add an i18n string for any user-facing copy in `locales/en` and `locales/nl`.
+
+## Adding a docs page
+
+Docs are SSG. Add an entry to `DOC_SECTIONS` in `lib/docs.ts` with a slug,
+group, and `title` / `description`. Add the renderer to
+`components/docs/sections.tsx` and register it in `SECTION_RENDERERS`. The
+sitemap picks it up automatically.
+
+## Releasing a package
+
+```bash
+npm run build:packages
+npm run test:react
+cd packages/lexisync && npm publish
+cd packages/lexisync-react && npm publish
+```
+
+CI (`/.github/workflows/publish-lexisync.yml`) handles the npm publish
+flow for tagged releases.
