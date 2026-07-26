@@ -143,10 +143,13 @@ export function I18nInit({
         return;
       }
       // saveMissing writes new keys to the working copy so a translator can pick
-      // them up. The READ version is independent — production users see the
-      // published catalog, saveMissing pushes new keys to the working copy
-      // (which LexiSync conventionally maps to the i18next "current" enum).
-      const wantSaveMissing = Boolean(saveMissing && apiKey);
+      // them up. Convention:
+      //   - "current" / "latest"  → working copy; safe to push missing keys
+      //   - "production"          → published catalog; saveMissing MUST be off
+      // We enforce this so a misconfigured prod can't accidentally rewrite
+      // strings on a published version.
+      const isWorking = resolvedVersion === 'current' || resolvedVersion === 'latest';
+      const wantSaveMissing = Boolean(saveMissing && apiKey && isWorking);
       const instance = i18next.createInstance();
       void instance
         .use(LexiSyncBackend as never)
