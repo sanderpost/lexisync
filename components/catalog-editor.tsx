@@ -1046,14 +1046,25 @@ export function CatalogEditor({ projectId }: { projectId: string }) {
                     value={aiTarget}
                     onChange={(e) => setAiTarget(e.target.value)}
                   >
-                    {catalog.languages
-                      .filter((l) => l.code !== refLang)
-                      .map((l) => (
-                        <option key={l.code} value={l.code}>
-                          {l.code}
-                          {l.name && l.name !== l.code ? ` (${l.name})` : ''}
+                    {catalog.languages.filter((l) => l.code !== refLang).length > 0 ? (
+                      <>
+                        <option value="" disabled>
+                          {t('editor.aiPickLanguage', { defaultValue: 'Select a language…' })}
                         </option>
-                      ))}
+                        {catalog.languages
+                          .filter((l) => l.code !== refLang)
+                          .map((l) => (
+                            <option key={l.code} value={l.code}>
+                              {l.code}
+                              {l.name && l.name !== l.code ? ` (${l.name})` : ''}
+                            </option>
+                          ))}
+                      </>
+                    ) : (
+                      <option value="" disabled>
+                        {t('editor.aiNoLanguages', { defaultValue: 'Add a target language first' })}
+                      </option>
+                    )}
                   </select>
                 </label>
                 <button
