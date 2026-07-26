@@ -31,6 +31,12 @@ class LexiSyncBackend {
       apiKey: backendOptions.apiKey,
       version: backendOptions.version || 'latest',
       referenceLng: backendOptions.referenceLng || backendOptions.lng,
+      /**
+       * Source language — where saveMissing pushes defaultValues.
+       * Must match `Project.sourceLanguage` on the platform or /api/translations
+       * will reject the write (422) with a hint to align config.
+       */
+      sourceLng: backendOptions.sourceLng || backendOptions.referenceLng || backendOptions.lng || 'en',
       ...backendOptions,
     };
     this.i18nextOptions = i18nextOptions;
@@ -65,14 +71,16 @@ class LexiSyncBackend {
 
   /** i18next saveMissing → register new keys on the working copy (requires apiKey). */
   create(languages, namespace, key, fallbackValue) {
-    const { projectId, apiKey, apiUrl, referenceLng } = this.options;
+    const { projectId, apiKey, apiUrl, sourceLng } = this.options;
     if (!apiKey || !projectId) return;
-    // Always write to the working copy (latest), regardless of which version the
-    // READ path is configured for. Production users see the published catalog;
-    // new keys go to latest so a translator can pick them up.
+    // saveMissing always lands in the source language of the project. If the
+    // call site passes an explicit language (rare; i18next usually doesn't),
+    // we still respect it — but the typical case (no language passed) now
+    // writes to project.sourceLanguage, which is what saveMissing keys
+    // should be in by convention.
 
     const lng = Array.isArray(languages) ? languages[0] : languages;
-    const languageCode = lng || referenceLng || 'en';
+    const languageCode = lng || sourceLng;
     const value = typeof fallbackValue === 'string' ? fallbackValue : String(fallbackValue ?? key);
 
     upsertTranslation({

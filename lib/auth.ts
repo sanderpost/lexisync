@@ -16,6 +16,12 @@ export type AuthOrg = {
   credentialId: string | null;
   /** true when using legacy org.apiKey (full access) */
   legacyKey: boolean;
+  /**
+   * Source language pinned on the API credential used. Null when using the
+   * legacy org.apiKey (which gets all orgs/projects — no single source).
+   * Source-language writes via /api/translations are validated against this.
+   */
+  sourceLanguage: string | null;
 };
 
 export function parseScopes(scopes: string[] | undefined | null): ApiScope[] {
@@ -69,6 +75,7 @@ export async function getOrganizationByKey(apiKey: string): Promise<AuthOrg | nu
       scopes: parseScopes(cred.scopes),
       credentialId: cred.id,
       legacyKey: false,
+      sourceLanguage: cred.sourceLanguage,
     };
   }
 
@@ -89,6 +96,9 @@ export async function getOrganizationByKey(apiKey: string): Promise<AuthOrg | nu
     scopes: [...ALL_SCOPES],
     credentialId: null,
     legacyKey: true,
+    // Legacy keys aren't pinned to a project sourceLanguage; validation is
+    // done per-project against project.sourceLanguage instead.
+    sourceLanguage: null,
   };
 }
 
@@ -127,6 +137,8 @@ export async function createScopedCredential(opts: {
   organizationId: string;
   name: string;
   scopes: ApiScope[];
+  /** Pinned at creation. Updated when the dashboard binds the key to a project. */
+  sourceLanguage?: string;
 }) {
   const scopes = parseScopes(opts.scopes);
   if (!scopes.length) throw new Error('At least one scope required');
@@ -137,6 +149,7 @@ export async function createScopedCredential(opts: {
       name: opts.name.trim() || 'API key',
       key,
       scopes,
+      sourceLanguage: (opts.sourceLanguage || 'en').toLowerCase(),
     },
   });
   return row;

@@ -185,4 +185,80 @@ program
     }
   });
 
+
+program
+  .command('config')
+  .description('Manage local CLI configuration (~/.lexisync/config.json)')
+  .argument('<key>', 'Configuration key (e.g. source-language)')
+  .argument('[value]', 'Value to set; omit to read')
+  .action((key, value) => {
+    if (value === undefined) {
+      const cur = config.get(key);
+      if (cur === undefined || cur === null) {
+        console.log(`${key} (unset)`);
+      } else {
+        console.log(`${key} = ${cur}`);
+      }
+    } else {
+      config.set(key, value);
+      console.log(`${key} = ${value}`);
+    }
+  });
+
+program
+  .command('project')
+  .description('Create a new project under the current organization')
+  .option('-n, --name <name>', 'Project name (required)', '')
+  .option('-s, --source-language <lng>', 'Source language (where defaultValues land)', 'en')
+  .option('-r, --reference-language <lng>', 'Reference / fallback language (legacy alias)', '')
+  .option('-l, --languages <codes>', 'Comma-separated extra languages to enable')
+  .action(async (options) => {
+    const apiKey = config.get('apiKey');
+    if (!apiKey) {
+      console.error('Error: Not authenticated. Run \'lexisync init\' first.');
+      process.exitCode = 1;
+      return;
+    }
+    if (!options.name.trim()) {
+      console.error('Error: --name <name> is required.');
+      process.exitCode = 1;
+      return;
+    }
+    const isRealLang = (c) => /^[a-z]{2,3}(-[a-zA-Z0-9]{2,8})?$/.test(String(c || '').trim());
+    if (!isRealLang(options.sourceLanguage)) {
+      console.error('Error: --source-language must be a valid BCP-47 tag (e.g. en, nl, en-US).');
+      process.exitCode = 1;
+      return;
+    }
+    const extraLangs = (options.languages || '')
+      .split(',').map((s) => s.trim().toLowerCase()).filter(Boolean);
+
+    try {
+      const body = {
+        name: options.name.trim(),
+        sourceLanguage: options.sourceLanguage.toLowerCase(),
+        referenceLng: (options.referenceLanguage || options.sourceLanguage).toLowerCase(),
+        languages: extraLangs,
+      };
+      const response = await axios.post(`${apiBase()}/api/v1/projects`, body, {
+        headers: { 'x-api-key': apiKey },
+      });
+      const p = response.data;
+      console.log('Project created:');
+      console.log(`  id             ${p.id}`);
+      console.log(`  name           ${p.name}`);
+      console.log(`  sourceLanguage ${p.sourceLanguage}`);
+      console.log(`  languages      ${(p.languages || []).join(', ')}`);
+      console.log('');
+      console.log('Now: lexisync config set source-language ' + p.sourceLanguage);
+      console.log('     lexisync config set project-id ' + p.id);
+      // Persist so subsequent sync/publish commands pick up.
+      config.set('sourceLanguage', p.sourceLanguage);
+      config.set('projectId', p.id);
+    } catch (err) {
+      console.error('Error:', err.response?.data?.error || err.message);
+      process.exitCode = 1;
+    }
+  });
+
 program.parse(process.argv);

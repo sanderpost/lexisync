@@ -110,6 +110,9 @@ model Project {
   organizationId  String
   organization    Organization          @relation(fields: [organizationId], references: [id], onDelete: Cascade)
   referenceLng    String                @default("en")
+  /// Source language — where defaultValues land via saveMissing. Pin the
+  /// language the keys in code are written in. AI translates FROM here.
+  sourceLanguage  String                @default("en")
   namespaces      Namespace[]
   languages       ProjectLanguage[]
   publications    PublishedCatalog[]
@@ -420,6 +423,8 @@ model ApiCredential {
   key            String       @unique
   /// space-separated or stored as array: source:write translation:write publish read
   scopes         String[]     @default([])
+  /// Pinned at creation. /api/translations rejects mismatched saveMissing writes.
+  sourceLanguage String       @default("en")
   revokedAt      DateTime?
   lastUsedAt     DateTime?
   createdAt      DateTime     @default(now())

@@ -66,6 +66,34 @@ export async function POST(req: Request) {
       return NextResponse.json({ error: 'Project not found' }, { status: 404 });
     }
 
+    // Source-language alignment: /api/translations is the saveMissing path,
+    // which by convention writes into the project's source language. We
+    // accept writes in other languages too (CLI translation files may want
+    // to push multi-language files in one request), but the source-key
+    // contract is: if the api key is pinned to a specific source language,
+    // the key's primary write target must match the project's source
+    // language. Mismatch = mis-configured client, surface a clear error.
+    const keySourceLng = org.sourceLanguage;
+    const projectSourceLng = project.sourceLanguage;
+    if (keySourceLng && projectSourceLng && keySourceLng !== projectSourceLng) {
+      return NextResponse.json(
+        {
+          error: 'sourceLanguage_mismatch',
+          projectSourceLanguage: projectSourceLng,
+          apiKeySourceLanguage: keySourceLng,
+          hint:
+            'Your API key is pinned to "' +
+            keySourceLng +
+            '" but the project uses "' +
+            projectSourceLng +
+            '". Update the key in /dashboard/settings/keys or align lexisync backend sourceLng to ' +
+            projectSourceLng +
+            '.',
+        },
+        { status: 422 },
+      );
+    }
+
     let ns = await prisma.namespace.findFirst({
       where: { projectId, name: namespace },
     });

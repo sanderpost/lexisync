@@ -32,6 +32,7 @@ export async function GET(req: Request) {
         name: p.name,
         description: p.description,
         referenceLng: p.referenceLng,
+        sourceLanguage: p.sourceLanguage,
         languages,
         stats: { namespaces: nsCount, keys: keyCount },
         createdAt: p.createdAt.toISOString(),
@@ -47,7 +48,14 @@ export async function POST(req: Request) {
   const auth = await authenticateRequest(req, 'write');
   if ('error' in auth) return auth.error;
 
-  let body: { name?: string; description?: string; referenceLng?: string; languages?: string[] };
+  let body: {
+    name?: string;
+    description?: string;
+    referenceLng?: string;
+    /** Source language — where saveMissing lands. Defaults to referenceLng. */
+    sourceLanguage?: string;
+    languages?: string[];
+  };
   try {
     body = await req.json();
   } catch {
@@ -58,19 +66,26 @@ export async function POST(req: Request) {
     return apiError('validation_error', 'name is required');
   }
 
-  const referenceLng = (body.referenceLng || 'en').toLowerCase();
+  const isRealLang = (c: unknown): c is string =>
+    typeof c === 'string' && /^[a-z]{2,3}(-[a-zA-Z0-9]{2,8})?$/.test(c.trim());
+
+  const referenceLng = (isRealLang(body.referenceLng) ? body.referenceLng : 'en').toLowerCase();
+  // Default sourceLanguage = referenceLng (existing projects keep their working language).
+  // API consumer can override to match the language their code's defaultValues are in.
+  const sourceLanguage = (isRealLang(body.sourceLanguage) ? body.sourceLanguage : referenceLng).toLowerCase();
   const project = await prisma.project.create({
     data: {
       name: body.name.trim(),
       description: body.description?.trim() || null,
       organizationId: auth.org.id,
       referenceLng,
+      sourceLanguage,
       languages: {
         create: [
-          { code: referenceLng, name: referenceLng, isSource: true },
+          { code: sourceLanguage, name: sourceLanguage, isSource: true },
           ...((body.languages || [])
             .map((c) => c.toLowerCase())
-            .filter((c) => c && c !== referenceLng)
+            .filter((c) => c && c !== sourceLanguage)
             .map((code) => ({ code, name: code, isSource: false })) as {
             code: string;
             name: string;
@@ -91,6 +106,7 @@ export async function POST(req: Request) {
       name: project.name,
       description: project.description,
       referenceLng: project.referenceLng,
+      sourceLanguage: project.sourceLanguage,
       languages: project.languages.map((l) => l.code),
       namespaces: project.namespaces.map((n) => n.name),
       createdAt: project.createdAt.toISOString(),
