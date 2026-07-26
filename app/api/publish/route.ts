@@ -101,6 +101,15 @@ export async function POST(req: Request) {
         { status: 400 },
       );
     }
+    if (version === 'current') {
+      return NextResponse.json(
+        {
+          error:
+            'version "current" is the working copy. Publish to a named tag (e.g. "production") instead.',
+        },
+        { status: 400 },
+      );
+    }
 
     const project = await prisma.project.findFirst({
       where: { id: projectId, organizationId: org.id },
