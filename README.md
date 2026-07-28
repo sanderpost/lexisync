@@ -1,5 +1,9 @@
 # LexiSync
 
+[![coverage](./badges/coverage.svg)](./coverage/index.html)
+[![CI](https://github.com/sanderpost/lexisync/actions/workflows/ci.yml/badge.svg)](https://github.com/sanderpost/lexisync/actions/workflows/ci.yml)
+
+
 Developer-first translation management (Locize-style) — sync from your repo, edit in the
 dashboard, publish versioned CDN catalogs with reproducible manifests.
 
@@ -115,6 +119,32 @@ uploads Blob slices + upserts `PublishedCatalog`. Retries are idempotent (conten
 URLs, same outbox key).
 
 ---
+
+
+
+## Testing
+
+Unit tests run with [Vitest](https://vitest.dev) and target **100% coverage** on the
+pure/package surface (see `vitest.config.ts` `coverage.include`):
+
+```bash
+npm test                 # vitest run
+npm run test:coverage    # + lcov/html + json-summary
+node scripts/coverage-badge.mjs   # regenerate badges/coverage.svg
+```
+
+| Area | Path |
+|------|------|
+| Platform helpers | `lib/{utils,plans,features,docs,cdn-*,rate-limit}.ts` |
+| npm `lexisync` | `packages/lexisync/lib/{backend,client,config-store}.js` |
+| npm `lexisync-react` | `packages/lexisync-react/src/{createI18n,index}.ts` |
+
+Next.js route handlers / React shells are intentionally out of unit-coverage
+scope (they need DB/OAuth/Stripe). CI fails if thresholds drop below 100%.
+
+The coverage badge in this README is refreshed on every push to `main` by
+`.github/workflows/ci.yml`.
+
 
 ## Security & limits
 
