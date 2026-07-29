@@ -1,6 +1,7 @@
 'use client';
 
 import { ProjectQualityPanel } from '@/components/project-quality-panel';
+import { ProjectIntelligencePanel } from '@/components/project-intelligence-panel';
 
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
@@ -120,7 +121,12 @@ export function CatalogEditor({ projectId }: { projectId: string }) {
   const [visibleLangs, setVisibleLangs] = useState<string[]>([]);
   const [newLangCode, setNewLangCode] = useState('');
   const [newLangName, setNewLangName] = useState('');
-  const [tab, setTab] = useState<'editor' | 'stats' | 'releases' | 'quality'>('editor');
+  const [tab, setTab] = useState<'editor' | 'stats' | 'releases' | 'quality' | 'intelligence'>(() => {
+    if (typeof window === 'undefined') return 'editor';
+    return new URLSearchParams(window.location.search).get('tab') === 'intelligence'
+      ? 'intelligence'
+      : 'editor';
+  });
   const [aiTarget, setAiTarget] = useState('');
   const [aiStatus, setAiStatus] = useState<{
     enabled: boolean;
@@ -707,6 +713,7 @@ export function CatalogEditor({ projectId }: { projectId: string }) {
           [
             ['editor', t('editor.tab.translations', { defaultValue: 'Translations' })],
             ['quality', t('editor.tab.quality', { defaultValue: 'Quality & review' })],
+            ['intelligence', t('editor.tab.intelligence', { defaultValue: 'Intelligence' })],
             ['releases', t('editor.tab.releases', { defaultValue: 'Releases & history' })],
             ['stats', t('editor.tab.stats', { defaultValue: 'CDN stats & audit' })],
           ] as const
@@ -734,6 +741,13 @@ export function CatalogEditor({ projectId }: { projectId: string }) {
 
       {tab === 'quality' && (
         <ProjectQualityPanel
+          projectId={projectId}
+          languages={(catalog?.languages || []).map((l) => l.code)}
+        />
+      )}
+
+      {tab === 'intelligence' && (
+        <ProjectIntelligencePanel
           projectId={projectId}
           languages={(catalog?.languages || []).map((l) => l.code)}
         />

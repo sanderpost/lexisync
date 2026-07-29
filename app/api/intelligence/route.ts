@@ -1,0 +1,452 @@
+import { NextResponse } from 'next/server';
+import { randomBytes } from 'crypto';
+import prisma from '@/lib/prisma';
+import { requireSessionProject } from '@/lib/dashboard-auth';
+import { parseAutoTranslateConfig, DEFAULT_AUTO_TRANSLATE_CONFIG } from '@/lib/i18n-intelligence/policy';
+import { parseStyleGuide } from '@/lib/i18n-intelligence/style';
+import {
+  createTranslateJob,
+  processTranslateSegment,
+  cancelTranslateJob,
+  retryQuarantinedItems,
+} from '@/lib/i18n-intelligence/jobs';
+import { drainOutbox } from '@/lib/outbox';
+
+/**
+ * Session-authenticated dashboard API for Phase 3 intelligence:
+ *   policy · style guide · glossary · translate jobs · outbox drain.
+ *
+ * Single JSON envelope, action dispatch — mirrors the Phase 2 /api/quality
+ * style so the dashboard doesn't need to learn per-action routes. All
+ * writes go through the existing engine (writeTranslationValue is invoked
+ * from inside the job processor — we never upsert translations here).
+ */
+
+type JobListItem = {
+  id: string;
+  type: string;
+  status: string;
+  trigger: string;
+  targetLanguages: string[];
+  itemCount: number;
+  doneCount: number;
+  tmHitCount: number;
+  providerCallCount: number;
+  failedCount: number;
+  quarantinedCount: number;
+  costCentsActual: number;
+  startedAt: string | null;
+  finishedAt: string | null;
+  createdAt: string;
+  error: string | null;
+};
+
+function serializeJob(job: {
+  id: string;
+  type: string;
+  status: string;
+  trigger: string;
+  targetLanguages: string[];
+  itemCount: number;
+  doneCount: number;
+  tmHitCount: number;
+  providerCallCount: number;
+  failedCount: number;
+  quarantinedCount: number;
+  costCentsActual: number;
+  startedAt: Date | null;
+  finishedAt: Date | null;
+  createdAt: Date;
+  error: string | null;
+}): JobListItem {
+  return {
+    id: job.id,
+    type: job.type,
+    status: job.status,
+    trigger: job.trigger,
+    targetLanguages: job.targetLanguages,
+    itemCount: job.itemCount,
+    doneCount: job.doneCount,
+    tmHitCount: job.tmHitCount,
+    providerCallCount: job.providerCallCount,
+    failedCount: job.failedCount,
+    quarantinedCount: job.quarantinedCount,
+    costCentsActual: job.costCentsActual,
+    startedAt: job.startedAt ? job.startedAt.toISOString() : null,
+    finishedAt: job.finishedAt ? job.finishedAt.toISOString() : null,
+    createdAt: job.createdAt.toISOString(),
+    error: job.error,
+  };
+}
+
+type ProjectWithExtras = {
+  id: string;
+  organizationId: string;
+  autoTranslateConfig: unknown;
+  styleGuide: unknown;
+};
+
+type AuthSuccess = { project: ProjectWithExtras; organizationId: string };
+
+function isAuthSuccess(v: unknown): v is AuthSuccess {
+  return (
+    typeof v === 'object' &&
+    v !== null &&
+    'project' in v &&
+    'organizationId' in v
+  );
+}
+
+// ─── GET (read-only views) ───────────────────────────────────────────────
+
+export async function GET(req: Request) {
+  try {
+    const sp = new URL(req.url).searchParams;
+    const projectId = sp.get('projectId');
+    const action = sp.get('action');
+    if (!projectId) return NextResponse.json({ error: 'projectId required' }, { status: 400 });
+    if (!action) return NextResponse.json({ error: 'action required' }, { status: 400 });
+
+    const auth = await requireSessionProject(projectId);
+    if (!isAuthSuccess(auth)) {
+      return NextResponse.json({ error: auth.error }, { status: auth.status });
+    }
+    const { project } = auth;
+
+    if (action === 'get_policy') {
+      return NextResponse.json({
+        policy: parseAutoTranslateConfig(project.autoTranslateConfig),
+        defaultPolicy: DEFAULT_AUTO_TRANSLATE_CONFIG,
+      });
+    }
+
+    if (action === 'get_style') {
+      return NextResponse.json({ styleGuide: parseStyleGuide(project.styleGuide) });
+    }
+
+    if (action === 'list_glossary') {
+      const terms = await prisma.glossaryTerm.findMany({
+        where: { projectId },
+        orderBy: [{ enabled: 'desc' }, { sourceTerm: 'asc' }],
+      });
+      return NextResponse.json({
+        terms: terms.map((t) => ({
+          id: t.id,
+          sourceTerm: t.sourceTerm,
+          languageCode: t.languageCode,
+          targetTerm: t.targetTerm,
+          kind: t.kind,
+          caseSensitive: t.caseSensitive,
+          notes: t.notes,
+          enabled: t.enabled,
+          createdAt: t.createdAt.toISOString(),
+          updatedAt: t.updatedAt.toISOString(),
+        })),
+      });
+    }
+
+    if (action === 'list_jobs') {
+      const limit = Math.max(1, Math.min(100, Number(sp.get('limit') || 30)));
+      const status = sp.get('status') || undefined;
+      const jobs = await prisma.translateJob.findMany({
+        where: { projectId, ...(status ? { status } : {}) },
+        orderBy: { createdAt: 'desc' },
+        take: limit,
+      });
+      // Status counts (separate aggregate — kept independent of limit).
+      const grouped = await prisma.translateJob.groupBy({
+        by: ['status'],
+        where: { projectId },
+        _count: { _all: true },
+      });
+      const statusCounts: Record<string, number> = {};
+      for (const g of grouped) statusCounts[g.status] = g._count._all;
+      return NextResponse.json({
+        jobs: jobs.map(serializeJob),
+        statusCounts,
+        total: grouped.reduce((s, g) => s + g._count._all, 0),
+      });
+    }
+
+    if (action === 'get_job') {
+      const id = sp.get('id');
+      if (!id) return NextResponse.json({ error: 'id required' }, { status: 400 });
+      const job = await prisma.translateJob.findFirst({
+        where: { id, projectId },
+        include: {
+          items: {
+            orderBy: [{ status: 'asc' }, { createdAt: 'asc' }],
+            take: 500,
+          },
+        },
+      });
+      if (!job) return NextResponse.json({ error: 'Job not found' }, { status: 404 });
+      return NextResponse.json({
+        job: serializeJob(job),
+        items: job.items.map((it) => ({
+          id: it.id,
+          keyId: it.keyId,
+          languageCode: it.languageCode,
+          status: it.status,
+          sourceText: it.sourceText,
+          resultText: it.resultText,
+          confidence: it.confidence,
+          provider: it.provider,
+          attempts: it.attempts,
+          lastError: it.lastError,
+          quarantineReason: it.quarantineReason,
+          costCents: it.costCents,
+        })),
+        statusCounts: job.items.reduce<Record<string, number>>((acc, it) => {
+          acc[it.status] = (acc[it.status] || 0) + 1;
+          return acc;
+        }, {}),
+      });
+    }
+
+    return NextResponse.json({ error: `Unknown action ${action}` }, { status: 400 });
+  } catch (e) {
+    console.error('[api/intelligence GET]', e);
+    return NextResponse.json({ error: 'Internal Server Error' }, { status: 500 });
+  }
+}
+
+// ─── POST (writes + triggers) ────────────────────────────────────────────
+
+type PostBody = {
+  projectId?: string;
+  action?: string;
+  // policy
+  policy?: Record<string, unknown>;
+  // style
+  styleGuide?: {
+    tone?: string;
+    formality?: string;
+    capitalization?: string;
+    uiRules?: string[];
+    customNotes?: string;
+  };
+  // glossary
+  termId?: string;
+  sourceTerm?: string;
+  targetTerm?: string | null;
+  kind?: string;
+  languageCode?: string | null;
+  caseSensitive?: boolean;
+  notes?: string | null;
+  enabled?: boolean;
+  // jobs
+  jobType?: 'auto' | 'bulk' | 'fill_missing' | 'refresh_stale' | 'suggest';
+  jobId?: string;
+  drainLimit?: number;
+};
+
+export async function POST(req: Request) {
+  try {
+    let body: PostBody;
+    try {
+      body = (await req.json()) as PostBody;
+    } catch {
+      return NextResponse.json({ error: 'Invalid JSON' }, { status: 400 });
+    }
+    const projectId = String(body.projectId || '');
+    const action = String(body.action || '');
+    if (!projectId || !action) {
+      return NextResponse.json({ error: 'projectId and action required' }, { status: 400 });
+    }
+
+    const auth = await requireSessionProject(projectId);
+    if (!isAuthSuccess(auth)) {
+      return NextResponse.json({ error: auth.error }, { status: auth.status });
+    }
+    const { project, organizationId } = auth;
+
+    // ─── Policy ─────────────────────────────────────────────────────────
+    if (action === 'set_policy') {
+      const incoming = body.policy;
+      if (!incoming || typeof incoming !== 'object') {
+        return NextResponse.json({ error: 'policy object required' }, { status: 400 });
+      }
+      // Defensive: merge through parse so storage is always normalized.
+      const normalized = parseAutoTranslateConfig(incoming);
+      const updated = await prisma.project.update({
+        where: { id: projectId },
+        data: { autoTranslateConfig: normalized },
+        select: { autoTranslateConfig: true },
+      });
+      return NextResponse.json({ policy: parseAutoTranslateConfig(updated.autoTranslateConfig) });
+    }
+
+    // ─── Style guide ────────────────────────────────────────────────────
+    if (action === 'set_style') {
+      const incoming = body.styleGuide;
+      if (!incoming || typeof incoming !== 'object') {
+        return NextResponse.json({ error: 'styleGuide object required' }, { status: 400 });
+      }
+      const normalized = parseStyleGuide(incoming);
+      const updated = await prisma.project.update({
+        where: { id: projectId },
+        data: { styleGuide: normalized },
+        select: { styleGuide: true },
+      });
+      return NextResponse.json({ styleGuide: parseStyleGuide(updated.styleGuide) });
+    }
+
+    // ─── Glossary ───────────────────────────────────────────────────────
+    if (action === 'upsert_glossary_term') {
+      const sourceTerm = String(body.sourceTerm || '').trim();
+      const kind = String(body.kind || '');
+      if (!sourceTerm) return NextResponse.json({ error: 'sourceTerm required' }, { status: 400 });
+      if (!['required', 'preferred', 'forbidden'].includes(kind)) {
+        return NextResponse.json({ error: 'kind must be required|preferred|forbidden' }, { status: 400 });
+      }
+      if (kind !== 'forbidden' && !String(body.targetTerm || '').trim()) {
+        return NextResponse.json(
+          { error: 'targetTerm required for required|preferred' },
+          { status: 400 },
+        );
+      }
+      const languageCode = body.languageCode ? String(body.languageCode).trim() : null;
+      const targetTerm = body.targetTerm ?? null;
+      const caseSensitive = typeof body.caseSensitive === 'boolean' ? body.caseSensitive : false;
+      const enabled = typeof body.enabled === 'boolean' ? body.enabled : true;
+      const notes = body.notes ?? null;
+
+      // Upsert keyed on (projectId, sourceTerm, languageCode).
+      const existing = await prisma.glossaryTerm.findFirst({
+        where: { projectId, sourceTerm, languageCode },
+      });
+      let row;
+      if (existing) {
+        row = await prisma.glossaryTerm.update({
+          where: { id: existing.id },
+          data: { targetTerm, kind, caseSensitive, notes, enabled },
+        });
+      } else {
+        row = await prisma.glossaryTerm.create({
+          data: { projectId, sourceTerm, languageCode, targetTerm, kind, caseSensitive, notes, enabled },
+        });
+      }
+      return NextResponse.json({
+        term: {
+          id: row.id,
+          sourceTerm: row.sourceTerm,
+          languageCode: row.languageCode,
+          targetTerm: row.targetTerm,
+          kind: row.kind,
+          caseSensitive: row.caseSensitive,
+          notes: row.notes,
+          enabled: row.enabled,
+        },
+      });
+    }
+
+    if (action === 'delete_glossary_term') {
+      const id = String(body.termId || '');
+      if (!id) return NextResponse.json({ error: 'termId required' }, { status: 400 });
+      await prisma.glossaryTerm.deleteMany({ where: { id, projectId } });
+      return NextResponse.json({ ok: true });
+    }
+
+    // ─── Jobs ───────────────────────────────────────────────────────────
+    if (action === 'start_job') {
+      const jobType = (body.jobType || 'fill_missing') as
+        | 'auto'
+        | 'bulk'
+        | 'fill_missing'
+        | 'refresh_stale'
+        | 'suggest';
+      // Per-type policy override keeps the stored config safe while still
+      // letting a "fill missing" dashboard button ignore refreshStale etc.
+      const basePolicy = parseAutoTranslateConfig(project.autoTranslateConfig);
+      const policyOverride =
+        jobType === 'refresh_stale'
+          ? { modes: { fillMissing: false, refreshStale: true, suggestOnly: false } }
+          : jobType === 'fill_missing'
+            ? { modes: { fillMissing: true, refreshStale: false, suggestOnly: false } }
+            : jobType === 'suggest'
+              ? {
+                  modes: { fillMissing: false, refreshStale: false, suggestOnly: true },
+                  writeMode: 'suggest' as const,
+                }
+              : undefined;
+
+      // Idempotency: include timestamp + nonce so repeated clicks get the
+      // same job within a window. The engine handles true idempotency via
+      // its own key but we want fresh jobs on distinct clicks.
+      const idempotencyKey = `dashboard:${projectId}:${jobType}:${Date.now()}:${randomBytes(4).toString('hex')}`;
+      try {
+        const result = await createTranslateJob({
+          organizationId,
+          projectId,
+          type: jobType,
+          trigger: 'dashboard',
+          idempotencyKey,
+          policyOverride,
+        });
+        return NextResponse.json({
+          jobId: result.jobId,
+          status: result.status,
+          itemCount: result.itemCount,
+          targetLanguages: result.targetLanguages,
+          reused: result.reused,
+        });
+      } catch (e) {
+        return NextResponse.json(
+          { error: e instanceof Error ? e.message : 'Failed to start job' },
+          { status: 400 },
+        );
+      }
+    }
+
+    if (action === 'cancel_job') {
+      const jobId = String(body.jobId || '');
+      if (!jobId) return NextResponse.json({ error: 'jobId required' }, { status: 400 });
+      const job = await prisma.translateJob.findFirst({ where: { id: jobId, projectId } });
+      if (!job) return NextResponse.json({ error: 'Job not found' }, { status: 404 });
+      const result = await cancelTranslateJob(jobId);
+      return NextResponse.json({ cancelled: result.cancelled });
+    }
+
+    if (action === 'retry_quarantined') {
+      const jobId = String(body.jobId || '');
+      if (!jobId) return NextResponse.json({ error: 'jobId required' }, { status: 400 });
+      const job = await prisma.translateJob.findFirst({ where: { id: jobId, projectId } });
+      if (!job) return NextResponse.json({ error: 'Job not found' }, { status: 404 });
+      const result = await retryQuarantinedItems(jobId);
+      return NextResponse.json({ retried: result.retried });
+    }
+
+    if (action === 'process_segment') {
+      // Internal hook used by the dashboard "Drain outbox" button so jobs
+      // can advance without the cron running.
+      const jobId = String(body.jobId || '');
+      const offset = typeof body.drainLimit === 'number' ? Math.max(0, body.drainLimit) : 0;
+      const limit = typeof body.drainLimit === 'number' ? body.drainLimit : 25;
+      if (!jobId) return NextResponse.json({ error: 'jobId required' }, { status: 400 });
+      const job = await prisma.translateJob.findFirst({ where: { id: jobId, projectId } });
+      if (!job) return NextResponse.json({ error: 'Job not found' }, { status: 404 });
+      const result = await processTranslateSegment({ jobId, offset, limit });
+      return NextResponse.json(result);
+    }
+
+    if (action === 'drain') {
+      // Drain global outbox — used by the dashboard to advance any
+      // queued translate.segment events for this project without waiting
+      // for cron. Best-effort: caps at 20 to avoid runaway calls.
+      const drainLimit = Math.max(1, Math.min(20, Number(body.drainLimit || 10)));
+      const results = await drainOutbox(drainLimit);
+      const summary = {
+        attempted: results.length,
+        processed: results.filter((r) => r.ok).length,
+        failed: results.filter((r) => !r.ok).length,
+      };
+      return NextResponse.json({ results, summary });
+    }
+
+    return NextResponse.json({ error: `Unknown action ${action}` }, { status: 400 });
+  } catch (e) {
+    console.error('[api/intelligence POST]', e);
+    return NextResponse.json({ error: 'Internal Server Error' }, { status: 500 });
+  }
+}

@@ -182,6 +182,20 @@ export function ProjectSettingsView({
           </button>
         </div>
       </section>
+
+      <p className="mt-4 text-sm text-slate-500">
+        {t('projectSettings.intelligenceNote', {
+          defaultValue: 'Manage auto-translate policy, style guide, glossary, and jobs in the catalog editor.',
+        })}{' '}
+        <Link
+          href={`/dashboard/projects/${projectId}?tab=intelligence`}
+          className="font-medium text-sky-600 hover:underline"
+        >
+          {t('projectSettings.openIntelligence', {
+            defaultValue: 'Open catalog → Intelligence tab',
+          })}
+        </Link>
+      </p>
     </div>
   );
 }
