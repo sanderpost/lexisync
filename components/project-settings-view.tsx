@@ -5,8 +5,9 @@ import { useTranslation } from 'react-i18next';
 import Link from 'next/link';
 
 /**
- * Curated BCP-47 list for project source-language picker.
- * Limited to options a real customer project might use; not exhaustive.
+ * Curated BCP-47 list for project reference-language picker.
+ * Locize-style: one reference language = where defaultValues / saveMissing land
+ * and where AI translate reads FROM.
  */
 const BCP47_OPTIONS: { code: string; name: string }[] = [
   { code: 'en', name: 'English' },
@@ -47,24 +48,21 @@ const BCP47_OPTIONS: { code: string; name: string }[] = [
 export function ProjectSettingsView({
   projectId,
   projectName,
-  sourceLanguage,
   referenceLng,
   languageCount,
 }: {
   projectId: string;
   projectName: string;
-  sourceLanguage: string;
   referenceLng: string;
   languageCount: number;
 }) {
   const { t } = useTranslation();
-  const [source, setSource] = useState(sourceLanguage);
   const [ref, setRef] = useState(referenceLng);
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState('');
   const [error, setError] = useState('');
 
-  const dirty = source !== sourceLanguage || ref !== referenceLng;
+  const dirty = ref !== referenceLng;
 
   async function save() {
     if (!dirty || busy) return;
@@ -75,12 +73,18 @@ export function ProjectSettingsView({
       const res = await fetch(`/api/v1/projects/${projectId}`, {
         method: 'PATCH',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ sourceLanguage: source, referenceLng: ref }),
+        // Canonical field is referenceLng (Locize / LexiSync standard).
+        // sourceLanguage is accepted as a deprecated alias by the API and mirrored.
+        body: JSON.stringify({ referenceLng: ref }),
       });
       const body = await res.json().catch(() => ({}));
       if (!res.ok) throw new Error(body.error?.message || body.error || 'Failed to save');
-      setMsg(t('projectSettings.saved', { defaultValue: 'Saved. AI translations and saveMissing now use the source language.' }));
-      // Reload to reflect everything cascaded
+      setMsg(
+        t('projectSettings.saved', {
+          defaultValue:
+            'Saved. saveMissing and AI translate now use this reference language.',
+        }),
+      );
       setTimeout(() => window.location.reload(), 800);
     } catch (e) {
       setError(e instanceof Error ? e.message : 'Failed to save');
@@ -92,49 +96,27 @@ export function ProjectSettingsView({
   return (
     <div className="mx-auto w-full max-w-3xl p-4 sm:p-6 lg:p-8">
       <div className="mb-6">
-        <Link
-          href={`/dashboard/projects/${projectId}`}
-          className="text-sm text-sky-600"
-        >
+        <Link href={`/dashboard/projects/${projectId}`} className="text-sm text-sky-600">
           ← {t('projectSettings.backToEditor', { defaultValue: 'Catalog editor' })}
         </Link>
         <h1 className="mt-2 text-2xl font-bold text-slate-900 sm:text-3xl">
           {t('projectSettings.title', { defaultValue: 'Project settings' })}
         </h1>
-        <p className="mt-1 text-sm text-slate-500">
-          {projectName}
-        </p>
+        <p className="mt-1 text-sm text-slate-500">{projectName}</p>
       </div>
 
       <section className="rounded-xl border border-slate-200 bg-white p-4 sm:p-6">
         <h2 className="font-semibold text-slate-900">
-          {t('projectSettings.languages.title', { defaultValue: 'Languages' })}
+          {t('projectSettings.languages.title', { defaultValue: 'Reference language' })}
         </h2>
         <p className="mt-1 text-sm text-slate-500">
           {t('projectSettings.languages.subtitle', {
             defaultValue:
-              'Source language is where defaultValues land via saveMissing. AI translate always runs FROM source language TO target languages. Reference language is the legacy fallback for older projects.',
+              'The reference language is the project source of truth (Locize-style). defaultValues from saveMissing land here, and AI translate always runs FROM this language TO your targets.',
           })}
         </p>
 
-        <div className="mt-6 grid gap-4 sm:grid-cols-2">
-          <label className="block">
-            <span className="block text-sm font-medium text-slate-700">
-              {t('projectSettings.sourceLanguage', { defaultValue: 'Source language' })}
-            </span>
-            <select
-              value={source}
-              onChange={(e) => setSource(e.target.value)}
-              className="mt-1 block w-full rounded-lg border border-slate-300 px-3 py-2 text-sm outline-none focus:border-sky-400 focus:ring-2 focus:ring-sky-100"
-            >
-              {BCP47_OPTIONS.map((o) => (
-                <option key={o.code} value={o.code}>
-                  {o.name} ({o.code})
-                </option>
-              ))}
-            </select>
-          </label>
-
+        <div className="mt-6 max-w-md">
           <label className="block">
             <span className="block text-sm font-medium text-slate-700">
               {t('projectSettings.referenceLng', { defaultValue: 'Reference language' })}
@@ -144,28 +126,18 @@ export function ProjectSettingsView({
               onChange={(e) => setRef(e.target.value)}
               className="mt-1 block w-full rounded-lg border border-slate-300 px-3 py-2 text-sm outline-none focus:border-sky-400 focus:ring-2 focus:ring-sky-100"
             >
+              {/* Keep current value visible even if not in curated list */}
+              {!BCP47_OPTIONS.some((o) => o.code === ref) && ref ? (
+                <option value={ref}>{ref}</option>
+              ) : null}
               {BCP47_OPTIONS.map((o) => (
                 <option key={o.code} value={o.code}>
                   {o.name} ({o.code})
                 </option>
               ))}
             </select>
-            <p className="mt-1 text-xs text-slate-500">
-              {t('projectSettings.referenceLngHint', {
-                defaultValue: 'Legacy alias. Defaults to source language for new projects.',
-              })}
-            </p>
           </label>
         </div>
-
-        {source !== ref && (
-          <p className="mt-4 rounded-lg border border-amber-200 bg-amber-50 p-3 text-xs text-amber-900">
-            {t('projectSettings.mismatchHint', {
-              defaultValue:
-                'Source and reference are different. Source language is the canonical anchor for saveMissing and AI; reference only stays for the legacy read path.',
-            })}
-          </p>
-        )}
 
         <div className="mt-4 rounded-lg border border-slate-200 bg-slate-50 p-3 text-xs text-slate-600">
           <p>
@@ -177,7 +149,7 @@ export function ProjectSettingsView({
           <p className="mt-1">
             {t('projectSettings.cliNote', {
               defaultValue:
-                'CLI alignment: run `lexisync config set source-language <code>` so your client app matches the platform.',
+                'CLI: `lexisync config set reference-language <code>` so your client matches this project (alias: source-language).',
             })}
           </p>
         </div>
@@ -190,7 +162,6 @@ export function ProjectSettingsView({
             type="button"
             disabled={!dirty || busy}
             onClick={() => {
-              setSource(sourceLanguage);
               setRef(referenceLng);
               setMsg('');
               setError('');

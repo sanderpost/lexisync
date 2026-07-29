@@ -66,28 +66,24 @@ export async function POST(req: Request) {
       return NextResponse.json({ error: 'Project not found' }, { status: 404 });
     }
 
-    // Source-language alignment: /api/translations is the saveMissing path,
-    // which by convention writes into the project's source language. We
-    // accept writes in other languages too (CLI translation files may want
-    // to push multi-language files in one request), but the source-key
-    // contract is: if the api key is pinned to a specific source language,
-    // the key's primary write target must match the project's source
-    // language. Mismatch = mis-configured client, surface a clear error.
-    const keySourceLng = org.sourceLanguage;
-    const projectSourceLng = project.sourceLanguage;
-    if (keySourceLng && projectSourceLng && keySourceLng !== projectSourceLng) {
+    // Reference-language alignment (Locize-style): saveMissing keys should
+    // land in project.referenceLng. API keys pin the same code so a
+    // mis-configured client is rejected early with a clear hint.
+    const keyRef = org.sourceLanguage; // credential field name is legacy
+    const projectRef = project.referenceLng;
+    if (keyRef && projectRef && keyRef !== projectRef) {
       return NextResponse.json(
         {
-          error: 'sourceLanguage_mismatch',
-          projectSourceLanguage: projectSourceLng,
-          apiKeySourceLanguage: keySourceLng,
+          error: 'referenceLng_mismatch',
+          projectReferenceLng: projectRef,
+          apiKeyReferenceLng: keyRef,
           hint:
             'Your API key is pinned to "' +
-            keySourceLng +
-            '" but the project uses "' +
-            projectSourceLng +
-            '". Update the key in /dashboard/settings/keys or align lexisync backend sourceLng to ' +
-            projectSourceLng +
+            keyRef +
+            '" but the project reference language is "' +
+            projectRef +
+            '". Align `lexisync` backend `referenceLng` (or deprecated `sourceLng`) to ' +
+            projectRef +
             '.',
         },
         { status: 422 },

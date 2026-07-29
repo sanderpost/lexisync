@@ -189,18 +189,31 @@ program
 program
   .command('config')
   .description('Manage local CLI configuration (~/.lexisync/config.json)')
-  .argument('<key>', 'Configuration key (e.g. source-language)')
+  .argument('<key>', 'Configuration key (e.g. reference-language)')
   .argument('[value]', 'Value to set; omit to read')
   .action((key, value) => {
+    // Normalize kebab aliases → camelCase storage keys.
+    const map = {
+      'reference-language': 'referenceLanguage',
+      'source-language': 'referenceLanguage', // deprecated alias
+      'project-id': 'projectId',
+      'api-key': 'apiKey',
+      'api-url': 'apiUrl',
+    };
+    const storeKey = map[key] || key;
     if (value === undefined) {
-      const cur = config.get(key);
+      const cur = config.get(storeKey);
       if (cur === undefined || cur === null) {
         console.log(`${key} (unset)`);
       } else {
         console.log(`${key} = ${cur}`);
       }
     } else {
-      config.set(key, value);
+      config.set(storeKey, value);
+      // Keep deprecated sourceLanguage mirrored when setting reference.
+      if (storeKey === 'referenceLanguage') {
+        config.set('sourceLanguage', value);
+      }
       console.log(`${key} = ${value}`);
     }
   });
@@ -209,13 +222,21 @@ program
   .command('project')
   .description('Create a new project under the current organization')
   .option('-n, --name <name>', 'Project name (required)', '')
-  .option('-s, --source-language <lng>', 'Source language (where defaultValues land)', 'en')
-  .option('-r, --reference-language <lng>', 'Reference / fallback language (legacy alias)', '')
+  .option(
+    '-r, --reference-language <lng>',
+    'Reference language (Locize-style; where defaultValues / saveMissing land)',
+    'en',
+  )
+  .option(
+    '-s, --source-language <lng>',
+    'Deprecated alias of --reference-language',
+    '',
+  )
   .option('-l, --languages <codes>', 'Comma-separated extra languages to enable')
   .action(async (options) => {
     const apiKey = config.get('apiKey');
     if (!apiKey) {
-      console.error('Error: Not authenticated. Run \'lexisync init\' first.');
+      console.error("Error: Not authenticated. Run 'lexisync init' first.");
       process.exitCode = 1;
       return;
     }
@@ -224,36 +245,42 @@ program
       process.exitCode = 1;
       return;
     }
-    const isRealLang = (c) => /^[a-z]{2,3}(-[a-zA-Z0-9]{2,8})?$/.test(String(c || '').trim());
-    if (!isRealLang(options.sourceLanguage)) {
-      console.error('Error: --source-language must be a valid BCP-47 tag (e.g. en, nl, en-US).');
+    const isRealLang = (c) => /^[a-z]{2,3}(-[a-zA-Z0-9]{2,8})?$/i.test(String(c || '').trim());
+    const refRaw = options.referenceLanguage || options.sourceLanguage || 'en';
+    if (!isRealLang(refRaw)) {
+      console.error(
+        'Error: --reference-language must be a valid BCP-47 tag (e.g. en, nl, en-US).',
+      );
       process.exitCode = 1;
       return;
     }
+    const referenceLng = String(refRaw).toLowerCase();
     const extraLangs = (options.languages || '')
-      .split(',').map((s) => s.trim().toLowerCase()).filter(Boolean);
+      .split(',')
+      .map((s) => s.trim().toLowerCase())
+      .filter(Boolean);
 
     try {
       const body = {
         name: options.name.trim(),
-        sourceLanguage: options.sourceLanguage.toLowerCase(),
-        referenceLng: (options.referenceLanguage || options.sourceLanguage).toLowerCase(),
+        referenceLng,
         languages: extraLangs,
       };
       const response = await axios.post(`${apiBase()}/api/v1/projects`, body, {
         headers: { 'x-api-key': apiKey },
       });
-      const p = response.data;
+      const p = response.data?.data || response.data;
       console.log('Project created:');
-      console.log(`  id             ${p.id}`);
-      console.log(`  name           ${p.name}`);
-      console.log(`  sourceLanguage ${p.sourceLanguage}`);
-      console.log(`  languages      ${(p.languages || []).join(', ')}`);
+      console.log(`  id              ${p.id}`);
+      console.log(`  name            ${p.name}`);
+      console.log(`  referenceLng    ${p.referenceLng}`);
+      console.log(`  languages       ${(p.languages || []).join(', ')}`);
       console.log('');
-      console.log('Now: lexisync config set source-language ' + p.sourceLanguage);
+      console.log('Now: lexisync config set reference-language ' + p.referenceLng);
       console.log('     lexisync config set project-id ' + p.id);
-      // Persist so subsequent sync/publish commands pick up.
-      config.set('sourceLanguage', p.sourceLanguage);
+      config.set('referenceLanguage', p.referenceLng);
+      // Keep deprecated key mirrored for older scripts.
+      config.set('sourceLanguage', p.referenceLng);
       config.set('projectId', p.id);
     } catch (err) {
       console.error('Error:', err.response?.data?.error || err.message);

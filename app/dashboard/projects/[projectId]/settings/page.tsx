@@ -42,7 +42,6 @@ export default async function ProjectSettingsPage({
       <ProjectSettingsView
         projectId={project.id}
         projectName={project.name}
-        sourceLanguage={project.sourceLanguage}
         referenceLng={project.referenceLng}
         languageCount={project._count.languages}
       />

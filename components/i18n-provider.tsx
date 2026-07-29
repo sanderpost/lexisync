@@ -98,9 +98,12 @@ export function I18nInit({
   apiUrl,
   cdnUrl,
   apiKey,
-  /** Source language — where saveMissing lands. Defaults to 'en'. Must match
-   *  the project's sourceLanguage on the platform, or /api/translations will
-   *  reject the write with a 422. */
+  /**
+   * Locize-style reference language — where saveMissing lands.
+   * Must match Project.referenceLng or /api/translations returns 422.
+   */
+  referenceLng,
+  /** @deprecated use referenceLng */
   sourceLanguage,
   saveMissing,
 }: {
@@ -111,7 +114,9 @@ export function I18nInit({
   cdnUrl?: string;
   /** Server-side only — passed in by the server component, never inlined. */
   apiKey?: string;
-  /** Source language for saveMissing writes; must match project.sourceLanguage. */
+  /** Locize-style reference language (saveMissing target). */
+  referenceLng?: string;
+  /** @deprecated alias of referenceLng */
   sourceLanguage?: string;
   /** Auto-push missing keys (only effective with apiKey). */
   saveMissing?: boolean;
@@ -119,7 +124,7 @@ export function I18nInit({
   const resolvedApiUrl = (apiUrl || DEFAULT_API_URL).replace(/\/$/, '');
   const resolvedCdnUrl = (cdnUrl || DEFAULT_CDN_URL).replace(/\/$/, '');
   const resolvedVersion = version || 'production';
-  const resolvedSourceLanguage = (sourceLanguage || 'en').toLowerCase();
+  const resolvedReferenceLng = (referenceLng || sourceLanguage || 'en').toLowerCase();
   const [lng, setLngState] = useState<string>(() => detectLng(SUPPORTED_LANGS.map((l) => l.code)));
     const [languages, setLanguages] = useState<LangOption[]>(SUPPORTED_LANGS);
     // Build a synchronous stub i18next instance so useTranslation() consumers
@@ -175,7 +180,7 @@ export function I18nInit({
             apiUrl: resolvedApiUrl,
             cdnUrl: resolvedCdnUrl,
             version: resolvedVersion, // read path
-            sourceLng: resolvedSourceLanguage, // write path for saveMissing
+            referenceLng: resolvedReferenceLng, // saveMissing write target (Locize-style)
           },
           saveMissing: wantSaveMissing,
           saveMissingTo: 'current', // write path into the working copy; never publishes to CDN

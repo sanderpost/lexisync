@@ -44,10 +44,8 @@ export async function GET(req: Request) {
     if (!project) return NextResponse.json({ error: 'Not found' }, { status: 404 });
 
     const plan = PLANS[auth.plan] ?? PLANS.free;
-    // Source language drives AI: translate FROM project.sourceLanguage
-    // (kept aligned with what saveMissing writes into). Falling back to
-    // referenceLng ensures backwards compat with older projects.
-    const sourceLng = project.sourceLanguage || project.referenceLng || 'en';
+    // Reference language (Locize-style) drives AI: translate FROM referenceLng.
+    const sourceLng = project.referenceLng || 'en';
 
     if (languageCode === sourceLng) {
       return NextResponse.json({
@@ -151,10 +149,8 @@ export async function POST(req: Request) {
     });
     if (!project) return NextResponse.json({ error: 'Not found' }, { status: 404 });
 
-    // Source language drives AI: translate FROM project.sourceLanguage
-    // (kept aligned with what saveMissing writes into). Falling back to
-    // referenceLng ensures backwards compat with older projects.
-    const sourceLng = project.sourceLanguage || project.referenceLng || 'en';
+    // Reference language (Locize-style) drives AI: translate FROM referenceLng.
+    const sourceLng = project.referenceLng || 'en';
     if (languageCode === sourceLng) {
       return NextResponse.json(
         { error: 'Cannot AI-translate the source language' },

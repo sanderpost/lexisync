@@ -9,14 +9,19 @@ const { getTranslations, resolveApiUrl, upsertTranslation } = require('./client'
  * - version "latest" (default): working copy — good for development + saveMissing
  * - version "production" | "1.0.0" | …: published CDN catalog (immutable, cacheable)
  *
+ * Reference language (Locize term):
+ *   backend.referenceLng  — where saveMissing pushes defaultValues.
+ *   Must match Project.referenceLng on the platform.
+ *   Deprecated alias: backend.sourceLng (same meaning).
+ *
  * @example
  * import LexiSyncBackend from 'lexisync';
  * i18next.use(LexiSyncBackend).init({
  *   backend: {
  *     projectId: '…',
- *     apiKey: 'sk_…',       // write / saveMissing
- *     version: 'latest',    // or 'production'
- *     apiUrl: 'https://…',
+ *     apiKey: 'sk_…',
+ *     version: 'production',
+ *     referenceLng: 'nl',
  *   },
  *   saveMissing: true,
  * });
@@ -24,28 +29,36 @@ const { getTranslations, resolveApiUrl, upsertTranslation } = require('./client'
 class LexiSyncBackend {
   constructor(services, backendOptions = {}, i18nextOptions = {}) {
     this.services = services;
-    this.options = {
+    this.options = this.#normalizeOptions(backendOptions);
+    this.i18nextOptions = i18nextOptions;
+    this.type = 'backend';
+  }
+
+  #normalizeOptions(backendOptions = {}) {
+    const referenceLng =
+      backendOptions.referenceLng ||
+      backendOptions.sourceLng || // deprecated alias
+      backendOptions.lng ||
+      'en';
+    return {
       apiUrl: backendOptions.apiUrl,
       cdnUrl: backendOptions.cdnUrl,
       projectId: backendOptions.projectId,
       apiKey: backendOptions.apiKey,
       version: backendOptions.version || 'latest',
-      referenceLng: backendOptions.referenceLng || backendOptions.lng,
-      /**
-       * Source language — where saveMissing pushes defaultValues.
-       * Must match `Project.sourceLanguage` on the platform or /api/translations
-       * will reject the write (422) with a hint to align config.
-       */
-      sourceLng: backendOptions.sourceLng || backendOptions.referenceLng || backendOptions.lng || 'en',
+      referenceLng,
+      // Keep sourceLng as a mirrored deprecated property for older call sites.
+      sourceLng: referenceLng,
       ...backendOptions,
+      // Re-assert after spread so aliases cannot drift.
+      referenceLng,
+      sourceLng: referenceLng,
     };
-    this.i18nextOptions = i18nextOptions;
-    this.type = 'backend';
   }
 
   init(services, backendOptions = {}, i18nextOptions = {}) {
     this.services = services;
-    this.options = { ...this.options, ...backendOptions };
+    this.options = this.#normalizeOptions({ ...this.options, ...backendOptions });
     if (!this.options.version) this.options.version = 'latest';
     this.i18nextOptions = i18nextOptions;
   }
@@ -69,18 +82,14 @@ class LexiSyncBackend {
       .catch((err) => callback(err, null));
   }
 
-  /** i18next saveMissing → register new keys on the working copy (requires apiKey). */
+  /** i18next saveMissing → working copy in the project reference language. */
   create(languages, namespace, key, fallbackValue) {
-    const { projectId, apiKey, apiUrl, sourceLng } = this.options;
+    const { projectId, apiKey, apiUrl, referenceLng } = this.options;
     if (!apiKey || !projectId) return;
-    // saveMissing always lands in the source language of the project. If the
-    // call site passes an explicit language (rare; i18next usually doesn't),
-    // we still respect it — but the typical case (no language passed) now
-    // writes to project.sourceLanguage, which is what saveMissing keys
-    // should be in by convention.
 
     const lng = Array.isArray(languages) ? languages[0] : languages;
-    const languageCode = lng || sourceLng;
+    // Prefer explicit language from i18next when provided; otherwise referenceLng.
+    const languageCode = lng || referenceLng;
     const value = typeof fallbackValue === 'string' ? fallbackValue : String(fallbackValue ?? key);
 
     upsertTranslation({

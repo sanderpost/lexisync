@@ -23,7 +23,8 @@ describe('LexiSyncBackend', () => {
     const b = new LexiSyncBackend({}, { projectId: 'p', lng: 'nl' });
     expect(b.type).toBe('backend');
     expect(b.options.version).toBe('latest');
-    expect(b.options.sourceLng).toBe('nl');
+    expect(b.options.referenceLng).toBe('nl');
+    expect(b.options.sourceLng).toBe('nl'); // deprecated mirror
     expect(b.options.referenceLng).toBe('nl');
   });
 
@@ -86,7 +87,7 @@ describe('LexiSyncBackend', () => {
     fetch.mockResolvedValue(jsonRes({ ok: true }));
     const b = new LexiSyncBackend(
       {},
-      { projectId: 'p', apiKey: 'sk', sourceLng: 'nl', apiUrl: 'https://x.example' },
+      { projectId: 'p', apiKey: 'sk', referenceLng: 'nl', apiUrl: 'https://x.example' },
     );
     b.create(undefined, 'common', 'k', undefined);
     await vi.waitFor(() => expect(fetch).toHaveBeenCalled());
@@ -117,7 +118,7 @@ describe('LexiSyncBackend', () => {
     const warn = vi.fn();
     const b = new LexiSyncBackend(
       { logger: { warn } },
-      { projectId: 'p', apiKey: 'sk', sourceLng: 'en', apiUrl: 'https://x.example' },
+      { projectId: 'p', apiKey: 'sk', referenceLng: 'en', apiUrl: 'https://x.example' },
     );
     b.create('en', 'common', 'k', 'v');
     await vi.waitFor(() => expect(warn).toHaveBeenCalled());

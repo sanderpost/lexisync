@@ -16,6 +16,9 @@ export async function OPTIONS() {
 
 type Ctx = { params: Promise<{ projectId: string }> };
 
+const isRealLang = (c: unknown): c is string =>
+  typeof c === 'string' && /^[a-z]{2,3}(-[a-zA-Z0-9]{2,8})?$/i.test(c.trim());
+
 export async function GET(req: Request, ctx: Ctx) {
   const auth = await authenticateRequest(req, 'read');
   if ('error' in auth) return auth.error;
@@ -36,11 +39,15 @@ export async function GET(req: Request, ctx: Ctx) {
     orderBy: { publishedAt: 'desc' },
   });
 
+  // Canonical: referenceLng. sourceLanguage is a deprecated read-alias (same value).
+  const referenceLng = project.referenceLng;
   return apiOk({
     id: project.id,
     name: project.name,
     description: project.description,
-    referenceLng: project.referenceLng,
+    referenceLng,
+    /** @deprecated alias of referenceLng — kept for older clients */
+    sourceLanguage: referenceLng,
     languages,
     namespaces: namespaces.map((n) => ({ name: n.name, keyCount: n._count.keys })),
     versions: versions.map((v) => ({
@@ -71,7 +78,7 @@ export async function PATCH(req: Request, ctx: Ctx) {
     name?: string;
     description?: string | null;
     referenceLng?: string;
-    /** Source language — where saveMissing lands. Flips ProjectLanguage.isSource. */
+    /** @deprecated alias of referenceLng */
     sourceLanguage?: string;
   };
   try {
@@ -79,9 +86,6 @@ export async function PATCH(req: Request, ctx: Ctx) {
   } catch {
     return apiError('invalid_json', 'Body must be JSON');
   }
-
-  const isRealLang = (c: unknown): c is string =>
-    typeof c === 'string' && /^[a-z]{2,3}(-[a-zA-Z0-9]{2,8})?$/.test(c.trim());
 
   const updates: {
     name?: string;
@@ -91,29 +95,33 @@ export async function PATCH(req: Request, ctx: Ctx) {
   } = {};
   if (body.name?.trim()) updates.name = body.name.trim();
   if (body.description !== undefined) updates.description = body.description;
-  if (isRealLang(body.referenceLng)) updates.referenceLng = body.referenceLng.toLowerCase();
-  if (isRealLang(body.sourceLanguage)) updates.sourceLanguage = body.sourceLanguage.toLowerCase();
+
+  // Canonical field is referenceLng. Accept deprecated sourceLanguage as alias.
+  const incomingRef =
+    (isRealLang(body.referenceLng) && body.referenceLng) ||
+    (isRealLang(body.sourceLanguage) && body.sourceLanguage) ||
+    null;
+  if (incomingRef) {
+    const code = incomingRef.toLowerCase();
+    updates.referenceLng = code;
+    // Keep legacy column in lockstep so older readers never diverge.
+    updates.sourceLanguage = code;
+  }
 
   const updated = await prisma.project.update({
     where: { id: project.id },
     data: updates,
   });
 
-  // After source/reference change, keep ProjectLanguage.isSource consistent.
-  const newSource =
-    (isRealLang(body.sourceLanguage) ? body.sourceLanguage.toLowerCase() : updated.sourceLanguage) ||
-    (isRealLang(body.referenceLng) ? body.referenceLng.toLowerCase() : updated.referenceLng);
-
-  if (newSource) {
-    // Clear all other isSource flags
+  if (updates.referenceLng) {
+    const code = updates.referenceLng;
     await prisma.projectLanguage.updateMany({
-      where: { projectId: project.id, NOT: { code: newSource } },
+      where: { projectId: project.id, NOT: { code } },
       data: { isSource: false },
     });
-    // Ensure + flag the source language
     await prisma.projectLanguage.upsert({
-      where: { projectId_code: { projectId: project.id, code: newSource } },
-      create: { projectId: project.id, code: newSource, isSource: true },
+      where: { projectId_code: { projectId: project.id, code } },
+      create: { projectId: project.id, code, name: code, isSource: true },
       update: { isSource: true },
     });
   }
@@ -123,7 +131,7 @@ export async function PATCH(req: Request, ctx: Ctx) {
     name: updated.name,
     description: updated.description,
     referenceLng: updated.referenceLng,
-    sourceLanguage: updated.sourceLanguage,
+    sourceLanguage: updated.referenceLng,
     updatedAt: updated.updatedAt.toISOString(),
   });
 }
