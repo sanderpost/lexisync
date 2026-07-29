@@ -54,7 +54,10 @@ export function canSpend(input: CanSpendInput): CanSpendResult {
   if (input.runCap !== null && input.runUsedCents + input.nextCostCents > input.runCap) {
     return { ok: false, reason: 'run_budget_exceeded' };
   }
-  if (input.monthlyCap !== null && input.monthlyUsedCents + input.nextCostCents > input.monthlyCap) {
+  if (
+    input.monthlyCap !== null &&
+    input.monthlyUsedCents + input.nextCostCents > input.monthlyCap
+  ) {
     return { ok: false, reason: 'monthly_budget_exceeded' };
   }
   return { ok: true };

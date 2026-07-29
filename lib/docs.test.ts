@@ -1,10 +1,5 @@
 import { describe, it, expect, beforeEach, afterEach } from 'vitest';
-import {
-  DOC_SECTIONS,
-  DOC_GROUPS,
-  getDocSection,
-  getVisibleDocSections,
-} from './docs';
+import { DOC_SECTIONS, DOC_GROUPS, getDocSection, getVisibleDocSections } from './docs';
 
 describe('docs catalog', () => {
   const prev = { ...process.env };

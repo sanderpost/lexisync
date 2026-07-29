@@ -119,7 +119,12 @@ function LoginInner() {
       <main className="flex-1 flex items-start justify-center px-6 pb-16">
         <div className="w-full max-w-md bg-slate-900 border border-slate-800 rounded-2xl p-8 shadow-xl">
           <h1 className="text-2xl font-bold mb-2">{t('title', { defaultValue: 'Sign in' })}</h1>
-          <p className="text-slate-400 text-sm mb-8">{t('subtitle', { defaultValue: 'Use your work account to manage projects, API keys, and published catalogs.' })}</p>
+          <p className="text-slate-400 text-sm mb-8">
+            {t('subtitle', {
+              defaultValue:
+                'Use your work account to manage projects, API keys, and published catalogs.',
+            })}
+          </p>
 
           {errorMsg && (
             <div className="mb-6 text-sm text-red-200 bg-red-950/50 border border-red-900 rounded-lg px-3 py-2">
@@ -128,10 +133,14 @@ function LoginInner() {
           )}
 
           {loading ? (
-            <p className="text-slate-500 text-sm">{t('loadingProviders', { defaultValue: 'Loading providers…' })}</p>
+            <p className="text-slate-500 text-sm">
+              {t('loadingProviders', { defaultValue: 'Loading providers…' })}
+            </p>
           ) : alreadyIn ? (
             <div className="space-y-4">
-              <p className="text-sm text-emerald-200/90">{t('alreadySignedIn', { defaultValue: 'You are already signed in.' })}</p>
+              <p className="text-sm text-emerald-200/90">
+                {t('alreadySignedIn', { defaultValue: 'You are already signed in.' })}
+              </p>
               <Link
                 href={returnTo.startsWith('/') ? returnTo : '/dashboard'}
                 className="flex w-full items-center justify-center rounded-xl bg-sky-500 px-4 py-3 text-sm font-semibold text-white hover:bg-sky-400"
@@ -141,8 +150,15 @@ function LoginInner() {
             </div>
           ) : providers.length === 0 ? (
             <div className="space-y-3 text-sm text-amber-100/90 bg-amber-950/40 border border-amber-900/60 rounded-lg p-4">
-              <p className="font-medium">{t('noProvidersTitle', { defaultValue: 'No social providers configured' })}</p>
-              <p className="text-amber-200/80">{t('noProvidersBody', { defaultValue: 'Set OAuth env vars on the server (GOOGLE_CLIENT_*, GITHUB_CLIENT_*, MICROSOFT_CLIENT_*) and redeploy. See docs.' })}</p>
+              <p className="font-medium">
+                {t('noProvidersTitle', { defaultValue: 'No social providers configured' })}
+              </p>
+              <p className="text-amber-200/80">
+                {t('noProvidersBody', {
+                  defaultValue:
+                    'Set OAuth env vars on the server (GOOGLE_CLIENT_*, GITHUB_CLIENT_*, MICROSOFT_CLIENT_*) and redeploy. See docs.',
+                })}
+              </p>
               {providersError ? (
                 <p className="text-xs text-red-300 font-mono break-all">{providersError}</p>
               ) : null}
@@ -188,7 +204,12 @@ function LoginInner() {
             </div>
           )}
 
-          <p className="mt-8 text-xs text-slate-500 leading-relaxed">{t('footerNote', { defaultValue: 'By continuing you agree to use LexiSync for your organization. API access still uses sk_ / pub_ keys — social login is only for the dashboard.' })}</p>
+          <p className="mt-8 text-xs text-slate-500 leading-relaxed">
+            {t('footerNote', {
+              defaultValue:
+                'By continuing you agree to use LexiSync for your organization. API access still uses sk_ / pub_ keys — social login is only for the dashboard.',
+            })}
+          </p>
         </div>
       </main>
     </div>

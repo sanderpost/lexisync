@@ -126,77 +126,77 @@ export function I18nInit({
   const resolvedVersion = version || 'production';
   const resolvedReferenceLng = (referenceLng || sourceLanguage || 'en').toLowerCase();
   const [lng, setLngState] = useState<string>(() => detectLng(SUPPORTED_LANGS.map((l) => l.code)));
-    const [languages, setLanguages] = useState<LangOption[]>(SUPPORTED_LANGS);
-    // Build a synchronous stub i18next instance so useTranslation() consumers
-    // always find an I18nextProvider in the tree — even during SSR/SSG before
-    // the LexiSync backend has been wired up. Without this, react-i18next
-    // throws "NO_I18NEXT_INSTANCE" warnings and consumers fall back to key-only
-    // output, never updating when the real instance arrives.
-    const [i18nInstance, setI18nInstance] = useState<I18n>(() => {
-      const stub = i18next.createInstance();
-      void stub.init({
-        lng: detectLng(SUPPORTED_LANGS.map((l) => l.code)),
+  const [languages, setLanguages] = useState<LangOption[]>(SUPPORTED_LANGS);
+  // Build a synchronous stub i18next instance so useTranslation() consumers
+  // always find an I18nextProvider in the tree — even during SSR/SSG before
+  // the LexiSync backend has been wired up. Without this, react-i18next
+  // throws "NO_I18NEXT_INSTANCE" warnings and consumers fall back to key-only
+  // output, never updating when the real instance arrives.
+  const [i18nInstance, setI18nInstance] = useState<I18n>(() => {
+    const stub = i18next.createInstance();
+    void stub.init({
+      lng: detectLng(SUPPORTED_LANGS.map((l) => l.code)),
+      fallbackLng: 'en',
+      ns: [...NS],
+      defaultNS: 'common',
+      interpolation: { escapeValue: false },
+      // No backend — stub t() returns defaultValue or the key.
+      react: { useSuspense: false } as never,
+    });
+    return stub;
+  });
+
+  // Wire up the real LexiSync-backed instance on mount. Replace the stub so
+  // t() calls start resolving against the CDN catalog.
+  useEffect(() => {
+    if (!projectId) {
+      setI18nInstance((prev) => {
+        if (prev.options.backend) return prev;
+        // No project — keep the stub but make sure it has no backend reference.
+        return prev;
+      });
+      return;
+    }
+    // READ version is the configured `version` (typically "production").
+    // saveMissing ALWAYS writes to the working copy ("current") regardless
+    // of what we read from — that is the Locize convention. The catalog
+    // editor reads from "current" (its own data API); the app reads from
+    // "production" (the CDN). saveMissing is gated on the env flag plus
+    // a writable API key — no version check needed because i18next's
+    // saveMissingTo is a write-side-only parameter.
+    const wantSaveMissing = Boolean(saveMissing && apiKey);
+    const instance = i18next.createInstance();
+    void instance
+      .use(LexiSyncBackend as never)
+      .init({
+        lng,
         fallbackLng: 'en',
         ns: [...NS],
         defaultNS: 'common',
         interpolation: { escapeValue: false },
-        // No backend — stub t() returns defaultValue or the key.
+        backend: {
+          projectId,
+          apiKey,
+          apiUrl: resolvedApiUrl,
+          cdnUrl: resolvedCdnUrl,
+          version: resolvedVersion, // read path
+          referenceLng: resolvedReferenceLng, // saveMissing write target (Locize-style)
+        },
+        saveMissing: wantSaveMissing,
+        saveMissingTo: 'current', // write path into the working copy; never publishes to CDN
         react: { useSuspense: false } as never,
+      })
+      .then(() => setI18nInstance(instance))
+      .catch((err) => {
+        // Surface init failures so silent empty UIs don't look like a "switch doesn't work" bug.
+        console.error('LexiSync i18n init failed', err);
+        // Keep the stub — at least the UI keeps working with defaultValues.
       });
-      return stub;
-    });
-
-    // Wire up the real LexiSync-backed instance on mount. Replace the stub so
-    // t() calls start resolving against the CDN catalog.
-    useEffect(() => {
-      if (!projectId) {
-        setI18nInstance((prev) => {
-          if (prev.options.backend) return prev;
-          // No project — keep the stub but make sure it has no backend reference.
-          return prev;
-        });
-        return;
-      }
-      // READ version is the configured `version` (typically "production").
-      // saveMissing ALWAYS writes to the working copy ("current") regardless
-      // of what we read from — that is the Locize convention. The catalog
-      // editor reads from "current" (its own data API); the app reads from
-      // "production" (the CDN). saveMissing is gated on the env flag plus
-      // a writable API key — no version check needed because i18next's
-      // saveMissingTo is a write-side-only parameter.
-      const wantSaveMissing = Boolean(saveMissing && apiKey);
-      const instance = i18next.createInstance();
-      void instance
-        .use(LexiSyncBackend as never)
-        .init({
-          lng,
-          fallbackLng: 'en',
-          ns: [...NS],
-          defaultNS: 'common',
-          interpolation: { escapeValue: false },
-          backend: {
-            projectId,
-            apiKey,
-            apiUrl: resolvedApiUrl,
-            cdnUrl: resolvedCdnUrl,
-            version: resolvedVersion, // read path
-            referenceLng: resolvedReferenceLng, // saveMissing write target (Locize-style)
-          },
-          saveMissing: wantSaveMissing,
-          saveMissingTo: 'current', // write path into the working copy; never publishes to CDN
-          react: { useSuspense: false } as never,
-        })
-        .then(() => setI18nInstance(instance))
-        .catch((err) => {
-          // Surface init failures so silent empty UIs don't look like a "switch doesn't work" bug.
-          console.error('LexiSync i18n init failed', err);
-          // Keep the stub — at least the UI keeps working with defaultValues.
-        });
-      return () => {
-        // Don't tear down on every prop change — the instance is stable.
-      };
-      // eslint-disable-next-line react-hooks/exhaustive-deps -- intentional mount-once
-    }, []);
+    return () => {
+      // Don't tear down on every prop change — the instance is stable.
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- intentional mount-once
+  }, []);
 
   // Detect preferred language once on mount.
   useEffect(() => {
@@ -275,7 +275,11 @@ export function I18nInit({
   // active i18next language changes. This guarantees that every useTranslation()
   // consumer re-renders against the freshly loaded bundle, even if the changeLanguage
   // event is missed or the CDN load is slow.
-  return <I18nextProvider key={i18nInstance.language} i18n={i18nInstance}>{tree}</I18nextProvider>;
+  return (
+    <I18nextProvider key={i18nInstance.language} i18n={i18nInstance}>
+      {tree}
+    </I18nextProvider>
+  );
 }
 
 export function LanguageSwitcher({

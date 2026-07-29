@@ -60,5 +60,8 @@ const svg = `<?xml version="1.0" encoding="UTF-8"?>
 fs.mkdirSync(outDir, { recursive: true });
 fs.writeFileSync(outPath, svg);
 // Also write a machine-readable pct for CI
-fs.writeFileSync(path.join(outDir, 'coverage.json'), JSON.stringify({ lines: pct, label: value }, null, 2) + '\n');
+fs.writeFileSync(
+  path.join(outDir, 'coverage.json'),
+  JSON.stringify({ lines: pct, label: value }, null, 2) + '\n',
+);
 console.log(`Wrote ${outPath} (${value})`);

@@ -1,10 +1,4 @@
-import {
-  authenticateRequest,
-  apiOk,
-  apiError,
-  corsPreflight,
-  requireProject,
-} from '@/lib/api';
+import { authenticateRequest, apiOk, apiError, corsPreflight, requireProject } from '@/lib/api';
 import { createTranslateJob } from '@/lib/i18n-intelligence/jobs';
 import { rateLimit } from '@/lib/rate-limit';
 

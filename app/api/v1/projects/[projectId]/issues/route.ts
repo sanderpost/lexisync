@@ -1,11 +1,5 @@
 import prisma from '@/lib/prisma';
-import {
-  authenticateRequest,
-  apiOk,
-  apiError,
-  corsPreflight,
-  requireProject,
-} from '@/lib/api';
+import { authenticateRequest, apiOk, apiError, corsPreflight, requireProject } from '@/lib/api';
 import { dispatchWebhooks } from '@/lib/webhooks';
 
 export const runtime = 'nodejs';

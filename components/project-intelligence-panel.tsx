@@ -133,10 +133,7 @@ export function ProjectIntelligencePanel({
     setError(err);
   };
 
-  const langOptions = useMemo(
-    () => [...new Set(languages)].sort(),
-    [languages],
-  );
+  const langOptions = useMemo(() => [...new Set(languages)].sort(), [languages]);
 
   // ─── Loaders ────────────────────────────────────────────────────────────
 
@@ -155,8 +152,7 @@ export function ProjectIntelligencePanel({
     const res = await fetch(
       `/api/intelligence?projectId=${encodeURIComponent(projectId)}&action=get_style`,
     );
-    if (!res.ok)
-      throw new Error((await res.json().catch(() => ({}))).error || 'Style load failed');
+    if (!res.ok) throw new Error((await res.json().catch(() => ({}))).error || 'Style load failed');
     const data = await res.json();
     setStyleGuide(data.styleGuide);
     setStyleDirty(false);
@@ -176,8 +172,7 @@ export function ProjectIntelligencePanel({
     const res = await fetch(
       `/api/intelligence?projectId=${encodeURIComponent(projectId)}&action=list_jobs&limit=30`,
     );
-    if (!res.ok)
-      throw new Error((await res.json().catch(() => ({}))).error || 'Jobs load failed');
+    if (!res.ok) throw new Error((await res.json().catch(() => ({}))).error || 'Jobs load failed');
     const data = await res.json();
     setJobs(data.jobs || []);
     setStatusCounts(data.statusCounts || {});
@@ -246,10 +241,7 @@ export function ProjectIntelligencePanel({
     }
   }
 
-  function patchPolicy<K extends keyof AutoTranslatePolicy>(
-    key: K,
-    value: AutoTranslatePolicy[K],
-  ) {
+  function patchPolicy<K extends keyof AutoTranslatePolicy>(key: K, value: AutoTranslatePolicy[K]) {
     setPolicyDirty(true);
     setPolicy((p) => (p ? { ...p, [key]: value } : p));
   }
@@ -259,9 +251,7 @@ export function ProjectIntelligencePanel({
     value: AutoTranslatePolicy['modes'][K],
   ) {
     setPolicyDirty(true);
-    setPolicy((p) =>
-      p ? { ...p, modes: { ...p.modes, [key]: value } } : p,
-    );
+    setPolicy((p) => (p ? { ...p, modes: { ...p.modes, [key]: value } } : p));
   }
 
   function patchTm<K extends keyof AutoTranslatePolicy['tm']>(
@@ -361,7 +351,9 @@ export function ProjectIntelligencePanel({
   }
 
   async function deleteTerm(id: string) {
-    if (!window.confirm(t('intel.deleteTermConfirm', { defaultValue: 'Delete this glossary term?' })))
+    if (
+      !window.confirm(t('intel.deleteTermConfirm', { defaultValue: 'Delete this glossary term?' }))
+    )
       return;
     setBusy(true);
     try {
@@ -418,10 +410,7 @@ export function ProjectIntelligencePanel({
   }
 
   async function cancelJob(jobId: string) {
-    if (
-      !window.confirm(t('intel.cancelJobConfirm', { defaultValue: 'Cancel this job?' }))
-    )
-      return;
+    if (!window.confirm(t('intel.cancelJobConfirm', { defaultValue: 'Cancel this job?' }))) return;
     setBusy(true);
     try {
       const res = await fetch('/api/intelligence', {
@@ -523,7 +512,9 @@ export function ProjectIntelligencePanel({
             disabled={busy}
             onClick={() => void drainOutbox()}
             className="rounded-lg border border-slate-200 px-3 py-2 text-sm text-slate-700 disabled:opacity-40"
-            title={t('intel.drainHelp', { defaultValue: 'Advance queued translate.segment events without waiting for cron' })}
+            title={t('intel.drainHelp', {
+              defaultValue: 'Advance queued translate.segment events without waiting for cron',
+            })}
           >
             {t('intel.drain', { defaultValue: 'Drain outbox' })}
           </button>
@@ -539,9 +530,7 @@ export function ProjectIntelligencePanel({
       </div>
 
       {(msg || error) && (
-        <p className={`text-sm ${error ? 'text-red-600' : 'text-emerald-700'}`}>
-          {error || msg}
-        </p>
+        <p className={`text-sm ${error ? 'text-red-600' : 'text-emerald-700'}`}>{error || msg}</p>
       )}
 
       <div className="flex gap-2 border-b border-slate-200 overflow-x-auto">
@@ -603,7 +592,10 @@ export function ProjectIntelligencePanel({
                 className="mt-1 block w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
                 value={policy.onSourceWrite}
                 onChange={(e) =>
-                  patchPolicy('onSourceWrite', e.target.value as AutoTranslatePolicy['onSourceWrite'])
+                  patchPolicy(
+                    'onSourceWrite',
+                    e.target.value as AutoTranslatePolicy['onSourceWrite'],
+                  )
                 }
               >
                 {ON_SOURCE_WRITE.map((v) => (
@@ -807,7 +799,9 @@ export function ProjectIntelligencePanel({
                     addUiRule();
                   }
                 }}
-                placeholder={t('intel.uiRulePlaceholder', { defaultValue: 'Always use sentence case' })}
+                placeholder={t('intel.uiRulePlaceholder', {
+                  defaultValue: 'Always use sentence case',
+                })}
               />
               <button
                 type="button"
@@ -865,9 +859,7 @@ export function ProjectIntelligencePanel({
               <input
                 className="mt-1 block w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
                 value={termDraft.sourceTerm}
-                onChange={(e) =>
-                  setTermDraft((d) => ({ ...d, sourceTerm: e.target.value }))
-                }
+                onChange={(e) => setTermDraft((d) => ({ ...d, sourceTerm: e.target.value }))}
                 placeholder="Checkout"
               />
             </label>
@@ -876,9 +868,7 @@ export function ProjectIntelligencePanel({
               <input
                 className="mt-1 block w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
                 value={termDraft.targetTerm}
-                onChange={(e) =>
-                  setTermDraft((d) => ({ ...d, targetTerm: e.target.value }))
-                }
+                onChange={(e) => setTermDraft((d) => ({ ...d, targetTerm: e.target.value }))}
                 placeholder="Afrekenen"
                 disabled={termDraft.kind === 'forbidden'}
               />
@@ -907,9 +897,7 @@ export function ProjectIntelligencePanel({
               <input
                 className="mt-1 block w-full rounded-lg border border-slate-300 px-3 py-2 font-mono text-sm"
                 value={termDraft.languageCode}
-                onChange={(e) =>
-                  setTermDraft((d) => ({ ...d, languageCode: e.target.value }))
-                }
+                onChange={(e) => setTermDraft((d) => ({ ...d, languageCode: e.target.value }))}
                 placeholder="nl"
                 list="intel-lang-list"
               />
@@ -923,9 +911,7 @@ export function ProjectIntelligencePanel({
               <input
                 type="checkbox"
                 checked={termDraft.caseSensitive}
-                onChange={(e) =>
-                  setTermDraft((d) => ({ ...d, caseSensitive: e.target.checked }))
-                }
+                onChange={(e) => setTermDraft((d) => ({ ...d, caseSensitive: e.target.checked }))}
               />
               {t('intel.termCaseSensitive', { defaultValue: 'Case-sensitive' })}
             </label>
@@ -934,9 +920,7 @@ export function ProjectIntelligencePanel({
               <input
                 className="mt-1 block w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
                 value={termDraft.notes}
-                onChange={(e) =>
-                  setTermDraft((d) => ({ ...d, notes: e.target.value }))
-                }
+                onChange={(e) => setTermDraft((d) => ({ ...d, notes: e.target.value }))}
                 placeholder={t('intel.termNotesPh', { defaultValue: 'Internal product name' })}
               />
             </label>
@@ -963,12 +947,24 @@ export function ProjectIntelligencePanel({
               <table className="w-full min-w-[40rem] text-sm">
                 <thead className="text-left text-slate-500">
                   <tr>
-                    <th className="pb-2 font-medium">{t('intel.col.source', { defaultValue: 'Source' })}</th>
-                    <th className="pb-2 font-medium">{t('intel.col.target', { defaultValue: 'Target' })}</th>
-                    <th className="pb-2 font-medium">{t('intel.col.kind', { defaultValue: 'Kind' })}</th>
-                    <th className="pb-2 font-medium">{t('intel.col.lang', { defaultValue: 'Lang' })}</th>
-                    <th className="pb-2 font-medium">{t('intel.col.cs', { defaultValue: 'CS' })}</th>
-                    <th className="pb-2 font-medium">{t('intel.col.actions', { defaultValue: 'Actions' })}</th>
+                    <th className="pb-2 font-medium">
+                      {t('intel.col.source', { defaultValue: 'Source' })}
+                    </th>
+                    <th className="pb-2 font-medium">
+                      {t('intel.col.target', { defaultValue: 'Target' })}
+                    </th>
+                    <th className="pb-2 font-medium">
+                      {t('intel.col.kind', { defaultValue: 'Kind' })}
+                    </th>
+                    <th className="pb-2 font-medium">
+                      {t('intel.col.lang', { defaultValue: 'Lang' })}
+                    </th>
+                    <th className="pb-2 font-medium">
+                      {t('intel.col.cs', { defaultValue: 'CS' })}
+                    </th>
+                    <th className="pb-2 font-medium">
+                      {t('intel.col.actions', { defaultValue: 'Actions' })}
+                    </th>
                   </tr>
                 </thead>
                 <tbody>
@@ -976,9 +972,7 @@ export function ProjectIntelligencePanel({
                     <tr key={term.id} className="border-t border-slate-100">
                       <td className="py-2 font-mono text-xs">{term.sourceTerm}</td>
                       <td className="py-2 font-mono text-xs">
-                        {term.targetTerm || (
-                          <span className="text-slate-400">—</span>
-                        )}
+                        {term.targetTerm || <span className="text-slate-400">—</span>}
                       </td>
                       <td className="py-2">
                         <span
@@ -993,12 +987,8 @@ export function ProjectIntelligencePanel({
                           {term.kind}
                         </span>
                       </td>
-                      <td className="py-2 font-mono text-xs">
-                        {term.languageCode || '*'}
-                      </td>
-                      <td className="py-2 text-xs">
-                        {term.caseSensitive ? 'yes' : 'no'}
-                      </td>
+                      <td className="py-2 font-mono text-xs">{term.languageCode || '*'}</td>
+                      <td className="py-2 text-xs">{term.caseSensitive ? 'yes' : 'no'}</td>
                       <td className="py-2">
                         <button
                           type="button"
@@ -1072,23 +1062,33 @@ export function ProjectIntelligencePanel({
               <table className="w-full min-w-[44rem] text-sm">
                 <thead className="text-left text-slate-500">
                   <tr>
-                    <th className="pb-2 font-medium">{t('intel.col.when', { defaultValue: 'When' })}</th>
-                    <th className="pb-2 font-medium">{t('intel.col.type', { defaultValue: 'Type' })}</th>
-                    <th className="pb-2 font-medium">{t('intel.col.status', { defaultValue: 'Status' })}</th>
-                    <th className="pb-2 font-medium">{t('intel.col.langs', { defaultValue: 'Targets' })}</th>
-                    <th className="pb-2 font-medium">{t('intel.col.progress', { defaultValue: 'Progress' })}</th>
-                    <th className="pb-2 font-medium">{t('intel.col.cost', { defaultValue: 'Cost¢' })}</th>
-                    <th className="pb-2 font-medium">{t('intel.col.actions', { defaultValue: 'Actions' })}</th>
+                    <th className="pb-2 font-medium">
+                      {t('intel.col.when', { defaultValue: 'When' })}
+                    </th>
+                    <th className="pb-2 font-medium">
+                      {t('intel.col.type', { defaultValue: 'Type' })}
+                    </th>
+                    <th className="pb-2 font-medium">
+                      {t('intel.col.status', { defaultValue: 'Status' })}
+                    </th>
+                    <th className="pb-2 font-medium">
+                      {t('intel.col.langs', { defaultValue: 'Targets' })}
+                    </th>
+                    <th className="pb-2 font-medium">
+                      {t('intel.col.progress', { defaultValue: 'Progress' })}
+                    </th>
+                    <th className="pb-2 font-medium">
+                      {t('intel.col.cost', { defaultValue: 'Cost¢' })}
+                    </th>
+                    <th className="pb-2 font-medium">
+                      {t('intel.col.actions', { defaultValue: 'Actions' })}
+                    </th>
                   </tr>
                 </thead>
                 <tbody>
                   {jobs.map((j) => {
-                    const color =
-                      STATUS_COLOR[j.status] || 'bg-slate-100 text-slate-600';
-                    const pct =
-                      j.itemCount > 0
-                        ? Math.round((j.doneCount / j.itemCount) * 100)
-                        : 0;
+                    const color = STATUS_COLOR[j.status] || 'bg-slate-100 text-slate-600';
+                    const pct = j.itemCount > 0 ? Math.round((j.doneCount / j.itemCount) * 100) : 0;
                     return (
                       <tr key={j.id} className="border-t border-slate-100 align-top">
                         <td className="whitespace-nowrap py-2 text-xs text-slate-600">
@@ -1096,7 +1096,9 @@ export function ProjectIntelligencePanel({
                         </td>
                         <td className="py-2 font-mono text-xs">{j.type}</td>
                         <td className="py-2">
-                          <span className={`rounded px-1.5 py-0.5 text-[11px] font-medium ${color}`}>
+                          <span
+                            className={`rounded px-1.5 py-0.5 text-[11px] font-medium ${color}`}
+                          >
                             {j.status}
                           </span>
                           {j.error && (
@@ -1106,9 +1108,7 @@ export function ProjectIntelligencePanel({
                           )}
                         </td>
                         <td className="py-2 font-mono text-xs">
-                          {j.targetLanguages.length
-                            ? j.targetLanguages.join(', ')
-                            : '—'}
+                          {j.targetLanguages.length ? j.targetLanguages.join(', ') : '—'}
                         </td>
                         <td className="py-2 text-xs">
                           <div>
@@ -1117,7 +1117,9 @@ export function ProjectIntelligencePanel({
                           {(j.tmHitCount > 0 || j.quarantinedCount > 0) && (
                             <div className="mt-0.5 text-[10px] text-slate-500">
                               {j.tmHitCount > 0 && <span className="mr-2">TM {j.tmHitCount}</span>}
-                              {j.failedCount > 0 && <span className="mr-2 text-red-600">failed {j.failedCount}</span>}
+                              {j.failedCount > 0 && (
+                                <span className="mr-2 text-red-600">failed {j.failedCount}</span>
+                              )}
                               {j.quarantinedCount > 0 && (
                                 <span className="text-amber-700">
                                   quarantined {j.quarantinedCount}
@@ -1217,17 +1219,27 @@ export function ProjectIntelligencePanel({
                     <table className="w-full text-xs">
                       <thead className="text-left text-slate-500">
                         <tr>
-                          <th className="pb-1 font-medium">{t('intel.col.status', { defaultValue: 'Status' })}</th>
-                          <th className="pb-1 font-medium">{t('intel.col.lang', { defaultValue: 'Lang' })}</th>
-                          <th className="pb-1 font-medium">{t('intel.col.sourceText', { defaultValue: 'Source' })}</th>
-                          <th className="pb-1 font-medium">{t('intel.col.error', { defaultValue: 'Error' })}</th>
+                          <th className="pb-1 font-medium">
+                            {t('intel.col.status', { defaultValue: 'Status' })}
+                          </th>
+                          <th className="pb-1 font-medium">
+                            {t('intel.col.lang', { defaultValue: 'Lang' })}
+                          </th>
+                          <th className="pb-1 font-medium">
+                            {t('intel.col.sourceText', { defaultValue: 'Source' })}
+                          </th>
+                          <th className="pb-1 font-medium">
+                            {t('intel.col.error', { defaultValue: 'Error' })}
+                          </th>
                         </tr>
                       </thead>
                       <tbody>
                         {jobDetail.items.slice(0, 200).map((it) => (
                           <tr key={it.id} className="border-t border-slate-100">
                             <td className="py-1">
-                              <span className={`rounded px-1 py-0.5 text-[10px] ${STATUS_COLOR[it.status] || 'bg-slate-100 text-slate-600'}`}>
+                              <span
+                                className={`rounded px-1 py-0.5 text-[10px] ${STATUS_COLOR[it.status] || 'bg-slate-100 text-slate-600'}`}
+                              >
                                 {it.status}
                               </span>
                             </td>
@@ -1235,7 +1247,10 @@ export function ProjectIntelligencePanel({
                             <td className="max-w-md truncate py-1" title={it.sourceText}>
                               {it.sourceText}
                             </td>
-                            <td className="max-w-xs truncate py-1 text-red-700" title={it.lastError || ''}>
+                            <td
+                              className="max-w-xs truncate py-1 text-red-700"
+                              title={it.lastError || ''}
+                            >
                               {it.lastError || ''}
                             </td>
                           </tr>

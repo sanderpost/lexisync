@@ -5,11 +5,7 @@ import { requireOrgFromApiKey } from '@/lib/auth';
 import { PLANS } from '@/lib/plans';
 import { rateLimit } from '@/lib/rate-limit';
 import { createTranslateJob } from '@/lib/i18n-intelligence/jobs';
-import {
-  AI_TRANSLATE_COOLDOWN_MS,
-  AI_TRANSLATE_MAX_KEYS,
-  hashSource,
-} from '@/lib/ai-translate';
+import { AI_TRANSLATE_COOLDOWN_MS, AI_TRANSLATE_MAX_KEYS, hashSource } from '@/lib/ai-translate';
 
 async function resolveOrg(req: Request) {
   const org = await requireOrgFromApiKey(req);
@@ -134,32 +130,84 @@ export async function POST(req: Request) {
     const body = await req.json();
     const projectId = body.projectId as string | undefined;
     const languageCode = (body.languageCode as string | undefined)?.toLowerCase();
-    if (!projectId || !languageCode) return NextResponse.json({ error: 'projectId and languageCode required' }, { status: 400 });
+    if (!projectId || !languageCode)
+      return NextResponse.json({ error: 'projectId and languageCode required' }, { status: 400 });
     const plan = PLANS[auth.plan] ?? PLANS.free;
-    if (!plan.aiTranslate) return NextResponse.json({ error: 'AI translate is a Pro feature. Upgrade to unlock.' }, { status: 403 });
-    const project = await prisma.project.findFirst({ where: { id: projectId, organizationId: auth.orgId } });
+    if (!plan.aiTranslate)
+      return NextResponse.json(
+        { error: 'AI translate is a Pro feature. Upgrade to unlock.' },
+        { status: 403 },
+      );
+    const project = await prisma.project.findFirst({
+      where: { id: projectId, organizationId: auth.orgId },
+    });
     if (!project) return NextResponse.json({ error: 'Not found' }, { status: 404 });
     const sourceLng = project.referenceLng || 'en';
-    if (languageCode === sourceLng) return NextResponse.json({ error: 'Cannot AI-translate the source language' }, { status: 400 });
-    const last = await prisma.aiTranslateRun.findFirst({ where: { projectId, languageCode }, orderBy: { createdAt: 'desc' } });
+    if (languageCode === sourceLng)
+      return NextResponse.json(
+        { error: 'Cannot AI-translate the source language' },
+        { status: 400 },
+      );
+    const last = await prisma.aiTranslateRun.findFirst({
+      where: { projectId, languageCode },
+      orderBy: { createdAt: 'desc' },
+    });
     if (last) {
       const left = last.createdAt.getTime() + AI_TRANSLATE_COOLDOWN_MS - Date.now();
-      if (left > 0) return NextResponse.json({ error: 'Regeneration cooldown active', cooldownMs: left }, { status: 429 });
+      if (left > 0)
+        return NextResponse.json(
+          { error: 'Regeneration cooldown active', cooldownMs: left },
+          { status: 429 },
+        );
     }
-    await prisma.projectLanguage.upsert({ where: { projectId_code: { projectId, code: languageCode } }, create: { projectId, code: languageCode, name: languageCode, isSource: false }, update: {} });
+    await prisma.projectLanguage.upsert({
+      where: { projectId_code: { projectId, code: languageCode } },
+      create: { projectId, code: languageCode, name: languageCode, isSource: false },
+      update: {},
+    });
     const before = await countDirtyKeys(projectId, sourceLng, languageCode);
-    if (!before) return NextResponse.json({ ok: true, translated: 0, remainingDirty: 0, cooldownMs: 0, jobId: null });
+    if (!before)
+      return NextResponse.json({
+        ok: true,
+        translated: 0,
+        remainingDirty: 0,
+        cooldownMs: 0,
+        jobId: null,
+      });
     const out = await createTranslateJob({
-      organizationId: auth.orgId, projectId, type: 'fill_missing', trigger: 'dashboard',
-      targetLanguages: [languageCode], segmentLimit: AI_TRANSLATE_MAX_KEYS,
-      policyOverride: { modes: { fillMissing: true, refreshStale: true, suggestOnly: false }, maxKeysPerJob: AI_TRANSLATE_MAX_KEYS },
+      organizationId: auth.orgId,
+      projectId,
+      type: 'fill_missing',
+      trigger: 'dashboard',
+      targetLanguages: [languageCode],
+      segmentLimit: AI_TRANSLATE_MAX_KEYS,
+      policyOverride: {
+        modes: { fillMissing: true, refreshStale: true, suggestOnly: false },
+        maxKeysPerJob: AI_TRANSLATE_MAX_KEYS,
+      },
       idempotencyKey: `ai:${projectId}:${languageCode}:${Date.now()}`,
     });
-    await prisma.aiTranslateRun.create({ data: { projectId, languageCode, userId: auth.userId, keysTranslated: Math.min(before, out.itemCount) } });
+    await prisma.aiTranslateRun.create({
+      data: {
+        projectId,
+        languageCode,
+        userId: auth.userId,
+        keysTranslated: Math.min(before, out.itemCount),
+      },
+    });
     const remainingDirty = await countDirtyKeys(projectId, sourceLng, languageCode);
-    return NextResponse.json({ ok: true, translated: Math.max(0, before - remainingDirty), remainingDirty, cooldownMs: AI_TRANSLATE_COOLDOWN_MS, jobId: out.jobId });
+    return NextResponse.json({
+      ok: true,
+      translated: Math.max(0, before - remainingDirty),
+      remainingDirty,
+      cooldownMs: AI_TRANSLATE_COOLDOWN_MS,
+      jobId: out.jobId,
+    });
   } catch (e) {
     console.error('[ai/translate]', e);
-    return NextResponse.json({ error: e instanceof Error ? e.message : 'AI translate failed' }, { status: 500 });
+    return NextResponse.json(
+      { error: e instanceof Error ? e.message : 'AI translate failed' },
+      { status: 500 },
+    );
   }
 }

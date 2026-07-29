@@ -26,7 +26,11 @@ export async function GET(req: Request) {
       if (language) {
         const row = summary.languages.find((l) => l.language === language);
         if (!row) return NextResponse.json({ error: 'Language not found' }, { status: 404 });
-        return NextResponse.json({ referenceLng: summary.referenceLng, language: row, ready: row.ready });
+        return NextResponse.json({
+          referenceLng: summary.referenceLng,
+          language: row,
+          ready: row.ready,
+        });
       }
       return NextResponse.json(summary);
     }
@@ -267,9 +271,7 @@ export async function POST(req: Request) {
         return NextResponse.json({ error: 'url must be http(s)' }, { status: 400 });
       }
       const events = Array.isArray(body.events)
-        ? (body.events as string[]).filter((e) =>
-            ['publish', 'review', 'issue', 'job'].includes(e),
-          )
+        ? (body.events as string[]).filter((e) => ['publish', 'review', 'issue', 'job'].includes(e))
         : ['publish'];
       if (!events.length) {
         return NextResponse.json({ error: 'events required' }, { status: 400 });

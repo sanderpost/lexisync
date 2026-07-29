@@ -1,10 +1,4 @@
-import {
-  authenticateRequest,
-  apiOk,
-  apiError,
-  corsPreflight,
-  requireProject,
-} from '@/lib/api';
+import { authenticateRequest, apiOk, apiError, corsPreflight, requireProject } from '@/lib/api';
 import { diffSincePublication } from '@/lib/quality';
 
 export const runtime = 'nodejs';

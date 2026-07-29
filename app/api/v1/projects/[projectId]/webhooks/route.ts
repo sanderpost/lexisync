@@ -1,12 +1,6 @@
 import { randomBytes } from 'crypto';
 import prisma from '@/lib/prisma';
-import {
-  authenticateRequest,
-  apiOk,
-  apiError,
-  corsPreflight,
-  requireProject,
-} from '@/lib/api';
+import { authenticateRequest, apiOk, apiError, corsPreflight, requireProject } from '@/lib/api';
 
 export const runtime = 'nodejs';
 export async function OPTIONS() {

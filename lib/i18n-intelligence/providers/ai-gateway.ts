@@ -10,11 +10,7 @@
  * models with 400 (param: response_format).
  */
 import { AI_MODEL, aiTranslateBatch, hashSource } from '@/lib/ai-translate';
-import type {
-  TranslateRequest,
-  TranslateResult,
-  TranslationProvider,
-} from '../provider';
+import type { TranslateRequest, TranslateResult, TranslationProvider } from '../provider';
 import { isTransientError } from '../provider';
 
 export const AI_GATEWAY_PROVIDER_ID = 'ai-gateway' as const;

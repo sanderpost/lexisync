@@ -19,10 +19,7 @@ export type GlossaryComplianceResult = {
 };
 
 /** Filter a glossary to terms applicable for the given target language. */
-export function filterGlossaryForLang(
-  terms: GlossaryTerm[],
-  targetLang: string,
-): GlossaryTerm[] {
+export function filterGlossaryForLang(terms: GlossaryTerm[], targetLang: string): GlossaryTerm[] {
   const out: GlossaryTerm[] = [];
   for (const t of terms) {
     if (t.enabled === false) continue;

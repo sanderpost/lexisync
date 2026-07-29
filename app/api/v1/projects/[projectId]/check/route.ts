@@ -1,10 +1,4 @@
-import {
-  authenticateRequest,
-  apiOk,
-  apiError,
-  corsPreflight,
-  requireProject,
-} from '@/lib/api';
+import { authenticateRequest, apiOk, apiError, corsPreflight, requireProject } from '@/lib/api';
 import { validateProject } from '@/lib/quality';
 import { enqueueOutbox } from '@/lib/outbox';
 

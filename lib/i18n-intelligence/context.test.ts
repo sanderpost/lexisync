@@ -1,8 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import {
-  buildTranslateSystemExtras,
-  buildItemContext,
-} from './context';
+import { buildTranslateSystemExtras, buildItemContext } from './context';
 import type { StyleGuide, GlossaryTerm } from './types';
 
 describe('buildTranslateSystemExtras', () => {
@@ -35,8 +32,16 @@ describe('buildTranslateSystemExtras', () => {
 
   it('combines style and glossary with separator', () => {
     const out = buildTranslateSystemExtras({
-      styleGuide: { tone: 'playful', formality: 'tu', capitalization: 'sentence', uiRules: [], customNotes: '' },
-      glossaryTerms: [{ id: '1', sourceTerm: 'LexiSync', targetTerm: 'LexiSync', kind: 'required' }],
+      styleGuide: {
+        tone: 'playful',
+        formality: 'tu',
+        capitalization: 'sentence',
+        uiRules: [],
+        customNotes: '',
+      },
+      glossaryTerms: [
+        { id: '1', sourceTerm: 'LexiSync', targetTerm: 'LexiSync', kind: 'required' },
+      ],
     });
     expect(out).toContain('Tone: playful');
     expect(out).toContain('Glossary');
@@ -49,7 +54,9 @@ describe('buildItemContext', () => {
   });
 
   it('includes namespace when supplied', () => {
-    expect(buildItemContext({ identifier: 'signIn', namespace: 'auth' })).toContain('namespace: auth');
+    expect(buildItemContext({ identifier: 'signIn', namespace: 'auth' })).toContain(
+      'namespace: auth',
+    );
   });
 
   it('renders neighbors as before/after context', () => {

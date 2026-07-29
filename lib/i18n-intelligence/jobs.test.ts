@@ -33,11 +33,7 @@ describe('selectJobCandidates', () => {
     });
 
     const pair = (o: { keyId: string; languageCode: string }) => `${o.keyId}/${o.languageCode}`;
-    expect(out.map(pair).sort()).toEqual([
-      'k1/de',
-      'k2/de',
-      'k2/nl',
-    ]);
+    expect(out.map(pair).sort()).toEqual(['k1/de', 'k2/de', 'k2/nl']);
     expect(out.every((c) => c.reason === 'fill_missing')).toBe(true);
     expect(out.find((c) => c.keyId === 'k1' && c.languageCode === 'de')?.sourceText).toBe('Hello');
   });
@@ -84,9 +80,7 @@ describe('selectJobCandidates', () => {
       maxKeysPerJob: 500,
     });
 
-    const byPair = new Map(
-      out.map((c) => [`${c.keyId}/${c.languageCode}`, c]),
-    );
+    const byPair = new Map(out.map((c) => [`${c.keyId}/${c.languageCode}`, c]));
     expect(byPair.get('k1/nl')?.reason).toBe('refresh_stale');
     expect(byPair.get('k1/de')?.reason).toBe('fill_missing');
     expect(byPair.get('k2/nl')?.reason).toBe('fill_missing');
@@ -111,9 +105,7 @@ describe('selectJobCandidates', () => {
     });
     expect(out).toHaveLength(7);
     // Output should be the first 7 keys in iteration order.
-    expect(out.map((c) => c.keyId)).toEqual([
-      'k0', 'k1', 'k2', 'k3', 'k4', 'k5', 'k6',
-    ]);
+    expect(out.map((c) => c.keyId)).toEqual(['k0', 'k1', 'k2', 'k3', 'k4', 'k5', 'k6']);
   });
 
   it('skips keys with null sourceValue entirely (cannot translate)', () => {

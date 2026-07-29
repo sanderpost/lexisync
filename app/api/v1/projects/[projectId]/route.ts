@@ -97,7 +97,11 @@ export async function PATCH(req: Request, ctx: Ctx) {
   } = {};
   if (body.name?.trim()) updates.name = body.name.trim();
   if (body.description !== undefined) updates.description = body.description;
-  if (body.qualityConfig !== undefined && body.qualityConfig && typeof body.qualityConfig === 'object') {
+  if (
+    body.qualityConfig !== undefined &&
+    body.qualityConfig &&
+    typeof body.qualityConfig === 'object'
+  ) {
     updates.qualityConfig = body.qualityConfig as object;
   }
 

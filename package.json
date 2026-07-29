@@ -57,9 +57,9 @@
     "@types/react": "^19.0.0",
     "@types/react-dom": "^19.0.0"
   },
-  "description": "Developer-first translation management SaaS (Locize-style) \u2014 Next.js + npm monorepo + versioned CDN catalogs.",
+  "description": "Developer-first translation management SaaS (Locize-style) — Next.js + npm monorepo + versioned CDN catalogs.",
   "author": "Sander Post",
-  "license": "UNLICENSED",
+  "license": "MIT",
   "repository": {
     "type": "git",
     "url": "git+ssh://git@github.com/sanderpost/lexisync.git"

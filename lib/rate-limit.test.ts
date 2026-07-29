@@ -1,10 +1,5 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
-import {
-  rateLimit,
-  clientIp,
-  __resetRateLimitForTests,
-  __setMaxKeysForTests,
-} from './rate-limit';
+import { rateLimit, clientIp, __resetRateLimitForTests, __setMaxKeysForTests } from './rate-limit';
 
 describe('rateLimit', () => {
   beforeEach(() => {

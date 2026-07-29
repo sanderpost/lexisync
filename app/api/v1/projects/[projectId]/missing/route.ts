@@ -36,7 +36,8 @@ export async function POST(req: Request, ctx: Ctx) {
   const namespace = body.namespace?.trim() || 'common';
   const languageCode = (body.languageCode || project.referenceLng).toLowerCase();
   const preciseAuth = await authenticateRequest(
-    req, languageCode === project.referenceLng ? 'source:write' : 'translation:write',
+    req,
+    languageCode === project.referenceLng ? 'source:write' : 'translation:write',
   );
   if ('error' in preciseAuth) return preciseAuth.error;
   if (!rateLimit({ key: `v1write:${auth.org.id}`, limit: 300, windowMs: 3_600_000 }).ok) {
@@ -83,8 +84,12 @@ export async function POST(req: Request, ctx: Ctx) {
       continue;
     }
     await writeTranslationValue({
-      projectId, keyId, languageCode, value: String(fallback ?? identifier),
-      origin: 'system', referenceLng: project.referenceLng,
+      projectId,
+      keyId,
+      languageCode,
+      value: String(fallback ?? identifier),
+      origin: 'system',
+      referenceLng: project.referenceLng,
       actor: { userId: null, email: null },
     });
     created += 1;

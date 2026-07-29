@@ -58,3 +58,8 @@ Thumbs.db
 *.pem
 *.key
 service-account*.json
+
+# Local scratch
+.tmp*
+.tmp_preview.txt
+.tmp-migration.sql

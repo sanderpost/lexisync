@@ -1,10 +1,4 @@
-import {
-  authenticateRequest,
-  apiOk,
-  apiError,
-  corsPreflight,
-  requireProject,
-} from '@/lib/api';
+import { authenticateRequest, apiOk, apiError, corsPreflight, requireProject } from '@/lib/api';
 import prisma from '@/lib/prisma';
 
 export const runtime = 'nodejs';
@@ -31,10 +25,7 @@ export async function GET(req: Request, ctx: Ctx) {
 
   const { searchParams } = new URL(req.url);
   const statusParam = searchParams.get('status');
-  const limit = Math.min(
-    Math.max(parseInt(searchParams.get('limit') || '50', 10) || 50, 1),
-    200,
-  );
+  const limit = Math.min(Math.max(parseInt(searchParams.get('limit') || '50', 10) || 50, 1), 200);
   const cursor = searchParams.get('cursor');
 
   const where: {

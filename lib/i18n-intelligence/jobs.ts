@@ -126,9 +126,7 @@ export function selectJobCandidates(input: SelectCandidatesInput): JobCandidate[
     if (typeof key.sourceValue !== 'string') continue;
     for (const lang of targets) {
       if (lang === input.referenceLng) continue;
-      const t = input.translations.find(
-        (tr) => tr.keyId === key.keyId && tr.languageCode === lang,
-      );
+      const t = input.translations.find((tr) => tr.keyId === key.keyId && tr.languageCode === lang);
       const value = t?.value ?? null;
       const hasValue = typeof value === 'string' && value.length > 0;
       const reason: JobCandidate['reason'] | null = !hasValue
@@ -215,11 +213,13 @@ export async function createTranslateJob(
       : Array.from(
           new Set([
             project.referenceLng,
-            ...(await prisma.translation.findMany({
-              where: { key: { namespace: { projectId: project.id } } },
-              select: { languageCode: true },
-              distinct: ['languageCode'],
-            })).map((r) => r.languageCode),
+            ...(
+              await prisma.translation.findMany({
+                where: { key: { namespace: { projectId: project.id } } },
+                select: { languageCode: true },
+                distinct: ['languageCode'],
+              })
+            ).map((r) => r.languageCode),
           ]),
         );
 
@@ -407,9 +407,7 @@ export async function processTranslateSegment(
   }
 
   // Load the policy snapshot we stashed at job creation.
-  const policy = parseAutoTranslateConfig(
-    job.policySnapshot ?? DEFAULT_AUTO_TRANSLATE_CONFIG,
-  );
+  const policy = parseAutoTranslateConfig(job.policySnapshot ?? DEFAULT_AUTO_TRANSLATE_CONFIG);
   const styleGuide = parseStyleGuide(job.project.styleGuide);
   const projectId = job.projectId;
   const referenceLng = job.project.referenceLng;
@@ -622,7 +620,10 @@ export async function processTranslateSegment(
       quarantinedCount,
       costCentsActual: { increment: runCostCents },
       status: jobStatus,
-      finishedAt: jobStatus === 'completed' || jobStatus === 'partial' || jobStatus === 'failed' ? new Date() : job.finishedAt,
+      finishedAt:
+        jobStatus === 'completed' || jobStatus === 'partial' || jobStatus === 'failed'
+          ? new Date()
+          : job.finishedAt,
     },
   });
 
@@ -836,10 +837,7 @@ async function applyProviderWrite(opts: {
   });
 }
 
-async function loadGlossary(
-  projectId: string,
-  targetLang: string,
-): Promise<GlossaryTerm[]> {
+async function loadGlossary(projectId: string, targetLang: string): Promise<GlossaryTerm[]> {
   const rows = await prisma.glossaryTerm.findMany({
     where: { projectId, enabled: true },
   });
@@ -867,9 +865,7 @@ async function isProviderErrorTransient(providerId: ProviderId, err: unknown): P
 }
 
 async function sumOrgMonthlyAiCents(organizationId: string): Promise<number> {
-  const monthStart = new Date(
-    Date.UTC(new Date().getUTCFullYear(), new Date().getUTCMonth(), 1),
-  );
+  const monthStart = new Date(Date.UTC(new Date().getUTCFullYear(), new Date().getUTCMonth(), 1));
   const rows = await prisma.aiUsageLedger.aggregate({
     where: { organizationId, createdAt: { gte: monthStart } },
     _sum: { costCents: true },
@@ -880,7 +876,13 @@ async function sumOrgMonthlyAiCents(organizationId: string): Promise<number> {
 async function getMonthlyCap(organizationId: string): Promise<number | null> {
   const org = await prisma.organization.findUniqueOrThrow({
     where: { id: organizationId },
-    select: { aiBudgetMonthlyCents: true, plan: true, billingSuspendedAt: true, subscriptionStatus: true, billingGraceUntil: true },
+    select: {
+      aiBudgetMonthlyCents: true,
+      plan: true,
+      billingSuspendedAt: true,
+      subscriptionStatus: true,
+      billingGraceUntil: true,
+    },
   });
   const planId = effectivePlanId(org) as PlanId;
   const plan = PLANS[planId];

@@ -124,8 +124,13 @@ export async function PUT(req: Request, ctx: Ctx) {
     const value = String(entries[identifier] ?? '');
     const { keyId } = await ensureKey(projectId, namespace, identifier);
     await writeTranslationValue({
-      projectId, keyId, languageCode, value, origin: 'sync',
-      referenceLng: project.referenceLng, actor: { userId: null, email: null },
+      projectId,
+      keyId,
+      languageCode,
+      value,
+      origin: 'sync',
+      referenceLng: project.referenceLng,
+      actor: { userId: null, email: null },
     });
     upserted += 1;
   }

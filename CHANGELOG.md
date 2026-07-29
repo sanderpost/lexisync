@@ -7,6 +7,7 @@ to [Semantic Versioning](https://semver.org/).
 ## [Unreleased]
 
 ### Added
+
 - **Phase 3 — Automated language intelligence**: provider abstraction, translation memory (exact/normalized), glossary, style guide, auto-translate policies, translate jobs with budgets/retry/quarantine, provenance on revisions, dashboard Intelligence tab, and jobs APIs. Defaults **off**.
 - Per-section docs pages at `/docs/[slug]` with per-page metadata, sitemap
   entries, and OpenGraph cards.
@@ -19,11 +20,14 @@ to [Semantic Versioning](https://semver.org/).
 - Geo firewall (EU + NA) on Vercel.
 
 ### Changed
+
 - Marketing homepage redesigned with shared theme tokens.
 - Catalog editor i18n expanded to ~140 EN/NL keys.
 - Stripe wiring landed behind `FEATURE_PRICING` flag.
 
 ### Fixed
+
+- **Product core:** v1 writes via `writeTranslationValue`; fine-grained scopes; secured internal cleanup; AI→jobs; outbox cron; write rate limits.
 - 404 on private GitHub App logins for non-owners — recommend classic
   OAuth App for product login.
 - AI translate 500 caused by `response_format` rejected by AI Gateway.

@@ -1,10 +1,4 @@
-import {
-  authenticateRequest,
-  apiOk,
-  apiError,
-  corsPreflight,
-  requireProject,
-} from '@/lib/api';
+import { authenticateRequest, apiOk, apiError, corsPreflight, requireProject } from '@/lib/api';
 import { applyReview, type ReviewAction } from '@/lib/review';
 
 export const runtime = 'nodejs';
@@ -51,7 +45,9 @@ export async function POST(req: Request, ctx: Ctx) {
     let keyId = body.keyId;
     if (!keyId && body.identifier) {
       const nsName = body.namespace || 'common';
-      const key = await (await import('@/lib/prisma')).default.key.findFirst({
+      const key = await (
+        await import('@/lib/prisma')
+      ).default.key.findFirst({
         where: {
           identifier: body.identifier,
           namespace: { projectId, name: nsName },

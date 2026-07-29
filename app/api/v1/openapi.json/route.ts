@@ -12,7 +12,7 @@ export async function GET() {
       title: 'LexiSync API',
       version: '1.0.0',
       description:
-        'API-first translation management (Locize-style). Working copy is version "latest"; publish freezes CDN catalogs. Auth via x-api-key or Bearer token. Secret keys (sk_) write; public keys (pub_) read-only.',
+        'API-first translation management (Locize-style). Working copy is version "latest"; publish freezes CDN catalogs. Auth via x-api-key or Bearer token. Secret keys (sk_) full access; public keys (pub_) read-only; scoped credentials: read, source:write, translation:write, publish. Value writes always create revisions (Phase 1).',
     },
     servers: [{ url: base }],
     components: {
@@ -284,6 +284,96 @@ export async function GET() {
             },
           },
           responses: { '201': { description: 'Published' } },
+        },
+      },
+
+      '/api/v1/projects/{projectId}/jobs': {
+        get: {
+          summary: 'List translate jobs (Phase 3)',
+          parameters: [
+            { name: 'projectId', in: 'path', required: true, schema: { type: 'string' } },
+          ],
+          responses: { '200': { description: 'jobs[] with status counters' } },
+        },
+      },
+      '/api/v1/projects/{projectId}/jobs/translate': {
+        post: {
+          summary: 'Start automated translate job',
+          description:
+            'Requires translation:write (or legacy sk_). Uses TM + glossary + style + provider. First segment runs inline; remainder via outbox/cron.',
+          parameters: [
+            { name: 'projectId', in: 'path', required: true, schema: { type: 'string' } },
+          ],
+          requestBody: {
+            content: {
+              'application/json': {
+                schema: {
+                  type: 'object',
+                  properties: {
+                    type: {
+                      type: 'string',
+                      enum: ['auto', 'bulk', 'fill_missing', 'refresh_stale', 'suggest'],
+                    },
+                    languages: { type: 'array', items: { type: 'string' } },
+                  },
+                },
+              },
+            },
+          },
+          responses: {
+            '200': { description: 'Job created' },
+            '403': { description: 'Missing scope or plan' },
+            '429': { description: 'Rate limited' },
+          },
+        },
+      },
+      '/api/v1/projects/{projectId}/jobs/{jobId}': {
+        get: {
+          summary: 'Get translate job',
+          parameters: [
+            { name: 'projectId', in: 'path', required: true, schema: { type: 'string' } },
+            { name: 'jobId', in: 'path', required: true, schema: { type: 'string' } },
+          ],
+          responses: { '200': { description: 'Job + items' }, '404': { description: 'Not found' } },
+        },
+        post: {
+          summary: 'Cancel job or retry quarantined items',
+          parameters: [
+            { name: 'projectId', in: 'path', required: true, schema: { type: 'string' } },
+            { name: 'jobId', in: 'path', required: true, schema: { type: 'string' } },
+          ],
+          requestBody: {
+            content: {
+              'application/json': {
+                schema: {
+                  type: 'object',
+                  required: ['action'],
+                  properties: {
+                    action: { type: 'string', enum: ['cancel', 'retry_quarantined'] },
+                  },
+                },
+              },
+            },
+          },
+          responses: { '200': { description: 'Updated' } },
+        },
+      },
+      '/api/v1/projects/{projectId}/check': {
+        post: {
+          summary: 'Run quality checks (Phase 2)',
+          parameters: [
+            { name: 'projectId', in: 'path', required: true, schema: { type: 'string' } },
+          ],
+          responses: { '200': { description: 'Validation report' } },
+        },
+      },
+      '/api/v1/projects/{projectId}/status': {
+        get: {
+          summary: 'Language readiness summary',
+          parameters: [
+            { name: 'projectId', in: 'path', required: true, schema: { type: 'string' } },
+          ],
+          responses: { '200': { description: 'Per-language status' } },
         },
       },
       '/api/cdn/{projectId}/{version}/{lng}/{ns}': {

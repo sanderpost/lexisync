@@ -29,7 +29,8 @@ export function parseStyleGuide(raw: unknown): StyleGuide {
   return {
     tone: typeof src.tone === 'string' ? src.tone : DEFAULTS.tone,
     formality: typeof src.formality === 'string' ? src.formality : DEFAULTS.formality,
-    capitalization: typeof src.capitalization === 'string' ? src.capitalization : DEFAULTS.capitalization,
+    capitalization:
+      typeof src.capitalization === 'string' ? src.capitalization : DEFAULTS.capitalization,
     uiRules: Array.isArray(src.uiRules)
       ? src.uiRules.filter((v) => typeof v === 'string')
       : [...DEFAULTS.uiRules],
@@ -41,7 +42,8 @@ export function parseStyleGuide(raw: unknown): StyleGuide {
 export function styleGuideToPromptBlock(guide: StyleGuide): string {
   const lines: string[] = [];
   if (guide.tone && guide.tone !== DEFAULTS.tone) lines.push(`Tone: ${guide.tone}`);
-  if (guide.formality && guide.formality !== DEFAULTS.formality) lines.push(`Formality: ${guide.formality}`);
+  if (guide.formality && guide.formality !== DEFAULTS.formality)
+    lines.push(`Formality: ${guide.formality}`);
   if (guide.capitalization && guide.capitalization !== DEFAULTS.capitalization)
     lines.push(`Capitalization: ${guide.capitalization}`);
   if (guide.uiRules.length) {

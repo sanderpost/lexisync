@@ -62,8 +62,7 @@ export async function validateProject(
 
   for (const ns of namespaces) {
     for (const key of ns.keys) {
-      const src =
-        key.translations.find((t) => t.languageCode === referenceLng)?.value ?? '';
+      const src = key.translations.find((t) => t.languageCode === referenceLng)?.value ?? '';
 
       for (const t of key.translations) {
         if (langFilter && !langFilter.includes(t.languageCode)) continue;
@@ -148,9 +147,7 @@ export async function validateProject(
   // Always block unapproved when review policy requires it
   blockSet.add('unapproved_revision');
 
-  const blocking = issues.filter(
-    (i) => i.severity === 'error' && blockSet.has(i.code),
-  );
+  const blocking = issues.filter((i) => i.severity === 'error' && blockSet.has(i.code));
 
   const byCode: Record<string, number> = {};
   const byLanguage: Record<string, { errors: number; warnings: number; info: number }> = {};

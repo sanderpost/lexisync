@@ -91,13 +91,17 @@ export function AdminPanel({
         detail?: string;
       };
       if (res.status === 403) {
-        setError(body.error || t('admin.error.forbidden', { defaultValue: 'Forbidden — platform admin only' }));
+        setError(
+          body.error ||
+            t('admin.error.forbidden', { defaultValue: 'Forbidden — platform admin only' }),
+        );
         return;
       }
       if (!res.ok) {
         setError(
           [
-            body.error || t('admin.error.loadFailed', { defaultValue: 'Failed to load admin data' }),
+            body.error ||
+              t('admin.error.loadFailed', { defaultValue: 'Failed to load admin data' }),
             body.detail,
           ]
             .filter(Boolean)
@@ -108,7 +112,9 @@ export function AdminPanel({
       setData(body);
     } catch (e) {
       setError(
-        e instanceof Error ? e.message : t('admin.error.loadFailed', { defaultValue: 'Failed to load admin data' }),
+        e instanceof Error
+          ? e.message
+          : t('admin.error.loadFailed', { defaultValue: 'Failed to load admin data' }),
       );
     }
   }, []);
@@ -128,7 +134,10 @@ export function AdminPanel({
         body: JSON.stringify({ userId, action, ...extra }),
       });
       const body = await res.json();
-      if (!res.ok) throw new Error(body.error || t('admin.error.actionFailed', { defaultValue: 'Action failed' }));
+      if (!res.ok)
+        throw new Error(
+          body.error || t('admin.error.actionFailed', { defaultValue: 'Action failed' }),
+        );
       await load();
       if (action === 'remove') {
         setDeleteTarget(null);
@@ -151,7 +160,11 @@ export function AdminPanel({
     if (!deleteTarget) return;
     const ok = deleteEmail.trim().toLowerCase() === deleteTarget.email.trim().toLowerCase();
     if (!ok) {
-      setDeleteError(t('admin.delete.emailMismatch', { defaultValue: 'Email does not match the target account' }));
+      setDeleteError(
+        t('admin.delete.emailMismatch', {
+          defaultValue: 'Email does not match the target account',
+        }),
+      );
       return;
     }
     await act(deleteTarget.id, 'remove', { confirmEmail: deleteEmail });
@@ -169,7 +182,11 @@ export function AdminPanel({
   }
 
   if (!data) {
-    return <div className="p-4 text-slate-500 sm:p-6 lg:p-8">{t('admin.loading', { defaultValue: 'Loading admin…' })}</div>;
+    return (
+      <div className="p-4 text-slate-500 sm:p-6 lg:p-8">
+        {t('admin.loading', { defaultValue: 'Loading admin…' })}
+      </div>
+    );
   }
 
   const s = data.stats;
@@ -221,17 +238,52 @@ export function AdminPanel({
         <div className="space-y-8">
           <div className="grid grid-cols-2 gap-3 sm:grid-cols-2 lg:grid-cols-4 sm:gap-4">
             <Stat label={t('admin.stat.users', { defaultValue: 'Users' })} value={s.usersTotal} />
-            <Stat label={t('admin.stat.disabled', { defaultValue: 'Disabled' })} value={s.usersDisabled} />
-            <Stat label={t('admin.stat.orgs', { defaultValue: 'Organizations' })} value={s.orgsTotal} />
-            <Stat label={t('admin.stat.projects', { defaultValue: 'Projects' })} value={s.projectsTotal} />
-            <Stat label={t('admin.stat.keys', { defaultValue: 'Keys' })} value={s.keysTotal.toLocaleString()} />
-            <Stat label={t('admin.stat.translations', { defaultValue: 'Translations' })} value={s.translationsTotal.toLocaleString()} />
-            <Stat label={t('admin.stat.logins7', { defaultValue: 'Logins (7d)' })} value={s.logins7} />
-            <Stat label={t('admin.stat.logins30', { defaultValue: 'Logins (30d)' })} value={s.logins30} />
-            <Stat label={t('admin.stat.cdnHits30', { defaultValue: 'CDN hits (30d)' })} value={s.cdnHits30.toLocaleString()} />
-            <Stat label={t('admin.stat.aiRuns30', { defaultValue: 'AI runs (30d)' })} value={s.aiRuns30} />
-            <Stat label={t('admin.stat.aiKeysTranslated30', { defaultValue: 'AI keys translated (30d)' })} value={s.aiKeysTranslated30} />
-            <Stat label={t('admin.stat.publishes30', { defaultValue: 'Publishes (30d)' })} value={s.publish30} />
+            <Stat
+              label={t('admin.stat.disabled', { defaultValue: 'Disabled' })}
+              value={s.usersDisabled}
+            />
+            <Stat
+              label={t('admin.stat.orgs', { defaultValue: 'Organizations' })}
+              value={s.orgsTotal}
+            />
+            <Stat
+              label={t('admin.stat.projects', { defaultValue: 'Projects' })}
+              value={s.projectsTotal}
+            />
+            <Stat
+              label={t('admin.stat.keys', { defaultValue: 'Keys' })}
+              value={s.keysTotal.toLocaleString()}
+            />
+            <Stat
+              label={t('admin.stat.translations', { defaultValue: 'Translations' })}
+              value={s.translationsTotal.toLocaleString()}
+            />
+            <Stat
+              label={t('admin.stat.logins7', { defaultValue: 'Logins (7d)' })}
+              value={s.logins7}
+            />
+            <Stat
+              label={t('admin.stat.logins30', { defaultValue: 'Logins (30d)' })}
+              value={s.logins30}
+            />
+            <Stat
+              label={t('admin.stat.cdnHits30', { defaultValue: 'CDN hits (30d)' })}
+              value={s.cdnHits30.toLocaleString()}
+            />
+            <Stat
+              label={t('admin.stat.aiRuns30', { defaultValue: 'AI runs (30d)' })}
+              value={s.aiRuns30}
+            />
+            <Stat
+              label={t('admin.stat.aiKeysTranslated30', {
+                defaultValue: 'AI keys translated (30d)',
+              })}
+              value={s.aiKeysTranslated30}
+            />
+            <Stat
+              label={t('admin.stat.publishes30', { defaultValue: 'Publishes (30d)' })}
+              value={s.publish30}
+            />
           </div>
 
           <section className="rounded-xl border border-slate-200 bg-white p-4 sm:p-6">
@@ -270,12 +322,24 @@ export function AdminPanel({
           <table className="w-full min-w-[40rem] text-sm">
             <thead className="bg-slate-50 text-left text-slate-600">
               <tr>
-                <th className="px-3 py-3 font-medium sm:px-4">{t('admin.users.col.user', { defaultValue: 'User' })}</th>
-                <th className="px-3 py-3 font-medium sm:px-4">{t('admin.users.col.providers', { defaultValue: 'Providers' })}</th>
-                <th className="px-3 py-3 font-medium sm:px-4">{t('admin.users.col.orgs', { defaultValue: 'Orgs' })}</th>
-                <th className="px-3 py-3 font-medium sm:px-4">{t('admin.users.col.logins', { defaultValue: 'Logins' })}</th>
-                <th className="px-3 py-3 font-medium sm:px-4">{t('admin.users.col.status', { defaultValue: 'Status' })}</th>
-                <th className="px-3 py-3 font-medium sm:px-4">{t('admin.users.col.actions', { defaultValue: 'Actions' })}</th>
+                <th className="px-3 py-3 font-medium sm:px-4">
+                  {t('admin.users.col.user', { defaultValue: 'User' })}
+                </th>
+                <th className="px-3 py-3 font-medium sm:px-4">
+                  {t('admin.users.col.providers', { defaultValue: 'Providers' })}
+                </th>
+                <th className="px-3 py-3 font-medium sm:px-4">
+                  {t('admin.users.col.orgs', { defaultValue: 'Orgs' })}
+                </th>
+                <th className="px-3 py-3 font-medium sm:px-4">
+                  {t('admin.users.col.logins', { defaultValue: 'Logins' })}
+                </th>
+                <th className="px-3 py-3 font-medium sm:px-4">
+                  {t('admin.users.col.status', { defaultValue: 'Status' })}
+                </th>
+                <th className="px-3 py-3 font-medium sm:px-4">
+                  {t('admin.users.col.actions', { defaultValue: 'Actions' })}
+                </th>
               </tr>
             </thead>
             <tbody>
@@ -301,14 +365,20 @@ export function AdminPanel({
                   <td className="px-3 py-3 sm:px-4">
                     <div>{u.loginCount}</div>
                     <div className="text-xs text-slate-400">
-                      {u.lastLoginAt ? new Date(u.lastLoginAt).toLocaleString() : t('admin.users.never', { defaultValue: 'never' })}
+                      {u.lastLoginAt
+                        ? new Date(u.lastLoginAt).toLocaleString()
+                        : t('admin.users.never', { defaultValue: 'never' })}
                     </div>
                   </td>
                   <td className="px-3 py-3 sm:px-4">
                     {u.disabled ? (
-                      <span className="font-medium text-red-600">{t('admin.users.disabled', { defaultValue: 'Disabled' })}</span>
+                      <span className="font-medium text-red-600">
+                        {t('admin.users.disabled', { defaultValue: 'Disabled' })}
+                      </span>
                     ) : (
-                      <span className="text-emerald-600">{t('admin.users.active', { defaultValue: 'Active' })}</span>
+                      <span className="text-emerald-600">
+                        {t('admin.users.active', { defaultValue: 'Active' })}
+                      </span>
                     )}
                   </td>
                   <td className="px-3 py-3 sm:px-4">
@@ -358,11 +428,21 @@ export function AdminPanel({
           <table className="w-full min-w-[36rem] text-sm">
             <thead className="bg-slate-50 text-left text-slate-600">
               <tr>
-                <th className="px-3 py-3 font-medium sm:px-4">{t('admin.orgs.col.org', { defaultValue: 'Organization' })}</th>
-                <th className="px-3 py-3 font-medium sm:px-4">{t('admin.orgs.col.plan', { defaultValue: 'Plan' })}</th>
-                <th className="px-3 py-3 font-medium sm:px-4">{t('admin.orgs.col.projects', { defaultValue: 'Projects' })}</th>
-                <th className="px-3 py-3 font-medium sm:px-4">{t('admin.orgs.col.members', { defaultValue: 'Members' })}</th>
-                <th className="px-3 py-3 font-medium sm:px-4">{t('admin.orgs.col.created', { defaultValue: 'Created' })}</th>
+                <th className="px-3 py-3 font-medium sm:px-4">
+                  {t('admin.orgs.col.org', { defaultValue: 'Organization' })}
+                </th>
+                <th className="px-3 py-3 font-medium sm:px-4">
+                  {t('admin.orgs.col.plan', { defaultValue: 'Plan' })}
+                </th>
+                <th className="px-3 py-3 font-medium sm:px-4">
+                  {t('admin.orgs.col.projects', { defaultValue: 'Projects' })}
+                </th>
+                <th className="px-3 py-3 font-medium sm:px-4">
+                  {t('admin.orgs.col.members', { defaultValue: 'Members' })}
+                </th>
+                <th className="px-3 py-3 font-medium sm:px-4">
+                  {t('admin.orgs.col.created', { defaultValue: 'Created' })}
+                </th>
               </tr>
             </thead>
             <tbody>
@@ -395,11 +475,21 @@ export function AdminPanel({
           <table className="w-full min-w-[44rem] text-sm">
             <thead className="bg-slate-50 text-left text-slate-600">
               <tr>
-                <th className="px-3 py-3 font-medium sm:px-4">{t('admin.audit.col.when', { defaultValue: 'When' })}</th>
-                <th className="px-3 py-3 font-medium sm:px-4">{t('admin.audit.col.action', { defaultValue: 'Action' })}</th>
-                <th className="px-3 py-3 font-medium sm:px-4">{t('admin.audit.col.actor', { defaultValue: 'Actor' })}</th>
-                <th className="px-3 py-3 font-medium sm:px-4">{t('admin.audit.col.target', { defaultValue: 'Target' })}</th>
-                <th className="px-3 py-3 font-medium sm:px-4">{t('admin.audit.col.ipMeta', { defaultValue: 'IP / meta' })}</th>
+                <th className="px-3 py-3 font-medium sm:px-4">
+                  {t('admin.audit.col.when', { defaultValue: 'When' })}
+                </th>
+                <th className="px-3 py-3 font-medium sm:px-4">
+                  {t('admin.audit.col.action', { defaultValue: 'Action' })}
+                </th>
+                <th className="px-3 py-3 font-medium sm:px-4">
+                  {t('admin.audit.col.actor', { defaultValue: 'Actor' })}
+                </th>
+                <th className="px-3 py-3 font-medium sm:px-4">
+                  {t('admin.audit.col.target', { defaultValue: 'Target' })}
+                </th>
+                <th className="px-3 py-3 font-medium sm:px-4">
+                  {t('admin.audit.col.ipMeta', { defaultValue: 'IP / meta' })}
+                </th>
               </tr>
             </thead>
             <tbody>
@@ -440,9 +530,16 @@ export function AdminPanel({
                       </td>
                       <td className="px-3 py-2 font-mono text-xs text-slate-600 sm:px-4">
                         <div>{e.ip || '—'}</div>
-                        {provider && <div className="text-slate-400">{t('admin.audit.provider', { defaultValue: 'provider' })}: {provider}</div>}
+                        {provider && (
+                          <div className="text-slate-400">
+                            {t('admin.audit.provider', { defaultValue: 'provider' })}: {provider}
+                          </div>
+                        )}
                         {deletedOrgs && (
-                          <div className="text-slate-400">{t('admin.audit.orgsWiped', { defaultValue: 'orgs wiped' })}: {deletedOrgs}</div>
+                          <div className="text-slate-400">
+                            {t('admin.audit.orgsWiped', { defaultValue: 'orgs wiped' })}:{' '}
+                            {deletedOrgs}
+                          </div>
                         )}
                       </td>
                     </tr>
@@ -467,7 +564,10 @@ export function AdminPanel({
               {t('admin.delete.title', { defaultValue: 'Permanently delete user' })}
             </h2>
             <p className="mt-2 text-sm text-slate-600">
-              {t('admin.delete.body', { defaultValue: "This wipes the account and sole-owned orgs (GDPR hard delete). Type the user\u2019s email to confirm:" })}
+              {t('admin.delete.body', {
+                defaultValue:
+                  'This wipes the account and sole-owned orgs (GDPR hard delete). Type the user\u2019s email to confirm:',
+              })}
             </p>
             <p className="mt-2 break-all font-mono text-sm font-medium text-slate-900">
               {deleteTarget.email}
@@ -499,7 +599,9 @@ export function AdminPanel({
                 onClick={() => void confirmAdminDelete()}
                 className="rounded-lg bg-red-600 px-4 py-2 text-sm font-semibold text-white hover:bg-red-500 disabled:opacity-40"
               >
-                {busy === `${deleteTarget.id}:remove` ? t('admin.delete.deleting', { defaultValue: 'Deleting…' }) : t('admin.delete.confirm', { defaultValue: 'Delete forever' })}
+                {busy === `${deleteTarget.id}:remove`
+                  ? t('admin.delete.deleting', { defaultValue: 'Deleting…' })
+                  : t('admin.delete.confirm', { defaultValue: 'Delete forever' })}
               </button>
               <button
                 type="button"

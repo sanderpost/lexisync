@@ -2,14 +2,7 @@ import { createHash } from 'crypto';
 import prisma from '@/lib/prisma';
 import type { Prisma } from '@prisma/client';
 
-export type ContentOrigin =
-  | 'human'
-  | 'ai'
-  | 'memory'
-  | 'sync'
-  | 'import'
-  | 'restore'
-  | 'system';
+export type ContentOrigin = 'human' | 'ai' | 'memory' | 'sync' | 'import' | 'restore' | 'system';
 
 export type WriteActor = {
   userId?: string | null;
@@ -267,9 +260,7 @@ export async function writeTranslationValue(
       const sourceRevisionId = result.sourceRevisionId;
       const projectId = input.projectId;
       void import('@/lib/i18n-intelligence/jobs')
-        .then((m) =>
-          m.enqueueAutoTranslateForSourceRevision({ projectId, sourceRevisionId }),
-        )
+        .then((m) => m.enqueueAutoTranslateForSourceRevision({ projectId, sourceRevisionId }))
         .catch((err) => {
           // eslint-disable-next-line no-console
           console.error('[auto-translate enqueue]', err);

@@ -30,6 +30,12 @@ jobs:
       - name: Install
         run: npm ci
 
+      - name: Typecheck
+        run: npx tsc --noEmit
+
+      - name: Format check
+        run: npm run format:check
+
       - name: Unit tests with coverage
         run: npm run test:coverage
 

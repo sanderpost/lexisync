@@ -50,12 +50,34 @@ export function DashboardShell({
   }, [mobileOpen]);
 
   const nav = [
-    { href: '/dashboard', label: t('nav.projects', { defaultValue: 'Projects' }), icon: LayoutGrid },
-    { href: '/dashboard/settings', label: t('nav.apiKeys', { defaultValue: 'API keys' }), icon: KeyRound },
+    {
+      href: '/dashboard',
+      label: t('nav.projects', { defaultValue: 'Projects' }),
+      icon: LayoutGrid,
+    },
+    {
+      href: '/dashboard/settings',
+      label: t('nav.apiKeys', { defaultValue: 'API keys' }),
+      icon: KeyRound,
+    },
     ...(pricingEnabled
-      ? [{ href: '/dashboard/billing', label: t('nav.billing', { defaultValue: 'Billing' }), icon: CreditCard }]
+      ? [
+          {
+            href: '/dashboard/billing',
+            label: t('nav.billing', { defaultValue: 'Billing' }),
+            icon: CreditCard,
+          },
+        ]
       : []),
-    ...(isPlatformAdmin ? [{ href: '/dashboard/admin', label: t('nav.admin', { defaultValue: 'Admin' }), icon: Shield }] : []),
+    ...(isPlatformAdmin
+      ? [
+          {
+            href: '/dashboard/admin',
+            label: t('nav.admin', { defaultValue: 'Admin' }),
+            icon: Shield,
+          },
+        ]
+      : []),
     { href: '/docs', label: t('nav.docs', { defaultValue: 'Docs' }), icon: BookOpen },
   ];
 
@@ -111,13 +133,19 @@ export function DashboardShell({
       </nav>
       <div className="shrink-0 space-y-3 border-t border-slate-800 px-4 py-4 text-sm sm:px-6 sm:py-6">
         <div>
-          <p className="text-xs text-slate-400">{t('nav.organization', { defaultValue: 'Organization' })}</p>
+          <p className="text-xs text-slate-400">
+            {t('nav.organization', { defaultValue: 'Organization' })}
+          </p>
           <p className="truncate font-medium">{orgName}</p>
-          <p className="mt-1 text-xs text-slate-500">{t('nav.plan', { defaultValue: '{{plan}} plan', plan })}</p>
+          <p className="mt-1 text-xs text-slate-500">
+            {t('nav.plan', { defaultValue: '{{plan}} plan', plan })}
+          </p>
         </div>
         {userName && (
           <div>
-            <p className="text-xs text-slate-400">{t('nav.signedIn', { defaultValue: 'Signed in' })}</p>
+            <p className="text-xs text-slate-400">
+              {t('nav.signedIn', { defaultValue: 'Signed in' })}
+            </p>
             <p className="truncate font-medium text-slate-200">{userName}</p>
           </div>
         )}

@@ -78,13 +78,7 @@ export type GlossaryTerm = {
 };
 
 /** TranslateJob + TranslateJobItem statuses (String column values). */
-export type JobStatus =
-  | 'queued'
-  | 'running'
-  | 'completed'
-  | 'failed'
-  | 'cancelled'
-  | 'partial';
+export type JobStatus = 'queued' | 'running' | 'completed' | 'failed' | 'cancelled' | 'partial';
 
 export type JobTrigger = 'source_write' | 'sync' | 'api' | 'dashboard' | 'schedule';
 export type JobType = 'auto' | 'bulk' | 'refresh_stale' | 'fill_missing' | 'suggest';

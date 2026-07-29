@@ -1,14 +1,22 @@
 import { describe, it, expect } from 'vitest';
-import {
-  filterGlossaryForLang,
-  glossaryToPromptBlock,
-  assertGlossaryCompliance,
-} from './glossary';
+import { filterGlossaryForLang, glossaryToPromptBlock, assertGlossaryCompliance } from './glossary';
 import type { GlossaryTerm } from './types';
 
 const sample: GlossaryTerm[] = [
-  { id: '1', sourceTerm: 'LexiSync', targetTerm: 'LexiSync', kind: 'required', caseSensitive: true },
-  { id: '2', sourceTerm: 'sign in', targetTerm: 'aanmelden', kind: 'preferred', caseSensitive: false },
+  {
+    id: '1',
+    sourceTerm: 'LexiSync',
+    targetTerm: 'LexiSync',
+    kind: 'required',
+    caseSensitive: true,
+  },
+  {
+    id: '2',
+    sourceTerm: 'sign in',
+    targetTerm: 'aanmelden',
+    kind: 'preferred',
+    caseSensitive: false,
+  },
   { id: '3', sourceTerm: 'foo', targetTerm: 'bar', kind: 'required', languageCode: 'nl' },
   { id: '4', sourceTerm: 'nope', targetTerm: null, kind: 'forbidden', caseSensitive: false },
   { id: '5', sourceTerm: 'SKIP', targetTerm: 'X', kind: 'required', enabled: false },
@@ -96,7 +104,13 @@ describe('assertGlossaryCompliance', () => {
 
   it('flags missing required target term', () => {
     const out = assertGlossaryCompliance('hello world', [
-      { id: '1', sourceTerm: 'LexiSync', targetTerm: 'LexiSync', kind: 'required', caseSensitive: true },
+      {
+        id: '1',
+        sourceTerm: 'LexiSync',
+        targetTerm: 'LexiSync',
+        kind: 'required',
+        caseSensitive: true,
+      },
     ]);
     expect(out.ok).toBe(false);
     expect(out.violations[0].kind).toBe('required_missing');
@@ -104,7 +118,13 @@ describe('assertGlossaryCompliance', () => {
 
   it('passes when required target term is present', () => {
     const out = assertGlossaryCompliance('Welcome to LexiSync', [
-      { id: '1', sourceTerm: 'LexiSync', targetTerm: 'LexiSync', kind: 'required', caseSensitive: true },
+      {
+        id: '1',
+        sourceTerm: 'LexiSync',
+        targetTerm: 'LexiSync',
+        kind: 'required',
+        caseSensitive: true,
+      },
     ]);
     expect(out.ok).toBe(true);
     expect(out.violations).toEqual([]);
@@ -112,14 +132,26 @@ describe('assertGlossaryCompliance', () => {
 
   it('honours caseSensitive', () => {
     const out = assertGlossaryCompliance('welcome to lexisync', [
-      { id: '1', sourceTerm: 'LexiSync', targetTerm: 'LexiSync', kind: 'required', caseSensitive: true },
+      {
+        id: '1',
+        sourceTerm: 'LexiSync',
+        targetTerm: 'LexiSync',
+        kind: 'required',
+        caseSensitive: true,
+      },
     ]);
     expect(out.ok).toBe(false); // wrong case
   });
 
   it('case-insensitive matching when caseSensitive is false', () => {
     const out = assertGlossaryCompliance('LEXISYNC', [
-      { id: '1', sourceTerm: 'lexisync', targetTerm: 'LEXISYNC', kind: 'required', caseSensitive: false },
+      {
+        id: '1',
+        sourceTerm: 'lexisync',
+        targetTerm: 'LEXISYNC',
+        kind: 'required',
+        caseSensitive: false,
+      },
     ]);
     expect(out.ok).toBe(true);
   });

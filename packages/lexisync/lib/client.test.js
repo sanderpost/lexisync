@@ -189,7 +189,14 @@ describe('write helpers', () => {
     mockFetchSequence([
       jsonRes({ ok: true }),
       jsonRes({}, 400), // no error field → status message
-      { ok: false, status: 500, json: async () => { throw new Error('bad json'); }, text: async () => '' },
+      {
+        ok: false,
+        status: 500,
+        json: async () => {
+          throw new Error('bad json');
+        },
+        text: async () => '',
+      },
     ]);
     await expect(
       postSync({ apiUrl: 'https://x', apiKey: 'k', projectId: 'p', languageCode: 'en', data: {} }),
@@ -267,7 +274,9 @@ describe('v1 helpers', () => {
 
     await expect(discoverApi({ apiUrl: 'https://x' })).resolves.toEqual({ ok: true });
     await expect(getMe({ apiUrl: 'https://x', apiKey: 'k' })).resolves.toEqual({ me: 1 });
-    await expect(listLanguages({ apiUrl: 'https://x', apiKey: 'k', projectId: 'p' })).resolves.toEqual({
+    await expect(
+      listLanguages({ apiUrl: 'https://x', apiKey: 'k', projectId: 'p' }),
+    ).resolves.toEqual({
       languages: ['en'],
     });
     await expect(
@@ -301,7 +310,9 @@ describe('v1 helpers', () => {
 
     await expect(getMe({ apiUrl: 'https://x', apiKey: 'k' })).rejects.toThrow(/denied/);
     await expect(getMe({ apiUrl: 'https://x', apiKey: 'k' })).rejects.toThrow(/plain/);
-    await expect(getMe({ apiUrl: 'https://x', apiKey: 'k' })).rejects.toThrow(/Request failed \(418\)/);
+    await expect(getMe({ apiUrl: 'https://x', apiKey: 'k' })).rejects.toThrow(
+      /Request failed \(418\)/,
+    );
   });
 
   it('discoverApi works with no args', async () => {
@@ -309,7 +320,6 @@ describe('v1 helpers', () => {
     await expect(discoverApi()).resolves.toEqual({ routes: [] });
   });
 });
-
 
 describe('branch coverage extras', () => {
   afterEach(() => {
@@ -319,7 +329,14 @@ describe('branch coverage extras', () => {
 
   it('publishVersion/listVersions use status text when error body empty', async () => {
     mockFetchSequence([
-      { ok: false, status: 502, json: async () => { throw new Error('x'); }, text: async () => '' },
+      {
+        ok: false,
+        status: 502,
+        json: async () => {
+          throw new Error('x');
+        },
+        text: async () => '',
+      },
       { ok: false, status: 503, json: async () => ({}), text: async () => '' },
     ]);
     await expect(
@@ -364,9 +381,7 @@ describe('branch coverage extras', () => {
   });
 
   it('upsertTranslation empty error body uses status', async () => {
-    mockFetchSequence([
-      { ok: false, status: 409, json: async () => ({}), text: async () => '' },
-    ]);
+    mockFetchSequence([{ ok: false, status: 409, json: async () => ({}), text: async () => '' }]);
     await expect(
       upsertTranslation({
         apiUrl: 'https://x',
@@ -403,9 +418,7 @@ describe('branch coverage extras', () => {
       }),
     ).rejects.toThrow(/GET translations failed \(500\)/);
 
-    mockFetchSequence([
-      { ok: false, status: 404, json: async () => ({}), text: async () => '' },
-    ]);
+    mockFetchSequence([{ ok: false, status: 404, json: async () => ({}), text: async () => '' }]);
     await expect(
       getTranslations({
         cdnUrl: 'https://cdn.lexisync.app',
@@ -418,10 +431,7 @@ describe('branch coverage extras', () => {
   });
 
   it('getTranslations without namespace omits query param on legacy', async () => {
-    mockFetchSequence([
-      jsonRes({}, 404),
-      jsonRes([{ identifier: 'a', value: '1' }]),
-    ]);
+    mockFetchSequence([jsonRes({}, 404), jsonRes([{ identifier: 'a', value: '1' }])]);
     const data = await getTranslations({
       apiUrl: 'https://lexisync.app',
       projectId: 'p',
@@ -432,5 +442,4 @@ describe('branch coverage extras', () => {
     const legacyUrl = String(fetch.mock.calls[1][0]);
     expect(legacyUrl).not.toContain('namespace=');
   });
-
 });

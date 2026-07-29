@@ -2,7 +2,10 @@ import { NextResponse } from 'next/server';
 import { randomBytes } from 'crypto';
 import prisma from '@/lib/prisma';
 import { requireSessionProject } from '@/lib/dashboard-auth';
-import { parseAutoTranslateConfig, DEFAULT_AUTO_TRANSLATE_CONFIG } from '@/lib/i18n-intelligence/policy';
+import {
+  parseAutoTranslateConfig,
+  DEFAULT_AUTO_TRANSLATE_CONFIG,
+} from '@/lib/i18n-intelligence/policy';
 import { parseStyleGuide } from '@/lib/i18n-intelligence/style';
 import {
   createTranslateJob,
@@ -90,12 +93,7 @@ type ProjectWithExtras = {
 type AuthSuccess = { project: ProjectWithExtras; organizationId: string };
 
 function isAuthSuccess(v: unknown): v is AuthSuccess {
-  return (
-    typeof v === 'object' &&
-    v !== null &&
-    'project' in v &&
-    'organizationId' in v
-  );
+  return typeof v === 'object' && v !== null && 'project' in v && 'organizationId' in v;
 }
 
 // ─── GET (read-only views) ───────────────────────────────────────────────
@@ -299,7 +297,10 @@ export async function POST(req: Request) {
       const kind = String(body.kind || '');
       if (!sourceTerm) return NextResponse.json({ error: 'sourceTerm required' }, { status: 400 });
       if (!['required', 'preferred', 'forbidden'].includes(kind)) {
-        return NextResponse.json({ error: 'kind must be required|preferred|forbidden' }, { status: 400 });
+        return NextResponse.json(
+          { error: 'kind must be required|preferred|forbidden' },
+          { status: 400 },
+        );
       }
       if (kind !== 'forbidden' && !String(body.targetTerm || '').trim()) {
         return NextResponse.json(
@@ -325,7 +326,16 @@ export async function POST(req: Request) {
         });
       } else {
         row = await prisma.glossaryTerm.create({
-          data: { projectId, sourceTerm, languageCode, targetTerm, kind, caseSensitive, notes, enabled },
+          data: {
+            projectId,
+            sourceTerm,
+            languageCode,
+            targetTerm,
+            kind,
+            caseSensitive,
+            notes,
+            enabled,
+          },
         });
       }
       return NextResponse.json({

@@ -185,7 +185,6 @@ program
     }
   });
 
-
 program
   .command('config')
   .description('Manage local CLI configuration (~/.lexisync/config.json)')
@@ -227,11 +226,7 @@ program
     'Reference language (Locize-style; where defaultValues / saveMissing land)',
     'en',
   )
-  .option(
-    '-s, --source-language <lng>',
-    'Deprecated alias of --reference-language',
-    '',
-  )
+  .option('-s, --source-language <lng>', 'Deprecated alias of --reference-language', '')
   .option('-l, --languages <codes>', 'Comma-separated extra languages to enable')
   .action(async (options) => {
     const apiKey = config.get('apiKey');
@@ -248,9 +243,7 @@ program
     const isRealLang = (c) => /^[a-z]{2,3}(-[a-zA-Z0-9]{2,8})?$/i.test(String(c || '').trim());
     const refRaw = options.referenceLanguage || options.sourceLanguage || 'en';
     if (!isRealLang(refRaw)) {
-      console.error(
-        'Error: --reference-language must be a valid BCP-47 tag (e.g. en, nl, en-US).',
-      );
+      console.error('Error: --reference-language must be a valid BCP-47 tag (e.g. en, nl, en-US).');
       process.exitCode = 1;
       return;
     }
@@ -288,7 +281,6 @@ program
     }
   });
 
-
 // ─── Phase 2: quality gates ───────────────────────────────────────────
 
 function projectIdOrDie() {
@@ -318,7 +310,10 @@ program
   .action(async (options) => {
     const projectId = projectIdOrDie();
     const languages = options.language
-      ? options.language.split(',').map((s) => s.trim()).filter(Boolean)
+      ? options.language
+          .split(',')
+          .map((s) => s.trim())
+          .filter(Boolean)
       : undefined;
     try {
       const version = options.environment === 'production' ? 'production' : undefined;
@@ -343,7 +338,9 @@ program
         if (data.blocking?.length) {
           console.log('top blockers:');
           for (const b of data.blocking.slice(0, 15)) {
-            console.log(`  [${b.severity}] ${b.code} ${b.namespace}/${b.identifier} @${b.languageCode}: ${b.message}`);
+            console.log(
+              `  [${b.severity}] ${b.code} ${b.namespace}/${b.identifier} @${b.languageCode}: ${b.message}`,
+            );
           }
         }
       }
@@ -410,7 +407,9 @@ program
         console.log(JSON.stringify(data, null, 2));
         return;
       }
-      console.log(`since ${data.version}: +${data.counts.added} ~${data.counts.changed} -${data.counts.removed}`);
+      console.log(
+        `since ${data.version}: +${data.counts.added} ~${data.counts.changed} -${data.counts.removed}`,
+      );
       for (const c of (data.changed || []).slice(0, 30)) {
         console.log(`  ~ ${c.namespace}/${c.identifier} @${c.languageCode}`);
       }
@@ -457,6 +456,5 @@ program
       process.exitCode = 1;
     }
   });
-
 
 program.parse(process.argv);

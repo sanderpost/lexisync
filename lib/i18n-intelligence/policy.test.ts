@@ -106,12 +106,8 @@ describe('parseAutoTranslateConfig', () => {
   it('falls back to default maxProviderCallsPerJob when input is not a positive number', () => {
     const a = parseAutoTranslateConfig({ maxProviderCallsPerJob: 'big' as unknown as number });
     const b = parseAutoTranslateConfig({ maxProviderCallsPerJob: 0 });
-    expect(a.maxProviderCallsPerJob).toBe(
-      DEFAULT_AUTO_TRANSLATE_CONFIG.maxProviderCallsPerJob,
-    );
-    expect(b.maxProviderCallsPerJob).toBe(
-      DEFAULT_AUTO_TRANSLATE_CONFIG.maxProviderCallsPerJob,
-    );
+    expect(a.maxProviderCallsPerJob).toBe(DEFAULT_AUTO_TRANSLATE_CONFIG.maxProviderCallsPerJob);
+    expect(b.maxProviderCallsPerJob).toBe(DEFAULT_AUTO_TRANSLATE_CONFIG.maxProviderCallsPerJob);
   });
 
   it('returns a deep-cloned default (mutation safe)', () => {

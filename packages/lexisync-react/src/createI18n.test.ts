@@ -62,9 +62,9 @@ describe('resolveConfig', () => {
       resolveConfig({ projectId: 'p1', apiKey: 'sk', saveMissing: true, version: 'latest' })
         .saveMissing,
     ).toBe(true);
-    expect(resolveConfig({ projectId: 'p1', saveMissing: true, version: 'latest' }).saveMissing).toBe(
-      false,
-    );
+    expect(
+      resolveConfig({ projectId: 'p1', saveMissing: true, version: 'latest' }).saveMissing,
+    ).toBe(false);
   });
 
   it('defaultNS from ns array first element', () => {

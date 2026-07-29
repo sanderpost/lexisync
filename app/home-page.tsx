@@ -16,10 +16,32 @@ export default function HomePage() {
   const pricing = usePricingEnabled();
 
   const features = [
-    { n: '01', title: t('feature.cli.title', { defaultValue: 'CLI in the loop' }), desc: t('feature.cli.desc', { defaultValue: 'sync / publish from CI. Same mental model as your repo.' }) },
-    { n: '02', title: t('feature.ns.title', { defaultValue: 'Namespaces' }), desc: t('feature.ns.desc', { defaultValue: 'common, auth, billing — not one giant blob.' }) },
-    { n: '03', title: t('feature.api.title', { defaultValue: 'Runtime or build' }), desc: t('feature.api.desc', { defaultValue: 'Pull JSON by project, language, namespace. Edge-cached when published.' }) },
-    { n: '04', title: t('feature.cdn.title', { defaultValue: 'Tags & rollbacks' }), desc: t('feature.cdn.desc', { defaultValue: 'production / staging freezes you can restore without rewriting the editor.' }) },
+    {
+      n: '01',
+      title: t('feature.cli.title', { defaultValue: 'CLI in the loop' }),
+      desc: t('feature.cli.desc', {
+        defaultValue: 'sync / publish from CI. Same mental model as your repo.',
+      }),
+    },
+    {
+      n: '02',
+      title: t('feature.ns.title', { defaultValue: 'Namespaces' }),
+      desc: t('feature.ns.desc', { defaultValue: 'common, auth, billing — not one giant blob.' }),
+    },
+    {
+      n: '03',
+      title: t('feature.api.title', { defaultValue: 'Runtime or build' }),
+      desc: t('feature.api.desc', {
+        defaultValue: 'Pull JSON by project, language, namespace. Edge-cached when published.',
+      }),
+    },
+    {
+      n: '04',
+      title: t('feature.cdn.title', { defaultValue: 'Tags & rollbacks' }),
+      desc: t('feature.cdn.desc', {
+        defaultValue: 'production / staging freezes you can restore without rewriting the editor.',
+      }),
+    },
   ];
 
   return (
@@ -45,7 +67,9 @@ export default function HomePage() {
           <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-[var(--lx-ink)] text-xs font-bold tracking-tight text-[var(--lx-canvas)] shadow-sm">
             LX
           </span>
-          <span className="truncate text-lg font-semibold tracking-tight">{t('brand', { defaultValue: 'LexiSync' })}</span>
+          <span className="truncate text-lg font-semibold tracking-tight">
+            {t('brand', { defaultValue: 'LexiSync' })}
+          </span>
         </div>
         <nav className="flex max-w-full flex-wrap items-center justify-end gap-2 text-sm text-slate-600 sm:gap-4">
           <LanguageSwitcher variant="light" />
@@ -74,7 +98,10 @@ export default function HomePage() {
               ) : null}
             </h1>
             <p className="mt-6 max-w-lg text-base leading-relaxed text-slate-600 sm:text-lg">
-              {t('subhead', { defaultValue: 'One working copy. Versioned CDN freezes. CLI + dashboard for the strings that still need humans — without the sprawl of half-synced JSON files.' })}
+              {t('subhead', {
+                defaultValue:
+                  'One working copy. Versioned CDN freezes. CLI + dashboard for the strings that still need humans — without the sprawl of half-synced JSON files.',
+              })}
             </p>
             <div className="mt-9 flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-center sm:gap-4">
               <AuthPrimaryCta
@@ -82,7 +109,8 @@ export default function HomePage() {
                 className="!rounded-full !bg-[var(--lx-ink)] !px-6 !py-3 !text-[var(--lx-canvas)] hover:!bg-slate-800"
               >
                 <span className="inline-flex items-center gap-2">
-                  {t('cta.start', { defaultValue: 'Start free' })} <ArrowRight size={17} className="shrink-0 opacity-80" />
+                  {t('cta.start', { defaultValue: 'Start free' })}{' '}
+                  <ArrowRight size={17} className="shrink-0 opacity-80" />
                 </span>
               </AuthPrimaryCta>
               <Link
@@ -92,7 +120,9 @@ export default function HomePage() {
                 {t('cta.docs', { defaultValue: 'Documentation' })}
               </Link>
             </div>
-            <p className="mt-5 font-mono text-xs text-slate-500 sm:text-[13px]">{t('freeNote', { defaultValue: 'Free: 1 project · 500 keys · CDN + CLI. No card.' })}</p>
+            <p className="mt-5 font-mono text-xs text-slate-500 sm:text-[13px]">
+              {t('freeNote', { defaultValue: 'Free: 1 project · 500 keys · CDN + CLI. No card.' })}
+            </p>
           </div>
 
           {/* Abstract panel — locale map feel */}
@@ -105,7 +135,9 @@ export default function HomePage() {
               <div className="absolute bottom-6 left-6 font-mono text-[10px] uppercase tracking-widest text-slate-400">
                 en → nl · de · fr
               </div>
-              <p className="font-mono text-[11px] text-sky-800/80">{t('strip.line', { defaultValue: 'Working copy → translate → publish → CDN' })}</p>
+              <p className="font-mono text-[11px] text-sky-800/80">
+                {t('strip.line', { defaultValue: 'Working copy → translate → publish → CDN' })}
+              </p>
               <ul className="mt-8 space-y-4">
                 {[
                   { k: 'nav.signIn', v: 'Inloggen' },
@@ -148,12 +180,19 @@ export default function HomePage() {
             ))}
           </div>
           <p className="mt-10 max-w-2xl text-sm leading-relaxed text-slate-600 sm:text-base">
-            {t('proof.body', { defaultValue: 'Developers push source. Product fills targets. Apps pin a version. When something breaks, restore the last good freeze.' })}
+            {t('proof.body', {
+              defaultValue:
+                'Developers push source. Product fills targets. Apps pin a version. When something breaks, restore the last good freeze.',
+            })}
           </p>
         </section>
 
         <footer className="mt-16 flex flex-col gap-4 border-t border-[var(--lx-line)] pt-8 text-sm text-slate-500 sm:flex-row sm:items-center sm:justify-between">
-          <p className="max-w-md">{t('footer.tagline', { defaultValue: 'LexiSync — translation infrastructure without the ceremony.' })}</p>
+          <p className="max-w-md">
+            {t('footer.tagline', {
+              defaultValue: 'LexiSync — translation infrastructure without the ceremony.',
+            })}
+          </p>
           <div className="flex flex-wrap gap-4">
             <Link href="/docs" className="hover:text-slate-800">
               {t('nav.docs', { defaultValue: 'Docs' })}

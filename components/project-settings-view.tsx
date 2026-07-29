@@ -81,8 +81,7 @@ export function ProjectSettingsView({
       if (!res.ok) throw new Error(body.error?.message || body.error || 'Failed to save');
       setMsg(
         t('projectSettings.saved', {
-          defaultValue:
-            'Saved. saveMissing and AI translate now use this reference language.',
+          defaultValue: 'Saved. saveMissing and AI translate now use this reference language.',
         }),
       );
       setTimeout(() => window.location.reload(), 800);
@@ -185,7 +184,8 @@ export function ProjectSettingsView({
 
       <p className="mt-4 text-sm text-slate-500">
         {t('projectSettings.intelligenceNote', {
-          defaultValue: 'Manage auto-translate policy, style guide, glossary, and jobs in the catalog editor.',
+          defaultValue:
+            'Manage auto-translate policy, style guide, glossary, and jobs in the catalog editor.',
         })}{' '}
         <Link
           href={`/dashboard/projects/${projectId}?tab=intelligence`}

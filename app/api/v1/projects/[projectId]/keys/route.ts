@@ -110,12 +110,15 @@ export async function POST(req: Request, ctx: Ctx) {
       };
     })
     .filter(Boolean) as Array<{ identifier: string; value?: string; languageCode: string }>;
-  const valueLanguages = normalized.filter((item) => item.value !== undefined).map((item) => item.languageCode);
-  const preciseNeed = valueLanguages.length === 0
-    ? 'write'
-    : valueLanguages.some((lng) => lng === project.referenceLng)
-      ? 'source:write'
-      : 'translation:write';
+  const valueLanguages = normalized
+    .filter((item) => item.value !== undefined)
+    .map((item) => item.languageCode);
+  const preciseNeed =
+    valueLanguages.length === 0
+      ? 'write'
+      : valueLanguages.some((lng) => lng === project.referenceLng)
+        ? 'source:write'
+        : 'translation:write';
   const preciseAuth = await authenticateRequest(req, preciseNeed);
   if ('error' in preciseAuth) return preciseAuth.error;
 
@@ -156,8 +159,12 @@ export async function POST(req: Request, ctx: Ctx) {
 
     if (item.value !== undefined) {
       await writeTranslationValue({
-        projectId, keyId: key.id, languageCode: item.languageCode, value: item.value,
-        origin: 'sync', referenceLng: project.referenceLng,
+        projectId,
+        keyId: key.id,
+        languageCode: item.languageCode,
+        value: item.value,
+        origin: 'sync',
+        referenceLng: project.referenceLng,
         actor: { userId: null, email: null },
       });
     }

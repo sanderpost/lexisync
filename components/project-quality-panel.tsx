@@ -93,7 +93,13 @@ export function ProjectQualityPanel({
     counts: { added: number; removed: number; changed: number };
     added: { namespace: string; identifier: string; languageCode: string }[];
     removed: { namespace: string; identifier: string; languageCode: string }[];
-    changed: { namespace: string; identifier: string; languageCode: string; before: string; after: string }[];
+    changed: {
+      namespace: string;
+      identifier: string;
+      languageCode: string;
+      before: string;
+      after: string;
+    }[];
   } | null>(null);
 
   const [checkReport, setCheckReport] = useState<{
@@ -205,7 +211,10 @@ export function ProjectQualityPanel({
       });
       flash(
         data.ready
-          ? t('quality.checkReady', { defaultValue: 'Ready — {{n}} strings checked', n: data.checked })
+          ? t('quality.checkReady', {
+              defaultValue: 'Ready — {{n}} strings checked',
+              n: data.checked,
+            })
           : t('quality.checkBlocked', {
               defaultValue: 'Not ready — {{n}} blocking issue(s)',
               n: data.blockingCount,
@@ -239,7 +248,12 @@ export function ProjectQualityPanel({
 
   async function reviewOne(
     action: 'approve' | 'reject' | 'reopen',
-    opts: { keyId?: string | null; languageCode?: string | null; identifier?: string; namespace?: string },
+    opts: {
+      keyId?: string | null;
+      languageCode?: string | null;
+      identifier?: string;
+      namespace?: string;
+    },
   ) {
     setBusy(true);
     flash(null);
@@ -272,7 +286,9 @@ export function ProjectQualityPanel({
   async function bulk(action: string) {
     if (
       action === 'delete' &&
-      !window.confirm(t('quality.bulkDeleteConfirm', { defaultValue: 'Delete matching translations?' }))
+      !window.confirm(
+        t('quality.bulkDeleteConfirm', { defaultValue: 'Delete matching translations?' }),
+      )
     ) {
       return;
     }
@@ -381,7 +397,10 @@ export function ProjectQualityPanel({
   }
 
   async function deleteWebhook(id: string) {
-    if (!window.confirm(t('quality.webhookDeleteConfirm', { defaultValue: 'Delete this webhook?' }))) return;
+    if (
+      !window.confirm(t('quality.webhookDeleteConfirm', { defaultValue: 'Delete this webhook?' }))
+    )
+      return;
     setBusy(true);
     try {
       const res = await fetch('/api/quality', {
@@ -522,19 +541,35 @@ export function ProjectQualityPanel({
               </div>
             </div>
             {!status ? (
-              <p className="text-sm text-slate-500">{t('quality.loading', { defaultValue: 'Loading…' })}</p>
+              <p className="text-sm text-slate-500">
+                {t('quality.loading', { defaultValue: 'Loading…' })}
+              </p>
             ) : (
               <div className="overflow-x-auto">
                 <table className="w-full min-w-[40rem] text-sm">
                   <thead className="text-left text-slate-500">
                     <tr>
-                      <th className="pb-2 font-medium">{t('quality.col.lang', { defaultValue: 'Language' })}</th>
-                      <th className="pb-2 font-medium">{t('quality.col.filled', { defaultValue: 'Filled' })}</th>
-                      <th className="pb-2 font-medium">{t('quality.col.empty', { defaultValue: 'Empty' })}</th>
-                      <th className="pb-2 font-medium">{t('quality.col.stale', { defaultValue: 'Stale' })}</th>
-                      <th className="pb-2 font-medium">{t('quality.col.errors', { defaultValue: 'Errors' })}</th>
-                      <th className="pb-2 font-medium">{t('quality.col.unapproved', { defaultValue: 'Unapproved' })}</th>
-                      <th className="pb-2 font-medium">{t('quality.col.ready', { defaultValue: 'Ready' })}</th>
+                      <th className="pb-2 font-medium">
+                        {t('quality.col.lang', { defaultValue: 'Language' })}
+                      </th>
+                      <th className="pb-2 font-medium">
+                        {t('quality.col.filled', { defaultValue: 'Filled' })}
+                      </th>
+                      <th className="pb-2 font-medium">
+                        {t('quality.col.empty', { defaultValue: 'Empty' })}
+                      </th>
+                      <th className="pb-2 font-medium">
+                        {t('quality.col.stale', { defaultValue: 'Stale' })}
+                      </th>
+                      <th className="pb-2 font-medium">
+                        {t('quality.col.errors', { defaultValue: 'Errors' })}
+                      </th>
+                      <th className="pb-2 font-medium">
+                        {t('quality.col.unapproved', { defaultValue: 'Unapproved' })}
+                      </th>
+                      <th className="pb-2 font-medium">
+                        {t('quality.col.ready', { defaultValue: 'Ready' })}
+                      </th>
                     </tr>
                   </thead>
                   <tbody>
@@ -871,17 +906,26 @@ export function ProjectQualityPanel({
               </div>
               <div className="max-h-96 space-y-1 overflow-y-auto font-mono text-xs">
                 {diff.changed.slice(0, 80).map((c, idx) => (
-                  <div key={`c${idx}`} className="rounded border border-amber-100 bg-amber-50/50 px-2 py-1">
+                  <div
+                    key={`c${idx}`}
+                    className="rounded border border-amber-100 bg-amber-50/50 px-2 py-1"
+                  >
                     ~ {c.namespace}/{c.identifier} @{c.languageCode}
                   </div>
                 ))}
                 {diff.added.slice(0, 40).map((a, idx) => (
-                  <div key={`a${idx}`} className="rounded border border-emerald-100 bg-emerald-50/50 px-2 py-1">
+                  <div
+                    key={`a${idx}`}
+                    className="rounded border border-emerald-100 bg-emerald-50/50 px-2 py-1"
+                  >
                     + {a.namespace}/{a.identifier} @{a.languageCode}
                   </div>
                 ))}
                 {diff.removed.slice(0, 40).map((r, idx) => (
-                  <div key={`r${idx}`} className="rounded border border-red-100 bg-red-50/50 px-2 py-1">
+                  <div
+                    key={`r${idx}`}
+                    className="rounded border border-red-100 bg-red-50/50 px-2 py-1"
+                  >
                     − {r.namespace}/{r.identifier} @{r.languageCode}
                   </div>
                 ))}
@@ -917,7 +961,9 @@ export function ProjectQualityPanel({
                   <label
                     key={code}
                     className={`cursor-pointer rounded-lg border px-2 py-1.5 text-xs font-mono ${
-                      on ? 'border-sky-300 bg-sky-50 text-sky-900' : 'border-slate-200 text-slate-600'
+                      on
+                        ? 'border-sky-300 bg-sky-50 text-sky-900'
+                        : 'border-slate-200 text-slate-600'
                     }`}
                   >
                     <input
@@ -978,9 +1024,7 @@ export function ProjectQualityPanel({
                     .split(',')
                     .map((s) => s.trim())
                     .filter(Boolean);
-                  setConfig((c) =>
-                    c ? { ...c, review: { ...c.review, languages } } : c,
-                  );
+                  setConfig((c) => (c ? { ...c, review: { ...c.review, languages } } : c));
                 }}
                 placeholder="nl, de, fr"
               />
@@ -993,9 +1037,7 @@ export function ProjectQualityPanel({
                 onChange={(e) => {
                   setConfigDirty(true);
                   setConfig((c) =>
-                    c
-                      ? { ...c, review: { ...c.review, aiGenerated: e.target.value } }
-                      : c,
+                    c ? { ...c, review: { ...c.review, aiGenerated: e.target.value } } : c,
                   );
                 }}
               >
@@ -1012,9 +1054,7 @@ export function ProjectQualityPanel({
                 onChange={(e) => {
                   setConfigDirty(true);
                   setConfig((c) =>
-                    c
-                      ? { ...c, review: { ...c.review, humanEdited: e.target.value } }
-                      : c,
+                    c ? { ...c, review: { ...c.review, humanEdited: e.target.value } } : c,
                   );
                 }}
               >
@@ -1045,7 +1085,8 @@ export function ProjectQualityPanel({
             </h3>
             <p className="text-sm text-slate-500">
               {t('quality.webhooksSub', {
-                defaultValue: 'Receive publish, review, issue, and job events. HMAC in X-LexiSync-Signature.',
+                defaultValue:
+                  'Receive publish, review, issue, and job events. HMAC in X-LexiSync-Signature.',
               })}
             </p>
           </div>
@@ -1064,7 +1105,10 @@ export function ProjectQualityPanel({
               Events
               <div className="mt-1 flex flex-wrap gap-2">
                 {['publish', 'review', 'issue', 'job'].map((ev) => (
-                  <label key={ev} className="inline-flex items-center gap-1 rounded border border-slate-200 bg-white px-2 py-1">
+                  <label
+                    key={ev}
+                    className="inline-flex items-center gap-1 rounded border border-slate-200 bg-white px-2 py-1"
+                  >
                     <input
                       type="checkbox"
                       checked={whEvents.includes(ev)}
@@ -1102,7 +1146,10 @@ export function ProjectQualityPanel({
           ) : (
             <ul className="divide-y divide-slate-100 rounded-lg border border-slate-200">
               {webhooks.map((w) => (
-                <li key={w.id} className="flex flex-wrap items-center justify-between gap-2 px-3 py-3 text-sm">
+                <li
+                  key={w.id}
+                  className="flex flex-wrap items-center justify-between gap-2 px-3 py-3 text-sm"
+                >
                   <div>
                     <div className="break-all font-mono text-xs">{w.url}</div>
                     <div className="mt-1 text-xs text-slate-500">

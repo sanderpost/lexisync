@@ -1,15 +1,6 @@
-import {
-  authenticateRequest,
-  apiOk,
-  apiError,
-  corsPreflight,
-  requireProject,
-} from '@/lib/api';
+import { authenticateRequest, apiOk, apiError, corsPreflight, requireProject } from '@/lib/api';
 import prisma from '@/lib/prisma';
-import {
-  cancelTranslateJob,
-  retryQuarantinedItems,
-} from '@/lib/i18n-intelligence/jobs';
+import { cancelTranslateJob, retryQuarantinedItems } from '@/lib/i18n-intelligence/jobs';
 
 export const runtime = 'nodejs';
 
@@ -200,10 +191,6 @@ export async function POST(req: Request, ctx: Ctx) {
       });
     }
     default:
-      return apiError(
-        'invalid_action',
-        "action must be 'cancel' or 'retry_quarantined'.",
-        400,
-      );
+      return apiError('invalid_action', "action must be 'cancel' or 'retry_quarantined'.", 400);
   }
 }

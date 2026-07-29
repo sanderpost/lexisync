@@ -3,7 +3,6 @@
 [![coverage](./badges/coverage.svg)](./coverage/index.html)
 [![CI](https://github.com/sanderpost/lexisync/actions/workflows/ci.yml/badge.svg)](https://github.com/sanderpost/lexisync/actions/workflows/ci.yml)
 
-
 Developer-first translation management (Locize-style) — sync from your repo, edit in the
 dashboard, publish versioned CDN catalogs with reproducible manifests.
 
@@ -74,17 +73,17 @@ cd examples/basic-app && npm install && npm run dev:web
 
 ## Scripts
 
-| Command | What it does |
-| --- | --- |
-| `npm run dev` | Next.js dev server |
-| `npm run build` | Build packages, generate Prisma client, build app |
-| `npm run start` | Production server |
-| `npm run lint` | `next lint` |
-| `npm run format` / `format:check` / `format:diff` | Prettier |
-| `npm run db:push` / `db:studio` | Prisma push / GUI |
-| `npm run test:react` | vitest in `packages/lexisync-react` (coverage) |
-| `npm run build:packages` | Build all packages |
-| `npm run publish:lexisync` | Publish `lexisync` to npm |
+| Command                                           | What it does                                      |
+| ------------------------------------------------- | ------------------------------------------------- |
+| `npm run dev`                                     | Next.js dev server                                |
+| `npm run build`                                   | Build packages, generate Prisma client, build app |
+| `npm run start`                                   | Production server                                 |
+| `npm run lint`                                    | `next lint`                                       |
+| `npm run format` / `format:check` / `format:diff` | Prettier                                          |
+| `npm run db:push` / `db:studio`                   | Prisma push / GUI                                 |
+| `npm run test:react`                              | vitest in `packages/lexisync-react` (coverage)    |
+| `npm run build:packages`                          | Build all packages                                |
+| `npm run publish:lexisync`                        | Publish `lexisync` to npm                         |
 
 ---
 
@@ -120,8 +119,6 @@ URLs, same outbox key).
 
 ---
 
-
-
 ## Testing
 
 Unit tests run with [Vitest](https://vitest.dev) and target **100% coverage** on the
@@ -133,18 +130,17 @@ npm run test:coverage    # + lcov/html + json-summary
 node scripts/coverage-badge.mjs   # regenerate badges/coverage.svg
 ```
 
-| Area | Path |
-|------|------|
-| Platform helpers | `lib/{utils,plans,features,docs,cdn-*,rate-limit}.ts` |
-| npm `lexisync` | `packages/lexisync/lib/{backend,client,config-store}.js` |
-| npm `lexisync-react` | `packages/lexisync-react/src/{createI18n,index}.ts` |
+| Area                 | Path                                                     |
+| -------------------- | -------------------------------------------------------- |
+| Platform helpers     | `lib/{utils,plans,features,docs,cdn-*,rate-limit}.ts`    |
+| npm `lexisync`       | `packages/lexisync/lib/{backend,client,config-store}.js` |
+| npm `lexisync-react` | `packages/lexisync-react/src/{createI18n,index}.ts`      |
 
 Next.js route handlers / React shells are intentionally out of unit-coverage
 scope (they need DB/OAuth/Stripe). CI fails if thresholds drop below 100%.
 
 The coverage badge in this README is refreshed on every push to `main` by
 `.github/workflows/ci.yml`.
-
 
 ## Security & limits
 
