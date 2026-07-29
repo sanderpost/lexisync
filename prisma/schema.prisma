@@ -113,6 +113,9 @@ model Project {
   /// Source language — where defaultValues land via saveMissing. Pin the
   /// language the keys in code are written in. AI translates FROM here.
   sourceLanguage  String                @default("en")
+  /// Phase 2 quality + review policy (JSON). See lib/quality-config.ts
+  qualityConfig   Json?
+  webhooks        WebhookEndpoint[]
   namespaces      Namespace[]
   languages       ProjectLanguage[]
   publications    PublishedCatalog[]
@@ -191,6 +194,8 @@ model Translation {
   /// Targets marked stale when source revision advances
   stale                   Boolean               @default(false)
   currentRevisionId       String?
+  /// Exact TranslationRevision.id that was approved (review-lite)
+  approvedRevisionId      String?
   basedOnSourceRevisionId String?
   createdAt               DateTime              @default(now())
   updatedAt               DateTime              @updatedAt
@@ -453,4 +458,36 @@ model OutboxEvent {
   @@index([status, createdAt])
   @@index([type, status])
   @@index([projectId])
+}
+
+
+/// Outbound webhook subscription (Phase 2).
+model WebhookEndpoint {
+  id             String             @id @default(cuid())
+  projectId      String
+  project        Project            @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  url            String
+  secret         String?
+  /// publish | review | issue | job
+  events         String[]           @default([])
+  enabled        Boolean            @default(true)
+  createdAt      DateTime           @default(now())
+  updatedAt      DateTime           @updatedAt
+  deliveries     WebhookDelivery[]
+
+  @@index([projectId])
+}
+
+model WebhookDelivery {
+  id           String          @id @default(cuid())
+  endpointId   String
+  endpoint     WebhookEndpoint @relation(fields: [endpointId], references: [id], onDelete: Cascade)
+  event        String
+  payload      Json
+  statusCode   Int?
+  ok           Boolean         @default(false)
+  error        String?         @db.Text
+  createdAt    DateTime        @default(now())
+
+  @@index([endpointId, createdAt])
 }

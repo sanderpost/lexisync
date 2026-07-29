@@ -1,0 +1,189 @@
+import prisma from '@/lib/prisma';
+import { writeTranslationValue } from '@/lib/revisions';
+import { dispatchWebhooks } from '@/lib/webhooks';
+
+export type ReviewAction = 'approve' | 'reject' | 'reopen' | 'edit_and_approve';
+
+export type ReviewResult = {
+  translationId: string;
+  reviewStatus: string;
+  approvedRevisionId: string | null;
+  currentRevisionId: string | null;
+};
+
+/**
+ * Review-lite: approval is always tied to currentRevisionId at action time.
+ * edit_and_approve writes a new revision then approves that head.
+ */
+export async function applyReview(opts: {
+  projectId: string;
+  translationId?: string;
+  keyId?: string;
+  languageCode?: string;
+  action: ReviewAction;
+  /** Required for edit_and_approve */
+  value?: string;
+  actor?: { userId?: string | null; email?: string | null };
+}): Promise<ReviewResult> {
+  let translation = opts.translationId
+    ? await prisma.translation.findUnique({ where: { id: opts.translationId } })
+    : null;
+
+  if (!translation && opts.keyId && opts.languageCode) {
+    translation = await prisma.translation.findUnique({
+      where: {
+        keyId_languageCode: {
+          keyId: opts.keyId,
+          languageCode: opts.languageCode.toLowerCase(),
+        },
+      },
+    });
+  }
+  if (!translation) throw new Error('Translation not found');
+
+  // Ensure belongs to project
+  const key = await prisma.key.findUnique({
+    where: { id: translation.keyId },
+    include: { namespace: true },
+  });
+  if (!key || key.namespace.projectId !== opts.projectId) {
+    throw new Error('Translation not in project');
+  }
+
+  const project = await prisma.project.findUniqueOrThrow({
+    where: { id: opts.projectId },
+    select: { referenceLng: true },
+  });
+
+  if (opts.action === 'edit_and_approve') {
+    if (typeof opts.value !== 'string') throw new Error('value required for edit_and_approve');
+    const written = await writeTranslationValue({
+      projectId: opts.projectId,
+      keyId: translation.keyId,
+      languageCode: translation.languageCode,
+      value: opts.value,
+      origin: 'human',
+      referenceLng: project.referenceLng || 'en',
+      actor: opts.actor,
+      skipIfUnchanged: false,
+    });
+    translation = await prisma.translation.update({
+      where: { id: written.translationId },
+      data: {
+        reviewStatus: 'approved',
+        approvedRevisionId: written.revisionId,
+        stale: false,
+      },
+    });
+  } else if (opts.action === 'approve') {
+    if (!translation.currentRevisionId) {
+      throw new Error('No current revision to approve');
+    }
+    translation = await prisma.translation.update({
+      where: { id: translation.id },
+      data: {
+        reviewStatus: 'approved',
+        approvedRevisionId: translation.currentRevisionId,
+      },
+    });
+  } else if (opts.action === 'reject') {
+    translation = await prisma.translation.update({
+      where: { id: translation.id },
+      data: {
+        reviewStatus: 'rejected',
+        // keep approvedRevisionId as last known good (if any)
+      },
+    });
+  } else if (opts.action === 'reopen') {
+    translation = await prisma.translation.update({
+      where: { id: translation.id },
+      data: {
+        reviewStatus: 'unreviewed',
+        approvedRevisionId: null,
+      },
+    });
+  } else {
+    throw new Error(`Unknown action: ${opts.action}`);
+  }
+
+  void dispatchWebhooks(opts.projectId, 'review', {
+    action: opts.action,
+    translationId: translation.id,
+    keyId: translation.keyId,
+    languageCode: translation.languageCode,
+    reviewStatus: translation.reviewStatus,
+    approvedRevisionId: translation.approvedRevisionId,
+    currentRevisionId: translation.currentRevisionId,
+    actor: opts.actor || null,
+  });
+
+  return {
+    translationId: translation.id,
+    reviewStatus: translation.reviewStatus,
+    approvedRevisionId: translation.approvedRevisionId,
+    currentRevisionId: translation.currentRevisionId,
+  };
+}
+
+export async function bulkReview(opts: {
+  projectId: string;
+  action: ReviewAction;
+  filter: {
+    languageCode?: string;
+    namespace?: string;
+    origin?: string;
+    reviewStatus?: string;
+    stale?: boolean;
+    keyIds?: string[];
+  };
+  actor?: { userId?: string | null; email?: string | null };
+  limit?: number;
+}) {
+  const where: {
+    key: { namespace: { projectId: string; name?: string } };
+    languageCode?: string;
+    origin?: string;
+    reviewStatus?: string;
+    stale?: boolean;
+    keyId?: { in: string[] };
+  } = {
+    key: {
+      namespace: {
+        projectId: opts.projectId,
+        ...(opts.filter.namespace ? { name: opts.filter.namespace } : {}),
+      },
+    },
+  };
+  if (opts.filter.languageCode) where.languageCode = opts.filter.languageCode.toLowerCase();
+  if (opts.filter.origin) where.origin = opts.filter.origin;
+  if (opts.filter.reviewStatus) where.reviewStatus = opts.filter.reviewStatus;
+  if (typeof opts.filter.stale === 'boolean') where.stale = opts.filter.stale;
+  if (opts.filter.keyIds?.length) where.keyId = { in: opts.filter.keyIds };
+
+  const rows = await prisma.translation.findMany({
+    where,
+    take: opts.limit || 500,
+    select: { id: true },
+  });
+
+  let ok = 0;
+  let failed = 0;
+  const errors: string[] = [];
+  for (const r of rows) {
+    try {
+      await applyReview({
+        projectId: opts.projectId,
+        translationId: r.id,
+        action: opts.action,
+        actor: opts.actor,
+      });
+      ok += 1;
+    } catch (e) {
+      failed += 1;
+      if (errors.length < 20) {
+        errors.push(e instanceof Error ? e.message : String(e));
+      }
+    }
+  }
+  return { matched: rows.length, ok, failed, errors };
+}

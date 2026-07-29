@@ -80,6 +80,7 @@ export async function PATCH(req: Request, ctx: Ctx) {
     referenceLng?: string;
     /** @deprecated alias of referenceLng */
     sourceLanguage?: string;
+    qualityConfig?: unknown;
   };
   try {
     body = await req.json();
@@ -92,9 +93,13 @@ export async function PATCH(req: Request, ctx: Ctx) {
     description?: string | null;
     referenceLng?: string;
     sourceLanguage?: string;
+    qualityConfig?: object;
   } = {};
   if (body.name?.trim()) updates.name = body.name.trim();
   if (body.description !== undefined) updates.description = body.description;
+  if (body.qualityConfig !== undefined && body.qualityConfig && typeof body.qualityConfig === 'object') {
+    updates.qualityConfig = body.qualityConfig as object;
+  }
 
   // Canonical field is referenceLng. Accept deprecated sourceLanguage as alias.
   const incomingRef =
@@ -132,6 +137,7 @@ export async function PATCH(req: Request, ctx: Ctx) {
     description: updated.description,
     referenceLng: updated.referenceLng,
     sourceLanguage: updated.referenceLng,
+    qualityConfig: updated.qualityConfig,
     updatedAt: updated.updatedAt.toISOString(),
   });
 }

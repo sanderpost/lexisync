@@ -50,7 +50,27 @@ export async function processOutboxEvent(eventId: string) {
       const { materializeManifestArtifacts } = await import('@/lib/publish-manifest');
       await materializeManifestArtifacts(payload.manifestId);
     } else if (event.type === 'quality.validate') {
-      // reserved
+      const payload = event.payload as { projectId?: string; languages?: string[] };
+      const pid = payload.projectId || event.projectId;
+      if (!pid) throw new Error('projectId missing in quality.validate payload');
+      const { validateProject } = await import('@/lib/quality');
+      const { dispatchWebhooks } = await import('@/lib/webhooks');
+      const report = await validateProject(pid, {
+        languages: payload.languages,
+        persist: true,
+      });
+      await dispatchWebhooks(pid, 'issue', {
+        action: 'quality.validate',
+        ready: report.ready,
+        checked: report.checked,
+        byCode: report.byCode,
+        blocking: report.blocking.length,
+      });
+      await dispatchWebhooks(pid, 'job', {
+        action: 'quality.validate',
+        ready: report.ready,
+        checked: report.checked,
+      });
     } else {
       throw new Error(`Unknown outbox type: ${event.type}`);
     }

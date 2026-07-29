@@ -4,6 +4,8 @@ import { putCdnLanguages, putCdnSlice } from '@/lib/cdn-storage';
 import { enqueueOutbox, processOutboxEvent } from '@/lib/outbox';
 import { valueHash } from '@/lib/revisions';
 import type { PublishActor } from '@/lib/publish-audit';
+import { validateProject } from '@/lib/quality';
+import { dispatchWebhooks } from '@/lib/webhooks';
 
 function hashKey(parts: string[]): string {
   return createHash('sha256').update(parts.join('|'), 'utf8').digest('hex').slice(0, 40);
@@ -67,6 +69,39 @@ export async function publishWithManifest(
       sampleUrls: [],
       idempotencyKey,
       publishedAt: existing.publishedAt?.toISOString(),
+    };
+  }
+
+  // ── Phase 2 publication gate
+  const gate = await validateProject(projectId, {
+    languages,
+    version,
+    persist: true,
+  });
+  if (!gate.ready) {
+    void dispatchWebhooks(projectId, 'issue', {
+      action: 'publish_blocked',
+      version,
+      blocking: gate.blocking.slice(0, 50),
+      byCode: gate.byCode,
+    });
+    return {
+      manifestId: '',
+      version,
+      status: 'blocked',
+      languages: languages || [],
+      namespaces: [],
+      slices: 0,
+      entryCount: 0,
+      blobOk: false,
+      sampleUrls: [],
+      idempotencyKey,
+      error:
+        `Publication blocked by quality/review gates (${gate.blocking.length} error(s)). ` +
+        `Top: ${gate.blocking
+          .slice(0, 5)
+          .map((b) => `${b.code}@${b.languageCode}:${b.identifier}`)
+          .join('; ')}`,
     };
   }
 
@@ -255,6 +290,17 @@ export async function publishWithManifest(
     take: 6,
     orderBy: { publishedAt: 'desc' },
   });
+
+  if (manifest.status === 'published') {
+    void dispatchWebhooks(projectId, 'publish', {
+      manifestId: manifest.id,
+      version: manifest.version,
+      languages: manifest.languages,
+      namespaces: manifest.namespaces,
+      entryCount: manifest.entryCount,
+      restoredFromId: manifest.restoredFromId,
+    });
+  }
 
   return {
     manifestId,

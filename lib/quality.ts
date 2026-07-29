@@ -1,0 +1,401 @@
+import prisma from '@/lib/prisma';
+import { checkTranslationPair } from '@/lib/quality-checks';
+import {
+  parseQualityConfig,
+  reviewRequiredFor,
+  type IssueCode,
+  type QualityConfig,
+} from '@/lib/quality-config';
+import type { Prisma } from '@prisma/client';
+
+export type ValidationIssue = {
+  keyId: string;
+  namespace: string;
+  identifier: string;
+  languageCode: string;
+  code: IssueCode;
+  severity: 'info' | 'warning' | 'error';
+  message: string;
+  meta?: Record<string, unknown>;
+  translationId?: string;
+  currentRevisionId?: string | null;
+};
+
+export type ValidationReport = {
+  projectId: string;
+  referenceLng: string;
+  config: QualityConfig;
+  checked: number;
+  issues: ValidationIssue[];
+  byCode: Record<string, number>;
+  byLanguage: Record<string, { errors: number; warnings: number; info: number }>;
+  blocking: ValidationIssue[];
+  ready: boolean;
+};
+
+/** Full project scan: deterministic checks + stale + review gates (optional version). */
+export async function validateProject(
+  projectId: string,
+  opts?: { languages?: string[]; version?: string; persist?: boolean },
+): Promise<ValidationReport> {
+  const project = await prisma.project.findUniqueOrThrow({
+    where: { id: projectId },
+    select: { id: true, referenceLng: true, qualityConfig: true },
+  });
+  const referenceLng = project.referenceLng || 'en';
+  const config = parseQualityConfig(project.qualityConfig);
+  const langFilter = opts?.languages?.map((l) => l.toLowerCase());
+
+  const namespaces = await prisma.namespace.findMany({
+    where: { projectId },
+    include: {
+      keys: {
+        include: {
+          translations: true,
+        },
+      },
+    },
+  });
+
+  const issues: ValidationIssue[] = [];
+  let checked = 0;
+
+  for (const ns of namespaces) {
+    for (const key of ns.keys) {
+      const src =
+        key.translations.find((t) => t.languageCode === referenceLng)?.value ?? '';
+
+      for (const t of key.translations) {
+        if (langFilter && !langFilter.includes(t.languageCode)) continue;
+        checked += 1;
+        const isSource = t.languageCode === referenceLng;
+
+        // stale
+        if (!isSource && t.stale) {
+          issues.push({
+            keyId: key.id,
+            namespace: ns.name,
+            identifier: key.identifier,
+            languageCode: t.languageCode,
+            code: 'stale_target',
+            severity: 'warning',
+            message: 'Source changed; target may need update',
+            translationId: t.id,
+            currentRevisionId: t.currentRevisionId,
+          });
+        }
+
+        const findings = checkTranslationPair(src, t.value, {
+          isSourceLanguage: isSource,
+        });
+        for (const f of findings) {
+          issues.push({
+            keyId: key.id,
+            namespace: ns.name,
+            identifier: key.identifier,
+            languageCode: t.languageCode,
+            code: f.code,
+            severity: f.severity,
+            message: f.message,
+            meta: f.meta,
+            translationId: t.id,
+            currentRevisionId: t.currentRevisionId,
+          });
+        }
+
+        // review gate
+        if (!isSource) {
+          const need = reviewRequiredFor({
+            config,
+            languageCode: t.languageCode,
+            origin: t.origin,
+            publishVersion: opts?.version,
+          });
+          if (need) {
+            const approved =
+              t.reviewStatus === 'approved' &&
+              t.approvedRevisionId &&
+              t.approvedRevisionId === t.currentRevisionId;
+            if (!approved) {
+              issues.push({
+                keyId: key.id,
+                namespace: ns.name,
+                identifier: key.identifier,
+                languageCode: t.languageCode,
+                code: 'unapproved_revision',
+                severity: 'error',
+                message:
+                  t.reviewStatus === 'approved' && t.approvedRevisionId !== t.currentRevisionId
+                    ? 'Approved revision is stale; re-approve current revision'
+                    : `Review required (status=${t.reviewStatus}, origin=${t.origin})`,
+                meta: {
+                  reviewStatus: t.reviewStatus,
+                  origin: t.origin,
+                  currentRevisionId: t.currentRevisionId,
+                  approvedRevisionId: t.approvedRevisionId,
+                },
+                translationId: t.id,
+                currentRevisionId: t.currentRevisionId,
+              });
+            }
+          }
+        }
+      }
+    }
+  }
+
+  const blockSet = new Set(config.blockPublishOn || []);
+  // Always block unapproved when review policy requires it
+  blockSet.add('unapproved_revision');
+
+  const blocking = issues.filter(
+    (i) => i.severity === 'error' && blockSet.has(i.code),
+  );
+
+  const byCode: Record<string, number> = {};
+  const byLanguage: Record<string, { errors: number; warnings: number; info: number }> = {};
+  for (const i of issues) {
+    byCode[i.code] = (byCode[i.code] || 0) + 1;
+    const b = byLanguage[i.languageCode] || { errors: 0, warnings: 0, info: 0 };
+    if (i.severity === 'error') b.errors += 1;
+    else if (i.severity === 'warning') b.warnings += 1;
+    else b.info += 1;
+    byLanguage[i.languageCode] = b;
+  }
+
+  if (opts?.persist) {
+    await persistValidationIssues(projectId, issues);
+  }
+
+  return {
+    projectId,
+    referenceLng,
+    config,
+    checked,
+    issues,
+    byCode,
+    byLanguage,
+    blocking,
+    ready: blocking.length === 0,
+  };
+}
+
+/** Replace open system-generated issues with fresh scan (keep manual?). */
+async function persistValidationIssues(projectId: string, issues: ValidationIssue[]) {
+  const systemCodes: IssueCode[] = [
+    'empty_value',
+    'placeholder_mismatch',
+    'invalid_message_syntax',
+    'missing_plural_form',
+    'markup_mismatch',
+    'unapproved_revision',
+    // stale_target managed by write path too — refresh here
+    'stale_target',
+  ];
+
+  await prisma.qualityIssue.updateMany({
+    where: {
+      projectId,
+      status: 'open',
+      code: { in: systemCodes },
+    },
+    data: { status: 'resolved', resolvedAt: new Date() },
+  });
+
+  // Dedupe + create
+  for (const i of issues) {
+    if (i.code === 'stale_target') {
+      // write path may already have open stale — skip dup
+      const open = await prisma.qualityIssue.findFirst({
+        where: {
+          projectId,
+          keyId: i.keyId,
+          languageCode: i.languageCode,
+          code: 'stale_target',
+          status: 'open',
+        },
+      });
+      if (open) continue;
+    }
+    await prisma.qualityIssue.create({
+      data: {
+        projectId,
+        keyId: i.keyId,
+        languageCode: i.languageCode,
+        code: i.code,
+        severity: i.severity,
+        message: i.message,
+        meta: {
+          namespace: i.namespace,
+          identifier: i.identifier,
+          ...(i.meta || {}),
+          currentRevisionId: i.currentRevisionId,
+        } as Prisma.InputJsonValue,
+        status: 'open',
+      },
+    });
+  }
+}
+
+export type LanguageStatus = {
+  language: string;
+  isReference: boolean;
+  keys: number;
+  filled: number;
+  empty: number;
+  stale: number;
+  unapproved: number;
+  errors: number;
+  warnings: number;
+  ready: boolean;
+};
+
+export async function languageStatusSummary(projectId: string): Promise<{
+  referenceLng: string;
+  languages: LanguageStatus[];
+  ready: boolean;
+}> {
+  const report = await validateProject(projectId);
+  const project = await prisma.project.findUniqueOrThrow({
+    where: { id: projectId },
+    include: { languages: true },
+  });
+  const referenceLng = project.referenceLng || 'en';
+
+  const namespaces = await prisma.namespace.findMany({
+    where: { projectId },
+    include: { keys: { include: { translations: true } } },
+  });
+  const totalKeys = namespaces.reduce((n, ns) => n + ns.keys.length, 0);
+
+  const langCodes = new Set<string>([referenceLng]);
+  for (const l of project.languages) langCodes.add(l.code);
+  for (const ns of namespaces) {
+    for (const k of ns.keys) {
+      for (const t of k.translations) langCodes.add(t.languageCode);
+    }
+  }
+
+  const languages: LanguageStatus[] = [];
+  for (const code of [...langCodes].sort()) {
+    let filled = 0;
+    let empty = 0;
+    let stale = 0;
+    let unapproved = 0;
+    for (const ns of namespaces) {
+      for (const k of ns.keys) {
+        const t = k.translations.find((x) => x.languageCode === code);
+        if (!t || !t.value?.trim()) empty += 1;
+        else filled += 1;
+        if (t?.stale) stale += 1;
+      }
+    }
+    const bucket = report.byLanguage[code] || { errors: 0, warnings: 0, info: 0 };
+    // count unapproved from issues
+    unapproved = report.issues.filter(
+      (i) => i.languageCode === code && i.code === 'unapproved_revision',
+    ).length;
+    const ready = bucket.errors === 0 && empty === 0;
+    languages.push({
+      language: code,
+      isReference: code === referenceLng,
+      keys: totalKeys,
+      filled,
+      empty,
+      stale,
+      unapproved,
+      errors: bucket.errors,
+      warnings: bucket.warnings,
+      ready,
+    });
+  }
+
+  return {
+    referenceLng,
+    languages,
+    ready: report.ready,
+  };
+}
+
+/** Diff working copy vs a published version tag (or latest published production). */
+export async function diffSincePublication(
+  projectId: string,
+  sinceVersion = 'production',
+): Promise<{
+  version: string;
+  added: { namespace: string; identifier: string; languageCode: string; value: string }[];
+  removed: { namespace: string; identifier: string; languageCode: string; value: string }[];
+  changed: {
+    namespace: string;
+    identifier: string;
+    languageCode: string;
+    before: string;
+    after: string;
+  }[];
+}> {
+  const published = await prisma.publishedCatalog.findMany({
+    where: { projectId, version: sinceVersion },
+  });
+
+  type Slice = Record<string, string>;
+  const pubMap = new Map<string, string>(); // ns::id::lng -> value
+  for (const row of published) {
+    const data = (row.data || {}) as Slice;
+    for (const [identifier, value] of Object.entries(data)) {
+      pubMap.set(`${row.namespace}::${identifier}::${row.languageCode}`, String(value));
+    }
+  }
+
+  const namespaces = await prisma.namespace.findMany({
+    where: { projectId },
+    include: { keys: { include: { translations: true } } },
+  });
+
+  const added: { namespace: string; identifier: string; languageCode: string; value: string }[] =
+    [];
+  const changed: {
+    namespace: string;
+    identifier: string;
+    languageCode: string;
+    before: string;
+    after: string;
+  }[] = [];
+  const currentKeys = new Set<string>();
+
+  for (const ns of namespaces) {
+    for (const key of ns.keys) {
+      for (const t of key.translations) {
+        const k = `${ns.name}::${key.identifier}::${t.languageCode}`;
+        currentKeys.add(k);
+        const before = pubMap.get(k);
+        if (before === undefined) {
+          added.push({
+            namespace: ns.name,
+            identifier: key.identifier,
+            languageCode: t.languageCode,
+            value: t.value,
+          });
+        } else if (before !== t.value) {
+          changed.push({
+            namespace: ns.name,
+            identifier: key.identifier,
+            languageCode: t.languageCode,
+            before,
+            after: t.value,
+          });
+        }
+      }
+    }
+  }
+
+  const removed: { namespace: string; identifier: string; languageCode: string; value: string }[] =
+    [];
+  for (const [k, value] of pubMap) {
+    if (!currentKeys.has(k)) {
+      const [namespace, identifier, languageCode] = k.split('::');
+      removed.push({ namespace, identifier, languageCode, value });
+    }
+  }
+
+  return { version: sinceVersion, added, removed, changed };
+}

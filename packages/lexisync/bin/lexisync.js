@@ -288,4 +288,175 @@ program
     }
   });
 
+
+// ─── Phase 2: quality gates ───────────────────────────────────────────
+
+function projectIdOrDie() {
+  const id = config.get('projectId');
+  if (!id) {
+    console.error('Error: projectId not set. Run: lexisync config set project-id <id>');
+    process.exit(1);
+  }
+  return id;
+}
+
+function authHeaders() {
+  const apiKey = config.get('apiKey');
+  if (!apiKey) {
+    console.error("Error: Not authenticated. Run 'lexisync init' first.");
+    process.exit(1);
+  }
+  return { 'x-api-key': apiKey, 'Content-Type': 'application/json' };
+}
+
+program
+  .command('check')
+  .description('Run localization quality checks (CI-friendly; exit 1 if not ready)')
+  .option('-e, --environment <env>', 'Environment label (preview|production)', 'preview')
+  .option('-l, --language <codes>', 'Comma-separated languages to check')
+  .option('--json', 'Print full JSON report')
+  .action(async (options) => {
+    const projectId = projectIdOrDie();
+    const languages = options.language
+      ? options.language.split(',').map((s) => s.trim()).filter(Boolean)
+      : undefined;
+    try {
+      const version = options.environment === 'production' ? 'production' : undefined;
+      const res = await axios.post(
+        `${apiBase()}/api/v1/projects/${projectId}/check`,
+        { languages, version, persist: true },
+        { headers: authHeaders() },
+      );
+      const data = res.data?.data || res.data;
+      if (options.json) {
+        console.log(JSON.stringify(data, null, 2));
+      } else {
+        console.log(`ready: ${data.ready ? 'yes' : 'NO'}`);
+        console.log(`checked: ${data.checked}`);
+        console.log(`blocking: ${data.blockingCount}`);
+        if (data.byCode) {
+          console.log('by code:');
+          for (const [k, v] of Object.entries(data.byCode)) {
+            console.log(`  ${k}: ${v}`);
+          }
+        }
+        if (data.blocking?.length) {
+          console.log('top blockers:');
+          for (const b of data.blocking.slice(0, 15)) {
+            console.log(`  [${b.severity}] ${b.code} ${b.namespace}/${b.identifier} @${b.languageCode}: ${b.message}`);
+          }
+        }
+      }
+      if (!data.ready) process.exitCode = 1;
+    } catch (err) {
+      console.error('Error:', err.response?.data?.error || err.message);
+      process.exitCode = 1;
+    }
+  });
+
+program
+  .command('status')
+  .description('Readiness summary per language')
+  .option('-l, --language <code>', 'Single language')
+  .option('--json', 'Print JSON')
+  .action(async (options) => {
+    const projectId = projectIdOrDie();
+    try {
+      const q = options.language ? `?language=${encodeURIComponent(options.language)}` : '';
+      const res = await axios.get(`${apiBase()}/api/v1/projects/${projectId}/status${q}`, {
+        headers: authHeaders(),
+      });
+      const data = res.data?.data || res.data;
+      if (options.json) {
+        console.log(JSON.stringify(data, null, 2));
+        return;
+      }
+      if (data.language) {
+        const l = data.language;
+        console.log(
+          `${l.language}${l.isReference ? ' (reference)' : ''}: ready=${l.ready} filled=${l.filled}/${l.keys} empty=${l.empty} stale=${l.stale} errors=${l.errors} unapproved=${l.unapproved}`,
+        );
+        if (!l.ready) process.exitCode = 1;
+        return;
+      }
+      console.log(`reference: ${data.referenceLng}  overall ready: ${data.ready ? 'yes' : 'NO'}`);
+      for (const l of data.languages || []) {
+        const mark = l.ready ? '✓' : '✗';
+        console.log(
+          `  ${mark} ${l.language.padEnd(8)} filled ${String(l.filled).padStart(4)}/${l.keys}  empty ${l.empty}  stale ${l.stale}  err ${l.errors}  unapproved ${l.unapproved}`,
+        );
+      }
+      if (!data.ready) process.exitCode = 1;
+    } catch (err) {
+      console.error('Error:', err.response?.data?.error || err.message);
+      process.exitCode = 1;
+    }
+  });
+
+program
+  .command('diff')
+  .description('Working copy changes since a published version')
+  .option('--since <version>', 'Published version tag', 'production')
+  .option('--json', 'Print JSON')
+  .action(async (options) => {
+    const projectId = projectIdOrDie();
+    try {
+      const res = await axios.get(
+        `${apiBase()}/api/v1/projects/${projectId}/diff?since=${encodeURIComponent(options.since)}`,
+        { headers: authHeaders() },
+      );
+      const data = res.data?.data || res.data;
+      if (options.json) {
+        console.log(JSON.stringify(data, null, 2));
+        return;
+      }
+      console.log(`since ${data.version}: +${data.counts.added} ~${data.counts.changed} -${data.counts.removed}`);
+      for (const c of (data.changed || []).slice(0, 30)) {
+        console.log(`  ~ ${c.namespace}/${c.identifier} @${c.languageCode}`);
+      }
+      for (const a of (data.added || []).slice(0, 20)) {
+        console.log(`  + ${a.namespace}/${a.identifier} @${a.languageCode}`);
+      }
+      for (const r of (data.removed || []).slice(0, 20)) {
+        console.log(`  - ${r.namespace}/${r.identifier} @${r.languageCode}`);
+      }
+    } catch (err) {
+      console.error('Error:', err.response?.data?.error || err.message);
+      process.exitCode = 1;
+    }
+  });
+
+program
+  .command('review')
+  .description('Review-lite: approve|reject|reopen a translation')
+  .argument('<action>', 'approve|reject|reopen')
+  .requiredOption('--key <identifier>', 'Key identifier')
+  .requiredOption('--lang <code>', 'Language code')
+  .option('--namespace <ns>', 'Namespace', 'common')
+  .action(async (action, options) => {
+    const projectId = projectIdOrDie();
+    if (!['approve', 'reject', 'reopen'].includes(action)) {
+      console.error('action must be approve|reject|reopen');
+      process.exitCode = 1;
+      return;
+    }
+    try {
+      const res = await axios.post(
+        `${apiBase()}/api/v1/projects/${projectId}/review`,
+        {
+          action,
+          identifier: options.key,
+          namespace: options.namespace,
+          languageCode: options.lang,
+        },
+        { headers: authHeaders() },
+      );
+      console.log(JSON.stringify(res.data?.data || res.data, null, 2));
+    } catch (err) {
+      console.error('Error:', err.response?.data?.error || err.message);
+      process.exitCode = 1;
+    }
+  });
+
+
 program.parse(process.argv);
