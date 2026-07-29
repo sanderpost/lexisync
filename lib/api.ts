@@ -1,14 +1,18 @@
 import { NextResponse } from 'next/server';
 import prisma from '@/lib/prisma';
+import { scopeAllows, type AuthScope } from '@/lib/api-scopes';
+import type { ApiScope } from '@/lib/auth';
 
-export type AuthScope = 'read' | 'write';
+export type { AuthScope } from '@/lib/api-scopes';
 
 export type ApiOrg = {
   id: string;
   name: string;
   slug: string;
   plan: string;
-  scope: AuthScope;
+  scope: 'read' | 'write';
+  scopes: ApiScope[];
+  legacyKey: boolean;
 };
 
 export function apiOk<T>(data: T, init?: { status?: number; headers?: HeadersInit }) {
@@ -79,24 +83,16 @@ export async function authenticateRequest(
     };
   }
 
-  const { getOrganizationByKey, hasScope } = await import('@/lib/auth');
+  const { getOrganizationByKey } = await import('@/lib/auth');
   const { effectivePlanId } = await import('@/lib/billing');
 
   const scoped = await getOrganizationByKey(key);
   if (scoped) {
-    const writeOk =
-      hasScope(scoped, 'source:write') ||
-      hasScope(scoped, 'translation:write') ||
-      hasScope(scoped, 'publish');
-    const readOk = hasScope(scoped, 'read') || writeOk;
-    if (need === 'write' && !writeOk) {
+    const writeOk = scopeAllows('write', scoped.scopes, scoped.legacyKey);
+
+    if (!scopeAllows(need, scoped.scopes, scoped.legacyKey)) {
       return {
-        error: apiError('forbidden', 'API key lacks write scopes.', 403),
-      };
-    }
-    if (need === 'read' && !readOk) {
-      return {
-        error: apiError('forbidden', 'API key lacks read scope.', 403),
+        error: apiError('forbidden', `API key lacks required scope: ${need}.`, 403),
       };
     }
     const orgRow = await prisma.organization.findUnique({ where: { id: scoped.id } });
@@ -107,13 +103,15 @@ export async function authenticateRequest(
         slug: scoped.slug,
         plan: orgRow ? effectivePlanId(orgRow) : scoped.plan,
         scope: writeOk ? 'write' : 'read',
+        scopes: scoped.scopes,
+        legacyKey: scoped.legacyKey,
       },
     };
   }
 
   const byPublic = await prisma.organization.findFirst({ where: { publicApiKey: key } });
   if (byPublic) {
-    if (need === 'write') {
+    if (!scopeAllows(need, ['read'])) {
       return {
         error: apiError(
           'forbidden',
@@ -129,6 +127,8 @@ export async function authenticateRequest(
         slug: byPublic.slug,
         plan: effectivePlanId(byPublic),
         scope: 'read',
+        scopes: ['read'],
+        legacyKey: false,
       },
     };
   }

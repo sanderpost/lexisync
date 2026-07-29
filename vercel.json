@@ -2,6 +2,7 @@
   "buildCommand": "npm run build:packages && prisma generate && next build",
   "framework": "nextjs",
   "regions": ["fra1"],
+  "crons": [{ "path": "/api/cron/outbox", "schedule": "*/2 * * * *" }],
   "headers": [
     {
       "source": "/(.*)",

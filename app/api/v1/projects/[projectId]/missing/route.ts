@@ -1,5 +1,7 @@
 import prisma from '@/lib/prisma';
 import { authenticateRequest, apiOk, apiError, corsPreflight, requireProject } from '@/lib/api';
+import { ensureKey, writeTranslationValue } from '@/lib/revisions';
+import { rateLimit } from '@/lib/rate-limit';
 
 export const runtime = 'nodejs';
 
@@ -33,6 +35,13 @@ export async function POST(req: Request, ctx: Ctx) {
 
   const namespace = body.namespace?.trim() || 'common';
   const languageCode = (body.languageCode || project.referenceLng).toLowerCase();
+  const preciseAuth = await authenticateRequest(
+    req, languageCode === project.referenceLng ? 'source:write' : 'translation:write',
+  );
+  if ('error' in preciseAuth) return preciseAuth.error;
+  if (!rateLimit({ key: `v1write:${auth.org.id}`, limit: 300, windowMs: 3_600_000 }).ok) {
+    return apiError('rate_limited', 'Too many writes', 429);
+  }
 
   let map: Record<string, string> = {};
   if (Array.isArray(body.keys)) {
@@ -65,24 +74,18 @@ export async function POST(req: Request, ctx: Ctx) {
 
   for (const [identifier, fallback] of Object.entries(map)) {
     if (!identifier) continue;
-    const key = await prisma.key.upsert({
-      where: { namespaceId_identifier: { namespaceId: ns.id, identifier } },
-      create: { namespaceId: ns.id, identifier },
-      update: {},
-    });
+    const { keyId } = await ensureKey(projectId, namespace, identifier);
     const existing = await prisma.translation.findUnique({
-      where: { keyId_languageCode: { keyId: key.id, languageCode } },
+      where: { keyId_languageCode: { keyId, languageCode } },
     });
     if (existing) {
       skipped += 1;
       continue;
     }
-    await prisma.translation.create({
-      data: {
-        keyId: key.id,
-        languageCode,
-        value: String(fallback ?? identifier),
-      },
+    await writeTranslationValue({
+      projectId, keyId, languageCode, value: String(fallback ?? identifier),
+      origin: 'system', referenceLng: project.referenceLng,
+      actor: { userId: null, email: null },
     });
     created += 1;
   }

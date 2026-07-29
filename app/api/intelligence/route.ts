@@ -11,6 +11,7 @@ import {
   retryQuarantinedItems,
 } from '@/lib/i18n-intelligence/jobs';
 import { drainOutbox } from '@/lib/outbox';
+import { rateLimit } from '@/lib/rate-limit';
 
 /**
  * Session-authenticated dashboard API for Phase 3 intelligence:
@@ -350,6 +351,9 @@ export async function POST(req: Request) {
 
     // ─── Jobs ───────────────────────────────────────────────────────────
     if (action === 'start_job') {
+      if (!rateLimit({ key: `intel:${organizationId}`, limit: 120, windowMs: 3_600_000 }).ok) {
+        return NextResponse.json({ error: 'Too many intelligence operations' }, { status: 429 });
+      }
       const jobType = (body.jobType || 'fill_missing') as
         | 'auto'
         | 'bulk'
@@ -431,6 +435,9 @@ export async function POST(req: Request) {
     }
 
     if (action === 'drain') {
+      if (!rateLimit({ key: `intel:${organizationId}`, limit: 120, windowMs: 3_600_000 }).ok) {
+        return NextResponse.json({ error: 'Too many intelligence operations' }, { status: 429 });
+      }
       // Drain global outbox — used by the dashboard to advance any
       // queued translate.segment events for this project without waiting
       // for cron. Best-effort: caps at 20 to avoid runaway calls.

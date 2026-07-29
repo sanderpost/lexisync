@@ -2,6 +2,7 @@ import prisma from '@/lib/prisma';
 import { authenticateRequest, apiOk, apiError, corsPreflight, requireProject } from '@/lib/api';
 import { checkWriteBudget } from '@/lib/write-limits';
 import type { PlanId } from '@/lib/plans';
+import { writeTranslationValue } from '@/lib/revisions';
 
 export const runtime = 'nodejs';
 
@@ -109,6 +110,14 @@ export async function POST(req: Request, ctx: Ctx) {
       };
     })
     .filter(Boolean) as Array<{ identifier: string; value?: string; languageCode: string }>;
+  const valueLanguages = normalized.filter((item) => item.value !== undefined).map((item) => item.languageCode);
+  const preciseNeed = valueLanguages.length === 0
+    ? 'write'
+    : valueLanguages.some((lng) => lng === project.referenceLng)
+      ? 'source:write'
+      : 'translation:write';
+  const preciseAuth = await authenticateRequest(req, preciseNeed);
+  if ('error' in preciseAuth) return preciseAuth.error;
 
   const ids = normalized.map((n) => n.identifier);
   const existing = await prisma.key.findMany({
@@ -146,10 +155,10 @@ export async function POST(req: Request, ctx: Ctx) {
     }
 
     if (item.value !== undefined) {
-      await prisma.translation.upsert({
-        where: { keyId_languageCode: { keyId: key.id, languageCode: item.languageCode } },
-        create: { keyId: key.id, languageCode: item.languageCode, value: item.value },
-        update: { value: item.value },
+      await writeTranslationValue({
+        projectId, keyId: key.id, languageCode: item.languageCode, value: item.value,
+        origin: 'sync', referenceLng: project.referenceLng,
+        actor: { userId: null, email: null },
       });
     }
   }

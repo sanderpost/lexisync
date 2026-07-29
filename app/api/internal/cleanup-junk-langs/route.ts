@@ -12,7 +12,12 @@ const isValid = (code: string) => /^[a-zA-Z]{2,3}(-[a-zA-Z0-9]{2,8})?$/.test(cod
  *
  * Returns counts so the operator can confirm what was removed.
  */
-export async function POST() {
+export async function POST(req: Request) {
+  const secret = process.env.CRON_SECRET || process.env.INTERNAL_JOB_SECRET;
+  if (!secret) return NextResponse.json({ error: 'Internal secret not configured' }, { status: 503 });
+  if (req.headers.get('authorization') !== `Bearer ${secret}`) {
+    return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+  }
   const all = await prisma.projectLanguage.findMany({ select: { projectId: true, code: true, id: true } });
   const junk = all.filter((l) => !isValid(l.code));
   if (junk.length === 0) {

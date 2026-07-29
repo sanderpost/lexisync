@@ -22,6 +22,7 @@ describe('canSpend', () => {
       nextCostCents: 10,
     });
     expect(out.ok).toBe(false);
+    if (out.ok) throw new Error('expected run budget rejection');
     expect(out.reason).toMatch(/run_budget/);
   });
 
@@ -34,6 +35,7 @@ describe('canSpend', () => {
       nextCostCents: 10,
     });
     expect(out.ok).toBe(false);
+    if (out.ok) throw new Error('expected monthly budget rejection');
     expect(out.reason).toMatch(/monthly_budget/);
   });
 
@@ -57,6 +59,7 @@ describe('canSpend', () => {
       nextCostCents: 1,
     });
     expect(out.ok).toBe(false);
+    if (out.ok) throw new Error('expected run budget rejection');
     expect(out.reason).toMatch(/run_budget/);
   });
 });

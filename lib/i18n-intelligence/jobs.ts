@@ -326,6 +326,12 @@ export async function createTranslateJob(
       payload: { jobId: job.id, offset: 0, limit: segmentLimit },
       idempotencyKey: `translate.segment:${job.id}:0`,
     });
+    // Best-effort inline progress; the durable outbox remains for retries.
+    try {
+      await processTranslateSegment({ jobId: job.id, offset: 0, limit: segmentLimit });
+    } catch (error) {
+      console.error('[translate-job] inline first segment failed', error);
+    }
   }
 
   return {

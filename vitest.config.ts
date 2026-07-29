@@ -36,6 +36,7 @@ export default defineConfig({
         'lib/features.ts',
         'lib/cdn-paths.ts',
         'lib/rate-limit.ts',
+        'lib/api-scopes.ts',
         'lib/docs.ts',
         'lib/cdn-stats.ts',
         'lib/i18n-intelligence/types.ts',

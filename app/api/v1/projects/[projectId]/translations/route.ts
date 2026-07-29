@@ -3,6 +3,8 @@ import { authenticateRequest, apiOk, apiError, corsPreflight, requireProject } f
 import { buildWorkingNamespace, getPublishedNamespace } from '@/lib/catalog';
 import { checkWriteBudget } from '@/lib/write-limits';
 import type { PlanId } from '@/lib/plans';
+import { ensureKey, writeTranslationValue } from '@/lib/revisions';
+import { rateLimit } from '@/lib/rate-limit';
 
 export const runtime = 'nodejs';
 
@@ -69,6 +71,14 @@ export async function PUT(req: Request, ctx: Ctx) {
 
   const namespace = body.namespace?.trim() || 'common';
   const languageCode = (body.languageCode || project.referenceLng).toLowerCase();
+  const preciseAuth = await authenticateRequest(
+    req,
+    languageCode === project.referenceLng ? 'source:write' : 'translation:write',
+  );
+  if ('error' in preciseAuth) return preciseAuth.error;
+  if (!rateLimit({ key: `v1write:${auth.org.id}`, limit: 300, windowMs: 3_600_000 }).ok) {
+    return apiError('rate_limited', 'Too many writes', 429);
+  }
   const entries = body.entries;
   if (!entries || typeof entries !== 'object' || Array.isArray(entries)) {
     return apiError('validation_error', 'entries must be an object of key → string');
@@ -112,15 +122,10 @@ export async function PUT(req: Request, ctx: Ctx) {
   let upserted = 0;
   for (const identifier of identifiers) {
     const value = String(entries[identifier] ?? '');
-    const key = await prisma.key.upsert({
-      where: { namespaceId_identifier: { namespaceId: ns.id, identifier } },
-      create: { namespaceId: ns.id, identifier },
-      update: {},
-    });
-    await prisma.translation.upsert({
-      where: { keyId_languageCode: { keyId: key.id, languageCode } },
-      create: { keyId: key.id, languageCode, value },
-      update: { value },
+    const { keyId } = await ensureKey(projectId, namespace, identifier);
+    await writeTranslationValue({
+      projectId, keyId, languageCode, value, origin: 'sync',
+      referenceLng: project.referenceLng, actor: { userId: null, email: null },
     });
     upserted += 1;
   }
