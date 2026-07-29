@@ -1,5 +1,7 @@
 'use client';
 
+import { ProjectQualityPanel } from '@/components/project-quality-panel';
+
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
 import { useTranslation } from 'react-i18next';
@@ -118,7 +120,7 @@ export function CatalogEditor({ projectId }: { projectId: string }) {
   const [visibleLangs, setVisibleLangs] = useState<string[]>([]);
   const [newLangCode, setNewLangCode] = useState('');
   const [newLangName, setNewLangName] = useState('');
-  const [tab, setTab] = useState<'editor' | 'stats' | 'releases'>('editor');
+  const [tab, setTab] = useState<'editor' | 'stats' | 'releases' | 'quality'>('editor');
   const [aiTarget, setAiTarget] = useState('');
   const [aiStatus, setAiStatus] = useState<{
     enabled: boolean;
@@ -704,6 +706,7 @@ export function CatalogEditor({ projectId }: { projectId: string }) {
         {(
           [
             ['editor', t('editor.tab.translations', { defaultValue: 'Translations' })],
+            ['quality', t('editor.tab.quality', { defaultValue: 'Quality & review' })],
             ['releases', t('editor.tab.releases', { defaultValue: 'Releases & history' })],
             ['stats', t('editor.tab.stats', { defaultValue: 'CDN stats & audit' })],
           ] as const
@@ -727,6 +730,13 @@ export function CatalogEditor({ projectId }: { projectId: string }) {
         <p className={`mb-4 text-sm ${error ? 'text-red-600' : 'text-emerald-600'}`}>
           {error || msg}
         </p>
+      )}
+
+      {tab === 'quality' && (
+        <ProjectQualityPanel
+          projectId={projectId}
+          languages={(catalog?.languages || []).map((l) => l.code)}
+        />
       )}
 
       {tab === 'releases' && (
@@ -1297,6 +1307,19 @@ export function CatalogEditor({ projectId }: { projectId: string }) {
                                 {meta?.stale ? (
                                   <span className="rounded bg-amber-100 px-1.5 py-0.5 text-[10px] font-medium text-amber-900">
                                     stale
+                                  </span>
+                                ) : null}
+                                {meta?.reviewStatus && meta.reviewStatus !== 'unreviewed' ? (
+                                  <span
+                                    className={`rounded px-1.5 py-0.5 text-[10px] font-medium ${
+                                      meta.reviewStatus === 'approved'
+                                        ? 'bg-emerald-100 text-emerald-900'
+                                        : meta.reviewStatus === 'rejected'
+                                          ? 'bg-red-100 text-red-800'
+                                          : 'bg-slate-100 text-slate-600'
+                                    }`}
+                                  >
+                                    {meta.reviewStatus}
                                   </span>
                                 ) : null}
                                 {meta?.origin && meta.origin !== 'human' ? (
