@@ -1,6 +1,7 @@
 import prisma from '@/lib/prisma';
 import { writeTranslationValue } from '@/lib/revisions';
 import { dispatchWebhooks } from '@/lib/webhooks';
+import { upsertTmFromApproved } from '@/lib/i18n-intelligence/tm-store';
 
 export type ReviewAction = 'approve' | 'reject' | 'reopen' | 'edit_and_approve';
 
@@ -52,7 +53,7 @@ export async function applyReview(opts: {
 
   const project = await prisma.project.findUniqueOrThrow({
     where: { id: opts.projectId },
-    select: { referenceLng: true },
+    select: { referenceLng: true, organizationId: true },
   });
 
   if (opts.action === 'edit_and_approve') {
@@ -104,6 +105,26 @@ export async function applyReview(opts: {
     });
   } else {
     throw new Error(`Unknown action: ${opts.action}`);
+  }
+
+  // Phase 3: best-effort TM growth on approve. Pull the reference-language
+  // value for the same key (the source) and the approved value, then
+  // upsert a TM entry scoped to this project. Never blocks the approval.
+  if (translation.reviewStatus === 'approved') {
+    void upsertApprovedTranslationToTm({
+      projectId: opts.projectId,
+      organizationId: project.organizationId,
+      keyId: translation.keyId,
+      languageCode: translation.languageCode,
+      referenceLng: project.referenceLng || 'en',
+      approvedRevisionId: translation.approvedRevisionId,
+      // For edit_and_approve the brand-new value is in opts.value; for
+      // approve, the value comes from the current revision row.
+      overrideValue: opts.action === 'edit_and_approve' ? opts.value : undefined,
+    }).catch((err) => {
+      // eslint-disable-next-line no-console
+      console.error('[review→TM upsert]', err);
+    });
   }
 
   void dispatchWebhooks(opts.projectId, 'review', {
@@ -186,4 +207,53 @@ export async function bulkReview(opts: {
     }
   }
   return { matched: rows.length, ok, failed, errors };
+}
+
+/**
+ * Internal helper: pull the source (reference-language) value for the
+ * approved translation's key plus the approved target value, then upsert
+ * a project-scoped TM entry. Silent on missing source — the reference
+ * language might not be set yet for a brand-new project.
+ *
+ * Exported to keep the test surface honest: tests can exercise the
+ * pure mapping without going through Prisma.
+ */
+export async function upsertApprovedTranslationToTm(opts: {
+  projectId: string;
+  organizationId: string;
+  keyId: string;
+  languageCode: string;
+  referenceLng: string;
+  approvedRevisionId: string | null;
+  overrideValue?: string;
+}): Promise<void> {
+  // Target text: prefer the override (edit_and_approve) else the approved revision.
+  let targetText = opts.overrideValue;
+  if (typeof targetText !== 'string') {
+    if (!opts.approvedRevisionId) return;
+    const rev = await prisma.translationRevision.findUnique({
+      where: { id: opts.approvedRevisionId },
+      select: { value: true },
+    });
+    if (!rev || typeof rev.value !== 'string') return;
+    targetText = rev.value;
+  }
+  // Source text: the reference-language translation for this key.
+  const sourceRow = await prisma.translation.findUnique({
+    where: { keyId_languageCode: { keyId: opts.keyId, languageCode: opts.referenceLng } },
+    select: { value: true },
+  });
+  const sourceText = sourceRow?.value;
+  if (typeof sourceText !== 'string' || sourceText.length === 0) return;
+  if (opts.languageCode === opts.referenceLng) return; // don't self-upsert the reference
+
+  await upsertTmFromApproved({
+    organizationId: opts.organizationId,
+    projectId: opts.projectId,
+    sourceLanguage: opts.referenceLng,
+    targetLanguage: opts.languageCode,
+    sourceText,
+    targetText,
+    approvedRevisionId: opts.approvedRevisionId,
+  });
 }

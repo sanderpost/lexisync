@@ -75,6 +75,24 @@ export async function processOutboxEvent(eventId: string) {
         ready: report.ready,
         checked: report.checked,
       });
+    } else if (event.type === 'translate.segment') {
+      const payload = event.payload as {
+        jobId?: string;
+        offset?: number;
+        limit?: number;
+      };
+      if (!payload.jobId) throw new Error('jobId missing in translate.segment payload');
+      const { processTranslateSegment } = await import('@/lib/i18n-intelligence/jobs');
+      await processTranslateSegment({
+        jobId: payload.jobId,
+        offset: typeof payload.offset === 'number' ? payload.offset : 0,
+        limit: typeof payload.limit === 'number' ? payload.limit : 25,
+      });
+    } else if (event.type === 'usage.aggregate') {
+      // Placeholder for monthly usage rollup. The actual aggregation can
+      // run inline or via a scheduled job; outbox only needs to ack.
+      // Keeping the branch here so the outbox dispatcher never throws
+      // `Unknown outbox type` for it.
     } else {
       throw new Error(`Unknown outbox type: ${event.type}`);
     }

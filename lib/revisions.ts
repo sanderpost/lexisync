@@ -259,7 +259,24 @@ export async function writeTranslationValue(
   };
 
   if (externalTx) return run(externalTx);
-  return prisma.$transaction(run);
+  return prisma.$transaction(run).then(async (result) => {
+    // Phase 3 source-write hook: when a source-language value changes,
+    // best-effort enqueue an auto-translate job. Must never block or fail
+    // the write itself — all errors are swallowed and logged.
+    if (result.changed && result.sourceRevisionId) {
+      const sourceRevisionId = result.sourceRevisionId;
+      const projectId = input.projectId;
+      void import('@/lib/i18n-intelligence/jobs')
+        .then((m) =>
+          m.enqueueAutoTranslateForSourceRevision({ projectId, sourceRevisionId }),
+        )
+        .catch((err) => {
+          // eslint-disable-next-line no-console
+          console.error('[auto-translate enqueue]', err);
+        });
+    }
+    return result;
+  });
 }
 
 /** Ensure key exists; return id. */

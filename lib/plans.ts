@@ -26,6 +26,20 @@ export interface PlanDefinition {
   maxSourceWords: number;
   /** AI translate via gateway allowed */
   aiTranslate: boolean;
+  /**
+   * Default monthly AI budget in cents (Phase 3). null = AI disabled.
+   * Org override (`Organization.aiBudgetMonthlyCents`) takes precedence
+   * when non-null.
+   */
+  aiBudgetMonthlyCents: number | null;
+  /**
+   * Default per-run AI budget in cents (Phase 3). null = AI disabled.
+   * Org override (`Organization.aiBudgetPerRunCents`) takes precedence
+   * when non-null.
+   */
+  aiBudgetPerRunCents: number | null;
+  /** Max concurrent AI provider calls per org (Phase 3). */
+  aiConcurrency: number;
   features: string[];
 }
 
@@ -47,6 +61,9 @@ export const PLANS: Record<PlanId, PlanDefinition> = {
     maxCdnReadsPerMonth: 50_000,
     maxSourceWords: 5_000,
     aiTranslate: false,
+    aiBudgetMonthlyCents: 0,
+    aiBudgetPerRunCents: 0,
+    aiConcurrency: 1,
     features: [
       '1 project',
       '5,000 source words',
@@ -70,6 +87,9 @@ export const PLANS: Record<PlanId, PlanDefinition> = {
     maxCdnReadsPerMonth: 3_000_000,
     maxSourceWords: 30_000,
     aiTranslate: true,
+    aiBudgetMonthlyCents: 500, // $5/mo
+    aiBudgetPerRunCents: 50, // $0.50/run
+    aiConcurrency: 2,
     features: [
       '10 projects',
       '30,000 source words',
