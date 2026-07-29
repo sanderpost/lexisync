@@ -15,6 +15,7 @@ export type DocSectionId =
   | 'api'
   | 'keys'
   | 'ai'
+  | 'auto-translate'
   | 'plans'
   | 'billing'
   | 'errors';
@@ -131,6 +132,14 @@ export const DOC_SECTIONS: DocSection[] = [
     title: 'AI translate',
     description:
       'Background AI translation via Vercel AI Gateway. Cooldowns, scoping, and origin tracking.',
+  },
+  {
+    slug: 'auto-translate',
+    label: 'Auto-translate',
+    group: 'ops',
+    title: 'Automated language intelligence',
+    description:
+      'Translation memory, glossary, style guide, jobs, budgets, provenance, and auto-translate policies.',
   },
   {
     slug: 'plans',

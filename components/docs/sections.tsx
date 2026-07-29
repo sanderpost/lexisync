@@ -187,6 +187,11 @@ export function DashboardSection() {
           <Inline>ai</Inline>.
         </li>
         <li>
+          <strong>Intelligence tab</strong> (Phase 3) — configure auto-translate policy, style
+          guide, glossary; start fill-missing / refresh-stale jobs, retry quarantined segments, and
+          drain the outbox. See the <Inline>Auto-translate</Inline> section.
+        </li>
+        <li>
           <strong>Publish catalog</strong> — freezes the <em>entire</em> catalog (all namespaces ×
           all languages) into a named version such as <Inline>production</Inline>. Creates a{' '}
           <strong>PublicationManifest</strong> (exact revision IDs + value snapshots) then
@@ -748,6 +753,84 @@ export function ErrorsSection() {
   );
 }
 
+export function AutoTranslateSection() {
+  return (
+    <>
+      <P>
+        Phase 3 turns source changes into a cost-controlled translation pipeline. Defaults stay{' '}
+        <Inline>off</Inline> until you enable auto-translate on a project.
+      </P>
+      <H3>What you get</H3>
+      <Ul>
+        <li>
+          <strong>Translation memory</strong> — exact and normalized matches from approved history
+          reduce provider calls.
+        </li>
+        <li>
+          <strong>Glossary</strong> — required, preferred, and forbidden terms injected into every
+          provider request.
+        </li>
+        <li>
+          <strong>Style guide</strong> — tone, formality, capitalization, and UI rules.
+        </li>
+        <li>
+          <strong>Jobs</strong> — durable segments via the outbox (retry + quarantine, no manual DB
+          repair).
+        </li>
+        <li>
+          <strong>Budgets</strong> — per-run and monthly org caps; Pro plan defaults apply when org
+          fields are null.
+        </li>
+        <li>
+          <strong>Provenance</strong> — every generated revision stores provider, model, source
+          revision, TM match, confidence, and job ids.
+        </li>
+      </Ul>
+      <H3>Dashboard</H3>
+      <P>
+        Open a project catalog → <Inline>Intelligence</Inline> tab (or{' '}
+        <Inline>?tab=intelligence</Inline>). Configure policy, style, glossary, start fill-missing /
+        refresh-stale jobs, cancel, retry quarantined items, and drain the outbox.
+      </P>
+      <H3>Policy (safe defaults)</H3>
+      <Code>{`{
+  "enabled": false,
+  "onSourceWrite": "off",
+  "modes": { "fillMissing": true, "refreshStale": false },
+  "preferTranslationMemory": true,
+  "writeMode": "fill",
+  "maxKeysPerJob": 500
+}`}</Code>
+      <P>
+        Set <Inline>onSourceWrite</Inline> to <Inline>enqueue</Inline> (or{' '}
+        <Inline>enqueue_if_pro</Inline>) so new source revisions automatically create a job.
+      </P>
+      <H3>API</H3>
+      <Code>{`# Start a translate job (API key with translation:write)
+POST /api/v1/projects/{projectId}/jobs/translate
+{ "type": "fill_missing", "languages": ["nl", "de"] }
+
+# List / inspect
+GET  /api/v1/projects/{projectId}/jobs
+GET  /api/v1/projects/{projectId}/jobs/{jobId}
+
+# Cancel or retry quarantined items
+POST /api/v1/projects/{projectId}/jobs/{jobId}
+{ "action": "cancel" | "retry_quarantined" }`}</Code>
+      <P>
+        Job segments run through outbox type <Inline>translate.segment</Inline>. Dashboard{' '}
+        <Inline>Drain outbox</Inline> advances pending work without a separate worker process.
+      </P>
+      <H3>Write path</H3>
+      <P>
+        All values still go through <Inline>writeTranslationValue</Inline>. TM hits use{' '}
+        <Inline>origin=memory</Inline>; provider hits use <Inline>origin=ai</Inline> with full
+        provenance JSON on the revision.
+      </P>
+    </>
+  );
+}
+
 export const SECTION_RENDERERS: Record<string, () => ReactNode> = {
   'get-started': StartSection,
   dashboard: DashboardSection,
@@ -762,6 +845,7 @@ export const SECTION_RENDERERS: Record<string, () => ReactNode> = {
   api: ApiSection,
   keys: KeysSection,
   ai: AiSection,
+  'auto-translate': AutoTranslateSection,
   plans: PlansSection,
   billing: BillingSection,
   errors: ErrorsSection,
