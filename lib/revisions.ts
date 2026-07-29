@@ -2,7 +2,14 @@ import { createHash } from 'crypto';
 import prisma from '@/lib/prisma';
 import type { Prisma } from '@prisma/client';
 
-export type ContentOrigin = 'human' | 'ai' | 'sync' | 'import' | 'restore' | 'system';
+export type ContentOrigin =
+  | 'human'
+  | 'ai'
+  | 'memory'
+  | 'sync'
+  | 'import'
+  | 'restore'
+  | 'system';
 
 export type WriteActor = {
   userId?: string | null;
@@ -50,6 +57,12 @@ export type WriteTranslationInput = {
   /** Skip creating a new revision if value unchanged (default true) */
   skipIfUnchanged?: boolean;
   referenceLng: string;
+  /**
+   * Phase 3 provenance JSON (jobId, memoryMatch, confidence, …).
+   * Stored on the TranslationRevision row. Not surfaced on Translation head
+   * to keep schema churn minimal — the head revision pointer is enough.
+   */
+  provenance?: Prisma.InputJsonValue | Record<string, unknown>;
 };
 
 export type WriteTranslationResult = {
@@ -195,6 +208,9 @@ export async function writeTranslationValue(
         actorUserId: input.actor?.userId || null,
         actorEmail: input.actor?.email || null,
         sourceRevisionId,
+        ...(input.provenance !== undefined
+          ? { provenance: input.provenance as Prisma.InputJsonValue }
+          : {}),
       },
     });
 

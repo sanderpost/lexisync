@@ -38,6 +38,16 @@ export default defineConfig({
         'lib/rate-limit.ts',
         'lib/docs.ts',
         'lib/cdn-stats.ts',
+        'lib/i18n-intelligence/types.ts',
+        'lib/i18n-intelligence/policy.ts',
+        'lib/i18n-intelligence/style.ts',
+        'lib/i18n-intelligence/glossary.ts',
+        'lib/i18n-intelligence/tm.ts',
+        'lib/i18n-intelligence/confidence.ts',
+        'lib/i18n-intelligence/budget.ts',
+        'lib/i18n-intelligence/context.ts',
+        'lib/i18n-intelligence/provider.ts',
+        'lib/i18n-intelligence/index.ts',
         'packages/lexisync/lib/**/*.js',
         'packages/lexisync-react/src/createI18n.ts',
         'packages/lexisync-react/src/index.ts',
@@ -48,6 +58,13 @@ export default defineConfig({
         '**/*.d.ts',
         '**/node_modules/**',
         '**/dist/**',
+        // Phase 3: barrel + types-only modules aren't runtime code; excluding
+        // them keeps the coverage surface honest about what actually runs.
+        'lib/i18n-intelligence/index.ts',
+        'lib/i18n-intelligence/types.ts',
+        // Provider adapter calls the AI Gateway — keep it out of the unit
+        // coverage surface so the badge doesn't block on env keys.
+        'lib/i18n-intelligence/providers/**',
       ],
       thresholds: {
         lines: 100,

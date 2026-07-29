@@ -79,12 +79,22 @@ model Organization {
   billingSuspendedAt  DateTime?
   onboardingStep      Int          @default(1)
   onboardingComplete  Boolean      @default(false)
+  // ── Phase 3 AI budget / concurrency ────────────────────────────────────
+  /// Monthly AI budget in cents. null = use plan default.
+  aiBudgetMonthlyCents Int?
+  /// Per-run AI budget in cents. null = use plan default.
+  aiBudgetPerRunCents  Int?
+  /// Maximum concurrent AI provider calls for this org.
+  aiConcurrency        Int         @default(2)
   createdAt           DateTime     @default(now())
   updatedAt           DateTime     @updatedAt
   projects            Project[]
   memberships         Membership[]
   billingEvents       BillingEvent[]
   apiCredentials      ApiCredential[]
+  translationMemory   TranslationMemoryEntry[]
+  aiUsage             AiUsageLedger[]
+  translateJobs       TranslateJob[]
 
   @@map("Organization")
 }
@@ -115,6 +125,11 @@ model Project {
   sourceLanguage  String                @default("en")
   /// Phase 2 quality + review policy (JSON). See lib/quality-config.ts
   qualityConfig   Json?
+  // ── Phase 3 auto-translate + style guide (JSON) ────────────────────────
+  /// Phase 3 auto-translate policy. See lib/i18n-intelligence/policy.ts
+  autoTranslateConfig Json?
+  /// Phase 3 style guide. See lib/i18n-intelligence/style.ts
+  styleGuide         Json?
   webhooks        WebhookEndpoint[]
   namespaces      Namespace[]
   languages       ProjectLanguage[]
@@ -127,6 +142,9 @@ model Project {
   publicationManifests PublicationManifest[]
   qualityIssues   QualityIssue[]
   outboxEvents    OutboxEvent[]
+  glossaryTerms   GlossaryTerm[]
+  translateJobs   TranslateJob[]
+  translationMemory TranslationMemoryEntry[]
   createdAt       DateTime              @default(now())
   updatedAt       DateTime              @updatedAt
 
@@ -335,11 +353,13 @@ model TranslationRevision {
   revision          Int
   value             String      @db.Text
   valueHash         String
-  origin            String      @default("human") // human | ai | sync | import | restore | system
+  origin            String      @default("human") // human | ai | memory | sync | import | restore | system
   actorUserId       String?
   actorEmail        String?
   /// Source revision this translation was based on (when known)
   sourceRevisionId  String?
+  /// Phase 3 provenance JSON (jobId, memoryMatch, provider, model, …)
+  provenance        Json?
   createdAt         DateTime    @default(now())
 
   @@unique([keyId, languageCode, revision])
@@ -490,4 +510,153 @@ model WebhookDelivery {
   createdAt    DateTime        @default(now())
 
   @@index([endpointId, createdAt])
+}
+
+// ─── Phase 3 — Automated language intelligence ───────────────────────────────
+
+/// Project-scoped glossary (Phase 3). languageCode null = applies to every target.
+model GlossaryTerm {
+  id            String   @id @default(cuid())
+  projectId     String
+  project       Project  @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  sourceTerm    String
+  /// BCP-47; null = applies to every target language.
+  languageCode  String?
+  /// null for forbidden terms.
+  targetTerm    String?
+  /// required | preferred | forbidden
+  kind          String
+  caseSensitive Boolean  @default(false)
+  notes         String?  @db.Text
+  enabled       Boolean  @default(true)
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+
+  @@unique([projectId, sourceTerm, languageCode])
+  @@index([projectId, languageCode])
+  @@index([projectId, enabled])
+}
+
+/// Translation memory (Phase 3). organizationId always set; projectId null = org-wide.
+model TranslationMemoryEntry {
+  id              String       @id @default(cuid())
+  organizationId  String
+  organization    Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  projectId       String?
+  project         Project?     @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  sourceLanguage  String
+  targetLanguage  String
+  sourceText      String       @db.Text
+  /// Normalized form of sourceText (NFKC + collapsed ws + lower).
+  sourceNormalized String      @db.Text
+  /// sha256 hex (32 chars) of sourceNormalized.
+  sourceHash      String
+  targetText      String       @db.Text
+  /// sha256 hex (32 chars) of targetText.
+  targetHash      String
+  /// exact | normalized | fuzzy
+  confidence      String       @default("exact")
+  /// ReviewRevision.id this TM entry was sourced from (when known).
+  approvedRevisionId String?
+  hitCount        Int          @default(0)
+  lastHitAt       DateTime?
+  createdAt       DateTime     @default(now())
+  updatedAt       DateTime     @updatedAt
+
+  @@unique([organizationId, projectId, sourceLanguage, targetLanguage, sourceHash])
+  @@index([organizationId, sourceLanguage, targetLanguage])
+  @@index([projectId])
+}
+
+/// TranslateJob (Phase 3) — a batch translation run.
+model TranslateJob {
+  id                    String           @id @default(cuid())
+  projectId             String
+  project               Project          @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  organizationId        String
+  organization          Organization     @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  /// auto | bulk | refresh_stale | fill_missing | suggest
+  type                  String
+  /// queued | running | completed | failed | cancelled | partial
+  status                String           @default("queued")
+  /// source_write | sync | api | dashboard | schedule
+  trigger               String           @default("dashboard")
+  /// Snapshot of autoTranslateConfig at job start.
+  policySnapshot        Json?
+  targetLanguages       String[]         @default([])
+  itemCount             Int              @default(0)
+  doneCount             Int              @default(0)
+  tmHitCount            Int              @default(0)
+  providerCallCount     Int              @default(0)
+  failedCount           Int              @default(0)
+  quarantinedCount      Int              @default(0)
+  costCentsEstimated    Int              @default(0)
+  costCentsActual       Int              @default(0)
+  budgetRunCents        Int?
+  error                 String?          @db.Text
+  startedAt             DateTime?
+  finishedAt            DateTime?
+  /// Idempotency key — collisions collapse to the same job.
+  idempotencyKey        String           @unique
+  createdAt             DateTime         @default(now())
+  updatedAt             DateTime         @updatedAt
+  items                 TranslateJobItem[]
+  usage                 AiUsageLedger[]
+
+  @@index([projectId, status, createdAt])
+  @@index([organizationId, status, createdAt])
+}
+
+/// TranslateJobItem (Phase 3) — one (key × target language) row inside a job.
+model TranslateJobItem {
+  id                String       @id @default(cuid())
+  jobId             String
+  job               TranslateJob @relation(fields: [jobId], references: [id], onDelete: Cascade)
+  keyId             String
+  /// BCP-47
+  languageCode      String
+  /// pending | tm_hit | provider_pending | provider_done | validated | written | failed | quarantined | skipped
+  status            String       @default("pending")
+  sourceText        String       @db.Text
+  sourceRevisionId  String?
+  resultText        String?      @db.Text
+  confidence        String?
+  provider          String?
+  model             String?
+  attempts          Int          @default(0)
+  lastError         String?      @db.Text
+  quarantineReason  String?      @db.Text
+  provenance        Json?
+  costCents         Int          @default(0)
+  createdAt         DateTime     @default(now())
+  updatedAt         DateTime     @updatedAt
+
+  @@unique([jobId, keyId, languageCode])
+  @@index([status])
+  @@index([keyId, languageCode])
+}
+
+/// AiUsageLedger (Phase 3) — per-call billing trace.
+model AiUsageLedger {
+  id              String       @id @default(cuid())
+  organizationId  String
+  organization    Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  projectId       String?
+  jobId           String?
+  job             TranslateJob? @relation(fields: [jobId], references: [id], onDelete: SetNull)
+  jobItemId       String?
+  provider        String
+  model           String?
+  inputTokens     Int?
+  outputTokens    Int?
+  /// Generic unit count (segments, characters). Provider-specific.
+  units           Int?
+  costCents       Int          @default(0)
+  /// translate | suggest | …
+  kind            String       @default("translate")
+  createdAt       DateTime     @default(now())
+
+  @@index([organizationId, createdAt])
+  @@index([projectId, createdAt])
+  @@index([jobId])
 }
