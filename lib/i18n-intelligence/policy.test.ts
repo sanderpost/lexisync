@@ -216,3 +216,16 @@ describe('parseAutoTranslateConfig provider type guard', () => {
     expect(c.provider).toBe('deepl');
   });
 });
+
+describe('resolveTargetLanguages — AI single-language request', () => {
+  it('resolves nl when policy lists nl and project languages include en+nl', () => {
+    const cfg = parseAutoTranslateConfig({ targetLanguages: ['nl'] });
+    // This is the createTranslateJob path after the fix: full project list + requested on policy.
+    expect(resolveTargetLanguages(cfg, ['en', 'nl', 'de'], 'en')).toEqual(['nl']);
+  });
+
+  it('returns empty if only [nl] is passed as project list (the pre-fix bug)', () => {
+    const cfg = parseAutoTranslateConfig({ targetLanguages: 'all' });
+    expect(resolveTargetLanguages(cfg, ['nl'], 'en')).toEqual([]);
+  });
+});

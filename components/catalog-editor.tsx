@@ -556,7 +556,12 @@ export function CatalogEditor({ projectId }: { projectId: string }) {
           defaultValue: 'AI translated {{n}} key(s) → {{lng}}{{extra}}',
           n: body.translated,
           lng: aiTarget,
-          extra: body.remainingDirty ? t('editor.aiRemaining', { n: body.remainingDirty }) : '',
+          extra: body.remainingDirty
+            ? ` · ${t('editor.aiRemaining', {
+                defaultValue: '{{n}} still need translation',
+                n: body.remainingDirty,
+              })}`
+            : '',
         }),
       );
       setCooldownLeft(body.cooldownMs || 60_000);

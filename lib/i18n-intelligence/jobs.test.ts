@@ -169,3 +169,30 @@ describe('selectJobCandidates', () => {
     expect(out).toEqual([]);
   });
 });
+
+describe('selectJobCandidates whitespace', () => {
+  it('treats whitespace-only target as missing', () => {
+    const out = selectJobCandidates({
+      referenceLng: 'en',
+      targetLanguages: ['nl'],
+      keys: [{ keyId: 'k1', identifier: 'a', sourceValue: 'Hello', sourceRevisionId: null }],
+      translations: [{ keyId: 'k1', languageCode: 'nl', value: '   ', stale: false }],
+      modes: { fillMissing: true, refreshStale: false, suggestOnly: false },
+      maxKeysPerJob: 50,
+    });
+    expect(out).toHaveLength(1);
+    expect(out[0].reason).toBe('fill_missing');
+  });
+
+  it('skips empty source', () => {
+    const out = selectJobCandidates({
+      referenceLng: 'en',
+      targetLanguages: ['nl'],
+      keys: [{ keyId: 'k1', identifier: 'a', sourceValue: '  ', sourceRevisionId: null }],
+      translations: [],
+      modes: { fillMissing: true, refreshStale: false, suggestOnly: false },
+      maxKeysPerJob: 50,
+    });
+    expect(out).toHaveLength(0);
+  });
+});

@@ -123,12 +123,12 @@ export function selectJobCandidates(input: SelectCandidatesInput): JobCandidate[
   const targets = new Set(input.targetLanguages);
   const out: JobCandidate[] = [];
   for (const key of input.keys) {
-    if (typeof key.sourceValue !== 'string') continue;
+    if (typeof key.sourceValue !== 'string' || !key.sourceValue.trim()) continue;
     for (const lang of targets) {
       if (lang === input.referenceLng) continue;
       const t = input.translations.find((tr) => tr.keyId === key.keyId && tr.languageCode === lang);
       const value = t?.value ?? null;
-      const hasValue = typeof value === 'string' && value.length > 0;
+      const hasValue = typeof value === 'string' && value.trim().length > 0;
       const reason: JobCandidate['reason'] | null = !hasValue
         ? input.modes.fillMissing
           ? 'fill_missing'
@@ -223,11 +223,17 @@ export async function createTranslateJob(
           ]),
         );
 
-  const targetLanguages = resolveTargetLanguages(
-    policy,
+  // Always pass the FULL project language list (must include referenceLng)
+  // into resolveTargetLanguages. Requested targets go on the policy so they
+  // are intersected correctly. Passing only ['nl'] used to make
+  // resolveTargetLanguages return [] because referenceLng ('en') was absent.
+  const policyForTargets: typeof policy =
     input.targetLanguages && input.targetLanguages.length > 0
-      ? input.targetLanguages
-      : projectLanguageCodes,
+      ? { ...policy, targetLanguages: input.targetLanguages }
+      : policy;
+  const targetLanguages = resolveTargetLanguages(
+    policyForTargets,
+    projectLanguageCodes,
     project.referenceLng,
   );
 
