@@ -1,5 +1,6 @@
 import prisma from '@/lib/prisma';
 import { normalizePlanId, planFromPriceId, type PlanId } from '@/lib/plans';
+import { forceProFeatures } from '@/lib/deploy-mode';
 import type Stripe from 'stripe';
 
 /** Days of Pro access after first payment failure before force-downgrade. */
@@ -69,6 +70,9 @@ export function effectivePlanId(org: {
   billingGraceUntil?: Date | null;
   billingSuspendedAt?: Date | null;
 }): PlanId {
+  // Self-host / pricing-off: every org gets Pro feature gates
+  if (forceProFeatures()) return 'pro';
+
   if (org.billingSuspendedAt) return 'free';
 
   const status = (org.subscriptionStatus || '').toLowerCase();

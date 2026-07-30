@@ -1,5 +1,6 @@
 import prisma from '@/lib/prisma';
 import { generateApiKey } from '@/lib/utils';
+import { defaultPlanId } from '@/lib/deploy-mode';
 
 export type ApiScope = 'read' | 'source:write' | 'translation:write' | 'publish';
 
@@ -121,7 +122,8 @@ export async function createOrganization(name: string) {
       slug,
       apiKey,
       publicApiKey,
-      plan: 'free',
+      plan: defaultPlanId(),
+      subscriptionStatus: defaultPlanId() === 'pro' ? 'active' : null,
       onboardingStep: 1,
     },
   });

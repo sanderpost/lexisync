@@ -7,6 +7,7 @@ to [Semantic Versioning](https://semver.org/).
 ## [Unreleased]
 
 ### Added
+- Self-host: single-container Docker + external `DATABASE_URL`, local email/password auth, admin user create, Pro defaults.
 - Platform admin **AI pricing** (token $/MTok, model, batch limits) — drives ledger cost and request gating.
 
 - **Phase 3 — Automated language intelligence**: provider abstraction, translation memory (exact/normalized), glossary, style guide, auto-translate policies, translate jobs with budgets/retry/quarantine, provenance on revisions, dashboard Intelligence tab, and jobs APIs. Defaults **off**.

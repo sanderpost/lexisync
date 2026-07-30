@@ -46,6 +46,15 @@ function LoginInner() {
   const [loading, setLoading] = useState(true);
   const [providersError, setProvidersError] = useState('');
   const [alreadyIn, setAlreadyIn] = useState(false);
+  const [localAuth, setLocalAuth] = useState(false);
+  const [bootstrap, setBootstrap] = useState(false);
+  const [publicSignup, setPublicSignup] = useState(false);
+  const [mode, setMode] = useState<'login' | 'register'>('login');
+  const [email, setEmail] = useState('');
+  const [password, setPassword] = useState('');
+  const [name, setName] = useState('');
+  const [localBusy, setLocalBusy] = useState(false);
+  const [localError, setLocalError] = useState('');
   const errorCode = search.get('error') || '';
   const returnTo = search.get('returnTo') || '/dashboard';
 
@@ -62,6 +71,9 @@ function LoginInner() {
           providers?: Provider[];
           loggedIn?: boolean;
           error?: string;
+          localAuth?: boolean;
+          bootstrap?: boolean;
+          publicSignup?: boolean;
         };
         if (cancelled) return;
         if (!res.ok) {
@@ -71,11 +83,14 @@ function LoginInner() {
         }
         if (d.loggedIn) {
           setAlreadyIn(true);
-          // Soft redirect — still show Dashboard CTA if navigation is slow
           window.location.replace(returnTo.startsWith('/') ? returnTo : '/dashboard');
           return;
         }
         setProviders((d.providers || []) as Provider[]);
+        setLocalAuth(Boolean(d.localAuth));
+        setBootstrap(Boolean(d.bootstrap));
+        setPublicSignup(Boolean(d.publicSignup));
+        if (d.bootstrap) setMode('register');
       } catch (e) {
         if (cancelled) return;
         setProvidersError(e instanceof Error ? e.message : 'Failed to load providers');
@@ -88,6 +103,41 @@ function LoginInner() {
       cancelled = true;
     };
   }, [returnTo]);
+
+  async function submitLocal(e: React.FormEvent) {
+    e.preventDefault();
+    setLocalError('');
+    setLocalBusy(true);
+    try {
+      const path =
+        mode === 'register' || bootstrap ? '/api/auth/local/register' : '/api/auth/local/login';
+      const res = await fetch(path, {
+        method: 'POST',
+        credentials: 'same-origin',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          email,
+          password,
+          ...(mode === 'register' || bootstrap ? { name } : {}),
+        }),
+      });
+      const body = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        throw new Error(
+          typeof body.message === 'string'
+            ? body.message
+            : typeof body.error === 'string'
+              ? body.error
+              : `HTTP ${res.status}`,
+        );
+      }
+      window.location.href = returnTo.startsWith('/') ? returnTo : '/dashboard';
+    } catch (err) {
+      setLocalError(err instanceof Error ? err.message : 'Login failed');
+    } finally {
+      setLocalBusy(false);
+    }
+  }
 
   const errorMsg = errorCode
     ? t(`error.${errorCode}`) !== `error.${errorCode}`
@@ -118,17 +168,26 @@ function LoginInner() {
 
       <main className="flex-1 flex items-start justify-center px-6 pb-16">
         <div className="w-full max-w-md bg-slate-900 border border-slate-800 rounded-2xl p-8 shadow-xl">
-          <h1 className="text-2xl font-bold mb-2">{t('title', { defaultValue: 'Sign in' })}</h1>
+          <h1 className="text-2xl font-bold mb-2">
+            {bootstrap
+              ? t('bootstrapTitle', { defaultValue: 'Create platform admin' })
+              : t('title', { defaultValue: 'Sign in' })}
+          </h1>
           <p className="text-slate-400 text-sm mb-8">
-            {t('subtitle', {
-              defaultValue:
-                'Use your work account to manage projects, API keys, and published catalogs.',
-            })}
+            {bootstrap
+              ? t('bootstrapSubtitle', {
+                  defaultValue:
+                    'No accounts yet. This first user becomes platform admin (self-host).',
+                })
+              : t('subtitle', {
+                  defaultValue:
+                    'Use your work account to manage projects, API keys, and published catalogs.',
+                })}
           </p>
 
-          {errorMsg && (
+          {(errorMsg || localError) && (
             <div className="mb-6 text-sm text-red-200 bg-red-950/50 border border-red-900 rounded-lg px-3 py-2">
-              {errorMsg}
+              {localError || errorMsg}
             </div>
           )}
 
@@ -137,31 +196,12 @@ function LoginInner() {
               {t('loadingProviders', { defaultValue: 'Loading providers…' })}
             </p>
           ) : alreadyIn ? (
-            <div className="space-y-4">
-              <p className="text-sm text-emerald-200/90">
-                {t('alreadySignedIn', { defaultValue: 'You are already signed in.' })}
-              </p>
-              <Link
-                href={returnTo.startsWith('/') ? returnTo : '/dashboard'}
-                className="flex w-full items-center justify-center rounded-xl bg-sky-500 px-4 py-3 text-sm font-semibold text-white hover:bg-sky-400"
-              >
-                {t('continueDashboard', { defaultValue: 'Continue to dashboard' })}
-              </Link>
-            </div>
-          ) : providers.length === 0 ? (
-            <div className="space-y-3 text-sm text-amber-100/90 bg-amber-950/40 border border-amber-900/60 rounded-lg p-4">
-              <p className="font-medium">
-                {t('noProvidersTitle', { defaultValue: 'No social providers configured' })}
-              </p>
-              <p className="text-amber-200/80">
-                {t('noProvidersBody', {
-                  defaultValue:
-                    'Set OAuth env vars on the server (GOOGLE_CLIENT_*, GITHUB_CLIENT_*, MICROSOFT_CLIENT_*) and redeploy. See docs.',
-                })}
-              </p>
-              {providersError ? (
-                <p className="text-xs text-red-300 font-mono break-all">{providersError}</p>
-              ) : null}
+            <p className="text-slate-400 text-sm">
+              {t('alreadyIn', { defaultValue: 'Already signed in — redirecting…' })}
+            </p>
+          ) : providersError && !localAuth ? (
+            <div className="space-y-3 text-sm">
+              <p className="text-red-300">{providersError}</p>
               <button
                 type="button"
                 className="text-sky-400 underline"
@@ -172,6 +212,8 @@ function LoginInner() {
                     .then(async (r) => {
                       const d = await r.json();
                       setProviders((d.providers || []) as Provider[]);
+                      setLocalAuth(Boolean(d.localAuth));
+                      setBootstrap(Boolean(d.bootstrap));
                       if (d.loggedIn) window.location.href = returnTo;
                     })
                     .catch((e) =>
@@ -182,32 +224,130 @@ function LoginInner() {
               >
                 Retry
               </button>
-              <Link href="/docs" className="block text-sky-400 underline">
-                {t('configGuide', { defaultValue: 'Configuration guide →' })}
-              </Link>
             </div>
           ) : (
-            <div className="space-y-3">
-              {providers.map((p) => {
-                const href = `/api/auth/${p}?returnTo=${encodeURIComponent(returnTo)}`;
-                return (
-                  <a
-                    key={p}
-                    href={href}
-                    className={`flex items-center justify-center gap-3 w-full px-4 py-3 rounded-xl text-sm font-semibold transition ${PROVIDER_STYLE[p]}`}
+            <div className="space-y-6">
+              {localAuth && (
+                <form onSubmit={(e) => void submitLocal(e)} className="space-y-3">
+                  {(mode === 'register' || bootstrap) && (
+                    <label className="block text-sm">
+                      <span className="text-slate-400">{t('name', { defaultValue: 'Name' })}</span>
+                      <input
+                        className="mt-1 w-full rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-sm"
+                        value={name}
+                        onChange={(e) => setName(e.target.value)}
+                        autoComplete="name"
+                      />
+                    </label>
+                  )}
+                  <label className="block text-sm">
+                    <span className="text-slate-400">{t('email', { defaultValue: 'Email' })}</span>
+                    <input
+                      type="email"
+                      required
+                      className="mt-1 w-full rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-sm"
+                      value={email}
+                      onChange={(e) => setEmail(e.target.value)}
+                      autoComplete="username"
+                    />
+                  </label>
+                  <label className="block text-sm">
+                    <span className="text-slate-400">
+                      {t('password', { defaultValue: 'Password' })}
+                    </span>
+                    <input
+                      type="password"
+                      required
+                      minLength={8}
+                      className="mt-1 w-full rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-sm"
+                      value={password}
+                      onChange={(e) => setPassword(e.target.value)}
+                      autoComplete={
+                        mode === 'register' || bootstrap ? 'new-password' : 'current-password'
+                      }
+                    />
+                  </label>
+                  <button
+                    type="submit"
+                    disabled={localBusy}
+                    className="w-full rounded-xl bg-sky-500 px-4 py-3 text-sm font-semibold text-white hover:bg-sky-400 disabled:opacity-50"
                   >
-                    {PROVIDER_ICONS[p]}
-                    {labels[p]}
-                  </a>
-                );
-              })}
+                    {localBusy
+                      ? t('working', { defaultValue: 'Please wait…' })
+                      : bootstrap
+                        ? t('createAdmin', { defaultValue: 'Create admin account' })
+                        : mode === 'register'
+                          ? t('createAccount', { defaultValue: 'Create account' })
+                          : t('signIn', { defaultValue: 'Sign in' })}
+                  </button>
+                  {!bootstrap && publicSignup && (
+                    <button
+                      type="button"
+                      className="w-full text-center text-xs text-slate-400 hover:text-sky-400"
+                      onClick={() => setMode(mode === 'login' ? 'register' : 'login')}
+                    >
+                      {mode === 'login'
+                        ? t('needAccount', { defaultValue: 'Need an account? Register' })
+                        : t('haveAccount', { defaultValue: 'Have an account? Sign in' })}
+                    </button>
+                  )}
+                  {!bootstrap && !publicSignup && (
+                    <p className="text-xs text-slate-500">
+                      {t('adminCreatesAccounts', {
+                        defaultValue:
+                          'Accounts are created by a platform admin. Contact your operator if you need access.',
+                      })}
+                    </p>
+                  )}
+                </form>
+              )}
+
+              {localAuth && providers.length > 0 && (
+                <div className="relative py-2">
+                  <div className="absolute inset-0 flex items-center">
+                    <div className="w-full border-t border-slate-800" />
+                  </div>
+                  <div className="relative flex justify-center text-xs">
+                    <span className="bg-slate-900 px-2 text-slate-500">
+                      {t('orOauth', { defaultValue: 'or continue with' })}
+                    </span>
+                  </div>
+                </div>
+              )}
+
+              {providers.length > 0 && (
+                <div className="space-y-3">
+                  {providers.map((p) => {
+                    const href = `/api/auth/${p}?returnTo=${encodeURIComponent(returnTo)}`;
+                    return (
+                      <a
+                        key={p}
+                        href={href}
+                        className={`flex items-center justify-center gap-3 w-full px-4 py-3 rounded-xl text-sm font-semibold transition ${PROVIDER_STYLE[p]}`}
+                      >
+                        {PROVIDER_ICONS[p]}
+                        {labels[p]}
+                      </a>
+                    );
+                  })}
+                </div>
+              )}
+
+              {!localAuth && providers.length === 0 && (
+                <p className="text-sm text-slate-400">
+                  {t('noAuthConfigured', {
+                    defaultValue:
+                      'No auth providers configured. Set OAuth env vars or enable LOCAL_AUTH for self-host.',
+                  })}
+                </p>
+              )}
             </div>
           )}
 
           <p className="mt-8 text-xs text-slate-500 leading-relaxed">
             {t('footerNote', {
               defaultValue:
-                'By continuing you agree to use LexiSync for your organization. API access still uses sk_ / pub_ keys — social login is only for the dashboard.',
+                'By continuing you agree to use LexiSync for your organization. API access still uses sk_ / pub_ keys — dashboard login is separate.',
             })}
           </p>
         </div>

@@ -1,12 +1,23 @@
 import { NextResponse } from 'next/server';
 import { listConfiguredProviders } from '@/lib/oauth';
 import { getSession } from '@/lib/session';
+import { isLocalAuthEnabled, isBootstrapOpen, isPublicSignupEnabled } from '@/lib/local-auth';
+import { isSelfHosted, defaultPlanId, forceProFeatures } from '@/lib/deploy-mode';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
 
 export async function GET() {
   const providers = listConfiguredProviders();
+  const localAuth = isLocalAuthEnabled();
+  let bootstrap = false;
+  if (localAuth) {
+    try {
+      bootstrap = await isBootstrapOpen();
+    } catch {
+      bootstrap = false;
+    }
+  }
 
   let loggedIn = false;
   let user: {
@@ -30,12 +41,21 @@ export async function GET() {
       };
     }
   } catch (e) {
-    // Never fail provider listing because session/cookie is broken
     console.error('[auth/providers] session read failed', e);
   }
 
   return NextResponse.json(
-    { providers, loggedIn, user },
+    {
+      providers,
+      loggedIn,
+      user,
+      localAuth,
+      bootstrap,
+      publicSignup: isPublicSignupEnabled(),
+      selfHosted: isSelfHosted(),
+      defaultPlan: defaultPlanId(),
+      forcePro: forceProFeatures(),
+    },
     {
       headers: {
         'Cache-Control': 'no-store, max-age=0',

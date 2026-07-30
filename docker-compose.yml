@@ -1,65 +1,69 @@
-# LexiSync self-host: app container + Postgres (+ optional Caddy TLS)
-# cp .env.docker.example .env.docker && docker compose --env-file .env.docker up -d --build
+# LexiSync — single app container, external Postgres via env
+#
+#   cp .env.docker.example .env.docker
+#   # set DATABASE_URL to your managed/external Postgres
+#   docker compose --env-file .env.docker up -d --build
+#
+# Optional TLS sidecar: --profile tls (still one app container)
 
 services:
-  db:
-    image: postgres:16-alpine
-    restart: unless-stopped
-    environment:
-      POSTGRES_USER: ${POSTGRES_USER:-lexisync}
-      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD}
-      POSTGRES_DB: ${POSTGRES_DB:-lexisync}
-    volumes:
-      - lexisync_pg:/var/lib/postgresql/data
-    healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-lexisync} -d ${POSTGRES_DB:-lexisync}"]
-      interval: 5s
-      timeout: 5s
-      retries: 10
-
   app:
     build: .
+    image: lexisync:latest
     restart: unless-stopped
-    depends_on:
-      db:
-        condition: service_healthy
+    ports:
+      - "${APP_PORT:-3000}:3000"
     environment:
       NODE_ENV: production
       PORT: 3000
       HOSTNAME: 0.0.0.0
-      DATABASE_URL: postgresql://${POSTGRES_USER:-lexisync}:${POSTGRES_PASSWORD}@db:5432/${POSTGRES_DB:-lexisync}?schema=public
-      POSTGRES_PRISMA_URL: postgresql://${POSTGRES_USER:-lexisync}:${POSTGRES_PASSWORD}@db:5432/${POSTGRES_DB:-lexisync}?schema=public
-      POSTGRES_URL_NON_POOLING: postgresql://${POSTGRES_USER:-lexisync}:${POSTGRES_PASSWORD}@db:5432/${POSTGRES_DB:-lexisync}?schema=public
-      SESSION_SECRET: ${SESSION_SECRET:?set SESSION_SECRET}
+      # --- Required: external Postgres ---
+      DATABASE_URL: ${DATABASE_URL:?set DATABASE_URL to external Postgres}
+      POSTGRES_PRISMA_URL: ${POSTGRES_PRISMA_URL:-${DATABASE_URL}}
+      POSTGRES_URL_NON_POOLING: ${POSTGRES_URL_NON_POOLING:-${DATABASE_URL}}
+      # --- Required secrets ---
+      SESSION_SECRET: ${SESSION_SECRET:?set SESSION_SECRET >= 32 chars}
       ENCRYPTION_KEY: ${ENCRYPTION_KEY:-}
+      # --- Deploy mode (self-host defaults) ---
+      SELF_HOSTED: ${SELF_HOSTED:-true}
+      LOCAL_AUTH: ${LOCAL_AUTH:-true}
+      SELF_HOST_DEFAULT_PLAN: ${SELF_HOST_DEFAULT_PLAN:-pro}
+      FORCE_PRO_FEATURES: ${FORCE_PRO_FEATURES:-true}
+      ALLOW_PUBLIC_SIGNUP: ${ALLOW_PUBLIC_SIGNUP:-false}
+      FEATURE_PRICING: ${FEATURE_PRICING:-false}
+      NEXT_PUBLIC_FEATURE_PRICING: ${NEXT_PUBLIC_FEATURE_PRICING:-false}
+      # --- URLs ---
       NEXT_PUBLIC_APP_URL: ${NEXT_PUBLIC_APP_URL:-http://localhost:3000}
       NEXT_PUBLIC_CDN_URL: ${NEXT_PUBLIC_CDN_URL:-http://localhost:3000}
-      INTERNAL_APP_URL: http://127.0.0.1:3000
-      CDN_STORAGE: fs
+      INTERNAL_APP_URL: ${INTERNAL_APP_URL:-http://127.0.0.1:3000}
+      # --- CDN filesystem (single container volume) ---
+      CDN_STORAGE: ${CDN_STORAGE:-fs}
       CDN_DATA_DIR: /data/cdn
+      # --- OpenAI BYOK (optional; also set in admin UI) ---
       OPENAI_API_KEY: ${OPENAI_API_KEY:-}
       OPENAI_BASE_URL: ${OPENAI_BASE_URL:-https://api.openai.com/v1}
       AI_TRANSLATE_MODEL: ${AI_TRANSLATE_MODEL:-gpt-4.1-nano}
+      # --- OAuth optional (if set, local auth still works when LOCAL_AUTH=true) ---
       GITHUB_CLIENT_ID: ${GITHUB_CLIENT_ID:-}
       GITHUB_CLIENT_SECRET: ${GITHUB_CLIENT_SECRET:-}
       GOOGLE_CLIENT_ID: ${GOOGLE_CLIENT_ID:-}
       GOOGLE_CLIENT_SECRET: ${GOOGLE_CLIENT_SECRET:-}
+      MICROSOFT_CLIENT_ID: ${MICROSOFT_CLIENT_ID:-}
+      MICROSOFT_CLIENT_SECRET: ${MICROSOFT_CLIENT_SECRET:-}
       PLATFORM_ADMIN_EMAILS: ${PLATFORM_ADMIN_EMAILS:-}
-      FEATURE_PRICING: ${FEATURE_PRICING:-false}
-      NEXT_PUBLIC_FEATURE_PRICING: ${NEXT_PUBLIC_FEATURE_PRICING:-false}
       CRON_SECRET: ${CRON_SECRET:-}
       CDN_HIT_SECRET: ${CDN_HIT_SECRET:-}
+      SKIP_DB_PUSH: ${SKIP_DB_PUSH:-0}
     volumes:
-      - lexisync_cdn:/data
-    ports:
-      - "${APP_PORT:-3000}:3000"
+      - lexisync_data:/data
     healthcheck:
       test: ["CMD", "curl", "-fsS", "http://127.0.0.1:3000/api/health"]
       interval: 30s
       timeout: 5s
       retries: 5
-      start_period: 45s
+      start_period: 60s
 
+  # Optional: Caddy for apex + cdn.* TLS (app remains single container)
   caddy:
     profiles: ["tls"]
     image: caddy:2-alpine
@@ -78,7 +82,6 @@ services:
       - lexisync_caddy_config:/config
 
 volumes:
-  lexisync_pg:
-  lexisync_cdn:
+  lexisync_data:
   lexisync_caddy:
   lexisync_caddy_config:

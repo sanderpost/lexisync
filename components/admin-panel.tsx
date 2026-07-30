@@ -92,6 +92,12 @@ export function AdminPanel({
   const [aiApiKeyDraft, setAiApiKeyDraft] = useState('');
   const [aiMsg, setAiMsg] = useState('');
   const [aiBusy, setAiBusy] = useState(false);
+  const [createUserEmail, setCreateUserEmail] = useState('');
+  const [createUserPassword, setCreateUserPassword] = useState('');
+  const [createUserName, setCreateUserName] = useState('');
+  const [createUserAdmin, setCreateUserAdmin] = useState(false);
+  const [createUserMsg, setCreateUserMsg] = useState('');
+  const [createUserBusy, setCreateUserBusy] = useState(false);
   const [deleteTarget, setDeleteTarget] = useState<{ id: string; email: string } | null>(null);
   const [deleteEmail, setDeleteEmail] = useState('');
   const [deleteError, setDeleteError] = useState('');
@@ -247,6 +253,41 @@ export function AdminPanel({
     }
   }
 
+  async function createLocalUser() {
+    setCreateUserBusy(true);
+    setCreateUserMsg('');
+    try {
+      const res = await fetch('/api/admin/users', {
+        method: 'POST',
+        credentials: 'same-origin',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          email: createUserEmail,
+          password: createUserPassword,
+          name: createUserName || undefined,
+          makePlatformAdmin: createUserAdmin,
+        }),
+      });
+      const body = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(body.error || body.message || `HTTP ${res.status}`);
+      setCreateUserMsg(
+        t('admin.users.created', {
+          defaultValue: 'Created {{email}}',
+          email: body.user?.email || createUserEmail,
+        }),
+      );
+      setCreateUserEmail('');
+      setCreateUserPassword('');
+      setCreateUserName('');
+      setCreateUserAdmin(false);
+      await load();
+    } catch (e) {
+      setCreateUserMsg(e instanceof Error ? e.message : 'Create failed');
+    } finally {
+      setCreateUserBusy(false);
+    }
+  }
+
   return (
     <div className="mx-auto w-full max-w-6xl p-4 sm:p-6 lg:p-8">
       <div className="mb-6">
@@ -378,109 +419,163 @@ export function AdminPanel({
       )}
 
       {tab === 'users' && (
-        <div className="overflow-x-auto rounded-xl border border-slate-200 bg-white">
-          <table className="w-full min-w-[40rem] text-sm">
-            <thead className="bg-slate-50 text-left text-slate-600">
-              <tr>
-                <th className="px-3 py-3 font-medium sm:px-4">
-                  {t('admin.users.col.user', { defaultValue: 'User' })}
-                </th>
-                <th className="px-3 py-3 font-medium sm:px-4">
-                  {t('admin.users.col.providers', { defaultValue: 'Providers' })}
-                </th>
-                <th className="px-3 py-3 font-medium sm:px-4">
-                  {t('admin.users.col.orgs', { defaultValue: 'Orgs' })}
-                </th>
-                <th className="px-3 py-3 font-medium sm:px-4">
-                  {t('admin.users.col.logins', { defaultValue: 'Logins' })}
-                </th>
-                <th className="px-3 py-3 font-medium sm:px-4">
-                  {t('admin.users.col.status', { defaultValue: 'Status' })}
-                </th>
-                <th className="px-3 py-3 font-medium sm:px-4">
-                  {t('admin.users.col.actions', { defaultValue: 'Actions' })}
-                </th>
-              </tr>
-            </thead>
-            <tbody>
-              {data.users.map((u) => (
-                <tr key={u.id} className="align-top border-t border-slate-100">
-                  <td className="px-3 py-3 sm:px-4">
-                    <div className="font-medium text-slate-900">{u.name || '—'}</div>
-                    <div className="break-all text-xs text-slate-500">{u.email}</div>
-                    {u.isPlatformAdmin && (
-                      <span className="mt-1 inline-block rounded bg-violet-100 px-1.5 py-0.5 text-[10px] uppercase tracking-wide text-violet-700">
-                        {t('admin.users.platformAdmin', { defaultValue: 'platform admin' })}
-                      </span>
-                    )}
-                  </td>
-                  <td className="px-3 py-3 text-xs sm:px-4">{u.providers.join(', ') || '—'}</td>
-                  <td className="px-3 py-3 text-xs sm:px-4">
-                    {u.orgs.map((o) => (
-                      <div key={o.id}>
-                        {o.name} <span className="text-slate-400">({o.plan})</span>
+        <>
+          <div className="mb-4 rounded-xl border border-slate-200 bg-white p-4">
+            <h3 className="text-sm font-semibold text-slate-900">
+              {t('admin.users.createTitle', { defaultValue: 'Create local account' })}
+            </h3>
+            <p className="mt-1 text-xs text-slate-500">
+              {t('admin.users.createHelp', {
+                defaultValue:
+                  'Self-host without OIDC: create email/password users. They get Pro features by default.',
+              })}
+            </p>
+            <div className="mt-3 grid gap-2 sm:grid-cols-2">
+              <input
+                className="rounded-lg border border-slate-300 px-3 py-2 text-sm"
+                placeholder="Email"
+                value={createUserEmail}
+                onChange={(e) => setCreateUserEmail(e.target.value)}
+              />
+              <input
+                type="password"
+                className="rounded-lg border border-slate-300 px-3 py-2 text-sm"
+                placeholder="Password (min 8)"
+                value={createUserPassword}
+                onChange={(e) => setCreateUserPassword(e.target.value)}
+              />
+              <input
+                className="rounded-lg border border-slate-300 px-3 py-2 text-sm"
+                placeholder="Name (optional)"
+                value={createUserName}
+                onChange={(e) => setCreateUserName(e.target.value)}
+              />
+              <label className="flex items-center gap-2 text-sm text-slate-700">
+                <input
+                  type="checkbox"
+                  checked={createUserAdmin}
+                  onChange={(e) => setCreateUserAdmin(e.target.checked)}
+                />
+                {t('admin.users.makeAdmin', { defaultValue: 'Platform admin' })}
+              </label>
+            </div>
+            <button
+              type="button"
+              disabled={createUserBusy || !createUserEmail || createUserPassword.length < 8}
+              onClick={() => void createLocalUser()}
+              className="mt-3 rounded-lg bg-sky-600 px-3 py-1.5 text-sm font-medium text-white disabled:opacity-40"
+            >
+              {createUserBusy
+                ? t('admin.users.creating', { defaultValue: 'Creating…' })
+                : t('admin.users.create', { defaultValue: 'Create user' })}
+            </button>
+            {createUserMsg && <p className="mt-2 text-sm text-slate-600">{createUserMsg}</p>}
+          </div>
+
+          <div className="overflow-x-auto rounded-xl border border-slate-200 bg-white">
+            <table className="w-full min-w-[40rem] text-sm">
+              <thead className="bg-slate-50 text-left text-slate-600">
+                <tr>
+                  <th className="px-3 py-3 font-medium sm:px-4">
+                    {t('admin.users.col.user', { defaultValue: 'User' })}
+                  </th>
+                  <th className="px-3 py-3 font-medium sm:px-4">
+                    {t('admin.users.col.providers', { defaultValue: 'Providers' })}
+                  </th>
+                  <th className="px-3 py-3 font-medium sm:px-4">
+                    {t('admin.users.col.orgs', { defaultValue: 'Orgs' })}
+                  </th>
+                  <th className="px-3 py-3 font-medium sm:px-4">
+                    {t('admin.users.col.logins', { defaultValue: 'Logins' })}
+                  </th>
+                  <th className="px-3 py-3 font-medium sm:px-4">
+                    {t('admin.users.col.status', { defaultValue: 'Status' })}
+                  </th>
+                  <th className="px-3 py-3 font-medium sm:px-4">
+                    {t('admin.users.col.actions', { defaultValue: 'Actions' })}
+                  </th>
+                </tr>
+              </thead>
+              <tbody>
+                {data.users.map((u) => (
+                  <tr key={u.id} className="align-top border-t border-slate-100">
+                    <td className="px-3 py-3 sm:px-4">
+                      <div className="font-medium text-slate-900">{u.name || '—'}</div>
+                      <div className="break-all text-xs text-slate-500">{u.email}</div>
+                      {u.isPlatformAdmin && (
+                        <span className="mt-1 inline-block rounded bg-violet-100 px-1.5 py-0.5 text-[10px] uppercase tracking-wide text-violet-700">
+                          {t('admin.users.platformAdmin', { defaultValue: 'platform admin' })}
+                        </span>
+                      )}
+                    </td>
+                    <td className="px-3 py-3 text-xs sm:px-4">{u.providers.join(', ') || '—'}</td>
+                    <td className="px-3 py-3 text-xs sm:px-4">
+                      {u.orgs.map((o) => (
+                        <div key={o.id}>
+                          {o.name} <span className="text-slate-400">({o.plan})</span>
+                        </div>
+                      ))}
+                    </td>
+                    <td className="px-3 py-3 sm:px-4">
+                      <div>{u.loginCount}</div>
+                      <div className="text-xs text-slate-400">
+                        {u.lastLoginAt
+                          ? new Date(u.lastLoginAt).toLocaleString()
+                          : t('admin.users.never', { defaultValue: 'never' })}
                       </div>
-                    ))}
-                  </td>
-                  <td className="px-3 py-3 sm:px-4">
-                    <div>{u.loginCount}</div>
-                    <div className="text-xs text-slate-400">
-                      {u.lastLoginAt
-                        ? new Date(u.lastLoginAt).toLocaleString()
-                        : t('admin.users.never', { defaultValue: 'never' })}
-                    </div>
-                  </td>
-                  <td className="px-3 py-3 sm:px-4">
-                    {u.disabled ? (
-                      <span className="font-medium text-red-600">
-                        {t('admin.users.disabled', { defaultValue: 'Disabled' })}
-                      </span>
-                    ) : (
-                      <span className="text-emerald-600">
-                        {t('admin.users.active', { defaultValue: 'Active' })}
-                      </span>
-                    )}
-                  </td>
-                  <td className="px-3 py-3 sm:px-4">
-                    <div className="flex flex-wrap gap-1">
+                    </td>
+                    <td className="px-3 py-3 sm:px-4">
                       {u.disabled ? (
-                        <button
-                          type="button"
-                          disabled={busy !== null}
-                          onClick={() => void act(u.id, 'enable')}
-                          className="rounded border border-emerald-200 bg-emerald-50 px-2 py-1 text-xs text-emerald-700"
-                        >
-                          {t('admin.users.enable', { defaultValue: 'Enable' })}
-                        </button>
+                        <span className="font-medium text-red-600">
+                          {t('admin.users.disabled', { defaultValue: 'Disabled' })}
+                        </span>
                       ) : (
+                        <span className="text-emerald-600">
+                          {t('admin.users.active', { defaultValue: 'Active' })}
+                        </span>
+                      )}
+                    </td>
+                    <td className="px-3 py-3 sm:px-4">
+                      <div className="flex flex-wrap gap-1">
+                        {u.disabled ? (
+                          <button
+                            type="button"
+                            disabled={busy !== null}
+                            onClick={() => void act(u.id, 'enable')}
+                            className="rounded border border-emerald-200 bg-emerald-50 px-2 py-1 text-xs text-emerald-700"
+                          >
+                            {t('admin.users.enable', { defaultValue: 'Enable' })}
+                          </button>
+                        ) : (
+                          <button
+                            type="button"
+                            disabled={busy !== null || u.id === data.admin.id}
+                            onClick={() => void act(u.id, 'disable')}
+                            className="rounded border border-amber-200 bg-amber-50 px-2 py-1 text-xs text-amber-800 disabled:opacity-40"
+                          >
+                            {t('admin.users.disable', { defaultValue: 'Disable' })}
+                          </button>
+                        )}
                         <button
                           type="button"
                           disabled={busy !== null || u.id === data.admin.id}
-                          onClick={() => void act(u.id, 'disable')}
-                          className="rounded border border-amber-200 bg-amber-50 px-2 py-1 text-xs text-amber-800 disabled:opacity-40"
+                          onClick={() => {
+                            setDeleteTarget({ id: u.id, email: u.email });
+                            setDeleteEmail('');
+                            setDeleteError('');
+                          }}
+                          className="rounded border border-red-200 bg-red-50 px-2 py-1 text-xs text-red-700 disabled:opacity-40"
                         >
-                          {t('admin.users.disable', { defaultValue: 'Disable' })}
+                          {t('admin.users.remove', { defaultValue: 'Remove' })}
                         </button>
-                      )}
-                      <button
-                        type="button"
-                        disabled={busy !== null || u.id === data.admin.id}
-                        onClick={() => {
-                          setDeleteTarget({ id: u.id, email: u.email });
-                          setDeleteEmail('');
-                          setDeleteError('');
-                        }}
-                        className="rounded border border-red-200 bg-red-50 px-2 py-1 text-xs text-red-700 disabled:opacity-40"
-                      >
-                        {t('admin.users.remove', { defaultValue: 'Remove' })}
-                      </button>
-                    </div>
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
+                      </div>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </>
       )}
 
       {tab === 'orgs' && (

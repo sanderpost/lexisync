@@ -1,40 +1,42 @@
-# LexiSync Docker (self-host)
+# LexiSync — single container self-host
 
-Same codebase as Vercel. **One app container** + Postgres (+ optional Caddy for TLS / `cdn.*`).
-
-## Quick start
+One **app** image. Postgres is **external** (you bring the URL).
 
 ```bash
 cp .env.docker.example .env.docker
-# edit secrets + domains + OPENAI_API_KEY
+# set DATABASE_URL + SESSION_SECRET
 
 docker compose --env-file .env.docker up -d --build
-curl -sS http://localhost:3000/api/health
+curl -s http://localhost:3000/api/health
 ```
 
-### DNS / domains
+Open the app → **Create platform admin** (first user).  
+Later: **Platform admin → Accounts → Create local account**.
 
-| Host | Points to |
-|------|-----------|
-| `lexisync.example.com` | this server (app UI + API) |
-| `cdn.lexisync.example.com` | same server (middleware rewrites to `/cdn/*`) |
+All orgs get **Pro** features when `SELF_HOST_DEFAULT_PLAN=pro` / `FORCE_PRO_FEATURES=true` (compose defaults).
+
+## Env
+
+| Variable | Purpose |
+|----------|---------|
+| `DATABASE_URL` | External Postgres connection string |
+| `SESSION_SECRET` | Cookie encryption (≥32 chars) |
+| `LOCAL_AUTH` | Email/password login (default on when self-host) |
+| `ALLOW_PUBLIC_SIGNUP` | Open registration (default off) |
+| `SELF_HOST_DEFAULT_PLAN` | `pro` (default) or `free` |
+| `FORCE_PRO_FEATURES` | Bypass billing gates → Pro limits |
+| `OPENAI_*` | BYOK; also editable in admin UI |
+| `NEXT_PUBLIC_APP_URL` / `NEXT_PUBLIC_CDN_URL` | Apex + cdn subdomain |
+
+## Domains
+
+- Apex → container `:3000`
+- `cdn.*` → same container (middleware host rewrite)
 
 ```bash
-docker compose --env-file .env.docker --profile tls up -d --build
+docker compose --env-file .env.docker --profile tls up -d
 ```
 
-### BYOK OpenAI
+## Vercel
 
-- Env: `OPENAI_API_KEY` + `OPENAI_BASE_URL=https://api.openai.com/v1`
-- Or **Platform admin → AI pricing** (encrypted key + base URL + model + token $ rates)
-
-### CDN storage
-
-- Docker default: `CDN_STORAGE=fs` volume `/data/cdn`
-- Vercel: `BLOB_READ_WRITE_TOKEN` (unchanged)
-
-### Cron
-
-```bash
-curl -X POST -H "Authorization: Bearer $CRON_SECRET" https://lexisync.example.com/api/cron/outbox
-```
+Unchanged. Leave `SELF_HOSTED` unset; use Blob + OAuth + optional Stripe.
