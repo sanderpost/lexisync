@@ -65,3 +65,5 @@ service-account*.json
 .tmp-migration.sql
 scripts/_diag*.js
 scripts/_clear_stuck.js
+.env.docker
+data/

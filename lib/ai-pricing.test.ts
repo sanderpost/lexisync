@@ -10,6 +10,7 @@ describe('parseAiPricing', () => {
   it('returns defaults for null', () => {
     const p = parseAiPricing(null);
     expect(p.model).toBe(DEFAULT_AI_PRICING.model);
+    expect(p.baseUrl).toContain('http');
     expect(p.enabled).toBe(true);
   });
 

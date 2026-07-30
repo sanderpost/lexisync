@@ -7,8 +7,13 @@ import prisma from '@/lib/prisma';
 export const AI_PRICING_SETTING_KEY = 'ai.pricing';
 
 export type AiPricingConfig = {
-  /** Gateway model id, e.g. openai/gpt-4.1-nano */
+  /** OpenAI-compatible model id, e.g. gpt-4.1-nano or openai/gpt-4.1-nano */
   model: string;
+  /**
+   * OpenAI-compatible API base URL (must include /v1).
+   * Examples: https://api.openai.com/v1 , https://ai-gateway.vercel.sh/v1
+   */
+  baseUrl: string;
   /** USD per 1M input tokens */
   inputUsdPerMTok: number;
   /** USD per 1M output tokens */
@@ -19,16 +24,27 @@ export type AiPricingConfig = {
   charBudgetPerRequest: number;
   /** When false, AI translate jobs are rejected platform-wide */
   enabled: boolean;
+  /**
+   * UI-only: whether an API key is stored (never returned in full).
+   * Set by getAiPricingForAdmin — not persisted on the pricing JSON alone.
+   */
+  apiKeyConfigured?: boolean;
+  /** UI-only masked preview of stored key */
+  apiKeyMasked?: string;
 };
 
 export const DEFAULT_AI_PRICING: AiPricingConfig = {
-  model: process.env.AI_TRANSLATE_MODEL || 'openai/gpt-4.1-nano',
+  model: process.env.AI_TRANSLATE_MODEL || 'gpt-4.1-nano',
+  baseUrl:
+    process.env.OPENAI_BASE_URL || process.env.AI_GATEWAY_BASE_URL || 'https://api.openai.com/v1',
   inputUsdPerMTok: Number(process.env.AI_INPUT_USD_PER_MTOK || 0.1) || 0.1,
   outputUsdPerMTok: Number(process.env.AI_OUTPUT_USD_PER_MTOK || 0.4) || 0.4,
   maxKeysPerRequest: Number(process.env.AI_TRANSLATE_MAX_KEYS || 400) || 400,
   charBudgetPerRequest: Number(process.env.AI_TRANSLATE_CHAR_BUDGET || 90_000) || 90_000,
   enabled: true,
 };
+
+export const AI_SECRETS_SETTING_KEY = 'ai.secrets';
 
 let cache: { at: number; value: AiPricingConfig } | null = null;
 const CACHE_MS = 30_000;
@@ -44,6 +60,10 @@ export function parseAiPricing(raw: unknown): AiPricingConfig {
     typeof v === 'number' && Number.isFinite(v) && v >= 0 ? v : fb;
   return {
     model: typeof raw.model === 'string' && raw.model.trim() ? raw.model.trim() : d.model,
+    baseUrl:
+      typeof raw.baseUrl === 'string' && raw.baseUrl.trim()
+        ? raw.baseUrl.trim().replace(/\/$/, '')
+        : d.baseUrl,
     inputUsdPerMTok: num(raw.inputUsdPerMTok, d.inputUsdPerMTok),
     outputUsdPerMTok: num(raw.outputUsdPerMTok, d.outputUsdPerMTok),
     maxKeysPerRequest: Math.max(1, Math.floor(num(raw.maxKeysPerRequest, d.maxKeysPerRequest))),
@@ -124,4 +144,82 @@ export function estimateBatchCostCentsWithPricing(
   const inPer = opts?.inputTokPerKey ?? 40;
   const outPer = opts?.outputTokPerKey ?? 30;
   return estimateCostCentsWithPricing(itemCount * inPer, itemCount * outPer, pricing);
+}
+
+// ─── BYOK API key (encrypted at rest) ─────────────────────────────────────
+
+type AiSecrets = { apiKeyEnc?: string };
+
+export async function getAiApiKey(): Promise<string | null> {
+  // Prefer platform BYOK, then env (Vercel AI Gateway / OpenAI).
+  try {
+    const row = await prisma.platformSetting.findUnique({
+      where: { key: AI_SECRETS_SETTING_KEY },
+    });
+    const val = (row?.value || {}) as AiSecrets;
+    if (val.apiKeyEnc) {
+      const { decryptSecret } = await import('@/lib/secrets-crypto');
+      return decryptSecret(val.apiKeyEnc);
+    }
+  } catch {
+    /* fall through to env */
+  }
+  return (
+    process.env.OPENAI_API_KEY ||
+    process.env.AI_GATEWAY_API_KEY ||
+    process.env.VERCEL_OIDC_TOKEN ||
+    null
+  );
+}
+
+export async function setAiApiKey(
+  apiKey: string | null | undefined,
+  actorUserId?: string | null,
+): Promise<void> {
+  if (apiKey === undefined) return; // omit = leave unchanged
+  if (apiKey === null || apiKey === '' || apiKey === '***clear***') {
+    await prisma.platformSetting.upsert({
+      where: { key: AI_SECRETS_SETTING_KEY },
+      create: { key: AI_SECRETS_SETTING_KEY, value: {}, updatedBy: actorUserId || null },
+      update: { value: {}, updatedBy: actorUserId || null },
+    });
+    return;
+  }
+  const { encryptSecret } = await import('@/lib/secrets-crypto');
+  const apiKeyEnc = encryptSecret(apiKey.trim());
+  await prisma.platformSetting.upsert({
+    where: { key: AI_SECRETS_SETTING_KEY },
+    create: {
+      key: AI_SECRETS_SETTING_KEY,
+      value: { apiKeyEnc },
+      updatedBy: actorUserId || null,
+    },
+    update: {
+      value: { apiKeyEnc },
+      updatedBy: actorUserId || null,
+    },
+  });
+}
+
+export async function getAiPricingForAdmin(): Promise<AiPricingConfig> {
+  const pricing = await getAiPricing({ fresh: true });
+  let apiKeyConfigured = false;
+  let apiKeyMasked = '';
+  try {
+    const row = await prisma.platformSetting.findUnique({
+      where: { key: AI_SECRETS_SETTING_KEY },
+    });
+    const val = (row?.value || {}) as AiSecrets;
+    if (val.apiKeyEnc) {
+      apiKeyConfigured = true;
+      const { decryptSecret, maskSecret } = await import('@/lib/secrets-crypto');
+      apiKeyMasked = maskSecret(decryptSecret(val.apiKeyEnc));
+    } else if (process.env.OPENAI_API_KEY || process.env.AI_GATEWAY_API_KEY) {
+      apiKeyConfigured = true;
+      apiKeyMasked = 'env:••••';
+    }
+  } catch {
+    /* ignore */
+  }
+  return { ...pricing, apiKeyConfigured, apiKeyMasked };
 }

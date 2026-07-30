@@ -27,18 +27,22 @@ export function hashSource(text: string): string {
   return createHash('sha256').update(text, 'utf8').digest('hex').slice(0, 32);
 }
 
-function getGatewayClient() {
-  const apiKey =
-    process.env.AI_GATEWAY_API_KEY || process.env.VERCEL_OIDC_TOKEN || process.env.OPENAI_API_KEY;
+async function getOpenAIClient() {
+  const { getAiApiKey, getAiPricing } = await import('@/lib/ai-pricing');
+  const pricing = await getAiPricing();
+  const apiKey = await getAiApiKey();
   if (!apiKey) {
     throw new Error(
-      'AI Gateway not configured. Set AI_GATEWAY_API_KEY (or deploy on Vercel with AI Gateway).',
+      'No OpenAI-compatible API key configured. Set one in Platform admin → AI pricing (BYOK), or set OPENAI_API_KEY / AI_GATEWAY_API_KEY.',
     );
   }
-  return new OpenAI({
-    apiKey,
-    baseURL: process.env.AI_GATEWAY_BASE_URL || 'https://ai-gateway.vercel.sh/v1',
-  });
+  const baseURL = (
+    pricing.baseUrl ||
+    process.env.OPENAI_BASE_URL ||
+    process.env.AI_GATEWAY_BASE_URL ||
+    'https://api.openai.com/v1'
+  ).replace(/\/$/, '');
+  return new OpenAI({ apiKey, baseURL });
 }
 
 const SYSTEM_PROMPT = `You are a professional localization engine for product UI and developer tooling (LexiSync TMS).
@@ -168,7 +172,7 @@ async function gatewayChat(userPrompt: string): Promise<{
     throw new Error('AI translate is disabled by platform admin');
   }
   const model = pricing.model || AI_MODEL;
-  const client = getGatewayClient();
+  const client = await getOpenAIClient();
   let completion;
   try {
     completion = await client.chat.completions.create({

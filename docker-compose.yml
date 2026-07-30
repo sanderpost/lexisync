@@ -1,0 +1,84 @@
+# LexiSync self-host: app container + Postgres (+ optional Caddy TLS)
+# cp .env.docker.example .env.docker && docker compose --env-file .env.docker up -d --build
+
+services:
+  db:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-lexisync}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD}
+      POSTGRES_DB: ${POSTGRES_DB:-lexisync}
+    volumes:
+      - lexisync_pg:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-lexisync} -d ${POSTGRES_DB:-lexisync}"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  app:
+    build: .
+    restart: unless-stopped
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      NODE_ENV: production
+      PORT: 3000
+      HOSTNAME: 0.0.0.0
+      DATABASE_URL: postgresql://${POSTGRES_USER:-lexisync}:${POSTGRES_PASSWORD}@db:5432/${POSTGRES_DB:-lexisync}?schema=public
+      POSTGRES_PRISMA_URL: postgresql://${POSTGRES_USER:-lexisync}:${POSTGRES_PASSWORD}@db:5432/${POSTGRES_DB:-lexisync}?schema=public
+      POSTGRES_URL_NON_POOLING: postgresql://${POSTGRES_USER:-lexisync}:${POSTGRES_PASSWORD}@db:5432/${POSTGRES_DB:-lexisync}?schema=public
+      SESSION_SECRET: ${SESSION_SECRET:?set SESSION_SECRET}
+      ENCRYPTION_KEY: ${ENCRYPTION_KEY:-}
+      NEXT_PUBLIC_APP_URL: ${NEXT_PUBLIC_APP_URL:-http://localhost:3000}
+      NEXT_PUBLIC_CDN_URL: ${NEXT_PUBLIC_CDN_URL:-http://localhost:3000}
+      INTERNAL_APP_URL: http://127.0.0.1:3000
+      CDN_STORAGE: fs
+      CDN_DATA_DIR: /data/cdn
+      OPENAI_API_KEY: ${OPENAI_API_KEY:-}
+      OPENAI_BASE_URL: ${OPENAI_BASE_URL:-https://api.openai.com/v1}
+      AI_TRANSLATE_MODEL: ${AI_TRANSLATE_MODEL:-gpt-4.1-nano}
+      GITHUB_CLIENT_ID: ${GITHUB_CLIENT_ID:-}
+      GITHUB_CLIENT_SECRET: ${GITHUB_CLIENT_SECRET:-}
+      GOOGLE_CLIENT_ID: ${GOOGLE_CLIENT_ID:-}
+      GOOGLE_CLIENT_SECRET: ${GOOGLE_CLIENT_SECRET:-}
+      PLATFORM_ADMIN_EMAILS: ${PLATFORM_ADMIN_EMAILS:-}
+      FEATURE_PRICING: ${FEATURE_PRICING:-false}
+      NEXT_PUBLIC_FEATURE_PRICING: ${NEXT_PUBLIC_FEATURE_PRICING:-false}
+      CRON_SECRET: ${CRON_SECRET:-}
+      CDN_HIT_SECRET: ${CDN_HIT_SECRET:-}
+    volumes:
+      - lexisync_cdn:/data
+    ports:
+      - "${APP_PORT:-3000}:3000"
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "http://127.0.0.1:3000/api/health"]
+      interval: 30s
+      timeout: 5s
+      retries: 5
+      start_period: 45s
+
+  caddy:
+    profiles: ["tls"]
+    image: caddy:2-alpine
+    restart: unless-stopped
+    depends_on:
+      - app
+    ports:
+      - "80:80"
+      - "443:443"
+    environment:
+      APP_DOMAIN: ${APP_DOMAIN:-localhost}
+      ACME_EMAIL: ${ACME_EMAIL:-admin@example.com}
+    volumes:
+      - ./docker/Caddyfile:/etc/caddy/Caddyfile:ro
+      - lexisync_caddy:/data
+      - lexisync_caddy_config:/config
+
+volumes:
+  lexisync_pg:
+  lexisync_cdn:
+  lexisync_caddy:
+  lexisync_caddy_config:

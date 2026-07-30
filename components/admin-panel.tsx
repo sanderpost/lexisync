@@ -80,12 +80,16 @@ export function AdminPanel({
   const [tab, setTab] = useState<'stats' | 'users' | 'orgs' | 'audit' | 'ai'>('stats');
   const [aiPricing, setAiPricing] = useState<{
     model: string;
+    baseUrl: string;
     inputUsdPerMTok: number;
     outputUsdPerMTok: number;
     maxKeysPerRequest: number;
     charBudgetPerRequest: number;
     enabled: boolean;
+    apiKeyConfigured?: boolean;
+    apiKeyMasked?: string;
   } | null>(null);
+  const [aiApiKeyDraft, setAiApiKeyDraft] = useState('');
   const [aiMsg, setAiMsg] = useState('');
   const [aiBusy, setAiBusy] = useState(false);
   const [deleteTarget, setDeleteTarget] = useState<{ id: string; email: string } | null>(null);
@@ -222,11 +226,15 @@ export function AdminPanel({
         method: 'PUT',
         credentials: 'same-origin',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(aiPricing),
+        body: JSON.stringify({
+          ...aiPricing,
+          ...(aiApiKeyDraft.trim() ? { apiKey: aiApiKeyDraft.trim() } : {}),
+        }),
       });
       const body = await res.json().catch(() => ({}));
       if (!res.ok) throw new Error(body.error || `HTTP ${res.status}`);
       setAiPricing(body.pricing);
+      setAiApiKeyDraft('');
       setAiMsg(
         t('admin.ai.saved', {
           defaultValue: 'AI pricing saved — used for cost estimates and request gating.',
@@ -545,7 +553,54 @@ export function AdminPanel({
                   className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 font-mono text-sm"
                   value={aiPricing.model}
                   onChange={(e) => setAiPricing({ ...aiPricing, model: e.target.value })}
+                  placeholder="gpt-4.1-nano"
                 />
+              </label>
+              <label className="block text-sm">
+                <span className="font-medium text-slate-700">
+                  {t('admin.ai.baseUrl', {
+                    defaultValue: 'OpenAI-compatible base URL',
+                  })}
+                </span>
+                <input
+                  className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 font-mono text-sm"
+                  value={aiPricing.baseUrl}
+                  onChange={(e) => setAiPricing({ ...aiPricing, baseUrl: e.target.value })}
+                  placeholder="https://api.openai.com/v1"
+                />
+                <span className="mt-1 block text-xs text-slate-400">
+                  {t('admin.ai.baseUrlHint', {
+                    defaultValue:
+                      'Must be OpenAI REST-compatible (/v1). Works with OpenAI, Azure OpenAI (compatible), Vercel AI Gateway, etc.',
+                  })}
+                </span>
+              </label>
+              <label className="block text-sm">
+                <span className="font-medium text-slate-700">
+                  {t('admin.ai.apiKey', { defaultValue: 'API key (BYOK)' })}
+                </span>
+                <input
+                  type="password"
+                  autoComplete="off"
+                  className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 font-mono text-sm"
+                  value={aiApiKeyDraft}
+                  onChange={(e) => setAiApiKeyDraft(e.target.value)}
+                  placeholder={
+                    aiPricing.apiKeyConfigured
+                      ? aiPricing.apiKeyMasked || '•••• stored — paste to replace'
+                      : 'sk-…'
+                  }
+                />
+                <span className="mt-1 block text-xs text-slate-400">
+                  {aiPricing.apiKeyConfigured
+                    ? t('admin.ai.apiKeyStored', {
+                        defaultValue: 'A key is stored (encrypted). Leave blank to keep it.',
+                      })
+                    : t('admin.ai.apiKeyEnv', {
+                        defaultValue:
+                          'No BYOK key yet — falls back to OPENAI_API_KEY / AI_GATEWAY_API_KEY env if set.',
+                      })}
+                </span>
               </label>
               <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                 <label className="block text-sm">

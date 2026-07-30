@@ -30,7 +30,7 @@ const securityHeaders = [
       "style-src 'self' 'unsafe-inline'",
       "img-src 'self' data: https:",
       "font-src 'self' data:",
-      "connect-src 'self' https://api.stripe.com https://*.s3.amazonaws.com https://*.blob.vercel-storage.com",
+      "connect-src 'self' https://api.stripe.com https://*.s3.amazonaws.com https://*.blob.vercel-storage.com https://api.openai.com https://*.openai.azure.com https://ai-gateway.vercel.sh",
       "frame-src 'self' https://js.stripe.com https://hooks.stripe.com",
       "frame-ancestors 'none'",
       "form-action 'self' https://api.stripe.com",
@@ -43,6 +43,9 @@ const securityHeaders = [
 ];
 
 const nextConfig: NextConfig = {
+  // Enables `node server.js` in Docker (Vercel ignores this).
+  output: 'standalone',
+
   poweredByHeader: false,
   transpilePackages: ['lexisync', 'lexisync-react'],
   experimental: {

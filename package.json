@@ -23,7 +23,9 @@
     "postinstall": "prisma generate",
     "test:watch": "vitest",
     "test:coverage": "vitest run --coverage",
-    "test:packages": "vitest run packages"
+    "test:packages": "vitest run packages",
+    "docker:up": "docker compose --env-file .env.docker up -d --build",
+    "docker:down": "docker compose --env-file .env.docker down"
   },
   "dependencies": {
     "@prisma/client": "^6.9.0",

@@ -3,7 +3,11 @@ import { NextResponse } from 'next/server';
 export const runtime = 'edge';
 
 function blobBase(): string {
-  return (process.env.BLOB_PUBLIC_BASE_URL || '').replace(/\/$/, '');
+  const blob = (process.env.BLOB_PUBLIC_BASE_URL || '').replace(/\/$/, '');
+  if (blob) return blob;
+  const app = (process.env.INTERNAL_APP_URL || process.env.NEXT_PUBLIC_APP_URL || '').replace(/\/$/, '');
+  if (app) return `${app}/api/cdn-files`;
+  return '';
 }
 
 function corsHeaders(extra: Record<string, string> = {}) {

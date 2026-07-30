@@ -47,6 +47,10 @@ dashboard, publish versioned CDN catalogs with reproducible manifests.
 
 ---
 
+## Docker (self-host)
+
+See [`docker/README.md`](./docker/README.md) — single app container + Postgres, optional `cdn.*` via Caddy. Vercel deploy unchanged.
+
 ## Quick start (local)
 
 ```bash
