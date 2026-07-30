@@ -63,3 +63,5 @@ service-account*.json
 .tmp*
 .tmp_preview.txt
 .tmp-migration.sql
+scripts/_diag*.js
+scripts/_clear_stuck.js

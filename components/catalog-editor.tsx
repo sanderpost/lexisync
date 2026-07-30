@@ -561,6 +561,7 @@ export function CatalogEditor({ projectId }: { projectId: string }) {
           remainingDirty?: number;
           jobId?: string;
           complete?: boolean;
+          debug?: unknown;
         };
         if (!res.ok) {
           if (body.cooldownMs) setCooldownLeft(body.cooldownMs);
