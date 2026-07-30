@@ -24,8 +24,8 @@ export const DEFAULT_AUTO_TRANSLATE_CONFIG: AutoTranslateConfig = {
   },
   writeMode: 'fill',
   review: 'follow_project',
-  maxKeysPerJob: 500,
-  maxProviderCallsPerJob: 200,
+  maxKeysPerJob: 5000,
+  maxProviderCallsPerJob: 500,
 };
 
 function isPlainObject(x: unknown): x is Record<string, unknown> {

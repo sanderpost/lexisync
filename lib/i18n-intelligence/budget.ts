@@ -17,8 +17,8 @@ export function planBudgetDefaults(plan: PlanId): PlanBudget {
   if (plan === 'pro') {
     return {
       aiTranslate: true,
-      aiBudgetMonthlyCents: 2000, // $20
-      aiBudgetPerRunCents: 500, // $5
+      aiBudgetMonthlyCents: 10000, // $100
+      aiBudgetPerRunCents: 10000, // effectively open
       aiConcurrency: 2,
     };
   }

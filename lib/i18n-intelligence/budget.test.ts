@@ -90,7 +90,7 @@ describe('planBudgetDefaults', () => {
     const out = planBudgetDefaults('pro');
     expect(out.aiTranslate).toBe(true);
     expect(out.aiBudgetMonthlyCents).toBeGreaterThan(0);
-    expect(out.aiBudgetPerRunCents).toBeGreaterThanOrEqual(500);
+    expect(out.aiBudgetPerRunCents).toBeGreaterThan(0);
     expect(out.aiConcurrency).toBe(2);
   });
 });

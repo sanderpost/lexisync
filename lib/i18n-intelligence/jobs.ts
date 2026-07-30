@@ -322,7 +322,7 @@ export async function createTranslateJob(
   }
 
   // Enqueue the first segment (offset 0, configurable limit).
-  const segmentLimit = input.segmentLimit ?? 25;
+  const segmentLimit = input.segmentLimit ?? 250;
   if (candidates.length > 0) {
     await enqueueOutbox({
       type: 'translate.segment',
@@ -485,34 +485,25 @@ export async function processTranslateSegment(
     }
   }
 
-  // 3 + 4. Provider batch — shrink to fit remaining run/monthly budget.
+  // 3 + 4. Provider batch — large JSON calls (nano + ~128k context).
+  // Hard-stop only on actual monthly ledger spend; never on inflated pre-estimates.
   if (providerBatch.length > 0) {
-    let affordable = [...providerBatch];
-    while (affordable.length > 0) {
-      const check = await checkBudget({
-        monthlyUsedCents,
-        runUsedCents: runCostCents,
-        monthlyCap,
-        runCap,
-        nextCostCents: estimateBatchCostCents(affordable.length),
+    const monthlyBlock = await checkBudget({
+      monthlyUsedCents,
+      runUsedCents: 0,
+      monthlyCap,
+      runCap: null,
+      nextCostCents: 1,
+    });
+    if (!monthlyBlock.ok) {
+      await prisma.translateJob.update({
+        where: { id: job.id },
+        data: { error: monthlyBlock.reason },
       });
-      if (check.ok) break;
-      // Halve until one item; if even one item fails, stop provider work.
-      if (affordable.length === 1) {
-        affordable = [];
-        await prisma.translateJob.update({
-          where: { id: job.id },
-          data: { error: check.reason },
-        });
-        break;
-      }
-      affordable = affordable.slice(0, Math.ceil(affordable.length / 2));
-    }
-
-    if (affordable.length > 0) {
+    } else {
       try {
         const groupByLang = new Map<string, typeof items>();
-        for (const it of affordable) {
+        for (const it of providerBatch) {
           const arr = groupByLang.get(it.languageCode) || [];
           arr.push(it);
           groupByLang.set(it.languageCode, arr);
@@ -532,7 +523,8 @@ export async function processTranslateSegment(
             metadata: { jobId: job.id },
           });
           providerCalls += 1;
-          runCostCents += res.usage?.costCents ?? estimateBatchCostCents(group.length);
+          const batchCost = res.usage?.costCents ?? estimateBatchCostCents(group.length);
+          runCostCents += batchCost;
           // Write each result via writeTranslationValue.
           const byId = new Map(res.items.map((r) => [r.id, r]));
           for (const it of group) {
@@ -571,9 +563,11 @@ export async function processTranslateSegment(
               projectId,
               jobId: job.id,
               provider: provider.id,
-              model: res.model,
+              model: res.model || undefined,
               units: group.length,
-              costCents: res.usage?.costCents ?? estimateBatchCostCents(group.length),
+              inputTokens: res.usage?.inputTokens ?? undefined,
+              outputTokens: res.usage?.outputTokens ?? undefined,
+              costCents: batchCost,
               kind: 'translate',
             },
           });
@@ -709,9 +703,9 @@ export async function runTranslateJobToCompletion(
   pending: number;
   doneCount: number;
 }> {
-  const segmentLimit = opts.segmentLimit ?? 40;
+  const segmentLimit = opts.segmentLimit ?? 250;
   const maxSegments = opts.maxSegments ?? 500;
-  const maxMs = opts.maxMs ?? 55_000;
+  const maxMs = opts.maxMs ?? 120_000;
   const started = Date.now();
   let segments = 0;
   let lastStatus = 'running';

@@ -2,9 +2,25 @@ import { createHash } from 'crypto';
 import OpenAI from 'openai';
 
 export const AI_TRANSLATE_COOLDOWN_MS = 60_000;
-export const AI_TRANSLATE_MAX_KEYS = 80;
+
+/**
+ * Soft per-request key count hint. Real batching uses character budget
+ * (`AI_TRANSLATE_CHAR_BUDGET`) so one gateway call can carry a large JSON map.
+ */
+export const AI_TRANSLATE_MAX_KEYS = Number(process.env.AI_TRANSLATE_MAX_KEYS || 400) || 400;
+
+/**
+ * Max UTF-8 chars of the source JSON payload per gateway request.
+ * ~100k leaves headroom under typical 128k context with system prompt + output.
+ */
+export const AI_TRANSLATE_CHAR_BUDGET = Number(process.env.AI_TRANSLATE_CHAR_BUDGET || 90_000) || 90_000;
+
 /** Prefer gateway-friendly small model; override with AI_TRANSLATE_MODEL */
 export const AI_MODEL = process.env.AI_TRANSLATE_MODEL || 'openai/gpt-4.1-nano';
+
+/** Optional $ per 1M tokens for ledger estimates (nano-class defaults). */
+export const AI_INPUT_USD_PER_MTONKEN = Number(process.env.AI_INPUT_USD_PER_MTOK || 0.1);
+export const AI_OUTPUT_USD_PER_MTOKEN = Number(process.env.AI_OUTPUT_USD_PER_MTOK || 0.4);
 
 export function hashSource(text: string): string {
   return createHash('sha256').update(text, 'utf8').digest('hex').slice(0, 32);
@@ -27,7 +43,7 @@ function getGatewayClient() {
 const SYSTEM_PROMPT = `You are a professional localization engine for product UI and developer tooling (LexiSync TMS).
 
 Goals:
-- Produce natural, native-sounding translations for the target locale.
+- Produce natural, native-sounding translations for the target locale(s).
 - Preserve meaning, tone, and register of the source (UI labels stay short; body copy stays clear).
 - NEVER translate or alter placeholders, ICU/i18next interpolations, or code-like tokens.
   Keep exactly as-is: {{name}}, {count}, %s, %d, $t(...), <0>, </0>, &nbsp;, HTML tags, markdown, URLs, emails, file paths, env vars, API keys patterns (sk_, pub_), brand names when they are product names (LexiSync, GitHub, Stripe) unless the source already localizes them.
@@ -38,10 +54,29 @@ Goals:
 
 Output rules:
 - Respond with a single JSON object only (no markdown fences, no prose).
-- Keys must match the input keys exactly.
+- Follow the exact output shape requested in the user message.
 - Values are the translated strings only.`;
 
 export type TranslateItem = { key: string; source: string };
+
+export type AiUsage = {
+  inputTokens: number;
+  outputTokens: number;
+  /** Estimated cost in integer US cents (from token rates; not a billing invoice). */
+  costCents: number;
+  model: string;
+};
+
+export type AiTranslateBatchResult = {
+  translations: Record<string, string>;
+  usage: AiUsage;
+};
+
+export type AiTranslateMultiResult = {
+  /** key → languageCode → text */
+  translations: Record<string, Record<string, string>>;
+  usage: AiUsage;
+};
 
 function parseJsonObject(raw: string): Record<string, unknown> {
   const trimmed = raw.trim();
@@ -62,35 +97,66 @@ function parseJsonObject(raw: string): Record<string, unknown> {
   return parsed as Record<string, unknown>;
 }
 
+export function estimateCostCents(inputTokens: number, outputTokens: number): number {
+  const usd =
+    (inputTokens / 1_000_000) * AI_INPUT_USD_PER_MTONKEN +
+    (outputTokens / 1_000_000) * AI_OUTPUT_USD_PER_MTOKEN;
+  // Round up to whole cents so ledger never under-counts tiny batches to 0 forever.
+  return Math.max(0, Math.ceil(usd * 100));
+}
+
+function usageFromCompletion(
+  completion: {
+    usage?: { prompt_tokens?: number; completion_tokens?: number } | null;
+    model?: string;
+  },
+  fallbackModel: string,
+): AiUsage {
+  const inputTokens = completion.usage?.prompt_tokens ?? 0;
+  const outputTokens = completion.usage?.completion_tokens ?? 0;
+  return {
+    inputTokens,
+    outputTokens,
+    costCents: estimateCostCents(inputTokens, outputTokens),
+    model: completion.model || fallbackModel,
+  };
+}
+
 /**
- * Batch-translate flat key→source map into target language via Vercel AI Gateway.
- *
- * Note: do NOT send OpenAI `response_format` — Vercel AI Gateway rejects it
- * with 400 Invalid input (param: response_format) for several models.
+ * Split items into gateway-sized chunks by JSON character budget + key cap.
+ * Prefer one large request over many tiny ones (gateway + latency).
  */
-export async function aiTranslateBatch(opts: {
-  items: TranslateItem[];
-  sourceLang: string;
-  targetLang: string;
-  productContext?: string;
-}): Promise<Record<string, string>> {
-  const { items, sourceLang, targetLang, productContext } = opts;
-  if (!items.length) return {};
+export function chunkTranslateItems(
+  items: TranslateItem[],
+  opts?: { charBudget?: number; maxKeys?: number },
+): TranslateItem[][] {
+  const charBudget = opts?.charBudget ?? AI_TRANSLATE_CHAR_BUDGET;
+  const maxKeys = opts?.maxKeys ?? AI_TRANSLATE_MAX_KEYS;
+  const chunks: TranslateItem[][] = [];
+  let cur: TranslateItem[] = [];
+  let curChars = 2; // {}
 
+  for (const it of items) {
+    const pieceChars = JSON.stringify(it.key).length + JSON.stringify(it.source).length + 2; // : ,
+    const overflow =
+      cur.length > 0 && (cur.length >= maxKeys || curChars + pieceChars > charBudget);
+    if (overflow) {
+      chunks.push(cur);
+      cur = [];
+      curChars = 2;
+    }
+    cur.push(it);
+    curChars += pieceChars;
+  }
+  if (cur.length) chunks.push(cur);
+  return chunks;
+}
+
+async function gatewayChat(userPrompt: string): Promise<{
+  content: string;
+  usage: AiUsage;
+}> {
   const client = getGatewayClient();
-  const payload: Record<string, string> = {};
-  for (const it of items) payload[it.key] = it.source;
-
-  const userPrompt = [
-    `Source language (BCP-47): ${sourceLang}`,
-    `Target language (BCP-47): ${targetLang}`,
-    productContext ? `Product context: ${productContext}` : null,
-    'Translate each value. Return ONLY a JSON object with the same keys (no markdown).',
-    JSON.stringify(payload),
-  ]
-    .filter(Boolean)
-    .join('\n\n');
-
   let completion;
   try {
     completion = await client.chat.completions.create({
@@ -114,16 +180,111 @@ export async function aiTranslateBatch(opts: {
     const param = err?.error?.param ? ` (param: ${err.error.param})` : '';
     throw new Error(`AI Gateway error${param}: ${detail}`);
   }
+  return {
+    content: completion.choices[0]?.message?.content || '{}',
+    usage: usageFromCompletion(completion, AI_MODEL),
+  };
+}
 
-  const raw = completion.choices[0]?.message?.content || '{}';
-  const obj = parseJsonObject(raw);
+/**
+ * Batch-translate flat key→source map into ONE target language via Vercel AI Gateway.
+ * Does NOT send `response_format` (gateway rejects it on several models).
+ */
+export async function aiTranslateBatch(opts: {
+  items: TranslateItem[];
+  sourceLang: string;
+  targetLang: string;
+  productContext?: string;
+}): Promise<AiTranslateBatchResult> {
+  const { items, sourceLang, targetLang, productContext } = opts;
+  if (!items.length) {
+    return {
+      translations: {},
+      usage: { inputTokens: 0, outputTokens: 0, costCents: 0, model: AI_MODEL },
+    };
+  }
 
-  const out: Record<string, string> = {};
+  const payload: Record<string, string> = {};
+  for (const it of items) payload[it.key] = it.source;
+
+  const userPrompt = [
+    `Source language (BCP-47): ${sourceLang}`,
+    `Target language (BCP-47): ${targetLang}`,
+    productContext ? `Product context: ${productContext}` : null,
+    'Translate each value. Return ONLY a JSON object with the same keys (no markdown).',
+    JSON.stringify(payload),
+  ]
+    .filter(Boolean)
+    .join('\n\n');
+
+  const { content, usage } = await gatewayChat(userPrompt);
+  const obj = parseJsonObject(content);
+
+  const translations: Record<string, string> = {};
   for (const it of items) {
     const v = obj[it.key];
-    if (typeof v === 'string' && v.length) {
-      out[it.key] = v;
-    }
+    if (typeof v === 'string' && v.length) translations[it.key] = v;
   }
-  return out;
+  return { translations, usage };
+}
+
+/**
+ * Translate the same sources into MANY target languages in one gateway call.
+ * Output shape: { [key]: { [lang]: translated } }
+ */
+export async function aiTranslateBatchMulti(opts: {
+  items: TranslateItem[];
+  sourceLang: string;
+  targetLangs: string[];
+  productContext?: string;
+}): Promise<AiTranslateMultiResult> {
+  const { items, sourceLang, targetLangs, productContext } = opts;
+  const langs = [...new Set(targetLangs.map((l) => l.toLowerCase()).filter(Boolean))];
+  if (!items.length || !langs.length) {
+    return {
+      translations: {},
+      usage: { inputTokens: 0, outputTokens: 0, costCents: 0, model: AI_MODEL },
+    };
+  }
+
+  const payload: Record<string, string> = {};
+  for (const it of items) payload[it.key] = it.source;
+
+  const userPrompt = [
+    `Source language (BCP-47): ${sourceLang}`,
+    `Target languages (BCP-47): ${langs.join(', ')}`,
+    productContext ? `Product context: ${productContext}` : null,
+    'Translate each source value into EVERY target language.',
+    'Return ONLY a JSON object: { "<key>": { "<lang>": "<translation>", ... }, ... }',
+    'Every input key must appear. Every target language must appear under each key.',
+    JSON.stringify(payload),
+  ]
+    .filter(Boolean)
+    .join('\n\n');
+
+  const { content, usage } = await gatewayChat(userPrompt);
+  const obj = parseJsonObject(content);
+
+  const translations: Record<string, Record<string, string>> = {};
+  for (const it of items) {
+    const row = obj[it.key];
+    if (!row || typeof row !== 'object' || Array.isArray(row)) continue;
+    const byLang: Record<string, string> = {};
+    for (const lang of langs) {
+      const v = (row as Record<string, unknown>)[lang];
+      if (typeof v === 'string' && v.length) byLang[lang] = v;
+    }
+    if (Object.keys(byLang).length) translations[it.key] = byLang;
+  }
+  return { translations, usage };
+}
+
+/**
+ * Back-compat helper: returns only the map (drops usage). Prefer aiTranslateBatch.
+ */
+export async function aiTranslateBatchMap(
+  opts: Parameters<typeof aiTranslateBatch>[0],
+): Promise<Record<string, string>> {
+  const r = await aiTranslateBatch(opts);
+  return r.translations;
 }

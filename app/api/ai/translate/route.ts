@@ -8,7 +8,7 @@ import { createTranslateJob, runTranslateJobToCompletion } from '@/lib/i18n-inte
 import { AI_TRANSLATE_COOLDOWN_MS, AI_TRANSLATE_MAX_KEYS, hashSource } from '@/lib/ai-translate';
 
 /** Provider batch size (not catalog cap). */
-const AI_SEGMENT_SIZE = 40;
+const AI_SEGMENT_SIZE = 250;
 /** Hard ceiling for one job — full catalog for typical Pro plans. */
 const AI_FULL_CATALOG_CAP = 50_000;
 
@@ -235,7 +235,7 @@ export async function POST(req: Request) {
     const run = await runTranslateJobToCompletion(jobId, {
       segmentLimit: AI_SEGMENT_SIZE,
       maxSegments: 500,
-      maxMs: 55_000,
+      maxMs: 120_000,
     });
 
     const remainingDirty = await countDirtyKeys(projectId, sourceLng, languageCode);
