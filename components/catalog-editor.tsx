@@ -536,7 +536,7 @@ export function CatalogEditor({ projectId }: { projectId: string }) {
   async function runAiTranslate() {
     if (!aiTarget || aiBusy) return;
     setAiBusy(true);
-    setMsg(null);
+    setMsg('');
     try {
       let jobId: string | null = null;
       let totalTranslated = 0;
@@ -545,7 +545,7 @@ export function CatalogEditor({ projectId }: { projectId: string }) {
       // Drain full dirty set: server runs ~55s of segments per call; we continue.
       while (guard < 40) {
         guard += 1;
-        const res = await fetch('/api/ai/translate', {
+        const res: Response = await fetch('/api/ai/translate', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({
@@ -554,7 +554,14 @@ export function CatalogEditor({ projectId }: { projectId: string }) {
             ...(jobId ? { jobId } : {}),
           }),
         });
-        const body = await res.json().catch(() => ({}));
+        const body = (await res.json().catch(() => ({}))) as {
+          error?: string;
+          cooldownMs?: number;
+          translated?: number;
+          remainingDirty?: number;
+          jobId?: string;
+          complete?: boolean;
+        };
         if (!res.ok) {
           if (body.cooldownMs) setCooldownLeft(body.cooldownMs);
           throw new Error(body.error || `HTTP ${res.status}`);
