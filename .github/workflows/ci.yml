@@ -34,10 +34,10 @@ jobs:
         run: npx tsc --noEmit
 
       - name: Format check
-        run: npm run format:check
+        run: npx prettier --check "app" "components" "lib" "packages" "scripts" "*.ts" "*.mjs" "*.json" "!package-lock.json"
 
       - name: Unit tests with coverage
-        run: npm run test:coverage
+        run: npx vitest run --coverage
 
       - name: Generate coverage badge
         run: node scripts/coverage-badge.mjs
