@@ -207,21 +207,21 @@ export async function createTranslateJob(
     where: { projectId: project.id },
     select: { code: true },
   });
-  const projectLanguageCodes =
-    languageRows.length > 0
-      ? languageRows.map((r) => r.code)
-      : Array.from(
-          new Set([
-            project.referenceLng,
-            ...(
-              await prisma.translation.findMany({
-                where: { key: { namespace: { projectId: project.id } } },
-                select: { languageCode: true },
-                distinct: ['languageCode'],
-              })
-            ).map((r) => r.languageCode),
-          ]),
-        );
+  const translationLangs = await prisma.translation.findMany({
+    where: { key: { namespace: { projectId: project.id } } },
+    select: { languageCode: true },
+    distinct: ['languageCode'],
+  });
+  // Union ProjectLanguage + observed translation codes + reference.
+  // Never rely on ProjectLanguage alone (often missing the reference row).
+  const projectLanguageCodes = Array.from(
+    new Set([
+      project.referenceLng,
+      ...languageRows.map((r) => r.code),
+      ...translationLangs.map((r) => r.languageCode),
+      ...(input.targetLanguages || []),
+    ]),
+  );
 
   // Always pass the FULL project language list (must include referenceLng)
   // into resolveTargetLanguages. Requested targets go on the policy so they
@@ -485,25 +485,34 @@ export async function processTranslateSegment(
     }
   }
 
-  // 3 + 4. Provider batch.
+  // 3 + 4. Provider batch — shrink to fit remaining run/monthly budget.
   if (providerBatch.length > 0) {
-    const planCheck = await checkBudget({
-      monthlyUsedCents,
-      runUsedCents: runCostCents,
-      monthlyCap,
-      runCap,
-      nextCostCents: estimateBatchCostCents(providerBatch.length),
-    });
-    if (!planCheck.ok) {
-      // Budget exceeded — leave items pending (outbox retry will pick them up).
-      await prisma.translateJob.update({
-        where: { id: job.id },
-        data: { error: planCheck.reason },
+    let affordable = [...providerBatch];
+    while (affordable.length > 0) {
+      const check = await checkBudget({
+        monthlyUsedCents,
+        runUsedCents: runCostCents,
+        monthlyCap,
+        runCap,
+        nextCostCents: estimateBatchCostCents(affordable.length),
       });
-    } else {
+      if (check.ok) break;
+      // Halve until one item; if even one item fails, stop provider work.
+      if (affordable.length === 1) {
+        affordable = [];
+        await prisma.translateJob.update({
+          where: { id: job.id },
+          data: { error: check.reason },
+        });
+        break;
+      }
+      affordable = affordable.slice(0, Math.ceil(affordable.length / 2));
+    }
+
+    if (affordable.length > 0) {
       try {
         const groupByLang = new Map<string, typeof items>();
-        for (const it of providerBatch) {
+        for (const it of affordable) {
           const arr = groupByLang.get(it.languageCode) || [];
           arr.push(it);
           groupByLang.set(it.languageCode, arr);

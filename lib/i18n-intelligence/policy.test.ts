@@ -180,10 +180,10 @@ describe('resolveTargetLanguages', () => {
     expect(out).toEqual(['nl', 'de']);
   });
 
-  it('returns explicit list (intersected with project languages)', () => {
+  it('returns explicit list (honors requested targets, not only project rows)', () => {
     const cfg = parseAutoTranslateConfig({ targetLanguages: ['nl', 'fr'] });
     const out = resolveTargetLanguages(cfg, ['en', 'nl', 'de'], 'en');
-    expect(out).toEqual(['nl']);
+    expect(out.sort()).toEqual(['fr', 'nl']);
   });
 
   it('returns empty when project languages empty', () => {
@@ -197,11 +197,11 @@ describe('resolveTargetLanguages', () => {
     expect(out).toEqual(['nl']);
   });
 
-  it('returns empty when reference language is missing from project languages', () => {
+  it('still returns targets when reference is missing from project language rows', () => {
     const cfg = parseAutoTranslateConfig({});
-    // No reference → drop the unknown reference; nothing else to translate.
+    // Reference is injected; nl/de remain targets.
     const out = resolveTargetLanguages(cfg, ['nl', 'de'], 'en');
-    expect(out).toEqual([]);
+    expect(out.sort()).toEqual(['de', 'nl']);
   });
 });
 
@@ -224,8 +224,13 @@ describe('resolveTargetLanguages — AI single-language request', () => {
     expect(resolveTargetLanguages(cfg, ['en', 'nl', 'de'], 'en')).toEqual(['nl']);
   });
 
-  it('returns empty if only [nl] is passed as project list (the pre-fix bug)', () => {
+  it('with only [nl] project rows + all targets, returns nl (ref injected)', () => {
     const cfg = parseAutoTranslateConfig({ targetLanguages: 'all' });
-    expect(resolveTargetLanguages(cfg, ['nl'], 'en')).toEqual([]);
+    expect(resolveTargetLanguages(cfg, ['nl'], 'en')).toEqual(['nl']);
+  });
+
+  it('explicit nl works even when project language list is empty', () => {
+    const cfg = parseAutoTranslateConfig({ targetLanguages: ['nl'] });
+    expect(resolveTargetLanguages(cfg, [], 'en')).toEqual(['nl']);
   });
 });

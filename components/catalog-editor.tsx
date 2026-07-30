@@ -567,6 +567,9 @@ export function CatalogEditor({ projectId }: { projectId: string }) {
           throw new Error(body.error || `HTTP ${res.status}`);
         }
         totalTranslated += Number(body.translated) || 0;
+        if (body.debug && (Number(body.translated) || 0) === 0) {
+          console.warn('[ai/translate debug]', body.debug);
+        }
         remaining = Number(body.remainingDirty) || 0;
         jobId = (body.jobId as string) || jobId;
         setAiStatus((s) => (s ? { ...s, dirty: remaining, cooldownMs: body.cooldownMs || 0 } : s));
@@ -592,13 +595,18 @@ export function CatalogEditor({ projectId }: { projectId: string }) {
         await new Promise((r) => setTimeout(r, 400));
       }
       if (remaining > 0) {
+        const dbg =
+          totalTranslated === 0
+            ? ' — check browser console [ai/translate debug] or Jobs panel'
+            : '';
         setMsg(
           t('editor.aiPartial', {
             defaultValue:
-              'AI translated {{n}} key(s) → {{lng}} · {{left}} still need translation (click again)',
+              'AI translated {{n}} key(s) → {{lng}} · {{left}} still need translation (click again){{dbg}}',
             n: totalTranslated,
             lng: aiTarget,
             left: remaining,
+            dbg,
           }),
         );
       }

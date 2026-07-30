@@ -65,9 +65,15 @@ describe('canSpend', () => {
 });
 
 describe('estimateBatchCostCents', () => {
-  it('multiplies count by per-item cost (default 1)', () => {
+  it('uses 1¢ per 25 keys by default (min 1)', () => {
     expect(estimateBatchCostCents(0)).toBe(0);
-    expect(estimateBatchCostCents(10)).toBe(10);
+    expect(estimateBatchCostCents(10)).toBe(1);
+    expect(estimateBatchCostCents(25)).toBe(1);
+    expect(estimateBatchCostCents(26)).toBe(2);
+    expect(estimateBatchCostCents(80)).toBe(4);
+  });
+
+  it('honours explicit centsPerItem override', () => {
     expect(estimateBatchCostCents(80, 2)).toBe(160);
   });
 });
@@ -84,7 +90,7 @@ describe('planBudgetDefaults', () => {
     const out = planBudgetDefaults('pro');
     expect(out.aiTranslate).toBe(true);
     expect(out.aiBudgetMonthlyCents).toBeGreaterThan(0);
-    expect(out.aiBudgetPerRunCents).toBeGreaterThan(0);
+    expect(out.aiBudgetPerRunCents).toBeGreaterThanOrEqual(500);
     expect(out.aiConcurrency).toBe(2);
   });
 });

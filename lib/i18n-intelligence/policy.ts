@@ -136,14 +136,18 @@ export function resolveTargetLanguages(
   projectLanguageCodes: string[],
   referenceLng: string,
 ): string[] {
-  const all = new Set(projectLanguageCodes);
-  if (!all.has(referenceLng)) {
-    // Reference language must be known; if not, nothing to translate to.
-    return [];
+  const ref = referenceLng.toLowerCase();
+  // Always include reference in the known set (ProjectLanguage rows sometimes
+  // only list targets like "nl", which previously made this return []).
+  const all = new Set([...projectLanguageCodes, referenceLng].map((c) => String(c).toLowerCase()));
+
+  if (config.targetLanguages === 'all') {
+    return [...all].filter((code) => code !== ref);
   }
-  const base =
-    config.targetLanguages === 'all'
-      ? [...all]
-      : config.targetLanguages.filter((code) => all.has(code));
-  return base.filter((code) => code !== referenceLng);
+
+  // Explicit request (e.g. AI translate → ['nl']): honor it even when the
+  // code is not yet a ProjectLanguage row. Caller upserts the language.
+  return config.targetLanguages
+    .map((code) => String(code).toLowerCase())
+    .filter((code) => code !== ref && code.length > 0);
 }

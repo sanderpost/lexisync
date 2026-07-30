@@ -251,6 +251,43 @@ export async function POST(req: Request) {
       },
     });
 
+    // Debug payload when nothing moved — helps diagnose empty candidate sets / provider fails.
+    let debug: Record<string, unknown> | undefined;
+    if (translated === 0 && (before > 0 || remainingDirty > 0)) {
+      const job = await prisma.translateJob.findUnique({
+        where: { id: jobId! },
+        select: {
+          itemCount: true,
+          targetLanguages: true,
+          status: true,
+          error: true,
+          doneCount: true,
+        },
+      });
+      const byStatus = await prisma.translateJobItem.groupBy({
+        by: ['status'],
+        where: { jobId: jobId! },
+        _count: { _all: true },
+      });
+      const failedSample = await prisma.translateJobItem.findMany({
+        where: {
+          jobId: jobId!,
+          OR: [{ status: 'failed' }, { status: 'quarantined' }, { lastError: { not: null } }],
+        },
+        take: 5,
+        select: { status: true, lastError: true, languageCode: true },
+      });
+      debug = {
+        itemCount: job?.itemCount,
+        targetLanguages: job?.targetLanguages,
+        jobStatus: job?.status,
+        jobError: job?.error,
+        itemStatus: Object.fromEntries(byStatus.map((s) => [s.status, s._count._all])),
+        failedSample,
+        referenceLng: sourceLng,
+      };
+    }
+
     return NextResponse.json({
       ok: true,
       translated,
@@ -264,6 +301,7 @@ export async function POST(req: Request) {
       timedOut: run.timedOut,
       pendingItems: run.pending,
       doneCount: run.doneCount,
+      ...(debug ? { debug } : {}),
     });
   } catch (e) {
     console.error('[ai/translate]', e);

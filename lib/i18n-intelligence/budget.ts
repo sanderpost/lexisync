@@ -17,8 +17,8 @@ export function planBudgetDefaults(plan: PlanId): PlanBudget {
   if (plan === 'pro') {
     return {
       aiTranslate: true,
-      aiBudgetMonthlyCents: 500, // $5
-      aiBudgetPerRunCents: 100, // $1
+      aiBudgetMonthlyCents: 2000, // $20
+      aiBudgetPerRunCents: 500, // $5
       aiConcurrency: 2,
     };
   }
@@ -43,8 +43,7 @@ export type CanSpendInput = {
 };
 
 export type CanSpendResult =
-  | { ok: true }
-  | { ok: false; reason: 'run_budget_exceeded' | 'monthly_budget_exceeded' };
+  { ok: true } | { ok: false; reason: 'run_budget_exceeded' | 'monthly_budget_exceeded' };
 
 /**
  * Returns whether the next spend fits inside both caps. `null` caps mean
@@ -63,8 +62,12 @@ export function canSpend(input: CanSpendInput): CanSpendResult {
   return { ok: true };
 }
 
-/** Linear estimate: itemCount * centsPerItem (default 1 cent/item). */
-export function estimateBatchCostCents(itemCount: number, centsPerItem = 1): number {
+/**
+ * Rough gateway cost estimate for budgeting only (not billing).
+ * gpt-4.1-nano on short UI strings is << 1¢/key; use 1¢ per 25 keys (min 1).
+ */
+export function estimateBatchCostCents(itemCount: number, centsPerItem?: number): number {
   if (itemCount <= 0) return 0;
-  return itemCount * centsPerItem;
+  if (typeof centsPerItem === 'number') return itemCount * centsPerItem;
+  return Math.max(1, Math.ceil(itemCount / 25));
 }

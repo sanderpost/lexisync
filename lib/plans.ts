@@ -87,8 +87,8 @@ export const PLANS: Record<PlanId, PlanDefinition> = {
     maxCdnReadsPerMonth: 3_000_000,
     maxSourceWords: 30_000,
     aiTranslate: true,
-    aiBudgetMonthlyCents: 500, // $5/mo
-    aiBudgetPerRunCents: 50, // $0.50/run
+    aiBudgetMonthlyCents: 2000, // $20/mo soft cap
+    aiBudgetPerRunCents: 500, // $5/run — enough for a full small catalog
     aiConcurrency: 2,
     features: [
       '10 projects',
