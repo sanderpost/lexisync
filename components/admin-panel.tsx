@@ -77,7 +77,17 @@ export function AdminPanel({
   const [data, setData] = useState<Overview | null>(initialData);
   const [error, setError] = useState(initialError || '');
   const [busy, setBusy] = useState<string | null>(null);
-  const [tab, setTab] = useState<'stats' | 'users' | 'orgs' | 'audit'>('stats');
+  const [tab, setTab] = useState<'stats' | 'users' | 'orgs' | 'audit' | 'ai'>('stats');
+  const [aiPricing, setAiPricing] = useState<{
+    model: string;
+    inputUsdPerMTok: number;
+    outputUsdPerMTok: number;
+    maxKeysPerRequest: number;
+    charBudgetPerRequest: number;
+    enabled: boolean;
+  } | null>(null);
+  const [aiMsg, setAiMsg] = useState('');
+  const [aiBusy, setAiBusy] = useState(false);
   const [deleteTarget, setDeleteTarget] = useState<{ id: string; email: string } | null>(null);
   const [deleteEmail, setDeleteEmail] = useState('');
   const [deleteError, setDeleteError] = useState('');
@@ -191,6 +201,44 @@ export function AdminPanel({
 
   const s = data.stats;
 
+  async function loadAiPricing() {
+    setAiMsg('');
+    try {
+      const res = await fetch('/api/admin/ai-pricing', { credentials: 'same-origin' });
+      const body = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(body.error || `HTTP ${res.status}`);
+      setAiPricing(body.pricing);
+    } catch (e) {
+      setAiMsg(e instanceof Error ? e.message : 'Failed to load AI pricing');
+    }
+  }
+
+  async function saveAiPricing() {
+    if (!aiPricing) return;
+    setAiBusy(true);
+    setAiMsg('');
+    try {
+      const res = await fetch('/api/admin/ai-pricing', {
+        method: 'PUT',
+        credentials: 'same-origin',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(aiPricing),
+      });
+      const body = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(body.error || `HTTP ${res.status}`);
+      setAiPricing(body.pricing);
+      setAiMsg(
+        t('admin.ai.saved', {
+          defaultValue: 'AI pricing saved — used for cost estimates and request gating.',
+        }),
+      );
+    } catch (e) {
+      setAiMsg(e instanceof Error ? e.message : 'Save failed');
+    } finally {
+      setAiBusy(false);
+    }
+  }
+
   return (
     <div className="mx-auto w-full max-w-6xl p-4 sm:p-6 lg:p-8">
       <div className="mb-6">
@@ -217,12 +265,16 @@ export function AdminPanel({
             ['users', t('admin.tabs.accounts', { defaultValue: 'Accounts' })],
             ['orgs', t('admin.tabs.organizations', { defaultValue: 'Organizations' })],
             ['audit', t('admin.tabs.audit', { defaultValue: 'Audit log' })],
+            ['ai', t('admin.tabs.ai', { defaultValue: 'AI pricing' })],
           ] as const
         ).map(([id, label]) => (
           <button
             key={id}
             type="button"
-            onClick={() => setTab(id)}
+            onClick={() => {
+              setTab(id);
+              if (id === 'ai') void loadAiPricing();
+            }}
             className={`-mb-px shrink-0 px-3 py-2 text-sm font-medium border-b-2 sm:px-4 ${
               tab === id
                 ? 'border-sky-600 text-sky-700'
@@ -467,6 +519,138 @@ export function AdminPanel({
               ))}
             </tbody>
           </table>
+        </div>
+      )}
+
+      {tab === 'ai' && (
+        <div className="max-w-xl space-y-4 rounded-xl border border-slate-200 bg-white p-5">
+          <div>
+            <h2 className="text-base font-semibold text-slate-900">
+              {t('admin.ai.title', { defaultValue: 'AI Gateway pricing' })}
+            </h2>
+            <p className="mt-1 text-sm text-slate-500">
+              {t('admin.ai.help', {
+                defaultValue:
+                  'Token rates depend on the underlying model. These prices drive cost estimates, usage ledger cents, and whether user translate requests are allowed under plan monthly AI budgets.',
+              })}
+            </p>
+          </div>
+          {aiPricing && (
+            <div className="space-y-3">
+              <label className="block text-sm">
+                <span className="font-medium text-slate-700">
+                  {t('admin.ai.model', { defaultValue: 'Model id' })}
+                </span>
+                <input
+                  className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 font-mono text-sm"
+                  value={aiPricing.model}
+                  onChange={(e) => setAiPricing({ ...aiPricing, model: e.target.value })}
+                />
+              </label>
+              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                <label className="block text-sm">
+                  <span className="font-medium text-slate-700">
+                    {t('admin.ai.inputRate', { defaultValue: 'Input $ / 1M tokens' })}
+                  </span>
+                  <input
+                    type="number"
+                    step="0.001"
+                    min={0}
+                    className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 font-mono text-sm"
+                    value={aiPricing.inputUsdPerMTok}
+                    onChange={(e) =>
+                      setAiPricing({ ...aiPricing, inputUsdPerMTok: Number(e.target.value) })
+                    }
+                  />
+                </label>
+                <label className="block text-sm">
+                  <span className="font-medium text-slate-700">
+                    {t('admin.ai.outputRate', { defaultValue: 'Output $ / 1M tokens' })}
+                  </span>
+                  <input
+                    type="number"
+                    step="0.001"
+                    min={0}
+                    className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 font-mono text-sm"
+                    value={aiPricing.outputUsdPerMTok}
+                    onChange={(e) =>
+                      setAiPricing({ ...aiPricing, outputUsdPerMTok: Number(e.target.value) })
+                    }
+                  />
+                </label>
+                <label className="block text-sm">
+                  <span className="font-medium text-slate-700">
+                    {t('admin.ai.maxKeys', { defaultValue: 'Max keys / request' })}
+                  </span>
+                  <input
+                    type="number"
+                    min={1}
+                    className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 font-mono text-sm"
+                    value={aiPricing.maxKeysPerRequest}
+                    onChange={(e) =>
+                      setAiPricing({ ...aiPricing, maxKeysPerRequest: Number(e.target.value) })
+                    }
+                  />
+                </label>
+                <label className="block text-sm">
+                  <span className="font-medium text-slate-700">
+                    {t('admin.ai.charBudget', { defaultValue: 'Char budget / request' })}
+                  </span>
+                  <input
+                    type="number"
+                    min={1000}
+                    className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 font-mono text-sm"
+                    value={aiPricing.charBudgetPerRequest}
+                    onChange={(e) =>
+                      setAiPricing({
+                        ...aiPricing,
+                        charBudgetPerRequest: Number(e.target.value),
+                      })
+                    }
+                  />
+                </label>
+              </div>
+              <label className="flex items-center gap-2 text-sm">
+                <input
+                  type="checkbox"
+                  checked={aiPricing.enabled}
+                  onChange={(e) => setAiPricing({ ...aiPricing, enabled: e.target.checked })}
+                />
+                <span>
+                  {t('admin.ai.enabled', {
+                    defaultValue: 'AI translate enabled platform-wide',
+                  })}
+                </span>
+              </label>
+              <div className="flex flex-wrap gap-2 pt-1">
+                <button
+                  type="button"
+                  disabled={aiBusy}
+                  onClick={() => void saveAiPricing()}
+                  className="rounded-lg bg-sky-600 px-4 py-2 text-sm font-semibold text-white hover:bg-sky-500 disabled:opacity-50"
+                >
+                  {aiBusy
+                    ? t('admin.ai.saving', { defaultValue: 'Saving…' })
+                    : t('admin.ai.save', { defaultValue: 'Save pricing' })}
+                </button>
+                <button
+                  type="button"
+                  disabled={aiBusy}
+                  onClick={() => void loadAiPricing()}
+                  className="rounded-lg border border-slate-200 px-4 py-2 text-sm text-slate-600"
+                >
+                  {t('admin.ai.reload', { defaultValue: 'Reload' })}
+                </button>
+              </div>
+              {aiMsg && <p className="text-sm text-slate-600">{aiMsg}</p>}
+              <p className="text-xs text-slate-400">
+                {t('admin.ai.note', {
+                  defaultValue:
+                    'Rates feed ledger cents and monthly budget gating for user translate jobs. Match them to your Vercel AI Gateway / model card.',
+                })}
+              </p>
+            </div>
+          )}
         </div>
       )}
 

@@ -1,14 +1,15 @@
 /**
- * AI Gateway provider — large JSON batches + real token usage for ledger.
+ * AI Gateway provider — large JSON batches + platform token pricing for ledger.
  */
 import { AI_MODEL, aiTranslateBatch, chunkTranslateItems, type AiUsage } from '@/lib/ai-translate';
+import { getAiPricing } from '@/lib/ai-pricing';
 import type { TranslateRequest, TranslateResult, TranslationProvider } from '../provider';
 import { isTransientError } from '../provider';
 
 export const AI_GATEWAY_PROVIDER_ID = 'ai-gateway' as const;
 
-function emptyUsage(): AiUsage {
-  return { inputTokens: 0, outputTokens: 0, costCents: 0, model: AI_MODEL };
+function emptyUsage(model = AI_MODEL): AiUsage {
+  return { inputTokens: 0, outputTokens: 0, costCents: 0, model };
 }
 
 function addUsage(a: AiUsage, b: AiUsage): AiUsage {
@@ -28,10 +29,21 @@ export const AiGatewayProvider: TranslationProvider = {
       return { provider: this.id, model: AI_MODEL, items: [], usage: {} };
     }
 
-    const chunks = chunkTranslateItems(req.items.map((it) => ({ key: it.id, source: it.source })));
+    const pricing = await getAiPricing();
+    if (!pricing.enabled) {
+      throw new Error('AI translate is disabled by platform admin');
+    }
+
+    const chunks = chunkTranslateItems(
+      req.items.map((it) => ({ key: it.id, source: it.source })),
+      {
+        maxKeys: pricing.maxKeysPerRequest,
+        charBudget: pricing.charBudgetPerRequest,
+      },
+    );
 
     const translations: Record<string, string> = {};
-    let usage = emptyUsage();
+    let usage = emptyUsage(pricing.model);
 
     for (const chunk of chunks) {
       const res = await aiTranslateBatch({
@@ -54,7 +66,7 @@ export const AiGatewayProvider: TranslationProvider = {
 
     return {
       provider: this.id,
-      model: usage.model || AI_MODEL,
+      model: usage.model || pricing.model || AI_MODEL,
       items,
       usage: {
         inputTokens: usage.inputTokens,

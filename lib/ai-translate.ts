@@ -13,7 +13,8 @@ export const AI_TRANSLATE_MAX_KEYS = Number(process.env.AI_TRANSLATE_MAX_KEYS ||
  * Max UTF-8 chars of the source JSON payload per gateway request.
  * ~100k leaves headroom under typical 128k context with system prompt + output.
  */
-export const AI_TRANSLATE_CHAR_BUDGET = Number(process.env.AI_TRANSLATE_CHAR_BUDGET || 90_000) || 90_000;
+export const AI_TRANSLATE_CHAR_BUDGET =
+  Number(process.env.AI_TRANSLATE_CHAR_BUDGET || 90_000) || 90_000;
 
 /** Prefer gateway-friendly small model; override with AI_TRANSLATE_MODEL */
 export const AI_MODEL = process.env.AI_TRANSLATE_MODEL || 'openai/gpt-4.1-nano';
@@ -97,12 +98,16 @@ function parseJsonObject(raw: string): Record<string, unknown> {
   return parsed as Record<string, unknown>;
 }
 
-export function estimateCostCents(inputTokens: number, outputTokens: number): number {
-  const usd =
-    (inputTokens / 1_000_000) * AI_INPUT_USD_PER_MTONKEN +
-    (outputTokens / 1_000_000) * AI_OUTPUT_USD_PER_MTOKEN;
-  // Round up to whole cents so ledger never under-counts tiny batches to 0 forever.
-  return Math.max(0, Math.ceil(usd * 100));
+export function estimateCostCents(
+  inputTokens: number,
+  outputTokens: number,
+  rates?: { inputUsdPerMTok: number; outputUsdPerMTok: number },
+): number {
+  const inputUsd = rates?.inputUsdPerMTok ?? AI_INPUT_USD_PER_MTONKEN;
+  const outputUsd = rates?.outputUsdPerMTok ?? AI_OUTPUT_USD_PER_MTOKEN;
+  const usd = (inputTokens / 1_000_000) * inputUsd + (outputTokens / 1_000_000) * outputUsd;
+  if (inputTokens <= 0 && outputTokens <= 0) return 0;
+  return Math.max(1, Math.ceil(usd * 100));
 }
 
 function usageFromCompletion(
@@ -111,13 +116,14 @@ function usageFromCompletion(
     model?: string;
   },
   fallbackModel: string,
+  rates?: { inputUsdPerMTok: number; outputUsdPerMTok: number },
 ): AiUsage {
   const inputTokens = completion.usage?.prompt_tokens ?? 0;
   const outputTokens = completion.usage?.completion_tokens ?? 0;
   return {
     inputTokens,
     outputTokens,
-    costCents: estimateCostCents(inputTokens, outputTokens),
+    costCents: estimateCostCents(inputTokens, outputTokens, rates),
     model: completion.model || fallbackModel,
   };
 }
@@ -156,11 +162,17 @@ async function gatewayChat(userPrompt: string): Promise<{
   content: string;
   usage: AiUsage;
 }> {
+  const { getAiPricing } = await import('@/lib/ai-pricing');
+  const pricing = await getAiPricing();
+  if (!pricing.enabled) {
+    throw new Error('AI translate is disabled by platform admin');
+  }
+  const model = pricing.model || AI_MODEL;
   const client = getGatewayClient();
   let completion;
   try {
     completion = await client.chat.completions.create({
-      model: AI_MODEL,
+      model,
       temperature: 0.2,
       messages: [
         { role: 'system', content: SYSTEM_PROMPT },
@@ -182,7 +194,10 @@ async function gatewayChat(userPrompt: string): Promise<{
   }
   return {
     content: completion.choices[0]?.message?.content || '{}',
-    usage: usageFromCompletion(completion, AI_MODEL),
+    usage: usageFromCompletion(completion, model, {
+      inputUsdPerMTok: pricing.inputUsdPerMTok,
+      outputUsdPerMTok: pricing.outputUsdPerMTok,
+    }),
   };
 }
 

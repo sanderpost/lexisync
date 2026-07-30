@@ -36,6 +36,7 @@ import { buildTranslateSystemExtras } from './context';
 import { lookupTm, bumpTmHitCount, upsertTmFromApproved } from './tm-store';
 import { getProvider } from './providers/registry';
 import { canSpend, estimateBatchCostCents } from './budget';
+import { getAiPricing, estimateBatchCostCentsWithPricing } from '@/lib/ai-pricing';
 import type { AutoTranslateConfig, StyleGuide, GlossaryTerm, ProviderId } from './types';
 import type { Prisma } from '@prisma/client';
 
@@ -161,11 +162,15 @@ export function selectJobCandidates(input: SelectCandidatesInput): JobCandidate[
 export async function createTranslateJob(
   input: CreateTranslateJobInput,
 ): Promise<CreateTranslateJobResult> {
-  // Resolve effective plan once and gate on aiTranslate.
+  // Resolve effective plan once and gate on aiTranslate + platform kill-switch.
   const { planId } = await getOrgEffectivePlan(input.organizationId);
   const plan = PLANS[planId];
   if (!plan.aiTranslate) {
     throw new Error('plan_does_not_allow_ai_translate');
+  }
+  const platformPricing = await getAiPricing();
+  if (!platformPricing.enabled) {
+    throw new Error('ai_disabled_by_platform_admin');
   }
 
   // Idempotency: same key → return the existing job untouched.
@@ -488,12 +493,14 @@ export async function processTranslateSegment(
   // 3 + 4. Provider batch — large JSON calls (nano + ~128k context).
   // Hard-stop only on actual monthly ledger spend; never on inflated pre-estimates.
   if (providerBatch.length > 0) {
+    const pricing = await getAiPricing();
+    const est = estimateBatchCostCentsWithPricing(providerBatch.length, pricing);
     const monthlyBlock = await checkBudget({
       monthlyUsedCents,
       runUsedCents: 0,
       monthlyCap,
       runCap: null,
-      nextCostCents: 1,
+      nextCostCents: Math.max(est, 1),
     });
     if (!monthlyBlock.ok) {
       await prisma.translateJob.update({

@@ -660,3 +660,14 @@ model AiUsageLedger {
   @@index([projectId, createdAt])
   @@index([jobId])
 }
+
+/// Platform-wide key/value config (singleton rows by key).
+model PlatformSetting {
+  key       String   @id
+  value     Json
+  updatedAt DateTime @updatedAt
+  updatedBy String?
+
+  @@map("PlatformSetting")
+}
+

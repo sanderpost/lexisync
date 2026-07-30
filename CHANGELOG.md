@@ -7,6 +7,7 @@ to [Semantic Versioning](https://semver.org/).
 ## [Unreleased]
 
 ### Added
+- Platform admin **AI pricing** (token $/MTok, model, batch limits) — drives ledger cost and request gating.
 
 - **Phase 3 — Automated language intelligence**: provider abstraction, translation memory (exact/normalized), glossary, style guide, auto-translate policies, translate jobs with budgets/retry/quarantine, provenance on revisions, dashboard Intelligence tab, and jobs APIs. Defaults **off**.
 - Per-section docs pages at `/docs/[slug]` with per-page metadata, sitemap
