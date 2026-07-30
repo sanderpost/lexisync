@@ -11,3 +11,4 @@ Dockerfile
 badges
 .env.docker
 *.md
+vercel.json

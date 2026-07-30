@@ -8,11 +8,10 @@ function blobBase(): string {
   const blob = (process.env.BLOB_PUBLIC_BASE_URL || '').replace(/\/$/, '');
   if (blob) return blob;
   // Docker / self-host filesystem driver
-  const app = (
-    process.env.INTERNAL_APP_URL ||
-    process.env.NEXT_PUBLIC_APP_URL ||
-    ''
-  ).replace(/\/$/, '');
+  const app = (process.env.INTERNAL_APP_URL || process.env.NEXT_PUBLIC_APP_URL || '').replace(
+    /\/$/,
+    '',
+  );
   if (app) return `${app}/api/cdn-files`;
   return '';
 }

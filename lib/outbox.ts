@@ -2,10 +2,7 @@ import prisma from '@/lib/prisma';
 import type { Prisma } from '@prisma/client';
 
 export type OutboxType =
-  | 'publish.artifacts'
-  | 'quality.validate'
-  | 'translate.segment'
-  | 'usage.aggregate';
+  'publish.artifacts' | 'quality.validate' | 'translate.segment' | 'usage.aggregate';
 
 type Tx = Prisma.TransactionClient;
 

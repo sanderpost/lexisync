@@ -4,12 +4,7 @@ import { restoreTranslationRevision } from '@/lib/publish-manifest';
 import { dispatchWebhooks } from '@/lib/webhooks';
 
 export type BulkAction =
-  | 'approve'
-  | 'reject'
-  | 'reopen'
-  | 'delete'
-  | 'restore_latest'
-  | 'tag_origin';
+  'approve' | 'reject' | 'reopen' | 'delete' | 'restore_latest' | 'tag_origin';
 
 export async function runBulk(opts: {
   projectId: string;

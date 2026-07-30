@@ -1,10 +1,5 @@
 import { describe, it, expect, beforeEach, afterEach } from 'vitest';
-import {
-  isSelfHosted,
-  isLocalAuthEnabled,
-  defaultPlanId,
-  forceProFeatures,
-} from './deploy-mode';
+import { isSelfHosted, isLocalAuthEnabled, defaultPlanId, forceProFeatures } from './deploy-mode';
 
 const keys = [
   'SELF_HOSTED',

@@ -1,9 +1,5 @@
 import { NextResponse } from 'next/server';
-import {
-  isLocalAuthEnabled,
-  isPublicSignupEnabled,
-  isBootstrapOpen,
-} from '@/lib/local-auth';
+import { isLocalAuthEnabled, isPublicSignupEnabled, isBootstrapOpen } from '@/lib/local-auth';
 import { isSelfHosted, defaultPlanId, forceProFeatures } from '@/lib/deploy-mode';
 import { listConfiguredProviders } from '@/lib/oauth';
 

@@ -365,11 +365,7 @@ export async function POST(req: Request) {
         return NextResponse.json({ error: 'Too many intelligence operations' }, { status: 429 });
       }
       const jobType = (body.jobType || 'fill_missing') as
-        | 'auto'
-        | 'bulk'
-        | 'fill_missing'
-        | 'refresh_stale'
-        | 'suggest';
+        'auto' | 'bulk' | 'fill_missing' | 'refresh_stale' | 'suggest';
       // Per-type policy override keeps the stored config safe while still
       // letting a "fill missing" dashboard button ignore refreshStale etc.
       const basePolicy = parseAutoTranslateConfig(project.autoTranslateConfig);

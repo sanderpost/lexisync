@@ -12,7 +12,7 @@
     "start": "next start",
     "lint": "next lint",
     "format": "prettier --write \"app\" \"components\" \"lib\" \"packages\" \"scripts\" \"*.ts\" \"*.mjs\" \"package.json\" \"tsconfig.json\" \"vitest.config.ts\" \"next.config.ts\"",
-    "format:check": "prettier --check \"app\" \"components\" \"lib\" \"packages\" \"scripts\" \"*.ts\" \"*.mjs\" \"package.json\" \"tsconfig.json\" \"vitest.config.ts\" \"next.config.ts\"",
+    "format:check": "npx prettier --check \"app\" \"components\" \"lib\" \"packages\" \"scripts\" \"*.ts\" \"*.mjs\" \"package.json\" \"tsconfig.json\" \"vitest.config.ts\" \"next.config.ts\"",
     "format:diff": "prettier --list-different \"app\" \"components\" \"lib\" \"packages\" \"scripts\" \"*.ts\" \"*.mjs\" \"package.json\" \"tsconfig.json\" \"vitest.config.ts\" \"next.config.ts\"",
     "test": "vitest run",
     "db:push": "prisma db push",
