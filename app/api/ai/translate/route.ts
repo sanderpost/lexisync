@@ -2,10 +2,15 @@ import { NextResponse } from 'next/server';
 import prisma from '@/lib/prisma';
 import { getSession } from '@/lib/session';
 import { requireOrgFromApiKey } from '@/lib/auth';
-import { PLANS } from '@/lib/plans';
+import { PLANS, isUnlimited } from '@/lib/plans';
 import { rateLimit } from '@/lib/rate-limit';
-import { createTranslateJob } from '@/lib/i18n-intelligence/jobs';
+import { createTranslateJob, runTranslateJobToCompletion } from '@/lib/i18n-intelligence/jobs';
 import { AI_TRANSLATE_COOLDOWN_MS, AI_TRANSLATE_MAX_KEYS, hashSource } from '@/lib/ai-translate';
+
+/** Provider batch size (not catalog cap). */
+const AI_SEGMENT_SIZE = 40;
+/** Hard ceiling for one job — full catalog for typical Pro plans. */
+const AI_FULL_CATALOG_CAP = 50_000;
 
 async function resolveOrg(req: Request) {
   const org = await requireOrgFromApiKey(req);
@@ -40,7 +45,6 @@ export async function GET(req: Request) {
     if (!project) return NextResponse.json({ error: 'Not found' }, { status: 404 });
 
     const plan = PLANS[auth.plan] ?? PLANS.free;
-    // Reference language (Locize-style) drives AI: translate FROM referenceLng.
     const sourceLng = project.referenceLng || 'en';
 
     if (languageCode === sourceLng) {
@@ -76,7 +80,9 @@ export async function GET(req: Request) {
       dirty,
       cooldownMs,
       cooldownUntil,
-      maxKeysPerRun: AI_TRANSLATE_MAX_KEYS,
+      /** @deprecated batch hint — POST now processes the full dirty set */
+      maxKeysPerRun: AI_FULL_CATALOG_CAP,
+      fullCatalog: true,
       plan: plan.id,
     });
   } catch (e) {
@@ -105,21 +111,22 @@ async function countDirtyKeys(projectId: string, sourceLng: string, targetLng: s
       const src = key.translations.find((t) => t.languageCode === sourceLng)?.value;
       if (!src?.trim()) continue;
       const tgt = key.translations.find((t) => t.languageCode === targetLng);
-      // Missing/empty target → needs translation
       if (!tgt || !tgt.value?.trim()) {
         dirty += 1;
         continue;
       }
-      // Manual translation (never AI'd) is clean — don't count as dirty
       if (!tgt.aiSourceHash) continue;
-      // AI'd before, but source text changed since → dirty again
       if (tgt.aiSourceHash !== hashSource(src)) dirty += 1;
     }
   }
   return dirty;
 }
 
-/** POST: enqueue dirty keys through the single Phase-3 translate-job pipeline. */
+/**
+ * POST: translate the full dirty set for one target language.
+ * Creates a Phase-3 job with all candidates and drains segments until done
+ * (or serverless time budget). Client may call again if remainingDirty > 0.
+ */
 export async function POST(req: Request) {
   try {
     const auth = await resolveOrg(req);
@@ -127,81 +134,136 @@ export async function POST(req: Request) {
     if (!rateLimit({ key: `ai:${auth.orgId}`, limit: 30, windowMs: 3_600_000 }).ok) {
       return NextResponse.json({ error: 'Too many AI translate requests' }, { status: 429 });
     }
-    const body = await req.json();
+
+    const body = await req.json().catch(() => ({}));
     const projectId = body.projectId as string | undefined;
     const languageCode = (body.languageCode as string | undefined)?.toLowerCase();
-    if (!projectId || !languageCode)
+    const continueJobId = body.jobId as string | undefined;
+
+    if (!projectId || !languageCode) {
       return NextResponse.json({ error: 'projectId and languageCode required' }, { status: 400 });
+    }
+
     const plan = PLANS[auth.plan] ?? PLANS.free;
-    if (!plan.aiTranslate)
+    if (!plan.aiTranslate) {
       return NextResponse.json(
         { error: 'AI translate is a Pro feature. Upgrade to unlock.' },
         { status: 403 },
       );
+    }
+
     const project = await prisma.project.findFirst({
       where: { id: projectId, organizationId: auth.orgId },
     });
     if (!project) return NextResponse.json({ error: 'Not found' }, { status: 404 });
+
     const sourceLng = project.referenceLng || 'en';
-    if (languageCode === sourceLng)
+    if (languageCode === sourceLng) {
       return NextResponse.json(
         { error: 'Cannot AI-translate the source language' },
         { status: 400 },
       );
-    const last = await prisma.aiTranslateRun.findFirst({
-      where: { projectId, languageCode },
-      orderBy: { createdAt: 'desc' },
-    });
-    if (last) {
-      const left = last.createdAt.getTime() + AI_TRANSLATE_COOLDOWN_MS - Date.now();
-      if (left > 0)
-        return NextResponse.json(
-          { error: 'Regeneration cooldown active', cooldownMs: left },
-          { status: 429 },
-        );
     }
+
+    // Cooldown only on fresh starts (not continue of an in-flight job).
+    if (!continueJobId) {
+      const last = await prisma.aiTranslateRun.findFirst({
+        where: { projectId, languageCode },
+        orderBy: { createdAt: 'desc' },
+      });
+      if (last) {
+        const left = last.createdAt.getTime() + AI_TRANSLATE_COOLDOWN_MS - Date.now();
+        if (left > 0) {
+          return NextResponse.json(
+            { error: 'Regeneration cooldown active', cooldownMs: left },
+            { status: 429 },
+          );
+        }
+      }
+    }
+
     await prisma.projectLanguage.upsert({
       where: { projectId_code: { projectId, code: languageCode } },
       create: { projectId, code: languageCode, name: languageCode, isSource: false },
       update: {},
     });
+
     const before = await countDirtyKeys(projectId, sourceLng, languageCode);
-    if (!before)
+    if (!before && !continueJobId) {
       return NextResponse.json({
         ok: true,
         translated: 0,
         remainingDirty: 0,
         cooldownMs: 0,
         jobId: null,
+        complete: true,
       });
-    const out = await createTranslateJob({
-      organizationId: auth.orgId,
-      projectId,
-      type: 'fill_missing',
-      trigger: 'dashboard',
-      targetLanguages: [languageCode],
-      segmentLimit: AI_TRANSLATE_MAX_KEYS,
-      policyOverride: {
-        modes: { fillMissing: true, refreshStale: true, suggestOnly: false },
-        maxKeysPerJob: AI_TRANSLATE_MAX_KEYS,
-      },
-      idempotencyKey: `ai:${projectId}:${languageCode}:${Date.now()}`,
+    }
+
+    const catalogCap = isUnlimited(plan.maxKeys)
+      ? AI_FULL_CATALOG_CAP
+      : Math.min(Math.max(plan.maxKeys, 500), AI_FULL_CATALOG_CAP);
+
+    let jobId = continueJobId || null;
+
+    if (jobId) {
+      const existing = await prisma.translateJob.findFirst({
+        where: { id: jobId, projectId, organizationId: auth.orgId },
+      });
+      if (!existing) {
+        return NextResponse.json({ error: 'Job not found' }, { status: 404 });
+      }
+    } else {
+      const out = await createTranslateJob({
+        organizationId: auth.orgId,
+        projectId,
+        type: 'fill_missing',
+        trigger: 'dashboard',
+        targetLanguages: [languageCode],
+        // First segment still runs inside create; full drain follows.
+        segmentLimit: AI_SEGMENT_SIZE,
+        policyOverride: {
+          modes: { fillMissing: true, refreshStale: true, suggestOnly: false },
+          maxKeysPerJob: catalogCap,
+          maxProviderCallsPerJob: catalogCap,
+        },
+        idempotencyKey: `ai:${projectId}:${languageCode}:${Date.now()}`,
+      });
+      jobId = out.jobId;
+    }
+
+    const run = await runTranslateJobToCompletion(jobId, {
+      segmentLimit: AI_SEGMENT_SIZE,
+      maxSegments: 500,
+      maxMs: 55_000,
     });
+
+    const remainingDirty = await countDirtyKeys(projectId, sourceLng, languageCode);
+    const translated = Math.max(0, before - remainingDirty);
+    const complete = remainingDirty === 0 && run.pending === 0;
+
     await prisma.aiTranslateRun.create({
       data: {
         projectId,
         languageCode,
         userId: auth.userId,
-        keysTranslated: Math.min(before, out.itemCount),
+        keysTranslated: translated,
       },
     });
-    const remainingDirty = await countDirtyKeys(projectId, sourceLng, languageCode);
+
     return NextResponse.json({
       ok: true,
-      translated: Math.max(0, before - remainingDirty),
+      translated,
       remainingDirty,
-      cooldownMs: AI_TRANSLATE_COOLDOWN_MS,
-      jobId: out.jobId,
+      /** Keep a short cooldown only when fully done; allow immediate continue otherwise. */
+      cooldownMs: complete ? AI_TRANSLATE_COOLDOWN_MS : 0,
+      jobId,
+      complete,
+      jobStatus: run.jobStatus,
+      segments: run.segments,
+      timedOut: run.timedOut,
+      pendingItems: run.pending,
+      doneCount: run.doneCount,
     });
   } catch (e) {
     console.error('[ai/translate]', e);

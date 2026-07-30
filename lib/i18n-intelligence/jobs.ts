@@ -389,18 +389,23 @@ export async function processTranslateSegment(
     return emptyResult(job.status);
   }
 
-  // Concurrency guard: count running jobs for the org; if at or over the
-  // org's `aiConcurrency` cap, skip this segment (the outbox row will be
-  // retried via `drainOutbox`).
+  // Concurrency guard: other running jobs for the org (exclude this job so
+  // multi-segment continuation of the same job is never blocked).
   const orgRow = await prisma.organization.findUniqueOrThrow({
     where: { id: job.organizationId },
     select: { aiConcurrency: true },
   });
-  const running = await prisma.translateJob.count({
-    where: { organizationId: job.organizationId, status: 'running' },
-  });
-  if (running >= Math.max(orgRow.aiConcurrency, 1)) {
-    return { ...emptyResult(job.status), skipped: 1 };
+  if (job.status !== 'running') {
+    const runningOthers = await prisma.translateJob.count({
+      where: {
+        organizationId: job.organizationId,
+        status: 'running',
+        id: { not: job.id },
+      },
+    });
+    if (runningOthers >= Math.max(orgRow.aiConcurrency, 1)) {
+      return { ...emptyResult(job.status), skipped: 1 };
+    }
   }
 
   // Mark running on first segment. finishedAt is set when the job moves
@@ -418,11 +423,12 @@ export async function processTranslateSegment(
   const projectId = job.projectId;
   const referenceLng = job.project.referenceLng;
 
-  // Pick the slice: pending items first, oldest first.
+  // Always pull the next pending batch from the front.
+  // Do NOT skip by offset: after a segment writes items they leave `pending`,
+  // so offset-skip would jump over still-pending rows (full-catalog bug).
   const items = await prisma.translateJobItem.findMany({
     where: { jobId: job.id, status: 'pending' },
     orderBy: { createdAt: 'asc' },
-    skip: input.offset,
     take: input.limit,
   });
 
@@ -603,10 +609,12 @@ export async function processTranslateSegment(
   const quarantinedCount = byStatus['quarantined'] || 0;
   const doneCount = (byStatus['tm_hit'] || 0) + (byStatus['written'] || 0);
 
-  const nextOffset = pending > 0 ? input.offset + items.length : null;
+  const hasMorePending = pending > 0;
+  // Sequence token for outbox idempotency (not a skip offset).
+  const segmentSeq = doneCount + failedCount + quarantinedCount;
 
   let jobStatus: string = job.status;
-  if (nextOffset === null) {
+  if (!hasMorePending) {
     if (quarantinedCount === 0 && failedCount === 0) {
       jobStatus = 'completed';
     } else if (doneCount > 0) {
@@ -614,6 +622,8 @@ export async function processTranslateSegment(
     } else {
       jobStatus = 'failed';
     }
+  } else {
+    jobStatus = 'running';
   }
 
   await prisma.translateJob.update({
@@ -629,7 +639,7 @@ export async function processTranslateSegment(
       finishedAt:
         jobStatus === 'completed' || jobStatus === 'partial' || jobStatus === 'failed'
           ? new Date()
-          : job.finishedAt,
+          : null,
     },
   });
 
@@ -639,15 +649,15 @@ export async function processTranslateSegment(
     void rollupTmForJob(job.id, projectId, referenceLng);
   }
 
-  // Enqueue next segment if more items remain.
-  if (nextOffset !== null) {
+  // Enqueue next segment if more items remain (offset always 0 — pending queue).
+  if (hasMorePending) {
     await enqueueOutbox({
       type: 'translate.segment',
       projectId,
       aggregateType: 'TranslateJob',
       aggregateId: job.id,
-      payload: { jobId: job.id, offset: nextOffset, limit: input.limit },
-      idempotencyKey: `translate.segment:${job.id}:${nextOffset}`,
+      payload: { jobId: job.id, offset: 0, limit: input.limit },
+      idempotencyKey: `translate.segment:${job.id}:seq:${segmentSeq}`,
     });
   }
 
@@ -658,8 +668,114 @@ export async function processTranslateSegment(
     failed,
     quarantined,
     skipped: 0,
-    nextOffset,
+    nextOffset: hasMorePending ? 0 : null,
     jobStatus,
+  };
+}
+
+// ─── Run job to completion (dashboard / API full-catalog) ────────────────
+
+export type RunJobToCompletionOpts = {
+  /** Items per provider batch. Default 40. */
+  segmentLimit?: number;
+  /** Safety cap on segment loops. Default 500. */
+  maxSegments?: number;
+  /** Wall-clock budget in ms. Default 55_000 (under typical serverless limits). */
+  maxMs?: number;
+};
+
+/**
+ * Process pending segments until the job is terminal or the time/segment budget
+ * is exhausted. Safe to call after `createTranslateJob` (which already runs the
+ * first segment best-effort — this continues from remaining pending items).
+ */
+export async function runTranslateJobToCompletion(
+  jobId: string,
+  opts: RunJobToCompletionOpts = {},
+): Promise<{
+  jobId: string;
+  jobStatus: string;
+  segments: number;
+  timedOut: boolean;
+  pending: number;
+  doneCount: number;
+}> {
+  const segmentLimit = opts.segmentLimit ?? 40;
+  const maxSegments = opts.maxSegments ?? 500;
+  const maxMs = opts.maxMs ?? 55_000;
+  const started = Date.now();
+  let segments = 0;
+  let lastStatus = 'running';
+  let timedOut = false;
+
+  for (let i = 0; i < maxSegments; i++) {
+    if (Date.now() - started > maxMs) {
+      timedOut = true;
+      break;
+    }
+    const job = await prisma.translateJob.findUnique({
+      where: { id: jobId },
+      select: { status: true },
+    });
+    if (!job) break;
+    if (['completed', 'partial', 'failed', 'cancelled'].includes(job.status)) {
+      lastStatus = job.status;
+      break;
+    }
+    const pending = await prisma.translateJobItem.count({
+      where: { jobId, status: 'pending' },
+    });
+    if (pending === 0) {
+      // Finalize if still marked running.
+      const counts = await prisma.translateJobItem.groupBy({
+        by: ['status'],
+        where: { jobId },
+        _count: { _all: true },
+      });
+      const by = Object.fromEntries(counts.map((c) => [c.status, c._count._all]));
+      const done = (by['tm_hit'] || 0) + (by['written'] || 0);
+      const failed = by['failed'] || 0;
+      const quarantined = by['quarantined'] || 0;
+      lastStatus =
+        quarantined === 0 && failed === 0 ? 'completed' : done > 0 ? 'partial' : 'failed';
+      await prisma.translateJob.update({
+        where: { id: jobId },
+        data: { status: lastStatus, finishedAt: new Date(), doneCount: done },
+      });
+      break;
+    }
+
+    const result = await processTranslateSegment({
+      jobId,
+      offset: 0,
+      limit: segmentLimit,
+    });
+    segments += 1;
+    lastStatus = result.jobStatus;
+    if (result.skipped) {
+      // Concurrency skip — stop looping; outbox/cron will retry.
+      break;
+    }
+    if (result.nextOffset === null && result.processed === 0) {
+      break;
+    }
+  }
+
+  const pendingLeft = await prisma.translateJobItem.count({
+    where: { jobId, status: 'pending' },
+  });
+  const doneRow = await prisma.translateJob.findUnique({
+    where: { id: jobId },
+    select: { status: true, doneCount: true },
+  });
+
+  return {
+    jobId,
+    jobStatus: doneRow?.status || lastStatus,
+    segments,
+    timedOut: timedOut || pendingLeft > 0,
+    pending: pendingLeft,
+    doneCount: doneRow?.doneCount || 0,
   };
 }
 

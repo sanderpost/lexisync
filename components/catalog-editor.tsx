@@ -534,49 +534,73 @@ export function CatalogEditor({ projectId }: { projectId: string }) {
   }
 
   async function runAiTranslate() {
-    if (!aiTarget || aiTarget === refLang) return;
+    if (!aiTarget || aiBusy) return;
     setAiBusy(true);
-    setError('');
-    setMsg('');
+    setMsg(null);
     try {
-      const res = await fetch('/api/ai/translate', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ projectId, languageCode: aiTarget }),
-      });
-      const body = await res.json();
-      if (!res.ok) {
-        if (body.cooldownMs) setCooldownLeft(body.cooldownMs);
-        throw new Error(
-          body.error || t('editor.aiFailed', { defaultValue: 'AI translate failed' }),
+      let jobId: string | null = null;
+      let totalTranslated = 0;
+      let remaining = 0;
+      let guard = 0;
+      // Drain full dirty set: server runs ~55s of segments per call; we continue.
+      while (guard < 40) {
+        guard += 1;
+        const res = await fetch('/api/ai/translate', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            projectId,
+            languageCode: aiTarget,
+            ...(jobId ? { jobId } : {}),
+          }),
+        });
+        const body = await res.json().catch(() => ({}));
+        if (!res.ok) {
+          if (body.cooldownMs) setCooldownLeft(body.cooldownMs);
+          throw new Error(body.error || `HTTP ${res.status}`);
+        }
+        totalTranslated += Number(body.translated) || 0;
+        remaining = Number(body.remainingDirty) || 0;
+        jobId = (body.jobId as string) || jobId;
+        setAiStatus((s) => (s ? { ...s, dirty: remaining, cooldownMs: body.cooldownMs || 0 } : s));
+        setMsg(
+          t('editor.aiProgress', {
+            defaultValue: 'AI progress → {{lng}}: {{n}} written, {{left}} left…',
+            lng: aiTarget,
+            n: totalTranslated,
+            left: remaining,
+          }),
+        );
+        if (body.complete || remaining <= 0) {
+          setCooldownLeft(body.cooldownMs || 60_000);
+          setMsg(
+            t('editor.aiDone', {
+              defaultValue: 'AI translated {{n}} key(s) → {{lng}} (full catalog)',
+              n: totalTranslated,
+              lng: aiTarget,
+            }),
+          );
+          break;
+        }
+        await new Promise((r) => setTimeout(r, 400));
+      }
+      if (remaining > 0) {
+        setMsg(
+          t('editor.aiPartial', {
+            defaultValue:
+              'AI translated {{n}} key(s) → {{lng}} · {{left}} still need translation (click again)',
+            n: totalTranslated,
+            lng: aiTarget,
+            left: remaining,
+          }),
         );
       }
-      setMsg(
-        t('editor.aiDone', {
-          defaultValue: 'AI translated {{n}} key(s) → {{lng}}{{extra}}',
-          n: body.translated,
-          lng: aiTarget,
-          extra: body.remainingDirty
-            ? ` · ${t('editor.aiRemaining', {
-                defaultValue: '{{n}} still need translation',
-                n: body.remainingDirty,
-              })}`
-            : '',
-        }),
-      );
-      setCooldownLeft(body.cooldownMs || 60_000);
-      setAiStatus((s) =>
-        s ? { ...s, dirty: body.remainingDirty ?? 0, cooldownMs: body.cooldownMs || 60_000 } : s,
-      );
       await load();
     } catch (e) {
-      setError(
-        e instanceof Error
-          ? e.message
-          : t('editor.aiFailed', { defaultValue: 'AI translate failed' }),
-      );
+      setMsg(e instanceof Error ? e.message : 'AI translate failed');
     } finally {
       setAiBusy(false);
+      void refreshAiStatus();
     }
   }
 
@@ -1368,7 +1392,7 @@ export function CatalogEditor({ projectId }: { projectId: string }) {
                         : !aiTarget
                           ? t('editor.aiPickLanguageShort', { defaultValue: 'Pick a language' })
                           : t('editor.aiRun', {
-                              defaultValue: 'Translate dirty → {{lng}}',
+                              defaultValue: 'Translate all missing → {{lng}}',
                               lng: aiTarget,
                             })}
                 </button>
@@ -1422,7 +1446,7 @@ export function CatalogEditor({ projectId }: { projectId: string }) {
                         defaultValue: 'Pro feature — upgrade in Billing to unlock AI translate.',
                       })
                     : t('editor.aiDirty', {
-                        defaultValue: '{{n}} dirty key(s) for {{lng}}',
+                        defaultValue: '{{n}} missing/stale key(s) for {{lng}} (full catalog)',
                         n: aiStatus.dirty,
                         lng: aiTarget,
                       })}
