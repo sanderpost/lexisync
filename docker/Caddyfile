@@ -1,0 +1,19 @@
+{
+  email {$ACME_EMAIL}
+}
+
+{$APP_DOMAIN} {
+  encode gzip zstd
+  reverse_proxy app:3000
+}
+
+cdn.{$APP_DOMAIN} {
+  encode gzip zstd
+  reverse_proxy app:3000 {
+    header_up Host {host}
+    header_up X-Forwarded-Host {host}
+  }
+  header {
+    Access-Control-Allow-Origin *
+  }
+}

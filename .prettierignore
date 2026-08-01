@@ -1,0 +1,14 @@
+.next
+node_modules
+packages/*/dist
+packages/*/coverage
+examples/*/node_modules
+*.tgz
+package-lock.json
+data
+docker
+Dockerfile
+badges
+.env.docker
+*.md
+vercel.json

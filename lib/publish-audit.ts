@@ -1,0 +1,83 @@
+import prisma from '@/lib/prisma';
+import {
+  publishWithManifest,
+  rollbackToManifest,
+  type ManifestPublishResult,
+} from '@/lib/publish-manifest';
+
+export type PublishActor = {
+  userId?: string | null;
+  userEmail?: string | null;
+  userName?: string | null;
+  source?: 'dashboard' | 'api' | 'cli';
+};
+
+/** Full-catalog publish via manifest + outbox (reproducible, retry-safe). */
+export async function publishWithAudit(
+  projectId: string,
+  version: string,
+  actor: PublishActor = {},
+  languages?: string[],
+  opts?: { idempotencyKey?: string },
+): Promise<ManifestPublishResult & { eventId?: string }> {
+  return publishWithManifest(projectId, version, actor, languages, {
+    idempotencyKey: opts?.idempotencyKey,
+    source: actor.source,
+  });
+}
+
+export async function rollbackPublish(
+  manifestId: string,
+  actor: PublishActor = {},
+  targetVersion?: string,
+) {
+  return rollbackToManifest(manifestId, actor, targetVersion);
+}
+
+export async function listPublishEvents(projectId: string, limit = 50) {
+  const rows = await prisma.publishEvent.findMany({
+    where: { projectId },
+    orderBy: { createdAt: 'desc' },
+    take: Math.min(limit, 200),
+  });
+  return rows.map((r) => ({
+    id: r.id,
+    version: r.version,
+    userId: r.userId,
+    userEmail: r.userEmail,
+    userName: r.userName,
+    source: r.source,
+    languages: r.languages,
+    namespaces: r.namespaces,
+    slices: r.slices,
+    createdAt: r.createdAt.toISOString(),
+  }));
+}
+
+export async function listManifests(projectId: string, limit = 30) {
+  const rows = await prisma.publicationManifest.findMany({
+    where: { projectId },
+    orderBy: { createdAt: 'desc' },
+    take: Math.min(limit, 100),
+    select: {
+      id: true,
+      version: true,
+      status: true,
+      source: true,
+      languages: true,
+      namespaces: true,
+      entryCount: true,
+      restoredFromId: true,
+      actorEmail: true,
+      publishedAt: true,
+      createdAt: true,
+      error: true,
+      idempotencyKey: true,
+    },
+  });
+  return rows.map((r) => ({
+    ...r,
+    publishedAt: r.publishedAt?.toISOString() || null,
+    createdAt: r.createdAt.toISOString(),
+  }));
+}

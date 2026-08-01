@@ -1,0 +1,10 @@
+node_modules
+.next
+.git
+coverage
+data
+.env*
+!.env.example
+!.env.docker.example
+.vercel
+.tmp*

@@ -1,0 +1,336 @@
+import { NextResponse } from 'next/server';
+import prisma from '@/lib/prisma';
+import { requireOrgFromApiKey, hasScope, type AuthOrg } from '@/lib/auth';
+import { getSession } from '@/lib/session';
+import {
+  publishWithAudit,
+  listPublishEvents,
+  listManifests,
+  rollbackPublish,
+} from '@/lib/publish-audit';
+import { drainOutbox } from '@/lib/outbox';
+
+async function actorFromRequest(req: Request, hasApiKey: boolean) {
+  const session = await getSession();
+  if (session.isLoggedIn && session.userId) {
+    const user = await prisma.user.findUnique({ where: { id: session.userId } });
+    return {
+      userId: session.userId,
+      userEmail: user?.email || session.email || null,
+      userName: user?.name || null,
+      source: 'dashboard' as const,
+    };
+  }
+  return {
+    userId: null,
+    userEmail: null,
+    userName: null,
+    source: hasApiKey ? ('api' as const) : ('dashboard' as const),
+  };
+}
+
+async function resolveOrg(req: Request): Promise<AuthOrg | { id: string } | null> {
+  const orgFromKey = await requireOrgFromApiKey(req);
+  if (orgFromKey) return orgFromKey;
+  const session = await getSession();
+  if (session.organizationId) return { id: session.organizationId };
+  return null;
+}
+
+export async function POST(req: Request) {
+  try {
+    const body = await req.json();
+    const { projectId, version, languages, idempotencyKey, action, manifestId, targetVersion } =
+      body as {
+        projectId?: string;
+        version?: string;
+        languages?: string[];
+        idempotencyKey?: string;
+        /** publish (default) | rollback | retry_outbox */
+        action?: string;
+        manifestId?: string;
+        targetVersion?: string;
+      };
+
+    const org = await resolveOrg(req);
+    if (!org) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+
+    // Scoped key checks
+    if ('scopes' in org && org.scopes) {
+      if (
+        (action === 'rollback' || !action || action === 'publish') &&
+        !hasScope(org as AuthOrg, 'publish')
+      ) {
+        return NextResponse.json({ error: 'Missing scope: publish' }, { status: 403 });
+      }
+    }
+
+    if (action === 'retry_outbox') {
+      const results = await drainOutbox(20);
+      return NextResponse.json({ ok: true, results });
+    }
+
+    if (action === 'rollback') {
+      if (!manifestId) {
+        return NextResponse.json({ error: 'manifestId required for rollback' }, { status: 400 });
+      }
+      const manifest = await prisma.publicationManifest.findFirst({
+        where: {
+          id: manifestId,
+          project: { organizationId: org.id },
+        },
+      });
+      if (!manifest) return NextResponse.json({ error: 'Manifest not found' }, { status: 404 });
+
+      const actor = await actorFromRequest(req, 'scopes' in org);
+      const result = await rollbackPublish(manifestId, actor, targetVersion);
+      return NextResponse.json({
+        ok: true,
+        action: 'rollback',
+        ...result,
+        note: 'CDN restored from prior manifest snapshots without editing working-copy translations.',
+      });
+    }
+
+    if (!projectId || !version || !String(version).trim()) {
+      return NextResponse.json({ error: 'projectId and version required' }, { status: 400 });
+    }
+    if (version === 'latest') {
+      return NextResponse.json(
+        { error: 'version "latest" is reserved for the working copy' },
+        { status: 400 },
+      );
+    }
+    if (version === 'current') {
+      return NextResponse.json(
+        {
+          error:
+            'version "current" is the working copy. Publish to a named tag (e.g. "production") instead.',
+        },
+        { status: 400 },
+      );
+    }
+
+    const project = await prisma.project.findFirst({
+      where: { id: projectId, organizationId: org.id },
+    });
+    if (!project) {
+      return NextResponse.json({ error: 'Project not found' }, { status: 404 });
+    }
+
+    const actor = await actorFromRequest(req, 'scopes' in org);
+    const result = await publishWithAudit(projectId, String(version).trim(), actor, languages, {
+      idempotencyKey,
+    });
+
+    const { appCdnSliceUrl, appCdnLanguagesUrl, publicCdnBase } = await import('@/lib/cdn-storage');
+    const firstNs = result.namespaces[0] || 'common';
+    const firstLng = result.languages[0] || 'en';
+
+    return NextResponse.json({
+      ok: true,
+      ...result,
+      cdnBase: publicCdnBase(),
+      cdnTagUrl: appCdnSliceUrl(projectId, result.version, firstLng, firstNs),
+      cdnLanguagesUrl: appCdnLanguagesUrl(projectId, result.version),
+      note: 'Published via PublicationManifest + outbox. Retry with same idempotencyKey is safe.',
+    });
+  } catch (e) {
+    console.error(e);
+    return NextResponse.json(
+      { error: e instanceof Error ? e.message : 'Internal Server Error' },
+      { status: 500 },
+    );
+  }
+}
+
+export async function GET(req: Request) {
+  try {
+    const { searchParams } = new URL(req.url);
+    const projectId = searchParams.get('projectId');
+    if (!projectId) {
+      return NextResponse.json({ error: 'projectId required' }, { status: 400 });
+    }
+
+    const org = await resolveOrg(req);
+    if (!org) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+
+    const project = await prisma.project.findFirst({
+      where: { id: projectId, organizationId: org.id },
+      select: { id: true },
+    });
+    if (!project) {
+      return NextResponse.json({ error: 'Not found' }, { status: 404 });
+    }
+
+    const wantAudit = searchParams.get('audit') === '1' || searchParams.get('audit') === 'true';
+    if (wantAudit) {
+      const events = await listPublishEvents(projectId, Number(searchParams.get('limit') || 50));
+      return NextResponse.json({ events });
+    }
+
+    if (searchParams.get('manifests') === '1') {
+      const manifests = await listManifests(projectId, Number(searchParams.get('limit') || 30));
+      return NextResponse.json({ manifests });
+    }
+
+    const manifestId = searchParams.get('manifestId');
+    if (manifestId) {
+      const manifest = await prisma.publicationManifest.findFirst({
+        where: { id: manifestId, projectId },
+        include: {
+          entries: {
+            orderBy: [{ namespace: 'asc' }, { identifier: 'asc' }, { languageCode: 'asc' }],
+          },
+        },
+      });
+      if (!manifest) return NextResponse.json({ error: 'Manifest not found' }, { status: 404 });
+      return NextResponse.json({
+        manifest: {
+          id: manifest.id,
+          version: manifest.version,
+          status: manifest.status,
+          source: manifest.source,
+          languages: manifest.languages,
+          namespaces: manifest.namespaces,
+          entryCount: manifest.entryCount,
+          restoredFromId: manifest.restoredFromId,
+          actorEmail: manifest.actorEmail,
+          actorName: manifest.actorName,
+          publishedAt: manifest.publishedAt?.toISOString() || null,
+          createdAt: manifest.createdAt.toISOString(),
+          error: manifest.error,
+          entries: manifest.entries.map((e) => ({
+            id: e.id,
+            keyId: e.keyId,
+            namespace: e.namespace,
+            identifier: e.identifier,
+            languageCode: e.languageCode,
+            value: e.value,
+            valueHash: e.valueHash,
+            translationRevisionId: e.translationRevisionId,
+            sourceRevisionId: e.sourceRevisionId,
+          })),
+        },
+      });
+    }
+
+    const compareA = searchParams.get('compareA');
+    const compareB = searchParams.get('compareB');
+    if (compareA && compareB) {
+      const [a, b] = await Promise.all([
+        prisma.publicationManifest.findFirst({
+          where: { id: compareA, projectId },
+          include: { entries: true },
+        }),
+        prisma.publicationManifest.findFirst({
+          where: { id: compareB, projectId },
+          include: { entries: true },
+        }),
+      ]);
+      if (!a || !b) return NextResponse.json({ error: 'Manifest not found' }, { status: 404 });
+
+      const keyOf = (e: { namespace: string; identifier: string; languageCode: string }) =>
+        `${e.namespace}\0${e.identifier}\0${e.languageCode}`;
+      const mapA = new Map(a.entries.map((e) => [keyOf(e), e]));
+      const mapB = new Map(b.entries.map((e) => [keyOf(e), e]));
+      const keys = new Set([...mapA.keys(), ...mapB.keys()]);
+      const added: unknown[] = [];
+      const removed: unknown[] = [];
+      const changed: unknown[] = [];
+      for (const k of keys) {
+        const ea = mapA.get(k);
+        const eb = mapB.get(k);
+        if (ea && !eb) {
+          removed.push({
+            namespace: ea.namespace,
+            identifier: ea.identifier,
+            languageCode: ea.languageCode,
+            value: ea.value,
+          });
+        } else if (!ea && eb) {
+          added.push({
+            namespace: eb.namespace,
+            identifier: eb.identifier,
+            languageCode: eb.languageCode,
+            value: eb.value,
+          });
+        } else if (ea && eb && ea.valueHash !== eb.valueHash) {
+          changed.push({
+            namespace: ea.namespace,
+            identifier: ea.identifier,
+            languageCode: ea.languageCode,
+            from: ea.value,
+            to: eb.value,
+          });
+        }
+      }
+      return NextResponse.json({
+        a: {
+          id: a.id,
+          version: a.version,
+          createdAt: a.createdAt.toISOString(),
+          entryCount: a.entryCount,
+        },
+        b: {
+          id: b.id,
+          version: b.version,
+          createdAt: b.createdAt.toISOString(),
+          entryCount: b.entryCount,
+        },
+        summary: {
+          added: added.length,
+          removed: removed.length,
+          changed: changed.length,
+          unchanged: keys.size - added.length - removed.length - changed.length,
+        },
+        added: added.slice(0, 200),
+        removed: removed.slice(0, 200),
+        changed: changed.slice(0, 200),
+      });
+    }
+
+    const rows = await prisma.publishedCatalog.findMany({
+      where: { projectId },
+      select: { version: true, languageCode: true, namespace: true, publishedAt: true },
+      orderBy: { publishedAt: 'desc' },
+    });
+
+    const byVersion = new Map<
+      string,
+      { version: string; publishedAt: string; languages: Set<string>; namespaces: Set<string> }
+    >();
+    for (const r of rows) {
+      let v = byVersion.get(r.version);
+      if (!v) {
+        v = {
+          version: r.version,
+          publishedAt: r.publishedAt.toISOString(),
+          languages: new Set(),
+          namespaces: new Set(),
+        };
+        byVersion.set(r.version, v);
+      }
+      v.languages.add(r.languageCode);
+      v.namespaces.add(r.namespace);
+    }
+
+    const [events, manifests] = await Promise.all([
+      listPublishEvents(projectId, 20),
+      listManifests(projectId, 20),
+    ]);
+
+    return NextResponse.json({
+      versions: [...byVersion.values()].map((v) => ({
+        version: v.version,
+        publishedAt: v.publishedAt,
+        languages: [...v.languages],
+        namespaces: [...v.namespaces],
+      })),
+      audit: events,
+      manifests,
+    });
+  } catch {
+    return NextResponse.json({ error: 'Internal Server Error' }, { status: 500 });
+  }
+}

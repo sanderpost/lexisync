@@ -1,0 +1,76 @@
+import { NextRequest, NextResponse } from 'next/server';
+
+/**
+ * Host-based routing for cdn.lexisync.app (and cdn.* previews).
+ *
+ * Examples on cdn host:
+ *   /{projectId}/{version}/{lng}/{ns}.json  → /cdn/...
+ *   /{projectId}/{version}/languages        → /cdn/.../languages
+ *   /{projectId}/_h/{hash}/{lng}/{ns}.json  → /cdn/.../_h/...
+ */
+export function middleware(req: NextRequest) {
+  const host = (req.headers.get('host') || '').toLowerCase();
+  const isCdnHost =
+    host === 'cdn.lexisync.app' || host.startsWith('cdn.') || host.startsWith('cdn-');
+
+  if (!isCdnHost) {
+    return NextResponse.next();
+  }
+
+  const { pathname } = req.nextUrl;
+
+  // Already rewritten
+  if (pathname.startsWith('/cdn/') || pathname.startsWith('/api/')) {
+    return NextResponse.next();
+  }
+
+  // Health
+  if (pathname === '/' || pathname === '') {
+    return NextResponse.json({
+      service: 'lexisync-cdn',
+      ok: true,
+      docs: 'https://lexisync.app/docs#cdn',
+    });
+  }
+
+  // /{projectId}/immutable/{hash}/{lng}/{ns}.json
+  const hashMatch = pathname.match(
+    /^\/([^/]+)\/immutable\/([^/]+)\/([^/]+)\/([^/]+?)(?:\.json)?\/?$/,
+  );
+  if (hashMatch) {
+    const [, projectId, hash, lng, ns] = hashMatch;
+    const url = req.nextUrl.clone();
+    url.pathname = `/cdn/${projectId}/immutable/${hash}/${lng}/${ns}`;
+    return NextResponse.rewrite(url);
+  }
+
+  // /{projectId}/{version}/languages
+  const langMatch = pathname.match(/^\/([^/]+)\/([^/]+)\/languages\/?$/);
+  if (langMatch) {
+    const [, projectId, version] = langMatch;
+    const url = req.nextUrl.clone();
+    url.pathname = `/cdn/${projectId}/${version}/languages`;
+    return NextResponse.rewrite(url);
+  }
+
+  // /{projectId}/{version}/{lng}/{ns}.json
+  const sliceMatch = pathname.match(/^\/([^/]+)\/([^/]+)\/([^/]+)\/([^/]+?)(?:\.json)?\/?$/);
+  if (sliceMatch) {
+    const [, projectId, version, lng, ns] = sliceMatch;
+    const url = req.nextUrl.clone();
+    url.pathname = `/cdn/${projectId}/${version}/${lng}/${ns}`;
+    return NextResponse.rewrite(url);
+  }
+
+  return NextResponse.json({ error: 'Not found', path: pathname }, { status: 404 });
+}
+
+export const config = {
+  matcher: [
+    /*
+     * Only run on non-static paths; cdn host gets full path handling.
+     * Also allow main host /cdn/* without interference.
+     */
+    '/((?!_next/static|_next/image|favicon.ico).*)',
+  ],
+};

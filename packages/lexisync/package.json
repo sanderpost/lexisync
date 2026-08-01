@@ -1,0 +1,64 @@
+{
+  "name": "lexisync",
+  "version": "0.2.1",
+  "description": "CLI and i18next backend for LexiSync — sync locale files and load translations at runtime",
+  "license": "MIT",
+  "author": "Sander Post",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/sanderpost/lexisync.git",
+    "directory": "packages/lexisync"
+  },
+  "homepage": "https://lexisync.app/docs",
+  "bugs": {
+    "url": "https://github.com/sanderpost/lexisync/issues"
+  },
+  "keywords": [
+    "lexisync",
+    "i18next",
+    "localization",
+    "translation",
+    "tms",
+    "cli",
+    "i18n"
+  ],
+  "type": "commonjs",
+  "main": "lib/backend.js",
+  "exports": {
+    ".": "./lib/backend.js",
+    "./backend": "./lib/backend.js",
+    "./client": "./lib/client.js"
+  },
+  "bin": {
+    "lexisync": "bin/lexisync.js"
+  },
+  "publishConfig": {
+    "access": "public",
+    "registry": "https://registry.npmjs.org/"
+  },
+  "files": [
+    "bin",
+    "lib",
+    "README.md",
+    "LICENSE"
+  ],
+  "engines": {
+    "node": ">=18"
+  },
+  "scripts": {
+    "prepublishOnly": "node -e \"require('./lib/backend'); require('./lib/client')\"",
+    "test": "cd ../.. && npx vitest run packages/lexisync"
+  },
+  "peerDependencies": {
+    "i18next": ">=22.0.0"
+  },
+  "peerDependenciesMeta": {
+    "i18next": {
+      "optional": true
+    }
+  },
+  "dependencies": {
+    "axios": "^1.18.1",
+    "commander": "^12.1.0"
+  }
+}

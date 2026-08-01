@@ -1,0 +1,327 @@
+import { NextResponse } from 'next/server';
+import prisma from '@/lib/prisma';
+import { requireSessionProject } from '@/lib/dashboard-auth';
+import { validateProject, languageStatusSummary, diffSincePublication } from '@/lib/quality';
+import { applyReview, type ReviewAction } from '@/lib/review';
+import { runBulk, type BulkAction } from '@/lib/bulk';
+import { parseQualityConfig } from '@/lib/quality-config';
+import { randomBytes } from 'crypto';
+
+export async function GET(req: Request) {
+  try {
+    const sp = new URL(req.url).searchParams;
+    const projectId = sp.get('projectId');
+    const op = sp.get('op') || 'status';
+    if (!projectId) return NextResponse.json({ error: 'projectId required' }, { status: 400 });
+
+    const auth = await requireSessionProject(projectId);
+    if ('error' in auth && !('project' in auth)) {
+      return NextResponse.json({ error: auth.error }, { status: auth.status });
+    }
+    const { project } = auth as {
+      project: {
+        id: string;
+        organizationId: string;
+        autoTranslateConfig: unknown;
+        styleGuide: unknown;
+        qualityConfig?: unknown;
+        updatedAt?: Date;
+      };
+    };
+
+    if (op === 'fast_status') {
+      // Cheap read-only status for the Quality panel top bar.
+      const { qualityStatusSummaryFast } = await import('@/lib/quality');
+      const summary = await qualityStatusSummaryFast(projectId);
+      return NextResponse.json(summary, {
+        headers: {
+          'Cache-Control': 'private, max-age=15, stale-while-revalidate=120',
+        },
+      });
+    }
+
+    if (op === 'status') {
+      const language = sp.get('language') || undefined;
+      const summary = await languageStatusSummary(projectId);
+      if (language) {
+        const row = summary.languages.find((l) => l.language === language);
+        if (!row) return NextResponse.json({ error: 'Language not found' }, { status: 404 });
+        return NextResponse.json({
+          referenceLng: summary.referenceLng,
+          language: row,
+          ready: row.ready,
+        });
+      }
+      return NextResponse.json(summary);
+    }
+
+    if (op === 'issues') {
+      const status = sp.get('status') || 'open';
+      const severity = sp.get('severity') || undefined;
+      const language = sp.get('language') || undefined;
+      const code = sp.get('code') || undefined;
+      const namespace = sp.get('namespace') || undefined;
+      const issues = await prisma.qualityIssue.findMany({
+        where: {
+          projectId,
+          ...(status !== 'all' ? { status } : {}),
+          ...(severity ? { severity } : {}),
+          ...(language ? { languageCode: language } : {}),
+          ...(code ? { code } : {}),
+        },
+        orderBy: [{ createdAt: 'desc' }],
+        take: 300,
+        include: {
+          key: { include: { namespace: { select: { name: true } } } },
+        },
+      });
+      let filtered = issues;
+      if (namespace) {
+        filtered = issues.filter((i) => i.key?.namespace?.name === namespace);
+      }
+      return NextResponse.json({
+        issues: filtered.map((i) => ({
+          id: i.id,
+          code: i.code,
+          severity: i.severity,
+          message: i.message,
+          status: i.status,
+          languageCode: i.languageCode,
+          keyId: i.keyId,
+          namespace: i.key?.namespace?.name || (i.meta as { namespace?: string } | null)?.namespace,
+          identifier: i.key?.identifier || (i.meta as { identifier?: string } | null)?.identifier,
+          meta: i.meta,
+          createdAt: i.createdAt.toISOString(),
+          resolvedAt: i.resolvedAt?.toISOString() || null,
+        })),
+      });
+    }
+
+    if (op === 'diff') {
+      const since = sp.get('since') || 'production';
+      const diff = await diffSincePublication(projectId, since);
+      return NextResponse.json({
+        ...diff,
+        counts: {
+          added: diff.added.length,
+          removed: diff.removed.length,
+          changed: diff.changed.length,
+        },
+      });
+    }
+
+    if (op === 'webhooks') {
+      const rows = await prisma.webhookEndpoint.findMany({
+        where: { projectId },
+        orderBy: { createdAt: 'desc' },
+      });
+      return NextResponse.json({
+        webhooks: rows.map((r) => ({
+          id: r.id,
+          url: r.url,
+          events: r.events,
+          enabled: r.enabled,
+          hasSecret: Boolean(r.secret),
+          createdAt: r.createdAt.toISOString(),
+        })),
+      });
+    }
+
+    if (op === 'config') {
+      return NextResponse.json({
+        qualityConfig: parseQualityConfig(project.qualityConfig),
+        raw: project.qualityConfig,
+      });
+    }
+
+    return NextResponse.json({ error: `Unknown op ${op}` }, { status: 400 });
+  } catch (e) {
+    console.error('[api/quality GET]', e);
+    return NextResponse.json({ error: 'Internal Server Error' }, { status: 500 });
+  }
+}
+
+export async function POST(req: Request) {
+  try {
+    let body: Record<string, unknown>;
+    try {
+      body = await req.json();
+    } catch {
+      return NextResponse.json({ error: 'Invalid JSON' }, { status: 400 });
+    }
+    const projectId = String(body.projectId || '');
+    const op = String(body.op || '');
+    if (!projectId || !op) {
+      return NextResponse.json({ error: 'projectId and op required' }, { status: 400 });
+    }
+
+    const auth = await requireSessionProject(projectId);
+    if ('error' in auth && !('project' in auth)) {
+      return NextResponse.json({ error: auth.error }, { status: auth.status });
+    }
+    const { actor } = auth as {
+      actor: { userId: string | null; email: string | null; userEmail: string | null };
+    };
+
+    if (op === 'check') {
+      const languages = Array.isArray(body.languages) ? (body.languages as string[]) : undefined;
+      const version = typeof body.version === 'string' ? body.version : undefined;
+      const report = await validateProject(projectId, {
+        languages,
+        version,
+        persist: body.persist !== false,
+      });
+      return NextResponse.json({
+        ready: report.ready,
+        checked: report.checked,
+        referenceLng: report.referenceLng,
+        byCode: report.byCode,
+        byLanguage: report.byLanguage,
+        blockingCount: report.blocking.length,
+        blocking: report.blocking.slice(0, 100),
+        issues: report.issues.slice(0, 300),
+        config: report.config,
+      });
+    }
+
+    if (op === 'review') {
+      const action = body.action as ReviewAction;
+      if (!['approve', 'reject', 'reopen', 'edit_and_approve'].includes(action)) {
+        return NextResponse.json({ error: 'Invalid action' }, { status: 400 });
+      }
+      let keyId = typeof body.keyId === 'string' ? body.keyId : undefined;
+      if (!keyId && typeof body.identifier === 'string') {
+        const nsName = typeof body.namespace === 'string' ? body.namespace : 'common';
+        const key = await prisma.key.findFirst({
+          where: {
+            identifier: body.identifier,
+            namespace: { projectId, name: nsName },
+          },
+          select: { id: true },
+        });
+        if (!key) return NextResponse.json({ error: 'Key not found' }, { status: 404 });
+        keyId = key.id;
+      }
+      try {
+        const result = await applyReview({
+          projectId,
+          action,
+          translationId: typeof body.translationId === 'string' ? body.translationId : undefined,
+          keyId,
+          languageCode: typeof body.languageCode === 'string' ? body.languageCode : undefined,
+          value: typeof body.value === 'string' ? body.value : undefined,
+          actor: { userId: actor.userId, email: actor.email },
+        });
+        return NextResponse.json(result);
+      } catch (e) {
+        return NextResponse.json(
+          { error: e instanceof Error ? e.message : 'Review failed' },
+          { status: 400 },
+        );
+      }
+    }
+
+    if (op === 'bulk') {
+      const action = body.action as BulkAction;
+      const filter = (body.filter || {}) as {
+        languageCode?: string;
+        namespace?: string;
+        origin?: string;
+        reviewStatus?: string;
+        stale?: boolean;
+        keyIds?: string[];
+      };
+      try {
+        const result = await runBulk({
+          projectId,
+          action,
+          filter,
+          origin: typeof body.origin === 'string' ? body.origin : undefined,
+          limit: typeof body.limit === 'number' ? body.limit : 500,
+          actor: {
+            userId: actor.userId,
+            email: actor.email,
+            userEmail: actor.userEmail,
+          },
+        });
+        return NextResponse.json(result);
+      } catch (e) {
+        return NextResponse.json(
+          { error: e instanceof Error ? e.message : 'Bulk failed' },
+          { status: 400 },
+        );
+      }
+    }
+
+    if (op === 'issue_status') {
+      const id = String(body.id || '');
+      const status = String(body.status || '');
+      if (!id || !['open', 'resolved', 'ignored'].includes(status)) {
+        return NextResponse.json({ error: 'id and status required' }, { status: 400 });
+      }
+      const issue = await prisma.qualityIssue.findFirst({ where: { id, projectId } });
+      if (!issue) return NextResponse.json({ error: 'Not found' }, { status: 404 });
+      const updated = await prisma.qualityIssue.update({
+        where: { id },
+        data: {
+          status,
+          resolvedAt: status === 'open' ? null : new Date(),
+        },
+      });
+      return NextResponse.json({ id: updated.id, status: updated.status });
+    }
+
+    if (op === 'config_save') {
+      const qualityConfig = body.qualityConfig;
+      if (!qualityConfig || typeof qualityConfig !== 'object') {
+        return NextResponse.json({ error: 'qualityConfig object required' }, { status: 400 });
+      }
+      const updated = await prisma.project.update({
+        where: { id: projectId },
+        data: { qualityConfig: qualityConfig as object },
+      });
+      return NextResponse.json({
+        qualityConfig: parseQualityConfig(updated.qualityConfig),
+      });
+    }
+
+    if (op === 'webhook_create') {
+      const url = String(body.url || '');
+      if (!url.startsWith('http')) {
+        return NextResponse.json({ error: 'url must be http(s)' }, { status: 400 });
+      }
+      const events = Array.isArray(body.events)
+        ? (body.events as string[]).filter((e) => ['publish', 'review', 'issue', 'job'].includes(e))
+        : ['publish'];
+      if (!events.length) {
+        return NextResponse.json({ error: 'events required' }, { status: 400 });
+      }
+      const secret =
+        typeof body.secret === 'string' && body.secret
+          ? body.secret
+          : randomBytes(16).toString('hex');
+      const row = await prisma.webhookEndpoint.create({
+        data: { projectId, url, events, secret, enabled: true },
+      });
+      return NextResponse.json({
+        id: row.id,
+        url: row.url,
+        events: row.events,
+        secret,
+        enabled: row.enabled,
+      });
+    }
+
+    if (op === 'webhook_delete') {
+      const id = String(body.id || '');
+      if (!id) return NextResponse.json({ error: 'id required' }, { status: 400 });
+      await prisma.webhookEndpoint.deleteMany({ where: { id, projectId } });
+      return NextResponse.json({ ok: true });
+    }
+
+    return NextResponse.json({ error: `Unknown op ${op}` }, { status: 400 });
+  } catch (e) {
+    console.error('[api/quality POST]', e);
+    return NextResponse.json({ error: 'Internal Server Error' }, { status: 500 });
+  }
+}

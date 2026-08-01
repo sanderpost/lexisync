@@ -1,0 +1,69 @@
+# Node / package managers
+node_modules/
+.npm/
+.pnpm-store/
+.yarn/
+
+# Test / coverage artifacts
+coverage/
+.nyc_output/
+*.lcov
+
+# Build artifacts
+.next/
+dist/
+build/
+out/
+*.tsbuildinfo
+
+# Workspaces — never commit vendored packages or build output
+packages/*/node_modules/
+packages/*/dist/
+packages/*/coverage/
+examples/*/node_modules/
+
+# Vercel
+.vercel/
+
+# Local env / secrets
+.env
+.env.local
+.env.*.local
+.env.production.local
+.env.development.local
+.env.vercel
+!.env.example
+
+# Logs
+*.log
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+
+# OS / editor
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/
+*.swp
+*.swo
+*~
+
+# Archives
+*.tgz
+*.tar.gz
+*.zip
+
+# Auth / OAuth artifacts (if you ever save them locally)
+*.pem
+*.key
+service-account*.json
+
+# Local scratch
+.tmp*
+.tmp_preview.txt
+.tmp-migration.sql
+scripts/_diag*.js
+scripts/_clear_stuck.js
+.env.docker
+data/
