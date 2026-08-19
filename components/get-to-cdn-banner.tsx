@@ -2,12 +2,14 @@
 
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import type { GetToCdnAction, GetToCdnOutput, GetToCdnStep } from '@/lib/get-to-cdn';
+import type { GetToCdnAction, GetToCdnNext, GetToCdnOutput, GetToCdnStep } from '@/lib/get-to-cdn';
 
 type BannerData = GetToCdnOutput;
 
 const POLL_INTERVAL_ACTIVE_MS = 5_000;
 const POLL_INTERVAL_IDLE_MS = 30_000;
+/** Hard cap on how long a single intent can stay "pending" before we give up. */
+const PENDING_TIMEOUT_MS = 60_000;
 
 type DispatchDetail = {
   intent?: GetToCdnAction['intent'];
@@ -24,22 +26,37 @@ function dispatchPublish() {
   window.dispatchEvent(new CustomEvent('lexisync:publish'));
 }
 
-const STATUS_ICON: Record<GetToCdnStep['status'], string> = {
-  ok: '\u2705',
-  warn: '\u26a0\ufe0f',
-  block: '\u274c',
-};
-
 function statusTone(s: GetToCdnStep['status']): string {
   if (s === 'ok') return 'text-emerald-700';
   if (s === 'warn') return 'text-amber-700';
   return 'text-red-700';
 }
 
+const STATUS_ICON: Record<GetToCdnStep['status'], string> = {
+  ok: '\u2705',
+  warn: '\u26a0\ufe0f',
+  block: '\u274c',
+};
+
+/**
+ * One primary CTA banner. The helper (`lib/get-to-cdn`) returns a `next` field
+ * naming the single most useful action; we render it as the big sky-600 button.
+ * Remaining attention steps collapse into a compact accordion that only
+ * surfaces warn|block rows. Ok steps collapse into a single "N languages ready"
+ * summary. The banner never performs write APIs itself — it dispatches
+ * `lexisync:action` / `lexisync:publish` and the editor does the work, then
+ * polls 5s/30s until the next step clears.
+ */
 export default function GetToCdnBanner({ projectId }: { projectId: string }) {
   const { t } = useTranslation('dashboard');
   const [data, setData] = useState<BannerData | null>(null);
   const [error, setError] = useState<boolean>(false);
+  const [pendingIntent, setPendingIntent] = useState<{
+    stepId: string;
+    intent: string;
+    target?: string;
+    startedAt: number;
+  } | null>(null);
   const cancelledRef = useRef(false);
 
   const fetchOnce = useCallback(async () => {
@@ -54,6 +71,12 @@ export default function GetToCdnBanner({ projectId }: { projectId: string }) {
       if (cancelledRef.current) return;
       setData(json);
       setError(false);
+      // If our pending intent now points at a different step, clear it.
+      setPendingIntent((prev) => {
+        if (!prev) return prev;
+        if (!json.next || json.next.stepId !== prev.stepId) return null;
+        return prev;
+      });
     } catch {
       if (cancelledRef.current) return;
       setError(true);
@@ -64,6 +87,7 @@ export default function GetToCdnBanner({ projectId }: { projectId: string }) {
     if (!projectId) return;
     cancelledRef.current = false;
     let timer: ReturnType<typeof setTimeout> | null = null;
+    let pendingTimer: ReturnType<typeof setTimeout> | null = null;
 
     const schedule = () => {
       if (cancelledRef.current) return;
@@ -82,6 +106,16 @@ export default function GetToCdnBanner({ projectId }: { projectId: string }) {
     void fetchOnce();
     schedule();
 
+    // Pending timeout — surface a stuck intent after PENDING_TIMEOUT_MS so the
+    // user is never left looking at a "thinking…" spinner forever.
+    pendingTimer = setInterval(() => {
+      setPendingIntent((prev) => {
+        if (!prev) return prev;
+        if (Date.now() - prev.startedAt > PENDING_TIMEOUT_MS) return null;
+        return prev;
+      });
+    }, 5_000);
+
     const onVisible = () => {
       if (typeof document === 'undefined') return;
       if (document.hidden) return;
@@ -94,6 +128,7 @@ export default function GetToCdnBanner({ projectId }: { projectId: string }) {
     return () => {
       cancelledRef.current = true;
       if (timer) clearTimeout(timer);
+      if (pendingTimer) clearInterval(pendingTimer);
       if (typeof document !== 'undefined') {
         document.removeEventListener('visibilitychange', onVisible);
       }
@@ -101,7 +136,6 @@ export default function GetToCdnBanner({ projectId }: { projectId: string }) {
   }, [projectId, fetchOnce, data?.ready]);
 
   if (!data && !error) {
-    // Loading skeleton
     return (
       <div
         role="region"
@@ -134,17 +168,67 @@ export default function GetToCdnBanner({ projectId }: { projectId: string }) {
     );
   }
 
-  // Reaching here means data is loaded
+  // Reaching here means data is loaded.
   const ready = data!.ready;
-  const blockingSteps = data!.steps.filter((s) => s.kind !== 'publish' && s.status !== 'ok');
-  const stepCount = blockingSteps.length;
+  const next: GetToCdnNext = data!.next;
+  const allSteps = data!.steps;
 
-  const header = ready
+  // Only render the warn|block rows in the accordion below the CTA. Group ok
+  // steps into the "languages ready" summary.
+  const attentionSteps = allSteps.filter((s) => s.status !== 'ok');
+  const okSteps = allSteps.filter(
+    (s) => s.status === 'ok' && (s.kind === 'language' || s.kind === 'source'),
+  );
+  const readyLabel =
+    okSteps.length > 0
+      ? t('getToCdn.readyCount', {
+          defaultValue: '{{n}} language(s) ready',
+          n: okSteps.length,
+        })
+      : null;
+
+  const ctaLabel = ready
     ? t('getToCdn.ready', { defaultValue: '\u2705 Ready to publish' })
-    : t('getToCdn.stepsToGo', {
-        defaultValue: '\ud83d\udccd Get to CDN: {{count}} step(s) to go',
-        count: stepCount,
+    : next
+      ? next.reason
+      : t('getToCdn.idle', { defaultValue: 'Nothing to do right now' });
+
+  const ctaActionLabel = ready
+    ? t('getToCdn.cta.publish', { defaultValue: 'Publish to production' })
+    : next
+      ? next.action.label
+      : t('getToCdn.cta.ok', { defaultValue: 'All clear' });
+
+  const onClickCta = () => {
+    if (ready) {
+      dispatchPublish();
+      setPendingIntent({
+        stepId: 'publish',
+        intent: 'publish',
+        startedAt: Date.now(),
       });
+      void fetchOnce();
+      return;
+    }
+    if (!next) return;
+    if (next.action.intent === 'publish') {
+      dispatchPublish();
+    } else {
+      dispatchAction({
+        intent: next.action.intent,
+        target: next.action.target,
+      });
+    }
+    setPendingIntent({
+      stepId: next.stepId,
+      intent: next.action.intent,
+      target: next.action.target?.languageCode,
+      startedAt: Date.now(),
+    });
+    void fetchOnce();
+  };
+
+  const ctaBusy = !!pendingIntent && !ready && next != null && pendingIntent.stepId === next.stepId;
 
   return (
     <div
@@ -153,89 +237,89 @@ export default function GetToCdnBanner({ projectId }: { projectId: string }) {
       aria-live="polite"
       className="sticky top-0 z-20 rounded-xl border border-slate-200 bg-white p-4 shadow-sm"
     >
-      <p className="mb-3 text-sm font-semibold text-slate-800">{header}</p>
-      <ol className="space-y-2">
-        {data!.steps.map((step) => (
-          <li
-            key={step.id}
-            className="flex items-start gap-3 rounded-lg border border-slate-100 bg-slate-50 p-3"
-          >
-            <span className={`text-base ${statusTone(step.status)}`} aria-hidden="true">
-              {STATUS_ICON[step.status]}
+      <div className="flex flex-wrap items-start justify-between gap-3">
+        <div className="min-w-0 flex-1">
+          <p className="text-sm font-semibold text-slate-800">
+            {ready
+              ? t('getToCdn.headerReady', { defaultValue: 'Next: Publish to CDN' })
+              : t('getToCdn.header', { defaultValue: 'Next' })}
+            {!ready && ctaLabel ? (
+              <span className="ml-1 font-normal text-slate-700">{ctaLabel}</span>
+            ) : null}
+          </p>
+          {readyLabel ? <p className="mt-1 text-xs text-emerald-700">{readyLabel}</p> : null}
+        </div>
+        <button
+          type="button"
+          aria-busy={ctaBusy ? 'true' : 'false'}
+          aria-label={ctaActionLabel}
+          disabled={!ready && !next}
+          onClick={onClickCta}
+          className={`inline-flex items-center gap-2 rounded-lg px-4 py-2 text-sm font-semibold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-400 focus-visible:ring-offset-1 disabled:cursor-not-allowed disabled:opacity-50 ${
+            ready
+              ? 'bg-emerald-600 text-white hover:bg-emerald-700'
+              : 'bg-sky-600 text-white hover:bg-sky-700'
+          }`}
+        >
+          {ctaBusy ? (
+            <span
+              className="inline-block h-4 w-4 animate-spin rounded-full border-2 border-white/40 border-t-white"
+              aria-hidden="true"
+            />
+          ) : null}
+          {ctaActionLabel}
+        </button>
+      </div>
+
+      {attentionSteps.length > 0 ? (
+        <details className="mt-3 group" data-testid="get-to-cdn-accordion">
+          <summary className="cursor-pointer list-none rounded-lg border border-slate-100 bg-slate-50 px-3 py-2 text-xs font-medium text-slate-700 hover:bg-slate-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-400 focus-visible:ring-offset-1">
+            <span className="inline-flex items-center gap-1.5">
+              <span aria-hidden="true">▸</span>
+              {t('getToCdn.attention', {
+                defaultValue: '{{n}} other item(s) still need attention',
+                n: attentionSteps.length,
+              })}
             </span>
-            <div className="flex-1">
-              <p className="text-sm font-medium text-slate-800">
-                {step.order}. {step.title}
-              </p>
-              <p className="text-xs text-slate-500">{step.description}</p>
-              {step.counts &&
-              Object.entries(step.counts).some(([, v]) => v !== undefined && v > 0) ? (
-                <div className="mt-1 flex flex-wrap gap-1.5">
-                  {step.counts.empty ? (
-                    <span className="rounded-full bg-red-100 px-2 py-0.5 text-[10px] font-semibold text-red-700">
-                      {step.counts.empty} empty
-                    </span>
-                  ) : null}
-                  {step.counts.stale ? (
-                    <span className="rounded-full bg-amber-100 px-2 py-0.5 text-[10px] font-semibold text-amber-800">
-                      {step.counts.stale} stale
-                    </span>
-                  ) : null}
-                  {step.counts.unapproved ? (
-                    <span className="rounded-full bg-violet-100 px-2 py-0.5 text-[10px] font-semibold text-violet-800">
-                      {step.counts.unapproved} unapproved
-                    </span>
-                  ) : null}
-                  {step.counts.errors ? (
-                    <span className="rounded-full bg-red-100 px-2 py-0.5 text-[10px] font-semibold text-red-700">
-                      {step.counts.errors} errors
-                    </span>
+          </summary>
+          <ul className="mt-2 space-y-1.5">
+            {attentionSteps.map((step) => (
+              <li
+                key={step.id}
+                className="flex items-start gap-3 rounded-lg border border-slate-100 bg-white p-2.5"
+              >
+                <span className={`text-base ${statusTone(step.status)}`} aria-hidden="true">
+                  {STATUS_ICON[step.status]}
+                </span>
+                <div className="flex-1">
+                  <p className="text-xs font-medium text-slate-800">
+                    {step.order}. {step.title}
+                  </p>
+                  <p className="text-[11px] text-slate-500">{step.description}</p>
+                  {/* Review rows get a soft "show in editor" link, the primary
+                      CTA sits above as approve_all from `next`. */}
+                  {step.kind === 'review' ? (
+                    <button
+                      type="button"
+                      className="mt-1 text-[11px] text-sky-700 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-400 focus-visible:ring-offset-1 rounded"
+                      onClick={() =>
+                        dispatchAction({
+                          intent: 'review',
+                          target: step.actions.find((a) => a.intent === 'review')?.target,
+                        })
+                      }
+                    >
+                      {t('getToCdn.showUnapproved', {
+                        defaultValue: 'Show unapproved keys',
+                      })}
+                    </button>
                   ) : null}
                 </div>
-              ) : null}
-            </div>
-            <div className="flex flex-col items-end gap-1.5">
-              {step.actions.map((a) => {
-                const isOk = step.status === 'ok';
-                const cls =
-                  'rounded-md px-2.5 py-1 text-xs font-semibold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-400 focus-visible:ring-offset-1 ' +
-                  (isOk
-                    ? step.kind === 'publish'
-                      ? 'bg-emerald-600 text-white hover:bg-emerald-700'
-                      : 'bg-slate-100 text-slate-500'
-                    : 'bg-sky-600 text-white hover:bg-sky-700');
-                if (a.href) {
-                  return (
-                    <a key={a.id} href={a.href} className={cls} aria-label={a.label}>
-                      {a.label}
-                    </a>
-                  );
-                }
-                return (
-                  <button
-                    key={a.id}
-                    type="button"
-                    className={cls}
-                    aria-label={a.label}
-                    onClick={() => {
-                      if (a.intent === 'publish') {
-                        dispatchPublish();
-                      } else {
-                        dispatchAction({
-                          intent: a.intent,
-                          target: a.target,
-                        });
-                      }
-                    }}
-                  >
-                    {a.label}
-                  </button>
-                );
-              })}
-            </div>
-          </li>
-        ))}
-      </ol>
+              </li>
+            ))}
+          </ul>
+        </details>
+      ) : null}
     </div>
   );
 }
