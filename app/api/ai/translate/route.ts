@@ -131,14 +131,23 @@ export async function POST(req: Request) {
   try {
     const auth = await resolveOrg(req);
     if (!auth) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
-    if (!rateLimit({ key: `ai:${auth.orgId}`, limit: 30, windowMs: 3_600_000 }).ok) {
-      return NextResponse.json({ error: 'Too many AI translate requests' }, { status: 429 });
-    }
 
     const body = await req.json().catch(() => ({}));
     const projectId = body.projectId as string | undefined;
     const languageCode = (body.languageCode as string | undefined)?.toLowerCase();
     const continueJobId = body.jobId as string | undefined;
+
+    // Per-org per-isolate rate limit. Continue-job calls bucket under their own
+    // jobId so resuming an in-flight job doesn't double-count against fresh
+    // starts. Idempotency keys on createTranslateJob already prevent duplicate
+    // jobs, and the provider's real cost cap is the actual gate — this only
+    // throttles abuse, so the limit sits comfortably above expected traffic.
+    const rateKey = continueJobId
+      ? `ai:${auth.orgId}:continue:${continueJobId}`
+      : `ai:${auth.orgId}`;
+    if (!rateLimit({ key: rateKey, limit: 120, windowMs: 3_600_000 }).ok) {
+      return NextResponse.json({ error: 'Too many AI translate requests' }, { status: 429 });
+    }
 
     if (!projectId || !languageCode) {
       return NextResponse.json({ error: 'projectId and languageCode required' }, { status: 400 });
