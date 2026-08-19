@@ -42,6 +42,7 @@ export default defineConfig({
         'lib/i18n-intelligence/types.ts',
         'lib/i18n-intelligence/policy.ts',
         'lib/get-to-cdn.ts',
+        'lib/operations-center.ts',
         'lib/i18n-intelligence/style.ts',
         'lib/i18n-intelligence/glossary.ts',
         'lib/i18n-intelligence/tm.ts',
