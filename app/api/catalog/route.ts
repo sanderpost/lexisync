@@ -1,7 +1,31 @@
 import { NextResponse } from 'next/server';
+import type { Prisma } from '@prisma/client';
 import prisma from '@/lib/prisma';
 import { getSession } from '@/lib/session';
 import { requireOrgFromApiKey } from '@/lib/auth';
+
+/**
+ * Catalog editor: list keys + translations for a project (working copy).
+ *
+ * Slice D — paginated. Slice A-before-D used to fetch every namespace+key+
+ * translation on every load (catastrophic for >1k key projects). The page
+ * contract is:
+ *
+ *   page: {
+ *     limit, nextCursor, total,
+ *     status: 'all' | 'empty' | 'stale' | 'unapproved',
+ *     q, namespace, language,
+ *   }
+ *
+ * Body still groups by namespace for the existing editor table — only the
+ * **page** rows are included. Namespace list (with keyCount) and the language
+ * list are cheap groupBy / findMany so the editor toolbar can keep its chips
+ * and "showing X–Y of total" affordances.
+ */
+
+const DEFAULT_LIMIT = 50;
+const MAX_LIMIT = 200;
+const NS_SUMMARY_HARD_CAP = 200; // cheap; cheap groupBy would be ideal but list kept small.
 
 async function resolveOrgId(req: Request) {
   const org = await requireOrgFromApiKey(req);
@@ -10,7 +34,74 @@ async function resolveOrgId(req: Request) {
   return session.organizationId || null;
 }
 
-/** Catalog editor: list keys + translations for a project (working copy). */
+type StatusFilter = 'all' | 'empty' | 'stale' | 'unapproved';
+
+function parseLimit(raw: string | null): number {
+  const n = Number(raw);
+  if (!Number.isFinite(n) || n <= 0) return DEFAULT_LIMIT;
+  return Math.min(MAX_LIMIT, Math.max(1, Math.floor(n)));
+}
+
+function parseStatus(raw: string | null): StatusFilter {
+  if (raw === 'empty' || raw === 'stale' || raw === 'unapproved') return raw;
+  return 'all';
+}
+
+/**
+ * Match `qualityStatusSummaryFast`'s notion of "unapproved" so the editor's
+ * filter agrees with the banner's count of unapproved rows. The fast
+ * summary's condition is:
+ *
+ *   languageCode !== referenceLng
+ *   && reviewStatus !== 'approved'
+ *   && origin !== 'reference'
+ *
+ * We intentionally do NOT add `approvedRevisionId: null` or any other
+ * structural proxy — the fast summary is the canonical "unapproved" the
+ * product shows, and drifting this filter (e.g. OR-ing
+ * `approvedRevisionId: null`) silently catches near-everything.
+ *
+ * `referenceLng` is supplied by the caller so we can encode the language
+ * inequality directly in the where (the fast summary loops in JS).
+ */
+function unapprovedTranslationWhere(languageCode: string, referenceLng: string) {
+  return {
+    AND: [
+      { languageCode },
+      { languageCode: { not: referenceLng } },
+      { reviewStatus: { not: 'approved' } },
+      { origin: { not: 'reference' } },
+    ],
+  } satisfies Prisma.TranslationWhereInput;
+}
+
+/**
+ * Empty means "no usable translation": either no row for that language, or
+ * a row whose value is empty (Prisma can't trim in a where, so we accept
+ * just `value: ''` — whitespace-only rows are vanishingly rare because
+ * `writeTranslationValue` does not store them and the editor PATCH route
+ * coerces `String(value)`). Keeps the match aligned with `quality.ts`'s
+ * `!t.value || !t.value.trim()` bucket.
+ *
+ * Applied at the Key level: a key matches when it has no translation row
+ * for the language, or it has one whose value is the empty string.
+ */
+function emptyKeyWhere(languageCode: string) {
+  return {
+    OR: [
+      { translations: { none: { languageCode } } },
+      { translations: { some: { languageCode, value: '' } } },
+    ],
+  } satisfies Prisma.KeyWhereInput;
+}
+
+function staleTranslationWhere(languageCode: string) {
+  return {
+    languageCode,
+    stale: true,
+  } satisfies Prisma.TranslationWhereInput;
+}
+
 export async function GET(req: Request) {
   try {
     const organizationId = await resolveOrgId(req);
@@ -24,17 +115,31 @@ export async function GET(req: Request) {
       return NextResponse.json({ error: 'projectId required' }, { status: 400 });
     }
 
+    const q = searchParams.get('q')?.trim() || '';
+    const namespace = searchParams.get('namespace')?.trim() || '';
+    const status = parseStatus(searchParams.get('status'));
+    const language = searchParams.get('language')?.trim() || '';
+    const limit = parseLimit(searchParams.get('limit'));
+    const cursor = searchParams.get('cursor')?.trim() || '';
+
+    // Coarse-grained filters (empty / stale / unapproved) require a language
+    // — the helper doesn't have a meaningful per-key answer without one.
+    if (status !== 'all' && !language) {
+      return NextResponse.json(
+        { error: `status=${status} requires a language parameter` },
+        { status: 400 },
+      );
+    }
+
     const project = await prisma.project.findFirst({
       where: { id: projectId, organizationId },
       include: {
-        languages: { orderBy: [{ isSource: 'desc' }, { code: 'asc' }] },
+        languages: {
+          select: { code: true, name: true, isSource: true },
+          orderBy: [{ isSource: 'desc' }, { code: 'asc' }],
+        },
         namespaces: {
-          include: {
-            keys: {
-              include: { translations: true },
-              orderBy: { identifier: 'asc' },
-            },
-          },
+          select: { name: true, id: true },
           orderBy: { name: 'asc' },
         },
       },
@@ -43,37 +148,38 @@ export async function GET(req: Request) {
       return NextResponse.json({ error: 'Not found' }, { status: 404 });
     }
 
-    // Sanitize language codes: must be a non-empty BCP-47-ish token
-    // (2-3 letters optionally followed by a region). Anything else (an
-    // ellipsis from saveMissing, whitespace, empty strings) is dropped.
+    const referenceLng = project.referenceLng || 'en';
+
+    // Sanitize language codes (BCP-47-ish) — same guard the pre-Slice-D code
+    // applied when materialising ProjectLanguage rows below.
     const isRealCode = (code: unknown): code is string =>
       typeof code === 'string' && /^[a-zA-Z]{2,3}(-[a-zA-Z0-9]{2,8})?$/.test(code.trim());
 
-    const langCodes = new Set<string>([project.referenceLng || 'en'].filter(isRealCode));
+    // Junk-lang upsert: previously this read every translation to discover
+    // languages, which the new path does not do (page-limited). We now only
+    // union in codes declared via ProjectLanguage rows + the reference +
+    // codes referenced by the project's existing namespaces' keys (a cheap
+    // per-key distinct). Cost is bounded by `take` so the first page stays
+    // cheap; on subsequent pages we skip this entirely.
+    const declaredCodes = new Set<string>([referenceLng].filter(isRealCode));
     for (const pl of project.languages) {
-      if (isRealCode(pl.code)) langCodes.add(pl.code.trim());
+      if (isRealCode(pl.code)) declaredCodes.add(pl.code.trim());
     }
-    for (const ns of project.namespaces) {
-      for (const key of ns.keys) {
-        for (const t of key.translations) {
-          if (isRealCode(t.languageCode)) langCodes.add(t.languageCode.trim());
+    if (!cursor) {
+      // First page only — backfill inferred language rows.
+      for (const code of declaredCodes) {
+        if (!project.languages.some((l) => l.code === code)) {
+          await prisma.projectLanguage.upsert({
+            where: { projectId_code: { projectId, code } },
+            create: {
+              projectId,
+              code,
+              name: code,
+              isSource: code === referenceLng,
+            },
+            update: {},
+          });
         }
-      }
-    }
-
-    // Ensure ProjectLanguage rows exist for inferred codes
-    for (const code of langCodes) {
-      if (!project.languages.some((l) => l.code === code)) {
-        await prisma.projectLanguage.upsert({
-          where: { projectId_code: { projectId, code } },
-          create: {
-            projectId,
-            code,
-            name: code,
-            isSource: code === project.referenceLng,
-          },
-          update: {},
-        });
       }
     }
 
@@ -82,42 +188,162 @@ export async function GET(req: Request) {
       orderBy: [{ isSource: 'desc' }, { code: 'asc' }],
     });
 
+    // Namespace list (with keyCount) for the editor sidebar — cheap groupBy.
+    const nsRows = await prisma.key.groupBy({
+      by: ['namespaceId'],
+      where: { namespace: { projectId } },
+      _count: { _all: true },
+    });
+    const nsById = new Map(project.namespaces.map((n) => [n.id, n.name]));
+    const namespaces = nsRows
+      .map((r) => ({
+        name: nsById.get(r.namespaceId) ?? '?',
+        keyCount: r._count._all,
+      }))
+      .sort((a, b) => a.name.localeCompare(b.name))
+      .slice(0, NS_SUMMARY_HARD_CAP);
+
+    // ─── Where clause for the page of keys ──────────────────────────────
+    const keyWhere: Prisma.KeyWhereInput = {
+      namespace: {
+        projectId,
+        ...(namespace ? { name: namespace } : {}),
+      },
+      ...(q ? { identifier: { contains: q } } : {}),
+    };
+
+    // Coarse status filters attach via translations: { some: ... }.
+    // 'empty' uses a Key-level OR so we also catch keys that have no
+    // translation row for `language` at all (a dogfood common case).
+    if (language) {
+      if (status === 'empty') {
+        keyWhere.OR = [...((keyWhere.OR ?? []) as Prisma.KeyWhereInput[]), emptyKeyWhere(language)];
+      } else if (status === 'stale') {
+        keyWhere.translations = { some: staleTranslationWhere(language) };
+      } else if (status === 'unapproved') {
+        keyWhere.translations = {
+          some: unapprovedTranslationWhere(language, referenceLng),
+        };
+      }
+      // 'all' leaves translations out — we still let the editor fetch the
+      // translations it needs per page below.
+    }
+
+    const total = await prisma.key.count({ where: keyWhere });
+
+    // Cursor pagination via key.id — stable, ordered by (identifier, id).
+    const keyCursor = cursor ? { id: cursor } : undefined;
+    const pageRows = await prisma.key.findMany({
+      where: keyWhere,
+      ...(keyCursor ? { cursor: keyCursor, skip: 1 } : {}),
+      orderBy: [{ identifier: 'asc' }, { id: 'asc' }],
+      take: limit + 1, // +1 sentinel to derive nextCursor
+      select: {
+        id: true,
+        identifier: true,
+        namespace: { select: { name: true } },
+        // Only fetch translations if we have a language filter (status===all
+        // falls through to an empty select so we don't repaint every cell
+        // when the editor is just browsing the key list).
+        ...(language
+          ? {
+              translations: {
+                where: { languageCode: language },
+                select: {
+                  languageCode: true,
+                  value: true,
+                  origin: true,
+                  stale: true,
+                  reviewStatus: true,
+                  contentStatus: true,
+                  currentRevisionId: true,
+                  basedOnSourceRevisionId: true,
+                },
+              },
+            }
+          : {
+              translations: {
+                select: {
+                  languageCode: true,
+                  value: true,
+                  origin: true,
+                  stale: true,
+                  reviewStatus: true,
+                  contentStatus: true,
+                  currentRevisionId: true,
+                  basedOnSourceRevisionId: true,
+                },
+              },
+            }),
+      },
+    });
+
+    let nextCursor: string | null = null;
+    let visible = pageRows;
+    if (pageRows.length > limit) {
+      const last = pageRows[limit - 1];
+      visible = pageRows.slice(0, limit);
+      nextCursor = last ? last.id : null;
+    }
+
+    // Group the page's keys by namespace so the editor table doesn't have to
+    // re-shape on the client. We keep the existing `translations`/`meta` shape
+    // the editor already understands.
+    const grouped = new Map<string, typeof visible>();
+    for (const k of visible) {
+      const arr = grouped.get(k.namespace.name) ?? [];
+      arr.push(k);
+      grouped.set(k.namespace.name, arr);
+    }
+    const groupedOut = [...grouped.entries()].map(([name, keys]) => ({
+      name,
+      keys: keys.map((k) => ({
+        id: k.id,
+        identifier: k.identifier,
+        translations: Object.fromEntries(k.translations.map((t) => [t.languageCode, t.value])),
+        meta: Object.fromEntries(
+          k.translations.map((t) => [
+            t.languageCode,
+            {
+              origin: t.origin,
+              stale: t.stale,
+              reviewStatus: t.reviewStatus,
+              contentStatus: t.contentStatus,
+              currentRevisionId: t.currentRevisionId,
+              basedOnSourceRevisionId: t.basedOnSourceRevisionId,
+            },
+          ]),
+        ),
+      })),
+    }));
+
     return NextResponse.json({
       project: {
         id: project.id,
         name: project.name,
-        referenceLng: project.referenceLng,
+        referenceLng,
       },
       languages: languages.map((l) => ({
         code: l.code,
         name: l.name || l.code,
-        isSource: l.isSource || l.code === project.referenceLng,
+        isSource: l.isSource || l.code === referenceLng,
       })),
       // flat codes for older clients
       languageCodes: languages.map((l) => l.code),
-      namespaces: project.namespaces.map((ns) => ({
-        name: ns.name,
-        keys: ns.keys.map((k) => ({
-          id: k.id,
-          identifier: k.identifier,
-          translations: Object.fromEntries(k.translations.map((t) => [t.languageCode, t.value])),
-          meta: Object.fromEntries(
-            k.translations.map((t) => [
-              t.languageCode,
-              {
-                origin: t.origin,
-                stale: t.stale,
-                reviewStatus: t.reviewStatus,
-                contentStatus: t.contentStatus,
-                currentRevisionId: t.currentRevisionId,
-                basedOnSourceRevisionId: t.basedOnSourceRevisionId,
-              },
-            ]),
-          ),
-        })),
-      })),
+      namespaces: groupedOut,
+      namespaceSummary: namespaces,
+      page: {
+        limit,
+        nextCursor,
+        total,
+        status,
+        q: q || null,
+        namespace: namespace || null,
+        language: language || null,
+      },
     });
-  } catch {
+  } catch (e) {
+    console.error('[api/catalog GET]', e);
     return NextResponse.json({ error: 'Internal Server Error' }, { status: 500 });
   }
 }

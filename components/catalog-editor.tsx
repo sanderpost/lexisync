@@ -199,18 +199,32 @@ export function CatalogEditor({ projectId }: { projectId: string }) {
   const [historyLoading, setHistoryLoading] = useState(false);
 
   const load = useCallback(
-    async (opts?: { appendCursor?: string | null; resetStack?: boolean }) => {
+    async (opts?: {
+      appendCursor?: string | null;
+      resetStack?: boolean;
+      // Overrides let callers (banner review, future programmatic navigations)
+      // dispatch a load with a different q/status/language/cursor than the
+      // current catalogQuery state. We still commit the override to React state
+      // before kicking off the request — the override exists so callers don't
+      // have to setState then read stale closures out of a useCallback.
+      q?: string;
+      status?: 'all' | 'empty' | 'stale' | 'unapproved';
+      language?: string;
+      cursor?: string | null;
+    }) => {
       setError('');
+      const effectiveQ = opts?.q ?? catalogQuery.q ?? searchInput.trim();
+      const effectiveStatus = opts?.status ?? catalogQuery.status;
+      const effectiveLanguage = opts?.language ?? catalogQuery.language;
+      const effectiveCursor = opts?.appendCursor ?? opts?.cursor ?? catalogQuery.cursor;
       const params = new URLSearchParams({
         projectId,
-        limit: String(catalogQuery.cursor || opts?.appendCursor ? 50 : 50),
+        limit: '50',
       });
-      if (catalogQuery.q) params.set('q', catalogQuery.q);
-      else if (searchInput.trim()) params.set('q', searchInput.trim());
-      params.set('status', catalogQuery.status);
-      if (catalogQuery.language) params.set('language', catalogQuery.language);
-      const cursor = opts?.appendCursor ?? catalogQuery.cursor;
-      if (cursor) params.set('cursor', cursor);
+      if (effectiveQ) params.set('q', effectiveQ);
+      params.set('status', effectiveStatus);
+      if (effectiveLanguage) params.set('language', effectiveLanguage);
+      if (effectiveCursor) params.set('cursor', effectiveCursor);
       const res = await fetch(`/api/catalog?${params.toString()}`);
       if (!res.ok) {
         setError(
@@ -286,9 +300,17 @@ export function CatalogEditor({ projectId }: { projectId: string }) {
   runAiTranslateRef.current = runAiTranslate;
   const publishRef = useRef<(() => Promise<void>) | undefined>(undefined);
   publishRef.current = publish;
-  const loadRef = useRef<
-    ((opts?: { appendCursor?: string | null; resetStack?: boolean }) => Promise<void>) | undefined
-  >(undefined);
+  const loadRef =
+    useRef<
+      (opts?: {
+        appendCursor?: string | null;
+        resetStack?: boolean;
+        q?: string;
+        status?: 'all' | 'empty' | 'stale' | 'unapproved';
+        language?: string;
+        cursor?: string | null;
+      }) => Promise<void>
+    >(undefined);
   loadRef.current = load;
   useEffect(() => {
     if (typeof window === 'undefined') return;
@@ -349,14 +371,25 @@ export function CatalogEditor({ projectId }: { projectId: string }) {
       } else if (detail?.intent === 'review') {
         setTab('editor');
         if (lang) setVisibleLangs((prev) => (prev.includes(lang) ? prev : [...prev, lang]));
-        setCatalogQuery((q) => ({
-          ...q,
-          status: detail.target?.filter === 'unapproved' ? 'unapproved' : q.status,
-          language: lang || q.language,
+        // Banner review ALWAYS forces the unapproved filter — even when the
+        // dispatch payload has no `target.filter` (banner only sends
+        // languageCode; the catalog must always land on the same view the
+        // banner counted). Set state and dispatch load() with overrides so
+        // the fetch uses the new filter rather than the stale catalogQuery
+        // captured by the useCallback closure.
+        setCatalogQuery({
+          q: '',
+          status: 'unapproved',
+          language: lang || '',
           cursor: null,
-        }));
+        });
         setCursorStack([]);
-        await loadRef.current?.({ resetStack: true });
+        await loadRef.current?.({
+          resetStack: true,
+          status: 'unapproved',
+          language: lang,
+          cursor: null,
+        });
       } else if (detail?.intent === 'approve_all') {
         try {
           const res = await fetch('/api/quality', {
@@ -1685,6 +1718,133 @@ export function CatalogEditor({ projectId }: { projectId: string }) {
               {cdnBase}/api/cdn/{projectId}/{version || 'production'}/{sortedVisible[0] || refLang}/
               {catalog.namespaces[0]?.name || 'common'}
             </code>
+          </div>
+
+          {/* Catalog filter / pagination toolbar (Slice D). */}
+          <div className="mb-4 flex flex-wrap items-end gap-3 rounded-xl border border-slate-200 bg-white p-3 text-sm">
+            <label className="flex flex-col text-xs text-slate-500">
+              {t('editor.searchKey', { defaultValue: 'Search keys' })}
+              <input
+                type="search"
+                value={searchInput}
+                onChange={(e) => setSearchInput(e.target.value)}
+                onKeyDown={(e) => {
+                  if (e.key === 'Enter') {
+                    setCatalogQuery((q) => ({ ...q, q: searchInput.trim(), cursor: null }));
+                    setCursorStack([]);
+                    void load({ resetStack: true });
+                  }
+                }}
+                placeholder={t('editor.searchPh', {
+                  defaultValue: 'e.g. checkout.button',
+                })}
+                className="mt-1 w-48 rounded-lg border border-slate-300 px-3 py-1.5"
+              />
+            </label>
+            <div className="flex flex-wrap items-center gap-1">
+              <span className="mr-1 text-xs text-slate-500">
+                {t('editor.filterStatus', { defaultValue: 'Status' })}
+              </span>
+              {(['all', 'empty', 'stale', 'unapproved'] as const).map((s) => {
+                const active = catalogQuery.status === s;
+                const requiresLang = s !== 'all';
+                const disabled = requiresLang && !catalogQuery.language;
+                return (
+                  <button
+                    key={s}
+                    type="button"
+                    disabled={disabled}
+                    onClick={() => {
+                      setCatalogQuery((q) => ({ ...q, status: s, cursor: null }));
+                      setCursorStack([]);
+                      void load({ resetStack: true });
+                    }}
+                    className={`rounded-full border px-3 py-1 text-xs ${
+                      active
+                        ? 'border-sky-600 bg-sky-600 text-white'
+                        : 'border-slate-200 bg-white text-slate-700 hover:border-slate-400'
+                    } disabled:cursor-not-allowed disabled:opacity-40`}
+                    title={
+                      disabled
+                        ? t('editor.filterNeedsLang', {
+                            defaultValue: 'Pick a language first',
+                          })
+                        : undefined
+                    }
+                  >
+                    {s === 'all'
+                      ? t('editor.chipAll', { defaultValue: 'All' })
+                      : s === 'empty'
+                        ? t('editor.chipEmpty', { defaultValue: 'Empty' })
+                        : s === 'stale'
+                          ? t('editor.chipStale', { defaultValue: 'Stale' })
+                          : t('editor.chipUnapproved', { defaultValue: 'Unapproved' })}
+                  </button>
+                );
+              })}
+            </div>
+            <label className="flex flex-col text-xs text-slate-500">
+              {t('editor.filterLang', { defaultValue: 'Language' })}
+              <select
+                value={catalogQuery.language}
+                onChange={(e) => {
+                  setCatalogQuery((q) => ({ ...q, language: e.target.value, cursor: null }));
+                  setCursorStack([]);
+                  void load({ resetStack: true });
+                }}
+                className="mt-1 rounded-lg border border-slate-300 px-2 py-1.5"
+              >
+                <option value="">{t('editor.filterLangAll', { defaultValue: '— any —' })}</option>
+                {catalog.languages.map((l) => (
+                  <option key={l.code} value={l.code}>
+                    {l.code}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <div className="ml-auto flex items-center gap-2">
+              {catalogPage ? (
+                <span className="text-xs text-slate-500">
+                  {t('editor.showing', {
+                    defaultValue: 'Showing up to {{limit}} · total {{total}}',
+                    limit: catalogPage.limit,
+                    total: catalogPage.total,
+                  })}
+                </span>
+              ) : null}
+              <button
+                type="button"
+                disabled={cursorStack.length === 0}
+                onClick={() => {
+                  setCursorStack((s) => {
+                    const next = s.slice(0, -1);
+                    setCatalogQuery((q) => ({
+                      ...q,
+                      cursor: next.length ? next[next.length - 1] : null,
+                    }));
+                    void load();
+                    return next;
+                  });
+                }}
+                className="rounded-lg border border-slate-200 px-3 py-1.5 text-xs text-slate-700 disabled:opacity-40"
+              >
+                ← {t('editor.prev', { defaultValue: 'Prev' })}
+              </button>
+              <button
+                type="button"
+                disabled={!catalogPage?.nextCursor}
+                onClick={() => {
+                  const nc = catalogPage?.nextCursor;
+                  if (!nc) return;
+                  setCursorStack((s) => (catalogQuery.cursor ? [...s, catalogQuery.cursor] : s));
+                  setCatalogQuery((q) => ({ ...q, cursor: nc }));
+                  void load();
+                }}
+                className="rounded-lg border border-slate-200 px-3 py-1.5 text-xs text-slate-700 disabled:opacity-40"
+              >
+                {t('editor.next', { defaultValue: 'Next' })} →
+              </button>
+            </div>
           </div>
 
           {catalog.namespaces.length === 0 && (
