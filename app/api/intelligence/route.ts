@@ -255,6 +255,54 @@ export async function GET(req: Request) {
       const limit = Math.max(1, Math.min(100, Number(sp.get('limit') || 30)));
       const cursor = sp.get('cursor')?.trim() || '';
       const jobCursor = cursor ? { id: cursor } : undefined;
+      // Slice I — `scope=org` switches list_jobs from a single project to
+      // every job owned by the caller's organization. The Operations Center
+      // FAB uses this to draw a unified "all jobs across all projects"
+      // panel. Auth falls back to a plain session check because there is no
+      // projectId to anchor the project-scoped helper on.
+      const scope = sp.get('scope') || 'project';
+      if (scope === 'org') {
+        const { getSession } = await import('@/lib/session');
+        const session = await getSession();
+        if (!session.isLoggedIn || !session.organizationId) {
+          return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+        }
+        const orgId = session.organizationId as string;
+        const orgJobs = await prisma.translateJob.findMany({
+          where: { organizationId: orgId, ...(status ? { status } : {}) },
+          orderBy: [{ id: 'desc' }],
+          ...(jobCursor ? { cursor: jobCursor, skip: 1 } : {}),
+          take: limit + 1,
+          include: { project: { select: { id: true, name: true } } },
+        });
+        const grouped = await prisma.translateJob.groupBy({
+          by: ['status'],
+          where: { organizationId: orgId },
+          _count: { _all: true },
+        });
+        const statusCounts: Record<string, number> = {};
+        for (const g of grouped) statusCounts[g.status] = g._count._all;
+        let nextCursor: string | null = null;
+        let visible = orgJobs;
+        if (orgJobs.length > limit) {
+          visible = orgJobs.slice(0, limit);
+          const last = visible[visible.length - 1];
+          nextCursor = last ? last.id : null;
+        }
+        return NextResponse.json({
+          jobs: visible.map((j) => ({
+            ...serializeJob(j),
+            // Slice I — Operations Center shows jobs across many projects.
+            // We piggyback project name on each row so the FAB drawer can
+            // badge the source project without a second round trip.
+            projectId: j.projectId,
+            projectName: j.project?.name ?? null,
+          })),
+          statusCounts,
+          total: grouped.reduce((s, g) => s + g._count._all, 0),
+          nextCursor,
+        });
+      }
       const jobs = await prisma.translateJob.findMany({
         where: { projectId, ...(status ? { status } : {}) },
         orderBy: [{ id: 'desc' }],
