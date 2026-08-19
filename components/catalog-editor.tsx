@@ -3,7 +3,7 @@
 import { ProjectQualityPanel } from '@/components/project-quality-panel';
 import { ProjectIntelligencePanel } from '@/components/project-intelligence-panel';
 
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
 import { useTranslation } from 'react-i18next';
 import GetToCdnBanner from '@/components/get-to-cdn-banner';
@@ -121,6 +121,33 @@ export function CatalogEditor({ projectId }: { projectId: string }) {
   const [visibleLangs, setVisibleLangs] = useState<string[]>([]);
   const [newLangCode, setNewLangCode] = useState('');
   const [newLangName, setNewLangName] = useState('');
+  // Catalog filtering / pagination — consumed by the Get-to-CDN banner's
+  // `intent: 'review'` payload (filter=unapproved) and by the toolbar search
+  // / chips. The full load() implementation lives below.
+  const [catalogQuery, setCatalogQuery] = useState<{
+    q: string;
+    status: 'all' | 'empty' | 'stale' | 'unapproved';
+    language: string;
+    cursor: string | null;
+  }>({
+    q: '',
+    status: 'all',
+    language: '',
+    cursor: null,
+  });
+  const [searchInput, setSearchInput] = useState('');
+  // Stack of cursors already visited so the user can go Back without losing
+  // their forward history. The most recent forward cursor is on top.
+  const [cursorStack, setCursorStack] = useState<string[]>([]);
+  const [catalogPage, setCatalogPage] = useState<{
+    limit: number;
+    nextCursor: string | null;
+    total: number;
+    status: string;
+    q: string | null;
+    namespace: string | null;
+    language: string | null;
+  } | null>(null);
   const [tab, setTab] = useState<'editor' | 'stats' | 'releases' | 'quality' | 'intelligence'>(
     () => {
       if (typeof window === 'undefined') return 'editor';
@@ -171,31 +198,47 @@ export function CatalogEditor({ projectId }: { projectId: string }) {
   const [history, setHistory] = useState<HistoryPayload | null>(null);
   const [historyLoading, setHistoryLoading] = useState(false);
 
-  const load = useCallback(async () => {
-    setError('');
-    const res = await fetch(`/api/catalog?projectId=${encodeURIComponent(projectId)}`);
-    if (!res.ok) {
-      setError(
-        (await res.json().catch(() => ({}))).error ||
-          t('editor.loadFailed', { defaultValue: 'Failed to load catalog' }),
-      );
-      return;
-    }
-    const data = (await res.json()) as Catalog;
-    setCatalog(data);
-    setVisibleLangs((prev) => {
-      if (prev.length) {
-        // keep selection but drop removed
-        const codes = new Set(data.languages.map((l) => l.code));
-        const kept = prev.filter((c) => codes.has(c));
-        if (kept.length) return kept;
+  const load = useCallback(
+    async (opts?: { appendCursor?: string | null; resetStack?: boolean }) => {
+      setError('');
+      const params = new URLSearchParams({
+        projectId,
+        limit: String(catalogQuery.cursor || opts?.appendCursor ? 50 : 50),
+      });
+      if (catalogQuery.q) params.set('q', catalogQuery.q);
+      else if (searchInput.trim()) params.set('q', searchInput.trim());
+      params.set('status', catalogQuery.status);
+      if (catalogQuery.language) params.set('language', catalogQuery.language);
+      const cursor = opts?.appendCursor ?? catalogQuery.cursor;
+      if (cursor) params.set('cursor', cursor);
+      const res = await fetch(`/api/catalog?${params.toString()}`);
+      if (!res.ok) {
+        setError(
+          (await res.json().catch(() => ({}))).error ||
+            t('editor.loadFailed', { defaultValue: 'Failed to load catalog' }),
+        );
+        return;
       }
-      const ref = data.project.referenceLng || data.languages[0]?.code || 'en';
-      const others = data.languages.map((l) => l.code).filter((c) => c !== ref);
-      // Show source + first other (e.g. en + nl) so NL is obvious
-      return others.length ? [ref, others[0]] : [ref];
-    });
-  }, [projectId, t]);
+      const data = (await res.json()) as Catalog & {
+        page?: typeof catalogPage;
+      };
+      setCatalog(data);
+      if (data.page) setCatalogPage(data.page);
+      if (opts?.resetStack) setCursorStack([]);
+      setVisibleLangs((prev) => {
+        if (prev.length) {
+          const codes = new Set(data.languages.map((l) => l.code));
+          const kept = prev.filter((c) => codes.has(c));
+          if (kept.length) return kept;
+        }
+        const ref = data.project.referenceLng || data.languages[0]?.code || 'en';
+        const others = data.languages.map((l) => l.code).filter((c) => c !== ref);
+        // Show source + first other (e.g. en + nl) so NL is obvious
+        return others.length ? [ref, others[0]] : [ref];
+      });
+    },
+    [projectId, t, catalogQuery, searchInput],
+  );
 
   const loadInsights = useCallback(async () => {
     const res = await fetch(`/api/projects/${encodeURIComponent(projectId)}/insights?days=30`);
@@ -230,43 +273,93 @@ export function CatalogEditor({ projectId }: { projectId: string }) {
 
   // Banner → editor action bridge. The Get-to-CDN banner dispatches
   // `lexisync:action` and `lexisync:publish` CustomEvents on `window` with
-  // a small {intent, target} payload. We forward each into the appropriate
-  // existing flow: AI translate for the language, a refresh-stale job, bulk
-  // approve per language, or the existing `publish()` confirmation.
+  // a small {intent, target, filter} payload. We forward each into the
+  // appropriate existing flow: AI translate for the language, a refresh-stale
+  // job, bulk approve per language, or the existing `publish()` confirmation.
+  // We mount the listeners ONCE on mount; the handler reads the latest
+  // callbacks through refs so closures never capture stale first-render state
+  // (the original bug). `useEffect(..., [])` is forbidden — refs are the
+  // idiomatic replacement.
+  const runAiTranslateRef = useRef<((languageCode?: string) => Promise<void>) | undefined>(
+    undefined,
+  );
+  runAiTranslateRef.current = runAiTranslate;
+  const publishRef = useRef<(() => Promise<void>) | undefined>(undefined);
+  publishRef.current = publish;
+  const loadRef = useRef<
+    ((opts?: { appendCursor?: string | null; resetStack?: boolean }) => Promise<void>) | undefined
+  >(undefined);
+  loadRef.current = load;
   useEffect(() => {
     if (typeof window === 'undefined') return;
     async function onAction(ev: Event) {
       const detail = (ev as CustomEvent).detail as {
         intent?: string;
-        target?: { languageCode?: string };
+        target?: { languageCode?: string; filter?: 'unapproved' | 'empty' | 'stale' };
       };
       const lang = detail?.target?.languageCode;
-      if (!lang && detail?.intent !== 'publish') return;
+      if (detail?.intent === 'translate' && !lang) {
+        setError(
+          t('editor.bannerNoLang', {
+            defaultValue: 'Banner asked to translate but no target language was provided.',
+          }),
+        );
+        return;
+      }
+      // Always make sure the user can see what changed: ensure the target
+      // language column is visible before any action mutates state.
+      if (lang) {
+        setVisibleLangs((prev) => (prev.includes(lang) ? prev : [...prev, lang]));
+      }
       if (detail?.intent === 'translate') {
-        setAiTarget(lang!);
         setTab('editor');
-        await runAiTranslate();
+        await runAiTranslateRef.current?.(lang);
       } else if (detail?.intent === 'refresh_stale') {
-        setAiTarget(lang!);
         try {
-          await fetch('/api/intelligence', {
+          const res = await fetch('/api/intelligence', {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify({
               projectId,
               action: 'start_job',
               jobType: 'refresh_stale',
-              targetLanguages: [lang],
+              targetLanguages: lang ? [lang] : undefined,
             }),
           });
-        } catch {
-          // surface errors via setError/etc — keep listener non-throwing
+          if (!res.ok) {
+            const body = (await res.json().catch(() => ({}))) as { error?: string };
+            throw new Error(body.error || `HTTP ${res.status}`);
+          }
+          const body = (await res.json().catch(() => ({}))) as {
+            jobId?: string;
+            itemCount?: number;
+          };
+          setMsg(
+            t('editor.bannerRefreshOk', {
+              defaultValue:
+                'Refresh stale started for {{lang}} ({{n}} item(s)). Track it in the Intelligence tab.',
+              lang: lang || '—',
+              n: body.itemCount ?? 0,
+            }),
+          );
+          setTab('intelligence');
+        } catch (e) {
+          setError(e instanceof Error ? e.message : 'Refresh-stale failed to start');
         }
       } else if (detail?.intent === 'review') {
         setTab('editor');
+        if (lang) setVisibleLangs((prev) => (prev.includes(lang) ? prev : [...prev, lang]));
+        setCatalogQuery((q) => ({
+          ...q,
+          status: detail.target?.filter === 'unapproved' ? 'unapproved' : q.status,
+          language: lang || q.language,
+          cursor: null,
+        }));
+        setCursorStack([]);
+        await loadRef.current?.({ resetStack: true });
       } else if (detail?.intent === 'approve_all') {
         try {
-          await fetch('/api/quality', {
+          const res = await fetch('/api/quality', {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify({
@@ -276,14 +369,28 @@ export function CatalogEditor({ projectId }: { projectId: string }) {
               filter: { languageCode: lang },
             }),
           });
-          await load();
-        } catch {
-          // soft failure — next poll repaints
+          const body = (await res.json().catch(() => ({}))) as {
+            error?: string;
+            ok?: number;
+            matched?: number;
+          };
+          if (!res.ok) throw new Error(body.error || `HTTP ${res.status}`);
+          setMsg(
+            t('editor.bannerApproveOk', {
+              defaultValue: 'Approved {{ok}}/{{matched}} revision(s) for {{lang}}',
+              ok: body.ok ?? 0,
+              matched: body.matched ?? 0,
+              lang: lang || '—',
+            }),
+          );
+          await loadRef.current?.();
+        } catch (e) {
+          setError(e instanceof Error ? e.message : 'Bulk approve failed');
         }
       }
     }
     function onPublish() {
-      void publish();
+      void publishRef.current?.();
     }
     window.addEventListener('lexisync:action', onAction);
     window.addEventListener('lexisync:publish', onPublish);
@@ -291,10 +398,8 @@ export function CatalogEditor({ projectId }: { projectId: string }) {
       window.removeEventListener('lexisync:action', onAction);
       window.removeEventListener('lexisync:publish', onPublish);
     };
-    // runAiTranslate / publish / setTab / setAiTarget / load are stable refs
-    // (declared as function declarations in this file).
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
+  }, [projectId, t]);
 
   async function openHistory(keyId: string, identifier: string, languageCode: string) {
     setHistoryKey({ keyId, identifier, languageCode });
@@ -602,8 +707,16 @@ export function CatalogEditor({ projectId }: { projectId: string }) {
     }
   }
 
-  async function runAiTranslate() {
-    if (!aiTarget || aiBusy) return;
+  /**
+   * Translate dirty keys for a single target language. The optional
+   * `languageCode` overrides the toolbar `aiTarget` dropdown so listeners
+   * (banner CustomEvents) can drive this with a known language instead of
+   * racing React's async setState.
+   */
+  async function runAiTranslate(languageCode?: string) {
+    const target = languageCode ?? aiTarget;
+    if (!target || aiBusy) return;
+    if (languageCode) setAiTarget(languageCode);
     setAiBusy(true);
     setMsg('');
     try {
@@ -619,7 +732,7 @@ export function CatalogEditor({ projectId }: { projectId: string }) {
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({
             projectId,
-            languageCode: aiTarget,
+            languageCode: target,
             ...(jobId ? { jobId } : {}),
           }),
         });
@@ -646,7 +759,7 @@ export function CatalogEditor({ projectId }: { projectId: string }) {
         setMsg(
           t('editor.aiProgress', {
             defaultValue: 'AI progress → {{lng}}: {{n}} written, {{left}} left…',
-            lng: aiTarget,
+            lng: target,
             n: totalTranslated,
             left: remaining,
           }),
@@ -657,7 +770,7 @@ export function CatalogEditor({ projectId }: { projectId: string }) {
             t('editor.aiDone', {
               defaultValue: 'AI translated {{n}} key(s) → {{lng}} (full catalog)',
               n: totalTranslated,
-              lng: aiTarget,
+              lng: target,
             }),
           );
           break;
@@ -674,7 +787,7 @@ export function CatalogEditor({ projectId }: { projectId: string }) {
             defaultValue:
               'AI translated {{n}} key(s) → {{lng}} · {{left}} still need translation (click again){{dbg}}',
             n: totalTranslated,
-            lng: aiTarget,
+            lng: target,
             left: remaining,
             dbg,
           }),
