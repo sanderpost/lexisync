@@ -1118,8 +1118,9 @@ export function TranslationFlowSection() {
       <H2 id="get-to-cdn-banner">Get-to-CDN banner</H2>
       <P>
         The catalog editor shows a sticky banner above the AI toolbar that lists everything still
-        blocking publish, in the exact order you need to fix it. Each step has a direct action;
-        click to fix, then the banner repaints on the next poll.
+        blocking publish, in the exact order you need to fix it. The banner now has a single Next
+        button for the current blocker; Review filters the catalog to unapproved keys for that
+        language. Click Next to advance, then the banner repaints on the next poll.
       </P>
 
       <H3>How the steps are ordered</H3>
