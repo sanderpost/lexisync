@@ -81,6 +81,8 @@ export function ProjectQualityPanel({
   } | null>(null);
 
   const [issues, setIssues] = useState<Issue[]>([]);
+  const [issuesCursor, setIssuesCursor] = useState<string | null>(null);
+  const [issuesLoadingMore, setIssuesLoadingMore] = useState(false);
   const [issueFilters, setIssueFilters] = useState({
     status: 'open',
     severity: '',
@@ -140,21 +142,44 @@ export function ProjectQualityPanel({
     setStatus(await res.json());
   }, [projectId]);
 
-  const loadIssues = useCallback(async () => {
-    const q = new URLSearchParams({
-      projectId,
-      op: 'issues',
-      status: issueFilters.status || 'open',
-    });
-    if (issueFilters.severity) q.set('severity', issueFilters.severity);
-    if (issueFilters.language) q.set('language', issueFilters.language);
-    if (issueFilters.code) q.set('code', issueFilters.code);
-    const res = await fetch(`/api/quality?${q}`);
-    if (!res.ok) throw new Error((await res.json().catch(() => ({}))).error || 'Issues failed');
-    const data = await res.json();
-    setIssues(data.issues || []);
-    setSelectedIssueIds(new Set());
-  }, [projectId, issueFilters]);
+  const loadIssues = useCallback(
+    async (opts?: { append?: boolean; cursor?: string | null }) => {
+      const q = new URLSearchParams({
+        projectId,
+        op: 'issues',
+        status: issueFilters.status || 'open',
+      });
+      if (issueFilters.severity) q.set('severity', issueFilters.severity);
+      if (issueFilters.language) q.set('language', issueFilters.language);
+      if (issueFilters.code) q.set('code', issueFilters.code);
+      const cursor = opts?.cursor ?? (opts?.append ? issuesCursor : null);
+      if (cursor) q.set('cursor', cursor);
+      const res = await fetch(`/api/quality?${q}`);
+      if (!res.ok) throw new Error((await res.json().catch(() => ({}))).error || 'Issues failed');
+      const data = await res.json();
+      const page = data.issues || [];
+      if (opts?.append) {
+        setIssues((prev) => [...prev, ...page]);
+      } else {
+        setIssues(page);
+      }
+      setIssuesCursor(data.nextCursor ?? null);
+      if (!opts?.append) setSelectedIssueIds(new Set());
+    },
+    [projectId, issueFilters, issuesCursor],
+  );
+
+  const loadMoreIssues = useCallback(async () => {
+    if (!issuesCursor || issuesLoadingMore) return;
+    setIssuesLoadingMore(true);
+    try {
+      await loadIssues({ append: true });
+    } catch (e) {
+      setError(e instanceof Error ? e.message : 'Load more failed');
+    } finally {
+      setIssuesLoadingMore(false);
+    }
+  }, [loadIssues, issuesCursor, issuesLoadingMore]);
 
   const loadConfig = useCallback(async () => {
     const res = await fetch(`/api/quality?projectId=${encodeURIComponent(projectId)}&op=config`);
@@ -858,6 +883,20 @@ export function ProjectQualityPanel({
                   ))}
                 </tbody>
               </table>
+            </div>
+          )}
+          {issuesCursor && (
+            <div className="mt-3 flex justify-center">
+              <button
+                type="button"
+                disabled={busy || issuesLoadingMore}
+                onClick={() => void loadMoreIssues()}
+                className="rounded-lg border border-slate-300 px-4 py-2 text-sm disabled:opacity-40"
+              >
+                {issuesLoadingMore
+                  ? t('quality.loading', { defaultValue: 'Loading…' })
+                  : t('quality.loadMore', { defaultValue: 'Load more' })}
+              </button>
             </div>
           )}
         </section>

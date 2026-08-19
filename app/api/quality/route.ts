@@ -61,6 +61,11 @@ export async function GET(req: Request) {
       const language = sp.get('language') || undefined;
       const code = sp.get('code') || undefined;
       const namespace = sp.get('namespace') || undefined;
+      // Slice E — cursor pagination on issues (default 50, max 200).
+      // Cursor is the issue id; we order by id desc so a stable walk matches.
+      const limit = Math.max(1, Math.min(200, Number(sp.get('limit') || 50)));
+      const cursor = sp.get('cursor')?.trim() || '';
+      const issueCursor = cursor ? { id: cursor } : undefined;
       const issues = await prisma.qualityIssue.findMany({
         where: {
           projectId,
@@ -69,8 +74,9 @@ export async function GET(req: Request) {
           ...(language ? { languageCode: language } : {}),
           ...(code ? { code } : {}),
         },
-        orderBy: [{ createdAt: 'desc' }],
-        take: 300,
+        orderBy: [{ id: 'desc' }],
+        ...(issueCursor ? { cursor: issueCursor, skip: 1 } : {}),
+        take: limit + 1, // +1 sentinel
         include: {
           key: { include: { namespace: { select: { name: true } } } },
         },
@@ -79,8 +85,15 @@ export async function GET(req: Request) {
       if (namespace) {
         filtered = issues.filter((i) => i.key?.namespace?.name === namespace);
       }
+      let nextCursor: string | null = null;
+      let visible = filtered;
+      if (filtered.length > limit) {
+        visible = filtered.slice(0, limit);
+        const last = visible[visible.length - 1];
+        nextCursor = last ? last.id : null;
+      }
       return NextResponse.json({
-        issues: filtered.map((i) => ({
+        issues: visible.map((i) => ({
           id: i.id,
           code: i.code,
           severity: i.severity,
@@ -94,6 +107,7 @@ export async function GET(req: Request) {
           createdAt: i.createdAt.toISOString(),
           resolvedAt: i.resolvedAt?.toISOString() || null,
         })),
+        nextCursor,
       });
     }
 

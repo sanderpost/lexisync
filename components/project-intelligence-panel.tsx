@@ -121,11 +121,15 @@ export function ProjectIntelligencePanel({
 
   const [jobs, setJobs] = useState<Job[]>([]);
   const [statusCounts, setStatusCounts] = useState<Record<string, number>>({});
+  const [jobsCursor, setJobsCursor] = useState<string | null>(null);
+  const [jobsLoadingMore, setJobsLoadingMore] = useState(false);
   const [expandedJob, setExpandedJob] = useState<string | null>(null);
   const [jobDetail, setJobDetail] = useState<{
     items: JobItem[];
     statusCounts: Record<string, number>;
   } | null>(null);
+  const [itemsCursor, setItemsCursor] = useState<string | null>(null);
+  const [itemsLoadingMore, setItemsLoadingMore] = useState(false);
   const [jobDetailLoading, setJobDetailLoading] = useState(false);
 
   const flash = (ok: string | null, err: string | null = null) => {
@@ -168,35 +172,91 @@ export function ProjectIntelligencePanel({
     setTerms(data.terms || []);
   }, [projectId]);
 
-  const loadJobs = useCallback(async () => {
-    const res = await fetch(
-      `/api/intelligence?projectId=${encodeURIComponent(projectId)}&action=list_jobs&limit=30`,
-    );
-    if (!res.ok) throw new Error((await res.json().catch(() => ({}))).error || 'Jobs load failed');
-    const data = await res.json();
-    setJobs(data.jobs || []);
-    setStatusCounts(data.statusCounts || {});
-  }, [projectId]);
+  const loadJobs = useCallback(
+    async (opts?: { append?: boolean; cursor?: string | null }) => {
+      const params = new URLSearchParams({
+        projectId,
+        action: 'list_jobs',
+        limit: '30',
+      });
+      const cursor = opts?.cursor ?? (opts?.append ? jobsCursor : null);
+      if (cursor) params.set('cursor', cursor);
+      const res = await fetch(`/api/intelligence?${params.toString()}`);
+      if (!res.ok)
+        throw new Error((await res.json().catch(() => ({}))).error || 'Jobs load failed');
+      const data = await res.json();
+      const page = data.jobs || [];
+      if (opts?.append) {
+        setJobs((prev) => [...prev, ...page]);
+      } else {
+        setJobs(page);
+      }
+      setStatusCounts(data.statusCounts || {});
+      setJobsCursor(data.nextCursor ?? null);
+    },
+    [projectId, jobsCursor],
+  );
+
+  const loadMoreJobs = useCallback(async () => {
+    if (!jobsCursor || jobsLoadingMore) return;
+    setJobsLoadingMore(true);
+    try {
+      await loadJobs({ append: true });
+    } catch (e) {
+      flash(null, e instanceof Error ? e.message : 'Load more failed');
+    } finally {
+      setJobsLoadingMore(false);
+    }
+  }, [loadJobs, jobsCursor, jobsLoadingMore, flash]);
 
   const loadJobDetail = useCallback(
-    async (id: string) => {
-      setJobDetailLoading(true);
+    async (id: string, opts?: { append?: boolean; cursor?: string | null }) => {
+      if (!opts?.append) setJobDetailLoading(true);
       try {
-        const res = await fetch(
-          `/api/intelligence?projectId=${encodeURIComponent(projectId)}&action=get_job&id=${encodeURIComponent(id)}`,
-        );
+        const params = new URLSearchParams({
+          projectId,
+          action: 'get_job',
+          id,
+          itemLimit: '100',
+        });
+        const cursor = opts?.cursor ?? (opts?.append ? itemsCursor : null);
+        if (cursor) params.set('itemCursor', cursor);
+        const res = await fetch(`/api/intelligence?${params.toString()}`);
         if (!res.ok)
           throw new Error((await res.json().catch(() => ({}))).error || 'Job load failed');
         const data = await res.json();
-        setJobDetail({ items: data.items || [], statusCounts: data.statusCounts || {} });
+        const page = data.items || [];
+        setJobDetail((prev) => {
+          if (!opts?.append) {
+            return { items: page, statusCounts: data.statusCounts || {} };
+          }
+          const merged = [...(prev?.items ?? []), ...page];
+          // statusCounts is page-scoped; keep prior + new for a useful total.
+          const mergedCounts: Record<string, number> = { ...(prev?.statusCounts ?? {}) };
+          for (const [k, v] of Object.entries(data.statusCounts || {})) {
+            mergedCounts[k] = (mergedCounts[k] || 0) + (typeof v === 'number' ? v : 0);
+          }
+          return { items: merged, statusCounts: mergedCounts };
+        });
+        setItemsCursor(data.nextItemCursor ?? null);
       } catch (e) {
         flash(null, e instanceof Error ? e.message : 'Job load failed');
       } finally {
-        setJobDetailLoading(false);
+        if (!opts?.append) setJobDetailLoading(false);
       }
     },
-    [projectId],
+    [projectId, itemsCursor, flash],
   );
+
+  const loadMoreItems = useCallback(async () => {
+    if (!expandedJob || !itemsCursor || itemsLoadingMore) return;
+    setItemsLoadingMore(true);
+    try {
+      await loadJobDetail(expandedJob, { append: true });
+    } finally {
+      setItemsLoadingMore(false);
+    }
+  }, [expandedJob, itemsCursor, itemsLoadingMore, loadJobDetail]);
 
   const refresh = useCallback(async () => {
     setBusy(true);
@@ -1137,8 +1197,14 @@ export function ProjectIntelligencePanel({
                               onClick={async () => {
                                 const next = expandedJob === j.id ? null : j.id;
                                 setExpandedJob(next);
-                                if (next) await loadJobDetail(next);
-                                else setJobDetail(null);
+                                if (next) {
+                                  setItemsCursor(null);
+                                  setJobDetail(null);
+                                  await loadJobDetail(next);
+                                } else {
+                                  setJobDetail(null);
+                                  setItemsCursor(null);
+                                }
                               }}
                               className="rounded border border-slate-200 px-2 py-0.5 text-[11px] text-slate-700"
                             >
@@ -1175,6 +1241,21 @@ export function ProjectIntelligencePanel({
                   })}
                 </tbody>
               </table>
+            </div>
+          )}
+
+          {jobsCursor && (
+            <div className="mt-3 flex justify-center">
+              <button
+                type="button"
+                disabled={busy || jobsLoadingMore}
+                onClick={() => void loadMoreJobs()}
+                className="rounded-lg border border-slate-300 px-4 py-2 text-sm disabled:opacity-40"
+              >
+                {jobsLoadingMore
+                  ? t('intel.loading', { defaultValue: 'Loading…' })
+                  : t('intel.loadMore', { defaultValue: 'Load more' })}
+              </button>
             </div>
           )}
 
@@ -1258,6 +1339,20 @@ export function ProjectIntelligencePanel({
                       </tbody>
                     </table>
                   </div>
+                  {itemsCursor && (
+                    <div className="mt-2 flex justify-center">
+                      <button
+                        type="button"
+                        disabled={itemsLoadingMore}
+                        onClick={() => void loadMoreItems()}
+                        className="rounded border border-slate-300 px-3 py-1 text-[11px] disabled:opacity-40"
+                      >
+                        {itemsLoadingMore
+                          ? t('intel.loading', { defaultValue: 'Loading…' })
+                          : t('intel.loadMore', { defaultValue: 'Load more' })}
+                      </button>
+                    </div>
+                  )}
                 </>
               )}
             </div>

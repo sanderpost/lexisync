@@ -249,12 +249,17 @@ export async function GET(req: Request) {
     }
 
     if (action === 'list_jobs') {
-      const limit = Math.max(1, Math.min(100, Number(sp.get('limit') || 30)));
       const status = sp.get('status') || undefined;
+      // Slice E — cursor pagination on jobs (default 30, max 100). We keep
+      // `total` (status groupBy aggregate) so existing dashboards don't break.
+      const limit = Math.max(1, Math.min(100, Number(sp.get('limit') || 30)));
+      const cursor = sp.get('cursor')?.trim() || '';
+      const jobCursor = cursor ? { id: cursor } : undefined;
       const jobs = await prisma.translateJob.findMany({
         where: { projectId, ...(status ? { status } : {}) },
-        orderBy: { createdAt: 'desc' },
-        take: limit,
+        orderBy: [{ id: 'desc' }],
+        ...(jobCursor ? { cursor: jobCursor, skip: 1 } : {}),
+        take: limit + 1,
       });
       // Status counts (separate aggregate — kept independent of limit).
       const grouped = await prisma.translateJob.groupBy({
@@ -264,29 +269,51 @@ export async function GET(req: Request) {
       });
       const statusCounts: Record<string, number> = {};
       for (const g of grouped) statusCounts[g.status] = g._count._all;
+      let nextCursor: string | null = null;
+      let visible = jobs;
+      if (jobs.length > limit) {
+        visible = jobs.slice(0, limit);
+        const last = visible[visible.length - 1];
+        nextCursor = last ? last.id : null;
+      }
       return NextResponse.json({
-        jobs: jobs.map(serializeJob),
+        jobs: visible.map(serializeJob),
         statusCounts,
         total: grouped.reduce((s, g) => s + g._count._all, 0),
+        nextCursor,
       });
     }
 
     if (action === 'get_job') {
       const id = sp.get('id');
       if (!id) return NextResponse.json({ error: 'id required' }, { status: 400 });
+      // Slice E — items cursor pagination replaces the old `take: 500`
+      // so job-detail pages no longer risk serializing a runaway item list.
+      // itemLimit default 100, itemCursor keyed on item id; nextItemCursor
+      // returned alongside statusCounts so the panel can "Load more".
+      const itemLimit = Math.max(1, Math.min(500, Number(sp.get('itemLimit') || 100)));
+      const itemCursor = sp.get('itemCursor')?.trim() || '';
       const job = await prisma.translateJob.findFirst({
         where: { id, projectId },
         include: {
           items: {
-            orderBy: [{ status: 'asc' }, { createdAt: 'asc' }],
-            take: 500,
+            orderBy: [{ id: 'asc' }],
+            ...(itemCursor ? { cursor: { id: itemCursor }, skip: 1 } : {}),
+            take: itemLimit + 1,
           },
         },
       });
       if (!job) return NextResponse.json({ error: 'Job not found' }, { status: 404 });
+      let nextItemCursor: string | null = null;
+      let visibleItems = job.items;
+      if (job.items.length > itemLimit) {
+        visibleItems = job.items.slice(0, itemLimit);
+        const last = visibleItems[visibleItems.length - 1];
+        nextItemCursor = last ? last.id : null;
+      }
       return NextResponse.json({
         job: serializeJob(job),
-        items: job.items.map((it) => ({
+        items: visibleItems.map((it) => ({
           id: it.id,
           keyId: it.keyId,
           languageCode: it.languageCode,
@@ -300,10 +327,11 @@ export async function GET(req: Request) {
           quarantineReason: it.quarantineReason,
           costCents: it.costCents,
         })),
-        statusCounts: job.items.reduce<Record<string, number>>((acc, it) => {
+        statusCounts: visibleItems.reduce<Record<string, number>>((acc, it) => {
           acc[it.status] = (acc[it.status] || 0) + 1;
           return acc;
         }, {}),
+        nextItemCursor,
       });
     }
 

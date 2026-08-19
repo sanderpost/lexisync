@@ -56,6 +56,26 @@ export async function GET(req: Request, ctx: Ctx) {
     take: limit,
     skip: offset,
   });
+  // Slice E — additive `total` count + `hasMore` flag for offset/limit
+  // pagination. Keeps the existing offset/limit contract; clients can now
+  // tell there's another page without a round-trip probe.
+  const total = await prisma.key.count({
+    where: {
+      namespace: {
+        projectId,
+        ...(namespace ? { name: namespace } : {}),
+      },
+      ...(q
+        ? {
+            OR: [
+              { identifier: { contains: q } },
+              { translations: { some: { value: { contains: q } } } },
+            ],
+          }
+        : {}),
+    },
+  });
+  const hasMore = offset + keys.length < total;
 
   return apiOk({
     projectId,
@@ -63,6 +83,8 @@ export async function GET(req: Request, ctx: Ctx) {
     count: keys.length,
     offset,
     limit,
+    total,
+    hasMore,
     keys: keys.map((k) => ({
       identifier: k.identifier,
       namespace: k.namespace.name,
