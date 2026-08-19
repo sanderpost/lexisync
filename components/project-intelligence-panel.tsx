@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import { registerOwnedJob, clearOwnedJob } from '@/components/owned-jobs-registry';
 
 // ─── Local types (mirror server shapes; we trust the API contract) ─────────
 
@@ -453,6 +454,9 @@ export function ProjectIntelligencePanel({
       });
       const data = await res.json();
       if (!res.ok) throw new Error(data.error || 'Start failed');
+      // Surface in the global Operations Center so the user can cancel
+      // from anywhere in the dashboard, not just the Intelligence tab.
+      if (data.jobId) registerOwnedJob(data.jobId);
       flash(
         t('intel.jobStarted', {
           defaultValue: data.reused
@@ -480,6 +484,9 @@ export function ProjectIntelligencePanel({
       });
       const data = await res.json();
       if (!res.ok) throw new Error(data.error || 'Cancel failed');
+      // Drop from the operations-center registry so the FAB collapses
+      // back to read-only state across all dashboard pages.
+      clearOwnedJob(jobId);
       flash(t('intel.jobCancelled', { defaultValue: 'Job cancelled' }));
       await loadJobs();
       if (expandedJob === jobId) await loadJobDetail(jobId);

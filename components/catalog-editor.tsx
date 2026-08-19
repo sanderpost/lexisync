@@ -7,6 +7,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
 import { useTranslation } from 'react-i18next';
 import GetToCdnBanner from '@/components/get-to-cdn-banner';
+import { registerOwnedJob } from '@/components/owned-jobs-registry';
 
 type Lang = { code: string; name: string; isSource?: boolean };
 
@@ -356,6 +357,9 @@ export function CatalogEditor({ projectId }: { projectId: string }) {
             jobId?: string;
             itemCount?: number;
           };
+          // Surface in the global Operations Center so the user can cancel
+          // the refresh even when they navigate away from the project page.
+          if (body.jobId) registerOwnedJob(body.jobId);
           setMsg(
             t('editor.bannerRefreshOk', {
               defaultValue:
