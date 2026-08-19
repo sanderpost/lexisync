@@ -87,6 +87,42 @@ export type GetToCdnPublishBlocker = {
   count: number;
 };
 
+export type GetToCdnActionFilter = 'unapproved' | 'empty' | 'stale';
+
+/**
+ * One-action shape. `target` and `filter` are additive hints the editor
+ * uses to drive its existing flow (translate / refresh_stale / approve_all)
+ * with the right language + the right coarse key filter — without the
+ * banner needing to import engine-internals.
+ */
+export type GetToCdnNextAction = {
+  id: string;
+  label: string;
+  intent: GetToCdnIntent;
+  target?: { languageCode?: string };
+  filter?: GetToCdnActionFilter;
+};
+
+/**
+ * Single "what to do next" pick for the banner. The editor reads this
+ * and forwards it to the existing flow (no new write paths introduced).
+ *
+ * Primary rule (first match):
+ *   1. source status !== ok          → translate(source)
+ *   2. first lang step with empty   → translate(lang)
+ *   3. first lang step with stale   → refresh_stale(lang)
+ *   4. first review step unapproved → approve_all(lang) (NOT review)
+ *   5. publish ready                 → publish
+ *   6. else                          → null
+ *
+ * `null` means "everything is ready" — the banner renders the publish CTA.
+ */
+export type GetToCdnNext = {
+  stepId: string;
+  action: GetToCdnNextAction;
+  reason: string;
+} | null;
+
 export type GetToCdnOutput = {
   ready: boolean;
   steps: GetToCdnStep[];
@@ -94,6 +130,8 @@ export type GetToCdnOutput = {
     ready: boolean;
     blockers: GetToCdnPublishBlocker[];
   };
+  /** Additive (Slice A). The single primary CTA the banner renders. */
+  next: GetToCdnNext;
 };
 
 export type ComputeGetToCdnStepsInput = {
@@ -396,9 +434,118 @@ export function computeGetToCdnSteps(input: ComputeGetToCdnStepsInput): GetToCdn
     }),
   );
 
+  // ─── next: pick the ONE primary action the banner should surface. ─────
+  // First match wins (per the primary rule in the doc-comment above).
+  // We pick from `steps` so helper ordering is the single source of truth
+  // for both the list and the CTA — no drift between "what's next" and
+  // "what's still blocking".
+  let next: GetToCdnNext = null;
+
+  const pickFrom = (s: GetToCdnStep, action: GetToCdnAction, reason: string) => {
+    // action.intent is always set on actions the helper emits; we keep a
+    // safe default for forward-compat (when an action row has none).
+    const intent: GetToCdnNextAction['intent'] = action.intent ?? 'publish';
+    const target = action.target;
+    next = {
+      stepId: s.id,
+      action: {
+        id: action.id,
+        label: action.label,
+        intent,
+        ...(target ? { target } : {}),
+        ...(intent === 'approve_all' ? { filter: 'unapproved' as const } : {}),
+        ...(intent === 'refresh_stale' ? { filter: 'stale' as const } : {}),
+        ...(intent === 'translate' && s.kind === 'language' && s.counts.empty
+          ? { filter: 'empty' as const }
+          : {}),
+      },
+      reason,
+    };
+  };
+
+  // 1. Source not ready → translate (the source has empties).
+  const sourceStep = steps.find((s) => s.id === 'source_ready');
+  if (sourceStep && sourceStep.status !== 'ok') {
+    const open = sourceStep.actions.find((a) => a.intent === 'translate');
+    if (open) {
+      pickFrom(
+        sourceStep,
+        open,
+        sourceStep.counts.empty
+          ? `Reference language (${source!.toUpperCase()}) has ${sourceStep.counts.empty} empty key(s)`
+          : `Reference language (${source!.toUpperCase()}) needs filling first`,
+      );
+    }
+  }
+
+  // 2. first language step with empty  → translate
+  // 3. first language step with stale  → refresh_stale
+  if (!next) {
+    for (const s of steps) {
+      if (s.kind !== 'language') continue;
+      if (s.counts.empty && s.counts.empty > 0) {
+        const a = s.actions.find((x) => x.intent === 'translate');
+        if (a) {
+          pickFrom(
+            s,
+            a,
+            `${s.languageCode!.toUpperCase()}: ${s.counts.empty} empty key(s) need translation`,
+          );
+          break;
+        }
+      }
+    }
+  }
+  if (!next) {
+    for (const s of steps) {
+      if (s.kind !== 'language') continue;
+      if (s.counts.stale && s.counts.stale > 0) {
+        const a = s.actions.find((x) => x.intent === 'refresh_stale');
+        if (a) {
+          pickFrom(
+            s,
+            a,
+            `${s.languageCode!.toUpperCase()}: ${s.counts.stale} stale key(s) need a refresh`,
+          );
+          break;
+        }
+      }
+    }
+  }
+
+  // 4. first review step with unapproved → approve_all (NOT review)
+  if (!next) {
+    for (const s of steps) {
+      if (s.kind !== 'review') continue;
+      if (!(s.counts.unapproved && s.counts.unapproved > 0)) continue;
+      // Prefer the approve_all action (the primary "one click" CTA).
+      const a =
+        s.actions.find((x) => x.intent === 'approve_all') ??
+        s.actions.find((x) => x.intent === 'review');
+      if (a) {
+        pickFrom(
+          s,
+          a,
+          `${s.languageCode!.toUpperCase()}: ${s.counts.unapproved} revision(s) need approval`,
+        );
+        break;
+      }
+    }
+  }
+
+  // 5. Publish ready (or at least one publish action present) → publish.
+  if (!next) {
+    const pub = steps.find((s) => s.id === 'publish');
+    if (pub && pub.status === 'ok') {
+      const a = pub.actions.find((x) => x.intent === 'publish');
+      if (a) pickFrom(pub, a, 'All gates green — ready to publish');
+    }
+  }
+
   return {
     ready: publishReady,
     steps,
     publish: { ready: publishReady, blockers: aggregatedBlockers },
+    next,
   };
 }

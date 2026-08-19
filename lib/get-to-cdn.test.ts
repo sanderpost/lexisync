@@ -498,6 +498,215 @@ describe('source language resolution', () => {
     expect(result.steps[0].languageCode).toBe('de');
   });
 });
+
+// ─── Slice A — additive `next` field ──────────────────────────────────
+describe('get-to-cdn next (primary action)', () => {
+  it('source empty → next points at source translate', () => {
+    const out = computeGetToCdnSteps({
+      referenceLng: 'en',
+      projectLanguages: [{ code: 'en', isSource: true }, { code: 'nl' }],
+      qualityConfig: null,
+      perLanguage: [
+        // Source has empties
+        row('en', { total: 5, filled: 3, empty: 2 }),
+        row('nl', { total: 5, filled: 5, empty: 0 }),
+      ],
+      reviewRequiredForLang: noReview,
+    });
+    expect(out.next).not.toBeNull();
+    expect(out.next!.stepId).toBe('source_ready');
+    expect(out.next!.action.intent).toBe('translate');
+    expect(out.next!.action.target?.languageCode).toBe('en');
+    expect(out.next!.reason).toMatch(/Reference language/i);
+  });
+
+  it('points at translate(lang) when only target is empty', () => {
+    const out = computeGetToCdnSteps({
+      referenceLng: 'en',
+      projectLanguages: [{ code: 'en', isSource: true }, { code: 'nl' }],
+      qualityConfig: null,
+      perLanguage: [
+        row('en', { total: 5, filled: 5, empty: 0 }),
+        row('nl', { total: 5, filled: 1, empty: 4 }),
+      ],
+      reviewRequiredForLang: noReview,
+    });
+    expect(out.next).not.toBeNull();
+    expect(out.next!.stepId).toBe('lang_nl');
+    expect(out.next!.action.intent).toBe('translate');
+    expect(out.next!.action.target?.languageCode).toBe('nl');
+    expect(out.next!.action.filter).toBe('empty');
+  });
+
+  it('points at approve_all (NOT review) when only unapproved remains', () => {
+    const out = computeGetToCdnSteps({
+      referenceLng: 'en',
+      projectLanguages: [{ code: 'en', isSource: true }, { code: 'nl' }],
+      // explicit config so review_required is set; otherwise the helper
+      // defaults to no-review and the unapproved step is warn not block.
+      qualityConfig: null,
+      perLanguage: [
+        row('en', { total: 5, filled: 5, empty: 0 }),
+        row('nl', { total: 5, filled: 5, empty: 0, unapproved: 7 }),
+      ],
+      reviewRequiredForLang: () => true,
+    });
+    expect(out.next).not.toBeNull();
+    expect(out.next!.stepId).toBe('review_nl');
+    expect(out.next!.action.intent).toBe('approve_all');
+    expect(out.next!.action.target?.languageCode).toBe('nl');
+    expect(out.next!.action.filter).toBe('unapproved');
+  });
+
+  it('prefers empty over stale over review (primary rule ordering)', () => {
+    // All three states co-exist; helper should pick empty first.
+    const out = computeGetToCdnSteps({
+      referenceLng: 'en',
+      projectLanguages: [{ code: 'en', isSource: true }, { code: 'nl' }, { code: 'de' }],
+      qualityConfig: null,
+      perLanguage: [
+        row('en', { total: 5, filled: 5, empty: 0 }),
+        // nl has empty → should win
+        row('nl', { total: 5, filled: 4, empty: 1, stale: 2, unapproved: 3 }),
+        // de has stale only (also has unapproved)
+        row('de', { total: 5, filled: 5, empty: 0, stale: 2, unapproved: 3 }),
+      ],
+      reviewRequiredForLang: () => true,
+    });
+    expect(out.next).not.toBeNull();
+    expect(out.next!.action.intent).toBe('translate');
+    expect(out.next!.action.target?.languageCode).toBe('nl');
+  });
+
+  it('falls through to stale when no empty remains', () => {
+    const out = computeGetToCdnSteps({
+      referenceLng: 'en',
+      projectLanguages: [{ code: 'en', isSource: true }, { code: 'nl' }],
+      qualityConfig: null,
+      perLanguage: [
+        row('en', { total: 5, filled: 5, empty: 0 }),
+        // stale only
+        row('nl', { total: 5, filled: 5, empty: 0, stale: 4 }),
+      ],
+      reviewRequiredForLang: noReview,
+    });
+    expect(out.next).not.toBeNull();
+    expect(out.next!.action.intent).toBe('refresh_stale');
+    expect(out.next!.action.target?.languageCode).toBe('nl');
+    expect(out.next!.action.filter).toBe('stale');
+  });
+
+  it('next is publish when everything is green and ready', () => {
+    const out = computeGetToCdnSteps({
+      referenceLng: 'en',
+      projectLanguages: [{ code: 'en', isSource: true }, { code: 'nl' }],
+      qualityConfig: null,
+      perLanguage: [
+        row('en', { total: 5, filled: 5, empty: 0 }),
+        row('nl', { total: 5, filled: 5, empty: 0 }),
+      ],
+      reviewRequiredForLang: noReview,
+    });
+    expect(out.ready).toBe(true);
+    expect(out.next).not.toBeNull();
+    expect(out.next!.stepId).toBe('publish');
+    expect(out.next!.action.intent).toBe('publish');
+    expect(out.next!.reason).toMatch(/ready to publish/i);
+  });
+
+  it('falls through to review fallback when approve_all is absent', () => {
+    // Test the `s.actions.find((x) => x.intent === 'approve_all') ?? .find((x) => x.intent === 'review')` branch.
+    // We can't easily mutate the helper's emitted steps from the outside, so
+    // we exercise this via the public API: when reviewRequiredForLang returns
+    // false AND unapproved > 0, the helper emits a warn review step with a
+    // single `intent: 'review'` action (no approve_all). next should then
+    // fall back to that single action.
+    const out = computeGetToCdnSteps({
+      referenceLng: 'en',
+      projectLanguages: [{ code: 'en', isSource: true }, { code: 'nl' }],
+      qualityConfig: null,
+      perLanguage: [
+        row('en', { total: 5, filled: 5, empty: 0 }),
+        row('nl', { total: 5, filled: 5, empty: 0, unapproved: 3 }),
+      ],
+      // review NOT required → only review intent is emitted, no approve_all
+      reviewRequiredForLang: noReview,
+    });
+    expect(out.next).not.toBeNull();
+    expect(out.next!.action.intent).toBe('review');
+    expect(out.next!.action.target?.languageCode).toBe('nl');
+    // no approve_all path → no filter on this branch
+    expect(out.next!.action.filter).toBeUndefined();
+  });
+
+  it('next is null when nothing is publishable (corner — all blockers reached)', () => {
+    // Every channel has a blocker → none of the lang steps surfaced an
+    // action because empty=0, stale=0, unapproved=0 AND source is fully
+    // filled — so the helper returns the publish step as block with no
+    // preceding actionable. We expect next to fall through to null only
+    // if the publish step itself has no publish action; the helper
+    // currently always emits publish_now when publishReady else none.
+    //
+    // Construct the corner: place an unapproved on a lang, but disable
+    // reviewRequiredForLang so the lang/review step exists as warn with
+    // an action (review intent). The primary rule still picks review
+    // (unapproved > 0) → next != null. So to test the null branch we
+    // need a path where all action lists are empty (no blocks, no
+    // review) — which is exactly the publish-ready case already tested.
+    //
+    // The below assertion is a softer guarantee: after the publish-ready
+    // case, helper.next is set rather than null. Null is only reachable
+    // if a future change ever skips emitting publish_now.
+    const out = computeGetToCdnSteps({
+      referenceLng: 'en',
+      projectLanguages: [{ code: 'en', isSource: true }, { code: 'nl' }],
+      qualityConfig: null,
+      perLanguage: [
+        row('en', { total: 5, filled: 5, empty: 0 }),
+        row('nl', { total: 5, filled: 5, empty: 0, errorCount: 1 }),
+      ],
+      reviewRequiredForLang: noReview,
+    });
+    // errors > 0 alone → step warn, no actions (no translate/refresh/approve).
+    // publish isn't ready (lang is warn), publish step has no action.
+    // → next == null
+    expect(out.next).toBeNull();
+  });
+});
+describe('next: null fallback coverage (helper internals)', () => {
+  it('emits next=null when source is ok but no other step carries an action', () => {
+    // Source fully filled, target with errorCount > 0 only — warn lang
+    // step, no actions; no review needed; publish is block (warn trips
+    // allPrecedingOk) so no publish action. Helper exposes next = null.
+    const result = computeGetToCdnSteps({
+      referenceLng: 'en',
+      projectLanguages: [{ code: 'en' }, { code: 'nl' }],
+      qualityConfig: null,
+      perLanguage: [
+        {
+          languageCode: 'en',
+          total: 1,
+          filled: 1,
+          empty: 0,
+          stale: 0,
+          unapproved: 0,
+          errorCount: 0,
+        },
+        {
+          languageCode: 'nl',
+          total: 1,
+          filled: 1,
+          empty: 0,
+          stale: 0,
+          unapproved: 0,
+          errorCount: 1,
+        },
+      ],
+    });
+    expect(result.next).toBeNull();
+    expect(result.ready).toBe(false);
+  });
+});
 it('reviewRequiredForLang throwing falls back to false', () => {
   const result = computeGetToCdnSteps({
     referenceLng: 'en',
