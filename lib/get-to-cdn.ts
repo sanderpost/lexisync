@@ -515,8 +515,9 @@ export function computeGetToCdnSteps(input: ComputeGetToCdnStepsInput): GetToCdn
   if (!next) {
     for (const s of steps) {
       if (s.kind !== 'review') continue;
-      if (!(s.counts.unapproved && s.counts.unapproved > 0)) continue;
-      // Prefer the approve_all action (the primary "one click" CTA).
+      // A review step is only ever built for a language with unapproved > 0
+      // (see the two `steps.push` sites above), so the count is already
+      // guaranteed positive here — no extra guard needed.
       const a =
         s.actions.find((x) => x.intent === 'approve_all') ??
         s.actions.find((x) => x.intent === 'review');

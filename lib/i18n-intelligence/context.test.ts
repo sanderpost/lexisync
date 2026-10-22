@@ -46,6 +46,35 @@ describe('buildTranslateSystemExtras', () => {
     expect(out).toContain('Tone: playful');
     expect(out).toContain('Glossary');
   });
+
+  // A style guide whose every field equals the built-in DEFAULTS renders an
+  // empty block. It must not contribute an empty section — that would inject
+  // a stray blank line into the gateway system prompt.
+  it('drops a style guide that renders to an empty block', () => {
+    const defaults: StyleGuide = {
+      tone: '',
+      formality: '',
+      capitalization: '',
+      uiRules: [],
+      customNotes: '   ',
+    };
+    expect(buildTranslateSystemExtras({ styleGuide: defaults })).toBe('');
+  });
+
+  // A glossary block is only skipped when the term list is empty; a populated
+  // list always renders at least the "Glossary:" header.
+  it('drops an empty glossary term list without losing the style block', () => {
+    const style: StyleGuide = {
+      tone: 'playful',
+      formality: 'tu',
+      capitalization: 'sentence',
+      uiRules: [],
+      customNotes: '',
+    };
+    const out = buildTranslateSystemExtras({ styleGuide: style, glossaryTerms: [] });
+    expect(out).toContain('Tone: playful');
+    expect(out).not.toContain('Glossary');
+  });
 });
 
 describe('buildItemContext', () => {
