@@ -85,6 +85,7 @@
     "qs": "^6.16.0",
     "esbuild": "^0.28.1",
     "baseline-browser-mapping": "^2.11.0",
+    "deepmerge-ts": "^8.0.0",
     "next": {
       "postcss": "^8.5.31"
     }
