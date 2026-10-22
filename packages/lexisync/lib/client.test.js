@@ -395,6 +395,33 @@ describe('branch coverage extras', () => {
     ).rejects.toThrow(/Upsert failed \(409\)/);
   });
 
+  it('upsertTranslation non-JSON error body still reports the status', async () => {
+    // A gateway/proxy 502 or an HTML error page makes res.json() reject, so
+    // the `.catch(() => ({}))` guard fires and we must still surface the
+    // status rather than an opaque "Unexpected token < in JSON" TypeError.
+    mockFetchSequence([
+      {
+        ok: false,
+        status: 502,
+        json: async () => {
+          throw new SyntaxError('Unexpected token < in JSON at position 0');
+        },
+        text: async () => '<html>Bad Gateway</html>',
+      },
+    ]);
+    await expect(
+      upsertTranslation({
+        apiUrl: 'https://x',
+        apiKey: 'k',
+        projectId: 'p',
+        namespace: 'c',
+        identifier: 'i',
+        languageCode: 'en',
+        value: 'v',
+      }),
+    ).rejects.toThrow(/Upsert failed \(502\)/);
+  });
+
   it('resolveCdnBase without process.env.LEXISYNC_CDN_URL uses api host rules', () => {
     const prev = process.env.LEXISYNC_CDN_URL;
     delete process.env.LEXISYNC_CDN_URL;

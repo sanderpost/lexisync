@@ -739,3 +739,55 @@ it('unapproved > 0 with no reviewRequiredForLang → no review step produced (de
   expect(reviewSteps[0].status).toBe('warn');
   expect(result.publish.blockers).toEqual([]);
 });
+
+// ── vitest 5 coverage: the v8 provider now measures statement/branch
+// granularity that vitest 3 skipped. These tests pin the two invariants that
+// make `pickFrom`'s approve_all/review lookup and the `unapproved > 0` guard
+// correct: every review step is only ever constructed when unapproved > 0,
+// and such a step always carries a real action with an explicit intent.
+describe('review step invariants', () => {
+  it('a blocking review step always carries both review and approve_all actions', () => {
+    const out = computeGetToCdnSteps({
+      referenceLng: 'en',
+      projectLanguages: [{ code: 'en' }, { code: 'nl' }],
+      qualityConfig: null,
+      perLanguage: [
+        row('en', { total: 5, filled: 5 }),
+        row('nl', { total: 5, filled: 5, unapproved: 2 }),
+      ],
+      reviewRequiredForLang: () => true,
+    });
+
+    const reviewStep = out.steps.find((s) => s.kind === 'review')!;
+    expect(reviewStep.counts.unapproved).toBeGreaterThan(0);
+    expect(reviewStep.status).toBe('block');
+    // Both actions exist → the `find(approve_all) ?? find(review)` lookup can
+    // never fall through to the nullish branch.
+    expect(reviewStep.actions.map((a) => a.intent).sort()).toEqual(['approve_all', 'review']);
+    // Every emitted action has an explicit intent (no `?? 'publish'` fallback).
+    for (const a of reviewStep.actions) {
+      expect(a.intent).toBeTruthy();
+    }
+  });
+
+  it('no review step is ever emitted with unapproved === 0', () => {
+    // The `unapproved > 0` guard in the next-action loop can therefore never
+    // `continue` for a step the helper built — every review step it creates
+    // already satisfies it. Pin that so a future edit that drops the guard
+    // on the construction side fails here instead of silently dead-ending.
+    for (const reviewRequired of [true, false]) {
+      const out = computeGetToCdnSteps({
+        referenceLng: 'en',
+        projectLanguages: [{ code: 'en' }, { code: 'nl' }],
+        qualityConfig: null,
+        perLanguage: [
+          row('en', { total: 5, filled: 5, unapproved: 0 }),
+          row('nl', { total: 5, filled: 5, unapproved: 0 }),
+        ],
+        reviewRequiredForLang: () => reviewRequired,
+      });
+      const reviewSteps = out.steps.filter((s) => s.kind === 'review');
+      expect(reviewSteps).toHaveLength(0);
+    }
+  });
+});
