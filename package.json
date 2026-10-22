@@ -84,6 +84,9 @@
     "follow-redirects": "^1.16.1",
     "qs": "^6.16.0",
     "esbuild": "^0.28.1",
-    "baseline-browser-mapping": "^2.11.0"
+    "baseline-browser-mapping": "^2.11.0",
+    "next": {
+      "postcss": "^8.5.31"
+    }
   }
 }
