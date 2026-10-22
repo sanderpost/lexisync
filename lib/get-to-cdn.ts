@@ -57,7 +57,7 @@ export type GetToCdnAction = {
   id: string;
   label: string;
   href?: string;
-  intent?: GetToCdnIntent;
+  intent: GetToCdnIntent;
   target?: { languageCode?: string };
 };
 
@@ -442,9 +442,7 @@ export function computeGetToCdnSteps(input: ComputeGetToCdnStepsInput): GetToCdn
   let next: GetToCdnNext = null;
 
   const pickFrom = (s: GetToCdnStep, action: GetToCdnAction, reason: string) => {
-    // action.intent is always set on actions the helper emits; we keep a
-    // safe default for forward-compat (when an action row has none).
-    const intent: GetToCdnNextAction['intent'] = action.intent ?? 'publish';
+    const intent: GetToCdnNextAction['intent'] = action.intent;
     const target = action.target;
     next = {
       stepId: s.id,
