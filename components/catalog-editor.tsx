@@ -158,6 +158,30 @@ export function CatalogEditor({ projectId }: { projectId: string }) {
     },
   );
   const [aiTarget, setAiTarget] = useState('');
+
+  // Density toggle (Slice 2, UX spec): comfortable (default) vs compact.
+  const [density, setDensity] = useState<'comfortable' | 'compact'>(() => {
+    if (typeof window === 'undefined') return 'comfortable';
+    const fromUrl = new URLSearchParams(window.location.search).get('density');
+    if (fromUrl === 'compact' || fromUrl === 'comfortable') return fromUrl;
+    try {
+      const stored = window.localStorage.getItem('lexisync.editor.density');
+      if (stored === 'compact' || stored === 'comfortable') return stored;
+    } catch {
+      /* ignore */
+    }
+    return 'comfortable';
+  });
+  useEffect(() => {
+    try {
+      window.localStorage.setItem('lexisync.editor.density', density);
+    } catch {
+      /* ignore */
+    }
+    const url = new URL(window.location.href);
+    url.searchParams.set('density', density);
+    window.history.replaceState(null, '', url.toString());
+  }, [density]);
   const [aiStatus, setAiStatus] = useState<{
     enabled: boolean;
     dirty: number;
@@ -1097,6 +1121,19 @@ export function CatalogEditor({ projectId }: { projectId: string }) {
             {label}
           </button>
         ))}
+        <div className="ml-auto flex items-center gap-2 pb-2">
+          <button
+            type="button"
+            data-testid="density-toggle"
+            onClick={() => setDensity((d) => (d === 'comfortable' ? 'compact' : 'comfortable'))}
+            className="rounded-md border border-slate-200 px-2 py-1 text-xs text-slate-600 hover:bg-slate-50"
+            aria-pressed={density === 'compact'}
+          >
+            {density === 'compact'
+              ? t('editor.density.comfortable', { defaultValue: 'Comfortable' })
+              : t('editor.density.compact', { defaultValue: 'Compact' })}
+          </button>
+        </div>
       </div>
 
       {(msg || error) && (
