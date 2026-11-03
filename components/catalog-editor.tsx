@@ -7,7 +7,6 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
 import { useTranslation } from 'react-i18next';
 import { EditorGrid, type EditorRow } from '@/components/editor/editor-grid';
-import GetToCdnBanner from '@/components/get-to-cdn-banner';
 import { registerOwnedJob } from '@/components/owned-jobs-registry';
 
 type Lang = { code: string; name: string; isSource?: boolean };
@@ -1534,9 +1533,6 @@ export function CatalogEditor({ projectId }: { projectId: string }) {
 
       {tab === 'editor' && (
         <>
-          <div className="mb-4">
-            <GetToCdnBanner projectId={projectId} />
-          </div>
           <div className="mb-6 grid lg:grid-cols-3 gap-4">
             <div className="p-4 bg-white border border-slate-200 rounded-xl">
               <p className="text-sm font-medium text-slate-800 mb-2">

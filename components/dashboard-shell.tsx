@@ -18,6 +18,7 @@ import {
 } from 'lucide-react';
 import { CommandPalette } from '@/components/command-palette';
 import { LanguageSwitcher } from '@/components/i18n-provider';
+import { OperationsCenter } from '@/components/operations-center';
 import { usePricingEnabled } from '@/lib/features';
 import { useTranslation } from 'react-i18next';
 
@@ -300,6 +301,10 @@ export function DashboardShell({
           {/* Readiness badge slot */}
           <div className="shrink-0" data-testid="readiness-badge-slot">
             {readinessBadgeSlot}
+          </div>
+
+          <div className="shrink-0">
+            <OperationsCenter mode="bell" />
           </div>
 
           <div className="shrink-0">

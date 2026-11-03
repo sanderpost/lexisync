@@ -132,7 +132,7 @@ function estimateEtaMs(job: JobRow, now: number): number | null {
   return Math.round(remaining * perItem);
 }
 
-export function OperationsCenter() {
+export function OperationsCenter({ mode = 'fab' }: { mode?: 'fab' | 'bell' } = {}) {
   const { t } = useTranslation('dashboard');
 
   // Pulled-once subscription: the registry notifies on mutation so the
@@ -435,7 +435,22 @@ export function OperationsCenter() {
         </div>
       )}
 
-      {badgeCount > 0 && (
+{badgeCount > 0 && mode === 'bell' && (
+        <button
+          type="button"
+          onClick={() => setOpen((o) => !o)}
+          aria-expanded={open}
+          aria-label={t('ops.fabOpen', { defaultValue: 'Open operations center ({{count}} active)', count: badgeCount })}
+          className="relative inline-flex h-9 w-9 items-center justify-center rounded-md text-slate-700 hover:bg-slate-100 focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-400"
+          data-testid="ops-bell"
+        >
+          <span aria-hidden="true">🔔</span>
+          <span className="absolute -right-1 -top-1 inline-flex h-4 min-w-[1rem] items-center justify-center rounded-full bg-rose-600 px-1 text-[10px] font-semibold text-white">
+            {badgeCount}
+          </span>
+        </button>
+      )}
+      {badgeCount > 0 && mode === 'fab' && (
         <button
           type="button"
           onClick={() => setOpen((o) => !o)}
