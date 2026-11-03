@@ -17,7 +17,7 @@
     "test": "vitest run",
     "db:push": "prisma db push",
     "db:studio": "prisma studio",
-    "build:packages": "npm run build -w lexisync-react",
+    "build:packages": "npm run build -w lexisync-react && npm run build -w lexisync-mcp",
     "test:react": "npm run test -w lexisync-react",
     "publish:lexisync": "npm publish -w lexisync --access public",
     "postinstall": "prisma generate",
@@ -30,6 +30,7 @@
     "ci": "npm run typecheck && npm run format:check && npm run test:coverage"
   },
   "dependencies": {
+    "@modelcontextprotocol/sdk": "^1.30.0",
     "@prisma/client": "^6.9.0",
     "@stripe/stripe-js": "^5.6.0",
     "@tanstack/react-virtual": "^3.14.25",
@@ -64,7 +65,7 @@
     "typescript": "^5.8.3",
     "vitest": "^5.0.0"
   },
-  "description": "Developer-first translation management SaaS (Locize-style) — Next.js + npm monorepo + versioned CDN catalogs.",
+  "description": "Developer-first translation management SaaS (Locize-style) \u2014 Next.js + npm monorepo + versioned CDN catalogs.",
   "author": "Sander Post",
   "license": "MIT",
   "repository": {

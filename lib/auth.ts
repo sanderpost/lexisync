@@ -2,9 +2,9 @@ import prisma from '@/lib/prisma';
 import { generateApiKey } from '@/lib/utils';
 import { defaultPlanId } from '@/lib/deploy-mode';
 
-export type ApiScope = 'read' | 'source:write' | 'translation:write' | 'publish';
+export type ApiScope = 'read' | 'source:write' | 'translation:write' | 'publish' | 'mcp';
 
-export const ALL_SCOPES: ApiScope[] = ['read', 'source:write', 'translation:write', 'publish'];
+export const ALL_SCOPES: ApiScope[] = ['read', 'source:write', 'translation:write', 'publish', 'mcp'];
 
 export type AuthOrg = {
   id: string;
