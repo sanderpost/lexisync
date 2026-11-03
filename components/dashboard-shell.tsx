@@ -3,7 +3,20 @@
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
 import { useEffect, useState } from 'react';
-import { BookOpen, CreditCard, KeyRound, LayoutGrid, LogOut, Menu, Shield, X } from 'lucide-react';
+import {
+  BookOpen,
+  CreditCard,
+  KeyRound,
+  LayoutGrid,
+  LogOut,
+  Menu,
+  MoreHorizontal,
+  Pin,
+  PinOff,
+  Shield,
+  X,
+} from 'lucide-react';
+import { CommandPalette } from '@/components/command-palette';
 import { LanguageSwitcher } from '@/components/i18n-provider';
 import { usePricingEnabled } from '@/lib/features';
 import { useTranslation } from 'react-i18next';
@@ -14,40 +27,70 @@ export function DashboardShell({
   plan,
   userName,
   isPlatformAdmin = false,
+  commandPaletteSlot = null,
+  readinessBadgeSlot = null,
 }: {
   children: React.ReactNode;
   orgName: string;
   plan: string;
   userName?: string;
   isPlatformAdmin?: boolean;
+  commandPaletteSlot?: React.ReactNode;
+  readinessBadgeSlot?: React.ReactNode;
 }) {
   const pathname = usePathname();
   const router = useRouter();
   const { t } = useTranslation('dashboard');
   const pricingEnabled = usePricingEnabled();
   const [mobileOpen, setMobileOpen] = useState(false);
+  const [moreOpen, setMoreOpen] = useState(false);
+  const [pinned, setPinned] = useState(false);
+  const [hovered, setHovered] = useState(false);
 
-  // Close drawer on navigation / resize to desktop
+  // Close drawers on navigation
   useEffect(() => {
     setMobileOpen(false);
+    setMoreOpen(false);
   }, [pathname]);
 
   useEffect(() => {
     const onResize = () => {
-      if (window.matchMedia('(min-width: 768px)').matches) setMobileOpen(false);
+      if (window.matchMedia('(min-width: 768px)').matches) {
+        setMobileOpen(false);
+        setMoreOpen(false);
+      }
     };
     window.addEventListener('resize', onResize);
     return () => window.removeEventListener('resize', onResize);
   }, []);
 
   useEffect(() => {
-    if (!mobileOpen) return;
+    if (!mobileOpen && !moreOpen) return;
     const prev = document.body.style.overflow;
     document.body.style.overflow = 'hidden';
     return () => {
       document.body.style.overflow = prev;
     };
-  }, [mobileOpen]);
+  }, [mobileOpen, moreOpen]);
+
+  // Persist rail pinned state
+  useEffect(() => {
+    try {
+      const v = window.localStorage.getItem('lx-rail-pinned');
+      if (v === '1') setPinned(true);
+    } catch {
+      /* ignore */
+    }
+  }, []);
+  useEffect(() => {
+    try {
+      window.localStorage.setItem('lx-rail-pinned', pinned ? '1' : '0');
+    } catch {
+      /* ignore */
+    }
+  }, [pinned]);
+
+  const expanded = pinned || hovered;
 
   const nav = [
     {
@@ -81,38 +124,47 @@ export function DashboardShell({
     { href: '/docs', label: t('nav.docs', { defaultValue: 'Docs' }), icon: BookOpen },
   ];
 
+  // Mobile bottom nav: first 4 + "more"
+  const bottomItems = nav.slice(0, 4);
+
   async function logout() {
     await fetch('/api/auth/logout', { method: 'POST' });
     router.push('/login');
     router.refresh();
   }
 
-  const sidebar = (
+  const rail = (
     <div className="flex h-full max-h-svh flex-col overflow-hidden bg-slate-900 text-white">
-      <div className="flex shrink-0 items-center justify-between p-4 sm:p-6 pb-0">
+      <div className="flex h-12 shrink-0 items-center gap-2 px-3">
         <Link
           href="/"
-          className="flex items-center gap-2 text-xl font-bold"
+          className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-sky-500 text-xs font-bold tracking-tight text-white"
           onClick={() => setMobileOpen(false)}
+          aria-label={t('brand', { defaultValue: 'LexiSync' })}
         >
-          <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-sky-500 text-xs font-bold tracking-tight">
-            LX
-          </span>
-          {t('brand', { defaultValue: 'LexiSync' })}
+          LX
         </Link>
+        {expanded && (
+          <span className="truncate text-sm font-semibold">
+            {t('brand', { defaultValue: 'LexiSync' })}
+          </span>
+        )}
         <button
           type="button"
-          className="rounded-lg p-2 text-slate-300 hover:bg-slate-800 hover:text-white md:hidden"
-          onClick={() => setMobileOpen(false)}
-          aria-label={t('nav.closeMenu', { defaultValue: 'Close menu' })}
+          onClick={() => setPinned((p) => !p)}
+          className="ml-auto inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-md text-slate-300 hover:bg-slate-800 hover:text-white"
+          aria-label={
+            pinned
+              ? t('nav.unpin', { defaultValue: 'Unpin sidebar' })
+              : t('nav.pin', { defaultValue: 'Pin sidebar' })
+          }
+          aria-pressed={pinned}
         >
-          <X size={20} />
+          {pinned ? <PinOff size={16} /> : <Pin size={16} />}
         </button>
       </div>
-      <div className="shrink-0 px-4 pt-4 sm:px-6 sm:pt-6">
-        <LanguageSwitcher variant="dark" />
-      </div>
-      <nav className="min-h-0 flex-1 space-y-1 overflow-y-auto px-3 py-4 sm:px-6 sm:py-6">
+
+      <nav className="min-h-0 flex-1 space-y-1 overflow-y-auto px-2 py-2">
         {nav.map((item) => {
           const active = pathname === item.href || pathname.startsWith(item.href + '/');
           const Icon = item.icon;
@@ -121,40 +173,58 @@ export function DashboardShell({
               key={item.href}
               href={item.href}
               onClick={() => setMobileOpen(false)}
-              className={`flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-medium ${
-                active ? 'bg-sky-600' : 'text-slate-300 hover:bg-slate-800'
+              title={item.label}
+              className={`flex items-center gap-3 rounded-lg px-2 py-2 text-sm font-medium transition-colors ${
+                active ? 'bg-sky-600 text-white' : 'text-slate-300 hover:bg-slate-800 hover:text-white'
               }`}
+              data-testid={`nav-${item.href}`}
             >
               <Icon size={18} className="shrink-0" />
-              <span className="truncate">{item.label}</span>
+              {expanded && <span className="truncate">{item.label}</span>}
             </Link>
           );
         })}
       </nav>
-      <div className="shrink-0 space-y-3 border-t border-slate-800 px-4 py-4 text-sm sm:px-6 sm:py-6">
-        <div>
-          <p className="text-xs text-slate-400">
-            {t('nav.organization', { defaultValue: 'Organization' })}
-          </p>
-          <p className="truncate font-medium">{orgName}</p>
-          <p className="mt-1 text-xs text-slate-500">
-            {t('nav.plan', { defaultValue: '{{plan}} plan', plan })}
-          </p>
-        </div>
-        {userName && (
-          <div>
-            <p className="text-xs text-slate-400">
-              {t('nav.signedIn', { defaultValue: 'Signed in' })}
-            </p>
-            <p className="truncate font-medium text-slate-200">{userName}</p>
+
+      <div className="shrink-0 space-y-2 border-t border-slate-800 px-2 py-3 text-sm">
+        {expanded ? (
+          <>
+            <div>
+              <p className="text-xs text-slate-400">
+                {t('nav.organization', { defaultValue: 'Organization' })}
+              </p>
+              <p className="truncate font-medium">{orgName}</p>
+              <p className="mt-1 text-xs text-slate-500">
+                {t('nav.plan', { defaultValue: '{{plan}} plan', plan })}
+              </p>
+            </div>
+            {userName && (
+              <div>
+                <p className="text-xs text-slate-400">
+                  {t('nav.signedIn', { defaultValue: 'Signed in' })}
+                </p>
+                <p className="truncate font-medium text-slate-200">{userName}</p>
+              </div>
+            )}
+          </>
+        ) : (
+          <div className="flex justify-center">
+            <span
+              className="flex h-8 w-8 items-center justify-center rounded-full bg-slate-700 text-xs font-semibold"
+              title={userName || orgName}
+            >
+              {(userName || orgName || '?').charAt(0).toUpperCase()}
+            </span>
           </div>
         )}
         <button
           type="button"
           onClick={logout}
-          className="flex items-center gap-2 text-xs font-medium text-slate-400 hover:text-white"
+          className="flex w-full items-center gap-2 rounded-lg px-2 py-1.5 text-xs font-medium text-slate-400 hover:bg-slate-800 hover:text-white"
+          title={t('nav.signOut', { defaultValue: 'Sign out' })}
         >
-          <LogOut size={14} /> {t('nav.signOut', { defaultValue: 'Sign out' })}
+          <LogOut size={14} className="shrink-0" />
+          {expanded && <span>{t('nav.signOut', { defaultValue: 'Sign out' })}</span>}
         </button>
       </div>
     </div>
@@ -162,9 +232,17 @@ export function DashboardShell({
 
   return (
     <div className="flex min-h-svh bg-[var(--lx-canvas)]">
-      {/* Desktop sidebar */}
-      <aside className="sticky top-0 hidden h-svh max-h-svh w-64 shrink-0 overflow-hidden border-r border-slate-800/80 md:block">
-        {sidebar}
+      {/* Desktop icon rail */}
+      <aside
+        className={`sticky top-0 hidden h-svh shrink-0 overflow-hidden border-r border-slate-800/80 transition-[width] duration-200 ease-out md:block ${
+          expanded ? 'w-56' : 'w-12'
+        }`}
+        onMouseEnter={() => setHovered(true)}
+        onMouseLeave={() => setHovered(false)}
+        data-testid="desktop-rail"
+        data-expanded={expanded}
+      >
+        {rail}
       </aside>
 
       {/* Mobile drawer */}
@@ -185,37 +263,116 @@ export function DashboardShell({
             mobileOpen ? 'translate-x-0' : '-translate-x-full'
           }`}
         >
-          {sidebar}
+          {rail}
         </aside>
       </div>
 
       <div className="flex min-w-0 flex-1 flex-col">
-        {/* Mobile top bar */}
-        <header className="sticky top-0 z-30 flex items-center gap-3 border-b border-slate-200/80 bg-white/90 px-3 py-2.5 backdrop-blur md:hidden">
+        {/* Top bar */}
+        <header
+          className="sticky top-0 z-30 flex items-center gap-3 border-b border-slate-200/80 bg-white/90 px-3 py-2.5 backdrop-blur"
+          data-testid="top-bar"
+        >
+          {/* Mobile menu trigger */}
           <button
             type="button"
             onClick={() => setMobileOpen(true)}
-            className="inline-flex h-10 w-10 items-center justify-center rounded-lg border border-slate-200 text-slate-700 hover:bg-slate-50"
+            className="inline-flex h-10 w-10 items-center justify-center rounded-lg border border-slate-200 text-slate-700 hover:bg-slate-50 md:hidden"
             aria-label={t('nav.openMenu', { defaultValue: 'Open menu' })}
             aria-expanded={mobileOpen}
           >
             <Menu size={20} />
           </button>
-          <Link
-            href="/dashboard"
-            className="flex min-w-0 items-center gap-2 font-semibold text-slate-900"
-          >
-            <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-md bg-sky-500 text-[10px] text-white">
-              LX
-            </span>
-            <span className="truncate">{t('brand', { defaultValue: 'LexiSync' })}</span>
-          </Link>
-          <div className="ml-auto shrink-0">
+
+          {/* Command palette slot */}
+          <div className="min-w-0 flex-1" data-testid="command-palette-slot">
+            {commandPaletteSlot ?? <CommandPalette />}
+          </div>
+
+          {/* Readiness badge slot */}
+          <div className="shrink-0" data-testid="readiness-badge-slot">
+            {readinessBadgeSlot}
+          </div>
+
+          <div className="shrink-0">
             <LanguageSwitcher variant="light" />
           </div>
         </header>
 
-        <main className="min-h-0 min-w-0 flex-1">{children}</main>
+        <main className="min-h-0 min-w-0 flex-1 pb-16 md:pb-0">{children}</main>
+
+        {/* Mobile bottom nav */}
+        <nav
+          className="fixed inset-x-0 bottom-0 z-40 flex items-center justify-around border-t border-slate-200 bg-white/95 px-2 py-1.5 backdrop-blur md:hidden"
+          data-testid="mobile-bottom-nav"
+          aria-label={t('nav.mobileNav', { defaultValue: 'Mobile navigation' })}
+        >
+          {bottomItems.map((item) => {
+            const active = pathname === item.href || pathname.startsWith(item.href + '/');
+            const Icon = item.icon;
+            return (
+              <Link
+                key={item.href}
+                href={item.href}
+                className={`flex flex-1 flex-col items-center gap-0.5 rounded-lg px-2 py-1 text-[11px] font-medium ${
+                  active ? 'text-sky-600' : 'text-slate-500 hover:text-slate-900'
+                }`}
+              >
+                <Icon size={20} />
+                <span className="truncate">{item.label}</span>
+              </Link>
+            );
+          })}
+          <button
+            type="button"
+            onClick={() => setMoreOpen(true)}
+            className="flex flex-1 flex-col items-center gap-0.5 rounded-lg px-2 py-1 text-[11px] font-medium text-slate-500 hover:text-slate-900"
+            aria-label={t('nav.more', { defaultValue: 'More' })}
+            aria-expanded={moreOpen}
+          >
+            <MoreHorizontal size={20} />
+            <span>{t('nav.more', { defaultValue: 'More' })}</span>
+          </button>
+        </nav>
+
+        {/* More sheet */}
+        {moreOpen && (
+          <div className="fixed inset-0 z-50 md:hidden" aria-hidden={!moreOpen}>
+            <button
+              type="button"
+              className="absolute inset-0 bg-slate-900/50"
+              aria-label={t('nav.closeMenu', { defaultValue: 'Close menu' })}
+              onClick={() => setMoreOpen(false)}
+            />
+            <div className="absolute inset-x-0 bottom-0 rounded-t-2xl bg-white p-4 shadow-xl">
+              <div className="mx-auto mb-3 h-1 w-10 rounded-full bg-slate-300" />
+              <nav className="space-y-1">
+                {nav.map((item) => {
+                  const Icon = item.icon;
+                  return (
+                    <Link
+                      key={item.href}
+                      href={item.href}
+                      onClick={() => setMoreOpen(false)}
+                      className="flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-medium text-slate-700 hover:bg-slate-100"
+                    >
+                      <Icon size={18} />
+                      <span>{item.label}</span>
+                    </Link>
+                  );
+                })}
+                <button
+                  type="button"
+                  onClick={logout}
+                  className="flex w-full items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-medium text-slate-700 hover:bg-slate-100"
+                >
+                  <LogOut size={18} />
+                  <span>{t('nav.signOut', { defaultValue: 'Sign out' })}</span>
+                </button>
+              </nav>
+            </div>
+          </div>
+        )}
       </div>
     </div>
   );
