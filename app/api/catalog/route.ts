@@ -448,7 +448,7 @@ export async function POST(req: Request) {
       const budget = await checkLanguageBudget(
         projectId,
         organizationId,
-        project.organization.plan || 'free',
+        project.organization.plan || 'pro',
       );
       if (budget) {
         return NextResponse.json(

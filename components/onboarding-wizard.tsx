@@ -33,7 +33,7 @@ export function OnboardingWizard({ step }: { step: number }) {
   const [orgName, setOrgName] = useState('');
   const [projectName, setProjectName] = useState('My App');
   const [keys, setKeys] = useState<{ apiKey?: string; publicApiKey?: string } | null>(null);
-  const [selectedPlan, setSelectedPlan] = useState<PlanId>('free');
+  const [selectedPlan, setSelectedPlan] = useState<PlanId>('pro');
 
   async function createOrg() {
     setLoading(true);
@@ -89,12 +89,12 @@ export function OnboardingWizard({ step }: { step: number }) {
       await fetch('/api/org', {
         method: 'PATCH',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ onboardingStep: 4, plan: 'free' }),
+        body: JSON.stringify({ onboardingStep: 4, plan: 'pro' }),
       });
       await fetch('/api/stripe/checkout', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ planId: 'free' }),
+        body: JSON.stringify({ planId: 'pro' }),
       }).catch(() => {});
       router.replace('/onboarding/4');
     })().catch(() => {});
@@ -107,12 +107,12 @@ export function OnboardingWizard({ step }: { step: number }) {
         await fetch('/api/org', {
           method: 'PATCH',
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ onboardingStep: 4, plan: 'free' }),
+          body: JSON.stringify({ onboardingStep: 4, plan: 'pro' }),
         });
         await fetch('/api/stripe/checkout', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ planId: 'free' }),
+          body: JSON.stringify({ planId: 'pro' }),
         }).catch(() => {});
         router.push('/onboarding/4');
       } finally {

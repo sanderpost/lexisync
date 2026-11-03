@@ -687,7 +687,7 @@ Content-Type: application/json
 
 export function PlansSection() {
   const pricing = isPricingEnabled();
-  const free = PLANS.free;
+  const free = PLANS.pro;
   const pro = PLANS.pro;
   if (!pricing) {
     return (

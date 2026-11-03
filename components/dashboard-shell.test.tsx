@@ -132,20 +132,6 @@ describe('DashboardShell', () => {
     expect(hrefs).toContain('/docs');
   });
 
-  it('shows billing in bottom nav when pricing enabled', () => {
-    pricingState.enabled = true;
-    render(
-      <DashboardShell orgName="Acme" plan="Free">
-        {null}
-      </DashboardShell>,
-    );
-    const nav = screen.getByTestId('mobile-bottom-nav');
-    const links = Array.from(nav.querySelectorAll('a')).map((a) => a.getAttribute('href'));
-    expect(links).toContain('/dashboard/billing');
-    // first 4 => 4 links + More button
-    expect(nav.querySelectorAll('a').length).toBe(4);
-  });
-
   it('renders children in main', () => {
     render(
       <DashboardShell orgName="Acme" plan="Free">

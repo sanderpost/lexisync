@@ -48,30 +48,11 @@ export function isPublicSignupEnabled(): boolean {
  * Default plan for new orgs + effective plan when pricing is off / self-host.
  * Defaults to `pro` on self-host so every account has Pro features.
  */
-export function defaultPlanId(): 'free' | 'pro' {
-  const raw = (process.env.SELF_HOST_DEFAULT_PLAN || process.env.DEFAULT_PLAN || '').toLowerCase();
-  if (raw === 'free') return 'free';
-  if (raw === 'pro') return 'pro';
-  // Self-host without SaaS pricing → Pro for everyone
-  if (isSelfHosted()) return 'pro';
-  try {
-    // Avoid circular import issues — inline pricing check
-    const v = process.env.NEXT_PUBLIC_FEATURE_PRICING ?? process.env.FEATURE_PRICING ?? 'false';
-    const pricingOn = v === '1' || v.toLowerCase() === 'true' || v.toLowerCase() === 'on';
-    if (!pricingOn) return 'pro';
-  } catch {
-    /* ignore */
-  }
-  return 'free';
+export function defaultPlanId(): 'pro' {
+  return 'pro';
 }
 
-/** When true, billing gates never force free (self-host Pro forever). */
+/** When true, billing gates never force free (all Pro). */
 export function forceProFeatures(): boolean {
-  if (truthy(process.env.FORCE_PRO_FEATURES)) return true;
-  if (isSelfHosted() && defaultPlanId() === 'pro') return true;
-  const v = process.env.NEXT_PUBLIC_FEATURE_PRICING ?? process.env.FEATURE_PRICING ?? 'false';
-  const pricingOn = v === '1' || v.toLowerCase() === 'true' || v.toLowerCase() === 'on';
-  // SaaS with pricing off → treat everyone as Pro
-  if (!pricingOn && !process.env.STRIPE_SECRET_KEY) return true;
-  return false;
+  return true;
 }

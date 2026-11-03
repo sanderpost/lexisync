@@ -37,11 +37,10 @@ describe('docs catalog', () => {
     expect(visible.some((s) => s.slug === 'get-started')).toBe(true);
   });
 
-  it('shows pricing sections when pricing flag is on', () => {
+  it('keeps pricing sections hidden in pro-only world', () => {
     process.env.FEATURE_PRICING = 'true';
     const visible = getVisibleDocSections();
-    expect(visible.some((s) => s.slug === 'plans')).toBe(true);
-    expect(visible.some((s) => s.slug === 'billing')).toBe(true);
-    expect(visible.length).toBe(DOC_SECTIONS.length);
+    expect(visible.some((s) => s.slug === 'plans')).toBe(false);
+    expect(visible.some((s) => s.slug === 'billing')).toBe(false);
   });
 });

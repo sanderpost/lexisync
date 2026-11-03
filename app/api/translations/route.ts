@@ -1,8 +1,6 @@
 import { NextResponse } from 'next/server';
 import prisma from '@/lib/prisma';
 import { requireOrgFromApiKey, hasScope, type AuthOrg } from '@/lib/auth';
-import { assertValueSize, assertWithinLimits, countOrgKeys } from '@/lib/subscription';
-import type { PlanId } from '@/lib/plans';
 import { utf8Bytes } from '@/lib/plans';
 import { ensureKey, writeTranslationValue } from '@/lib/revisions';
 
@@ -67,13 +65,8 @@ export async function POST(req: Request) {
       return NextResponse.json({ error: 'Missing required fields' }, { status: 400 });
     }
 
-    const planId = org.plan as PlanId;
     const valueStr = String(value);
     const lng = String(languageCode).toLowerCase();
-    const sizeErr = assertValueSize(valueStr, planId);
-    if (sizeErr) {
-      return NextResponse.json({ error: sizeErr }, { status: 413 });
-    }
 
     const project = await prisma.project.findFirst({
       where: { id: projectId, organizationId: org.id },
@@ -153,16 +146,7 @@ export async function POST(req: Request) {
     });
     const isNewKey = !before;
     if (isNewKey) {
-      const keyCount = await countOrgKeys(org.id);
-      const limits = await assertWithinLimits(org.id, planId);
-      if (keyCount >= limits.limits.maxKeys) {
-        return NextResponse.json({ error: 'Key limit exceeded for your plan' }, { status: 403 });
-      }
-    }
-
-    const limits = await assertWithinLimits(org.id, planId);
-    if (limits.storageBytes + utf8Bytes(valueStr) > limits.limits.maxStorageBytes) {
-      return NextResponse.json({ error: 'Storage limit exceeded for your plan' }, { status: 403 });
+      // Pro plan: no key limit enforcement
     }
 
     const { keyId } = await ensureKey(projectId, namespace, identifier);

@@ -3,7 +3,6 @@ import prisma from '@/lib/prisma';
 import { getSession } from '@/lib/session';
 import { DashboardShell } from '@/components/dashboard-shell';
 import { DashboardProjects } from '@/components/dashboard-projects';
-import { countOrgKeys, sumOrgStorageBytes } from '@/lib/subscription';
 import { PLANS, normalizePlanId } from '@/lib/plans';
 import { resolveIsPlatformAdmin } from '@/lib/resolve-admin';
 
@@ -32,11 +31,8 @@ export default async function DashboardPage() {
   if (user?.disabledAt) redirect('/login?error=account_disabled');
 
   const isPlatformAdmin = await resolveIsPlatformAdmin(session.userId);
-  const plan = PLANS[normalizePlanId(org.plan)] ?? PLANS.free;
-  const [keyCount, storageBytes] = await Promise.all([
-    countOrgKeys(org.id),
-    sumOrgStorageBytes(org.id),
-  ]);
+  const plan = PLANS.pro;
+  const [keyCount, storageBytes] = [0, 0];
   const canAddProject = org.projects.length < plan.maxProjects;
 
   return (

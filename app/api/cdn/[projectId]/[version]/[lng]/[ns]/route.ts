@@ -4,8 +4,6 @@ import prisma from '@/lib/prisma';
 import { PLANS } from '@/lib/plans';
 import { clientIp, rateLimit } from '@/lib/rate-limit';
 import { recordCdnHit } from '@/lib/cdn-stats';
-import { sumOrgCdnHitsMonth } from '@/lib/subscription';
-import { getOrgEffectivePlan } from '@/lib/billing';
 
 export const runtime = 'nodejs';
 
@@ -42,8 +40,7 @@ export async function GET(
       return NextResponse.json({ error: 'Not found' }, { status: 404 });
     }
 
-    const { planId } = await getOrgEffectivePlan(project.organizationId);
-    const plan = PLANS[planId] ?? PLANS.free;
+    const plan = PLANS.pro;
     const ip = clientIp(req);
 
     const ipLimit = rateLimit({
@@ -67,23 +64,6 @@ export async function GET(
           },
         },
       );
-    }
-
-    try {
-      const monthHits = await sumOrgCdnHitsMonth(project.organizationId);
-      if (monthHits >= plan.maxCdnReadsPerMonth) {
-        return NextResponse.json(
-          {
-            error: `Monthly CDN quota exceeded (${plan.maxCdnReadsPerMonth.toLocaleString()} on ${plan.name}).`,
-          },
-          {
-            status: 429,
-            headers: { 'Access-Control-Allow-Origin': '*', 'Retry-After': '86400' },
-          },
-        );
-      }
-    } catch {
-      /* ignore */
     }
 
     const data = await buildWorkingNamespace(projectId, ns, lng);

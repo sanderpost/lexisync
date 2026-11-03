@@ -19,7 +19,6 @@ import {
 import { CommandPalette } from '@/components/command-palette';
 import { LanguageSwitcher } from '@/components/i18n-provider';
 import { OperationsCenter } from '@/components/operations-center';
-import { usePricingEnabled } from '@/lib/features';
 import { useTranslation } from 'react-i18next';
 
 export function DashboardShell({
@@ -42,7 +41,6 @@ export function DashboardShell({
   const pathname = usePathname();
   const router = useRouter();
   const { t } = useTranslation('dashboard');
-  const pricingEnabled = usePricingEnabled();
   const [mobileOpen, setMobileOpen] = useState(false);
   const [moreOpen, setMoreOpen] = useState(false);
   const [pinned, setPinned] = useState(false);
@@ -104,15 +102,6 @@ export function DashboardShell({
       label: t('nav.apiKeys', { defaultValue: 'API keys' }),
       icon: KeyRound,
     },
-    ...(pricingEnabled
-      ? [
-          {
-            href: '/dashboard/billing',
-            label: t('nav.billing', { defaultValue: 'Billing' }),
-            icon: CreditCard,
-          },
-        ]
-      : []),
     ...(isPlatformAdmin
       ? [
           {

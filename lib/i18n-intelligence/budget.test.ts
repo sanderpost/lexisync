@@ -79,13 +79,6 @@ describe('estimateBatchCostCents', () => {
 });
 
 describe('planBudgetDefaults', () => {
-  it('free plan → aiTranslate off, low budget caps', () => {
-    const out = planBudgetDefaults('free');
-    expect(out.aiTranslate).toBe(false);
-    expect(out.aiBudgetMonthlyCents).toBe(0);
-    expect(out.aiBudgetPerRunCents).toBe(0);
-  });
-
   it('pro plan → aiTranslate on, higher defaults', () => {
     const out = planBudgetDefaults('pro');
     expect(out.aiTranslate).toBe(true);

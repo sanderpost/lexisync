@@ -15,15 +15,11 @@ const AI_FULL_CATALOG_CAP = 50_000;
 async function resolveOrg(req: Request) {
   const org = await requireOrgFromApiKey(req);
   if (org) {
-    const { getOrgEffectivePlan } = await import('@/lib/billing');
-    const { planId } = await getOrgEffectivePlan(org.id);
-    return { orgId: org.id, userId: null as string | null, plan: planId };
+    return { orgId: org.id, userId: null as string | null, plan: 'pro' as const };
   }
   const session = await getSession();
   if (!session.organizationId) return null;
-  const { getOrgEffectivePlan } = await import('@/lib/billing');
-  const { planId } = await getOrgEffectivePlan(session.organizationId);
-  return { orgId: session.organizationId, userId: session.userId || null, plan: planId };
+  return { orgId: session.organizationId, userId: session.userId || null, plan: 'pro' as const };
 }
 
 /** GET status: dirty key count + cooldown remaining for a target language. */
@@ -44,7 +40,7 @@ export async function GET(req: Request) {
     });
     if (!project) return NextResponse.json({ error: 'Not found' }, { status: 404 });
 
-    const plan = PLANS[auth.plan] ?? PLANS.free;
+    const plan = PLANS.pro;
     const sourceLng = project.referenceLng || 'en';
 
     if (languageCode === sourceLng) {
@@ -153,7 +149,7 @@ export async function POST(req: Request) {
       return NextResponse.json({ error: 'projectId and languageCode required' }, { status: 400 });
     }
 
-    const plan = PLANS[auth.plan] ?? PLANS.free;
+    const plan = PLANS.pro;
     if (!plan.aiTranslate) {
       return NextResponse.json(
         { error: 'AI translate is a Pro feature. Upgrade to unlock.' },
