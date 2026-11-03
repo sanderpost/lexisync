@@ -3,6 +3,7 @@ import prisma from '@/lib/prisma';
 import { getSession } from '@/lib/session';
 import { DashboardShell } from '@/components/dashboard-shell';
 import { CatalogEditor } from '@/components/catalog-editor';
+import { EditorShell } from '@/components/editor/editor-shell';
 
 export default async function ProjectCatalogPage({
   params,
@@ -39,7 +40,11 @@ export default async function ProjectCatalogPage({
       userName={user?.name || user?.email || session.email}
       isPlatformAdmin={isPlatformAdmin}
     >
-      <CatalogEditor projectId={project.id} />
+      {process.env.NEXT_PUBLIC_EDITOR_V2 === '1' ? (
+        <EditorShell projectId={project.id} />
+      ) : (
+        <CatalogEditor projectId={project.id} />
+      )}
     </DashboardShell>
   );
 }

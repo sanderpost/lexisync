@@ -6,6 +6,7 @@ import { ProjectIntelligencePanel } from '@/components/project-intelligence-pane
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
 import { useTranslation } from 'react-i18next';
+import { EditorGrid, type EditorRow } from '@/components/editor/editor-grid';
 import GetToCdnBanner from '@/components/get-to-cdn-banner';
 import { registerOwnedJob } from '@/components/owned-jobs-registry';
 
@@ -1902,103 +1903,25 @@ export function CatalogEditor({ projectId }: { projectId: string }) {
                   {ns.keys.length} keys
                 </span>
               </h2>
-              <div className="bg-white border border-slate-200 rounded-xl overflow-x-auto">
-                <table className="w-full text-sm min-w-[640px]">
-                  <thead className="bg-slate-50 text-left text-slate-600">
-                    <tr>
-                      <th className="px-4 py-3 font-medium sticky left-0 bg-slate-50 z-10">Key</th>
-                      {sortedVisible.map((code) => (
-                        <th key={code} className="px-4 py-3 font-medium">
-                          <span className="font-mono">{code}</span>
-                          {code === refLang ? (
-                            <span className="ml-1 text-[10px] uppercase tracking-wide text-slate-400">
-                              source
-                            </span>
-                          ) : null}
-                        </th>
-                      ))}
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {ns.keys.map((k) => (
-                      <tr key={k.id} className="border-t border-slate-100">
-                        <td className="sticky left-0 z-10 w-48 max-w-[12rem] break-all bg-white px-4 py-2 align-top font-mono text-xs text-slate-600">
-                          <button
-                            type="button"
-                            className="text-left hover:text-sky-700 hover:underline"
-                            onClick={() =>
-                              void openHistory(
-                                k.id,
-                                k.identifier,
-                                sortedVisible.find((c) => c !== refLang) || refLang,
-                              )
-                            }
-                            title="Open revision history"
-                          >
-                            {k.identifier}
-                          </button>
-                        </td>
-                        {sortedVisible.map((code) => {
-                          const meta = k.meta?.[code];
-                          return (
-                            <td key={code} className="min-w-[14rem] px-4 py-2">
-                              <div className="mb-1 flex flex-wrap items-center gap-1">
-                                {meta?.stale ? (
-                                  <span className="rounded bg-amber-100 px-1.5 py-0.5 text-[10px] font-medium text-amber-900">
-                                    stale
-                                  </span>
-                                ) : null}
-                                {meta?.reviewStatus && meta.reviewStatus !== 'unreviewed' ? (
-                                  <span
-                                    className={`rounded px-1.5 py-0.5 text-[10px] font-medium ${
-                                      meta.reviewStatus === 'approved'
-                                        ? 'bg-emerald-100 text-emerald-900'
-                                        : meta.reviewStatus === 'rejected'
-                                          ? 'bg-red-100 text-red-800'
-                                          : 'bg-slate-100 text-slate-600'
-                                    }`}
-                                  >
-                                    {meta.reviewStatus}
-                                  </span>
-                                ) : null}
-                                {meta?.origin && meta.origin !== 'human' ? (
-                                  <span className="rounded bg-slate-100 px-1.5 py-0.5 text-[10px] text-slate-600">
-                                    {meta.origin}
-                                  </span>
-                                ) : null}
-                                <button
-                                  type="button"
-                                  className="text-[10px] text-sky-600 hover:underline"
-                                  onClick={() => void openHistory(k.id, k.identifier, code)}
-                                >
-                                  history
-                                </button>
-                              </div>
-                              <textarea
-                                className={`w-full resize-y rounded-lg border px-3 py-2 text-sm min-h-[2.5rem] ${
-                                  meta?.stale
-                                    ? 'border-amber-300 bg-amber-50/40'
-                                    : 'border-slate-200'
-                                }`}
-                                defaultValue={k.translations[code] || ''}
-                                key={`${k.id}-${code}-${k.translations[code] || ''}-${meta?.currentRevisionId || ''}`}
-                                disabled={busy}
-                                rows={2}
-                                placeholder={code === refLang ? '' : k.translations[refLang] || ''}
-                                onBlur={(e) => {
-                                  const v = e.target.value;
-                                  if (v !== (k.translations[code] || '')) {
-                                    void saveCell(ns.name, k.identifier, code, v);
-                                  }
-                                }}
-                              />
-                            </td>
-                          );
-                        })}
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
+<div className="bg-white border border-slate-200 rounded-xl overflow-hidden">
+                <EditorGrid
+                  rows={ns.keys.map((k) => ({
+                    id: k.id,
+                    identifier: k.identifier,
+                    translations: k.translations,
+                    meta: k.meta as EditorRow['meta'],
+                  }))}
+                  visibleLangs={sortedVisible}
+                  refLang={refLang}
+                  density={density}
+                  busy={busy}
+                  onSaveCell={(identifier, code, v) =>
+                    void saveCell(ns.name, identifier, code, v)
+                  }
+                  onOpenHistory={(keyId, identifier, code) =>
+                    void openHistory(keyId, identifier, code)
+                  }
+                />
               </div>
             </section>
           ))}

@@ -164,7 +164,7 @@ export function DashboardShell({
         </button>
       </div>
 
-      <nav className="min-h-0 flex-1 space-y-1 overflow-y-auto px-2 py-2">
+      <nav className="min-h-0 flex-1 space-y-1 overflow-y-auto px-2 py-2" aria-label="Primary">
         {nav.map((item) => {
           const active = pathname === item.href || pathname.startsWith(item.href + '/');
           const Icon = item.icon;
@@ -173,9 +173,12 @@ export function DashboardShell({
               key={item.href}
               href={item.href}
               onClick={() => setMobileOpen(false)}
-              title={item.label}
+              aria-label={item.label}
+              aria-current={active ? 'page' : undefined}
               className={`flex items-center gap-3 rounded-lg px-2 py-2 text-sm font-medium transition-colors ${
-                active ? 'bg-sky-600 text-white' : 'text-slate-300 hover:bg-slate-800 hover:text-white'
+                active
+                  ? 'bg-sky-600 text-white'
+                  : 'text-slate-300 hover:bg-slate-800 hover:text-white'
               }`}
               data-testid={`nav-${item.href}`}
             >
@@ -232,7 +235,12 @@ export function DashboardShell({
 
   return (
     <div className="flex min-h-svh bg-[var(--lx-canvas)]">
-      {/* Desktop icon rail */}
+      <a
+        href="#main"
+        className="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-50 focus:rounded-md focus:bg-white focus:px-3 focus:py-2 focus:text-sm focus:shadow"
+      >
+        {t('nav.skipToContent', { defaultValue: 'Skip to content' })}
+      </a>
       <aside
         className={`sticky top-0 hidden h-svh shrink-0 overflow-hidden border-r border-slate-800/80 transition-[width] duration-200 ease-out md:block ${
           expanded ? 'w-56' : 'w-12'
@@ -299,11 +307,13 @@ export function DashboardShell({
           </div>
         </header>
 
-        <main className="min-h-0 min-w-0 flex-1 pb-16 md:pb-0">{children}</main>
+        <main id="main" className="min-h-0 min-w-0 flex-1 pb-16 md:pb-0">
+          {children}
+        </main>
 
         {/* Mobile bottom nav */}
         <nav
-          className="fixed inset-x-0 bottom-0 z-40 flex items-center justify-around border-t border-slate-200 bg-white/95 px-2 py-1.5 backdrop-blur md:hidden"
+          className="fixed inset-x-0 bottom-0 z-40 flex h-14 items-center justify-around border-t border-slate-200 bg-white/95 px-2 py-1.5 backdrop-blur pb-[env(safe-area-inset-bottom)] md:hidden"
           data-testid="mobile-bottom-nav"
           aria-label={t('nav.mobileNav', { defaultValue: 'Mobile navigation' })}
         >

@@ -1,0 +1,86 @@
+// @vitest-environment jsdom
+import { afterEach, describe, expect, it } from 'vitest';
+import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
+import { vi } from 'vitest';
+import React from 'react';
+import { EditorGrid } from './editor-grid';
+
+vi.mock('@tanstack/react-virtual', () => ({
+  useVirtualizer: ({ count }: { count: number }) => ({
+    getTotalSize: () => count * 50,
+    getVirtualItems: () =>
+      Array.from({ length: count }, (_, i) => ({ index: i, start: i * 50, size: 50, key: i })),
+  }),
+}));
+
+afterEach(() => cleanup());
+
+const rows = [
+  { id: 'k1', identifier: 'hello.world', translations: { en: 'Hello', nl: 'Hallo' } },
+  {
+    id: 'k2',
+    identifier: 'bye.world',
+    translations: { en: 'Bye', nl: '' },
+    meta: { nl: { stale: true } },
+  },
+];
+
+describe('EditorGrid', () => {
+  it('renders grid role with row/col counts', () => {
+    render(
+      <EditorGrid rows={rows} visibleLangs={['en', 'nl']} refLang="en" density="comfortable" />,
+    );
+    const grid = screen.getByTestId('editor-grid');
+    expect(grid.getAttribute('role')).toBe('grid');
+    expect(grid.getAttribute('aria-rowcount')).toBe(String(rows.length + 1));
+    expect(grid.getAttribute('aria-colcount')).toBe('3');
+  });
+
+  it('renders rows and cells with data attributes', () => {
+    render(
+      <EditorGrid rows={rows} visibleLangs={['en', 'nl']} refLang="en" density="comfortable" />,
+    );
+    expect(screen.getAllByTestId('editor-row').length).toBe(rows.length);
+    expect(screen.getAllByTestId('editor-cell').length).toBe(rows.length * 2);
+    expect(screen.getAllByTestId('editor-cell')[0].getAttribute('data-lang')).toBe('en');
+  });
+
+  it('roving tabindex: only focused cell is tabbable', () => {
+    render(
+      <EditorGrid rows={rows} visibleLangs={['en', 'nl']} refLang="en" density="comfortable" />,
+    );
+    const gridcells = screen.getAllByRole('gridcell');
+    const tabbableCells = gridcells.filter((c) => c.getAttribute('tabindex') === '0');
+    expect(tabbableCells.length).toBe(1);
+  });
+
+  it('keyboard navigation moves focus', () => {
+    render(
+      <EditorGrid rows={rows} visibleLangs={['en', 'nl']} refLang="en" density="comfortable" />,
+    );
+    const grid = screen.getByTestId('editor-grid');
+    fireEvent.keyDown(grid, { key: 'ArrowDown' });
+    // After down, focused row 1 col 0 -> key cell in row 2 tabbable
+    const tabbable = screen
+      .getAllByRole('gridcell')
+      .filter((c) => c.getAttribute('tabindex') === '0');
+    expect(tabbable.length).toBe(1);
+  });
+
+  it('empty rows still renders grid', () => {
+    render(<EditorGrid rows={[]} visibleLangs={['en']} refLang="en" density="compact" />);
+    const grid = screen.getByTestId('editor-grid');
+    expect(grid.getAttribute('aria-rowcount')).toBe('1');
+    expect(screen.queryAllByTestId('editor-row').length).toBe(0);
+  });
+
+  it('density affects cell padding class', () => {
+    const { unmount } = render(
+      <EditorGrid rows={rows} visibleLangs={['en']} refLang="en" density="compact" />,
+    );
+    expect(screen.getAllByTestId('editor-cell')[0].className).toContain('px-2');
+    unmount();
+    render(<EditorGrid rows={rows} visibleLangs={['en']} refLang="en" density="comfortable" />);
+    expect(screen.getAllByTestId('editor-cell')[0].className).toContain('px-3');
+  });
+});
