@@ -34,6 +34,7 @@ vi.mock('@tanstack/react-virtual', () => ({
 
 import { DashboardShell } from './dashboard-shell';
 import { EditorGrid } from './editor/editor-grid';
+import { ReadinessBadge } from './status/readiness-badge';
 
 async function runAxe(container: HTMLElement) {
   const results = await axe.run(container);
@@ -57,6 +58,17 @@ describe('a11y smoke', () => {
       <EditorGrid rows={rows} visibleLangs={['en']} refLang="en" density="comfortable" />,
     );
     const violations = await runAxe(container);
+    expect(violations).toEqual([]);
+  });
+});
+
+describe('a11y smoke status', () => {
+  it('ReadinessBadge has no critical/serious axe violations', async () => {
+    const { container } = render(<ReadinessBadge status="warn" label="Needs attention" />);
+    const results = await axe.run(container);
+    const violations = results.violations.filter(
+      (v) => v.impact === 'critical' || v.impact === 'serious',
+    );
     expect(violations).toEqual([]);
   });
 });
