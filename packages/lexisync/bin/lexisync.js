@@ -550,4 +550,17 @@ program
     }
   });
 
+program
+  .command('auth-token')
+  .description('Print the stored API token (like gh auth token)')
+  .action(() => {
+    const token = config.get('apiKey');
+    if (!token) {
+      console.error('Error: Not authenticated. Run lexisync auth <url>.');
+      process.exitCode = 1;
+      return;
+    }
+    console.log(token);
+  });
+
 program.parse(process.argv);

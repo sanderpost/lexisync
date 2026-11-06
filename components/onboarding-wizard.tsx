@@ -32,7 +32,6 @@ export function OnboardingWizard({ step }: { step: number }) {
   const [error, setError] = useState('');
   const [orgName, setOrgName] = useState('');
   const [projectName, setProjectName] = useState('My App');
-  const [keys, setKeys] = useState<{ apiKey?: string; publicApiKey?: string } | null>(null);
   const [selectedPlan, setSelectedPlan] = useState<PlanId>('pro');
 
   async function createOrg() {
@@ -176,15 +175,6 @@ export function OnboardingWizard({ step }: { step: number }) {
     }
   }
 
-  useEffect(() => {
-    if (step === 5) {
-      fetch('/api/org/keys')
-        .then((r) => r.json())
-        .then((data) => {
-          if (data.apiKey) setKeys(data);
-        });
-    }
-  }, [step]);
 
   async function finish() {
     await fetch('/api/org', {
@@ -192,7 +182,7 @@ export function OnboardingWizard({ step }: { step: number }) {
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ onboardingComplete: true, onboardingStep: 5 }),
     });
-    router.push('/dashboard');
+    router.push('/');
   }
 
   const checkoutSuccess = searchParams.get('checkout') === 'success';
@@ -341,20 +331,8 @@ export function OnboardingWizard({ step }: { step: number }) {
           <>
             <h1 className="text-3xl font-bold text-slate-900 mb-2">Connect the CLI</h1>
             <p className="text-slate-600 mb-6">
-              Save these keys — the secret key is shown once here.
+              {`Authenticate the CLI with lexisync auth <url> after creating a project key.`}
             </p>
-            {keys && (
-              <div className="space-y-4 mb-8 font-mono text-sm bg-slate-900 text-slate-100 p-5 rounded-xl">
-                <div>
-                  <p className="text-slate-400 text-xs mb-1">Secret API key</p>
-                  <p className="break-all">{keys.apiKey}</p>
-                </div>
-                <div>
-                  <p className="text-slate-400 text-xs mb-1">Public key</p>
-                  <p className="break-all">{keys.publicApiKey}</p>
-                </div>
-              </div>
-            )}
             <pre className="bg-slate-100 p-4 rounded-lg text-sm mb-8 overflow-x-auto">{`npm install -g lexisync
 # or: npx lexisync sync -p <projectId> -f ./locales/en.json -l en
 lexisync sync -p <projectId> -f ./locales/en.json -l en`}</pre>
