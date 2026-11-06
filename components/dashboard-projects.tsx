@@ -1,6 +1,7 @@
 'use client';
 
 import Link from 'next/link';
+import { useRouter } from 'next/navigation';
 import { Plus } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 
@@ -27,6 +28,26 @@ export function DashboardProjects({
   canAddProject: boolean;
 }) {
   const { t } = useTranslation('dashboard');
+  const router = useRouter();
+
+  async function handleAddProject() {
+    const name = window.prompt(t('projects.namePrompt', { defaultValue: 'Project name' }));
+    if (!name?.trim()) return;
+    try {
+      const res = await fetch('/api/org', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ name: name.trim() }),
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || 'Failed');
+      router.push(`/projects/${data.id}`);
+      router.refresh();
+    } catch (e) {
+      alert(e instanceof Error ? e.message : 'Failed');
+    }
+  }
+
   return (
     <div className="p-4 sm:p-6 lg:p-8">
       <h1 className="mb-2 text-2xl font-bold text-slate-900 sm:text-3xl">
@@ -67,15 +88,16 @@ export function DashboardProjects({
           </div>
         ))}
         {canAddProject ? (
-          <Link
-            href="/onboarding/4"
+          <button
+            type="button"
+            onClick={handleAddProject}
             className="flex min-h-[8rem] flex-col items-center justify-center rounded-xl border-2 border-dashed border-slate-200 p-6 text-slate-400 hover:border-sky-300 hover:text-sky-600 sm:p-8"
           >
             <Plus className="mb-2" />
             <span className="text-sm font-medium">
               {t('projects.add', { defaultValue: 'Add project' })}
             </span>
-          </Link>
+          </button>
         ) : (
           <div className="flex min-h-[8rem] flex-col items-center justify-center rounded-xl border-2 border-dashed border-slate-100 p-6 text-slate-400 sm:p-8">
             <span className="text-center text-sm font-medium">
