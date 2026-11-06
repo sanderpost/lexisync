@@ -1,6 +1,7 @@
 'use client';
 
 import { useState } from 'react';
+import { useRouter } from 'next/navigation';
 import { useTranslation } from 'react-i18next';
 import Link from 'next/link';
 import { ApiKeysManager } from '@/components/api-keys-manager';
@@ -58,10 +59,15 @@ export function ProjectSettingsView({
   languageCount: number;
 }) {
   const { t } = useTranslation();
+  const router = useRouter();
   const [ref, setRef] = useState(referenceLng);
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState('');
   const [error, setError] = useState('');
+  const [deleteOpen, setDeleteOpen] = useState(false);
+  const [confirmName, setConfirmName] = useState('');
+  const [deleting, setDeleting] = useState(false);
+  const [deleteError, setDeleteError] = useState('');
 
   const dirty = ref !== referenceLng;
 
@@ -198,6 +204,83 @@ export function ProjectSettingsView({
         </Link>
       </p>
       <ApiKeysManager projectId={projectId} />
+      <div data-testid="danger-zone" className="mt-8 border-t border-rose-200 pt-6">
+        <h2 className="text-base font-semibold text-rose-700">Danger zone</h2>
+        <p className="mt-1 text-sm text-slate-500">Irreversible actions that affect this project and all its data.</p>
+        <div data-testid="danger-zone-card" className="mt-4 flex flex-col gap-3 rounded-lg border border-rose-200 bg-rose-50/40 p-4 sm:flex-row sm:items-center sm:justify-between">
+          <div>
+            <p className="font-medium text-slate-900">Delete this project</p>
+            <p className="text-sm text-slate-600">
+              Permanently remove this project, all keys, translations, versions, and CDN artifacts. This cannot be undone.
+            </p>
+          </div>
+          <button
+            data-testid="delete-project-button"
+            type="button"
+            onClick={() => setDeleteOpen(true)}
+            className="rounded-lg bg-rose-600 px-4 py-2 text-sm font-semibold text-white hover:bg-rose-700"
+          >
+            Delete project
+          </button>
+        </div>
+      </div>
+
+      {deleteOpen && (
+        <div data-testid="delete-project-dialog" role="dialog" aria-modal="true" className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/40">
+          <div className="w-full max-w-md rounded-xl bg-white p-6">
+            <h3 className="text-lg font-semibold text-slate-900">Delete project '{projectName}'?</h3>
+            <ul className="mt-3 list-disc pl-5 text-sm text-rose-700">
+              <li>All keys and translations will be permanently deleted.</li>
+              <li>All published versions and CDN artifacts will be removed.</li>
+              <li>Team members will lose access.</li>
+              <li>This action cannot be undone.</li>
+            </ul>
+            <p className="mt-4 text-sm text-slate-600">Type {projectName} to confirm</p>
+            <input
+              data-testid="delete-confirm-input"
+              value={confirmName}
+              onChange={(e) => setConfirmName(e.target.value)}
+              placeholder="Project name"
+              className="mt-2 w-full rounded-lg border border-slate-300 px-3 py-2"
+              autoFocus
+            />
+            {deleteError && <p className="mt-2 text-sm text-red-600">{deleteError}</p>}
+            <div className="mt-4 flex justify-end gap-2">
+              <button
+                data-testid="delete-cancel-button"
+                type="button"
+                disabled={deleting}
+                onClick={() => { setDeleteOpen(false); setConfirmName(''); setDeleteError(''); }}
+                className="rounded-lg border border-slate-200 px-4 py-2 text-sm text-slate-600"
+              >
+                Cancel
+              </button>
+              <button
+                data-testid="delete-confirm-button"
+                type="button"
+                disabled={deleting || confirmName !== projectName}
+                onClick={async () => {
+                  setDeleting(true);
+                  setDeleteError('');
+                  try {
+                    const res = await fetch(`/api/projects/${projectId}`, { method: 'DELETE' });
+                    if (!res.ok) throw new Error('Failed to delete project');
+                    router.push('/projects');
+                    router.refresh();
+                  } catch (e) {
+                    setDeleteError(e instanceof Error ? e.message : 'Failed to delete project');
+                    setDeleting(false);
+                  }
+                }}
+                className="rounded-lg bg-rose-600 px-4 py-2 text-sm font-semibold text-white disabled:bg-rose-300"
+              >
+                {deleting ? 'Deleting…' : 'Delete project'}
+              </button>
+            </div>
+            {deleting && <p data-testid="delete-progress" className="mt-2 text-sm text-slate-500">Deletion in progress</p>}
+          </div>
+        </div>
+      )}
     </div>
   );
 }
