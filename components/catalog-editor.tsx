@@ -157,11 +157,21 @@ export function CatalogEditor({ projectId }: { projectId: string }) {
         : 'editor';
     },
   );
-  const [aiTarget, setAiTarget] = useState('');
+  useEffect(() => {
+    try {
+      window.localStorage.setItem(`lx-cols-${projectId}`, visibleLangs.join(','));
+    } catch {}
+    const url = new URL(window.location.href);
+    url.searchParams.set('cols', visibleLangs.join(','));
+    window.history.replaceState(null, '', url.toString());
+  }, [visibleLangs, projectId]);
 
   // Density toggle (Slice 2, UX spec): comfortable (default) vs compact.
-  const [density, setDensity] = useState<'comfortable' | 'compact'>(() => {
-    if (typeof window === 'undefined') return 'comfortable';
+  const [columnPickerOpen, setColumnPickerOpen] = useState(false);
+  const [addLangOpen, setAddLangOpen] = useState(false);
+  const [selectedLangs, setSelectedLangs] = useState<string[]>([]);
+  const [aiTarget, setAiTarget] = useState('');
+    const [density, setDensity] = useState<'comfortable' | 'compact'>(() => {
     const fromUrl = new URLSearchParams(window.location.search).get('density');
     if (fromUrl === 'compact' || fromUrl === 'comfortable') return fromUrl;
     try {
@@ -270,9 +280,26 @@ export function CatalogEditor({ projectId }: { projectId: string }) {
           const kept = prev.filter((c) => codes.has(c));
           if (kept.length) return kept;
         }
+        // Persisted selection (URL or localStorage)
+        try {
+          const urlCols = new URLSearchParams(window.location.search).get('cols');
+          const stored = window.localStorage.getItem(`lx-cols-${projectId}`);
+          const raw = urlCols || stored;
+          if (raw) {
+            const parsed = raw.split(',').map((s) => s.trim()).filter(Boolean);
+            const codes = new Set(data.languages.map((l) => l.code));
+            const kept = parsed.filter((c) => codes.has(c));
+            if (kept.length) {
+              // source always visible
+              const ref = data.project.referenceLng || data.languages[0]?.code || 'en';
+              if (!kept.includes(ref)) kept.unshift(ref);
+              return kept;
+            }
+          }
+        } catch {}
         const ref = data.project.referenceLng || data.languages[0]?.code || 'en';
         const others = data.languages.map((l) => l.code).filter((c) => c !== ref);
-        // Show source + first other (e.g. en + nl) so NL is obvious
+        if (others.length <= 3) return data.languages.map((l) => l.code); // all if <=4 langs total? source+3 targets <=4
         return others.length ? [ref, others[0]] : [ref];
       });
     },
@@ -1533,222 +1560,103 @@ export function CatalogEditor({ projectId }: { projectId: string }) {
 
       {tab === 'editor' && (
         <>
-          <div className="mb-6 grid lg:grid-cols-3 gap-4">
-            <div className="p-4 bg-white border border-slate-200 rounded-xl">
-              <p className="text-sm font-medium text-slate-800 mb-2">
-                {t('editor.columnsTitle', { defaultValue: 'Columns to show' })}
-              </p>
-              <p className="text-xs text-slate-500 mb-3">
-                {t('editor.columnsTip', {
-                  defaultValue:
-                    'Tip: enable a target language next to {{ref}} to edit side-by-side. Blur a cell to save.',
-                  ref: refLang,
-                })}
-              </p>
-              <div className="flex flex-wrap gap-2">
+          <div className="mb-4 flex flex-wrap items-center gap-2">
+            <button
+              data-testid="column-picker-button"
+              type="button"
+              onClick={() => setColumnPickerOpen((v) => !v)}
+              aria-expanded={columnPickerOpen}
+              aria-haspopup="dialog"
+              className="rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-sm"
+            >
+              {t('translations.columns', { defaultValue: 'Columns' })} ({visibleLangs.length}/{catalog.languages.length})
+            </button>
+            {columnPickerOpen && (
+              <div data-testid="column-picker-popover" className="rounded-xl border border-slate-200 bg-white p-3 shadow-lg">
+                <div className="mb-2 flex gap-2 text-xs">
+                  <button type="button" onClick={() => setVisibleLangs(catalog.languages.map((l) => l.code))}>
+                    {t('translations.showAll', { defaultValue: 'Show all' })}
+                  </button>
+                  <button type="button" onClick={() => {
+                    const ref = catalog.project.referenceLng || catalog.languages[0]?.code;
+                    setVisibleLangs(ref ? [ref] : []);
+                  }}>
+                    {t('translations.hideAll', { defaultValue: 'Hide all' })}
+                  </button>
+                </div>
                 {catalog.languages.map((l) => {
-                  const on = visibleLangs.includes(l.code);
+                  const isSource = l.code === (catalog.project.referenceLng || catalog.languages[0]?.code);
                   return (
-                    <button
-                      key={l.code}
-                      type="button"
-                      onClick={() => toggleLangColumn(l.code)}
-                      className={`px-3 py-1.5 rounded-full text-xs font-medium border ${
-                        on
-                          ? 'bg-sky-600 text-white border-sky-600'
-                          : 'bg-white text-slate-600 border-slate-200 hover:border-slate-400'
-                      }`}
-                    >
+                    <label key={l.code} className="flex items-center gap-2 text-sm">
+                      <input
+                        data-testid="column-checkbox"
+                        type="checkbox"
+                        checked={visibleLangs.includes(l.code)}
+                        disabled={isSource}
+                        onChange={() => toggleLangColumn(l.code)}
+                      />
                       {l.code}
-                      {l.isSource || l.code === refLang
-                        ? ` · ${t('editor.source', { defaultValue: 'source' })}`
-                        : ''}
-                      {l.name && l.name !== l.code ? ` (${l.name})` : ''}
-                    </button>
+                    </label>
                   );
                 })}
               </div>
-            </div>
-
-            <div className="p-4 bg-white border border-slate-200 rounded-xl">
-              <p className="text-sm font-medium text-slate-800 mb-2">
-                {t('editor.addLanguage', { defaultValue: 'Add language' })}
-              </p>
-              <div className="flex flex-wrap gap-2 items-end">
-                <label className="text-xs text-slate-500">
-                  {t('editor.langCode', { defaultValue: 'Code' })}
-                  <input
-                    className="mt-1 block border border-slate-300 rounded-lg px-3 py-2 w-24 text-sm"
-                    placeholder="de"
-                    value={newLangCode}
-                    onChange={(e) => setNewLangCode(e.target.value)}
-                  />
-                </label>
-                <label className="text-xs text-slate-500">
-                  {t('editor.langName', { defaultValue: 'Name (optional)' })}
-                  <input
-                    className="mt-1 block border border-slate-300 rounded-lg px-3 py-2 w-40 text-sm"
-                    placeholder="Deutsch"
-                    value={newLangName}
-                    onChange={(e) => setNewLangName(e.target.value)}
-                  />
-                </label>
-                <button
-                  type="button"
-                  disabled={busy || !newLangCode.trim()}
-                  onClick={() => void addLanguage()}
-                  className="bg-slate-900 text-white px-4 py-2 rounded-lg text-sm font-medium disabled:opacity-50"
-                >
-                  {t('editor.add', { defaultValue: 'Add' })}
-                </button>
-              </div>
-            </div>
-
-            <div className="p-4 bg-white border border-slate-200 rounded-xl">
-              <p className="text-sm font-medium text-slate-800 mb-1">
-                {t('editor.aiTitle', { defaultValue: 'AI translate' })}
-              </p>
-              <p className="text-xs text-slate-500 mb-3">
-                {t('editor.aiHint', {
-                  defaultValue:
-                    'Via Vercel AI Gateway. Only missing/empty targets, or keys whose source changed after a previous AI run. Manual translations are left alone.',
-                })}
-              </p>
-              <div className="flex flex-wrap gap-2 items-end mb-3">
-                <label className="text-xs text-slate-500">
-                  {t('editor.aiTarget', { defaultValue: 'Target language' })}
-                  <select
-                    className="mt-1 block border border-slate-300 rounded-lg px-3 py-2 text-sm min-w-[8rem]"
-                    value={aiTarget}
-                    onChange={(e) => setAiTarget(e.target.value)}
-                  >
-                    {catalog.languages.filter((l) => isRealLangCode(l.code) && l.code !== refLang)
-                      .length > 0 ? (
-                      <>
-                        <option value="" disabled>
-                          {t('editor.aiPickLanguage', { defaultValue: 'Select a language…' })}
-                        </option>
-                        {catalog.languages
-                          .filter((l) => isRealLangCode(l.code) && l.code !== refLang)
-                          .map((l) => (
-                            <option key={l.code} value={l.code}>
-                              {l.code}
-                              {l.name && l.name !== l.code ? ` (${l.name})` : ''}
-                            </option>
-                          ))}
-                      </>
-                    ) : (
-                      <option value="" disabled>
-                        {t('editor.aiNoLanguages', { defaultValue: 'Add a target language first' })}
-                      </option>
-                    )}
-                  </select>
-                </label>
-                <button
-                  type="button"
-                  disabled={!aiCanRun}
-                  onClick={() => void runAiTranslate()}
-                  className="bg-violet-600 text-white px-4 py-2 rounded-lg text-sm font-medium disabled:opacity-50"
-                >
-                  {aiBusy
-                    ? t('editor.aiBusy', { defaultValue: 'Translating…' })
-                    : cooldownLeft > 0
-                      ? t('editor.aiCooldown', {
-                          defaultValue: 'Regenerating… {{s}}s',
-                          s: Math.ceil(cooldownLeft / 1000),
-                        })
-                      : catalog.languages.filter(
-                            (l) => isRealLangCode(l.code) && l.code !== refLang,
-                          ).length === 0
-                        ? t('editor.aiPickTarget', { defaultValue: 'Add a target language' })
-                        : !aiTarget
-                          ? t('editor.aiPickLanguageShort', { defaultValue: 'Pick a language' })
-                          : t('editor.aiRun', {
-                              defaultValue: 'Translate all missing → {{lng}}',
-                              lng: aiTarget,
-                            })}
-                </button>
-                <button
-                  type="button"
-                  disabled={
-                    aiAllBusy ||
-                    aiBusy ||
-                    !aiStatus?.enabled ||
-                    catalog.languages.filter((l) => isRealLangCode(l.code) && l.code !== refLang)
-                      .length === 0
-                  }
-                  onClick={() => void runAiTranslateAll()}
-                  className="bg-violet-100 text-violet-800 px-4 py-2 rounded-lg text-sm font-medium disabled:opacity-50 hover:bg-violet-200"
-                  title={t('editor.aiAllTitle', {
-                    defaultValue:
-                      'Translate all dirty keys for every enabled target language (sequential, respects per-language cooldown).',
-                  })}
-                >
-                  {aiAllBusy
-                    ? t('editor.aiAllBusy', {
-                        defaultValue: 'Translating all… {{done}}/{{total}} ({{cur}})',
-                        done: aiAllProgress?.done ?? 0,
-                        total: aiAllProgress?.total ?? 0,
-                        cur: aiAllProgress?.current ?? '—',
-                      })
-                    : t('editor.aiAllRun', { defaultValue: 'Translate all languages' })}
-                </button>
-              </div>
-              {cooldownLeft > 0 && (
-                <div className="mb-2">
-                  <div className="h-2 rounded-full bg-slate-100 overflow-hidden">
-                    <div
-                      className="h-full bg-violet-500 transition-[width] duration-200"
-                      style={{ width: `${cooldownPct}%` }}
-                    />
-                  </div>
-                  <p className="text-[11px] text-slate-500 mt-1">
-                    {t('editor.aiCooldownHint', {
-                      defaultValue:
-                        'Regeneration cooldown — button re-enables when the bar empties and source still has dirty keys.',
-                    })}
-                  </p>
-                </div>
-              )}
-              <p className="text-xs text-slate-600">
-                {aiStatus == null
-                  ? t('editor.aiLoading', { defaultValue: 'Loading…' })
-                  : !aiStatus.enabled
-                    ? t('editor.aiPro', {
-                        defaultValue: 'Pro feature — upgrade in Billing to unlock AI translate.',
-                      })
-                    : t('editor.aiDirty', {
-                        defaultValue: '{{n}} missing/stale key(s) for {{lng}} (full catalog)',
-                        n: aiStatus.dirty,
-                        lng: aiTarget,
-                      })}
-              </p>
-              {aiAllProgress && aiAllBusy && (
-                <div className="mt-3">
-                  <div className="h-1.5 rounded-full bg-slate-100 overflow-hidden">
-                    <div
-                      className="h-full bg-violet-400 transition-[width] duration-200"
-                      style={{
-                        width: `${Math.round(
-                          (aiAllProgress.done / Math.max(aiAllProgress.total, 1)) * 100,
-                        )}%`,
-                      }}
-                    />
-                  </div>
-                  <p className="text-[11px] text-slate-500 mt-1">
-                    {t('editor.aiAllProgress', {
-                      defaultValue:
-                        'All-languages progress: {{done}}/{{total}} — current {{cur}}, translated {{n}} so far',
-                      done: aiAllProgress.done,
-                      total: aiAllProgress.total,
-                      cur: aiAllProgress.current ?? '—',
-                      n: aiAllProgress.translated,
-                    })}
-                  </p>
-                </div>
-              )}
-            </div>
+            )}
+            <button
+              data-testid="add-language-button"
+              type="button"
+              onClick={() => setAddLangOpen(true)}
+              className="rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-sm"
+            >
+              {t('translations.addLanguage', { defaultValue: 'Add language' })}
+            </button>
           </div>
+
+          {addLangOpen && (
+            <div data-testid="add-language-dialog" className="mb-4 rounded-xl border border-slate-200 bg-white p-4">
+              <div data-testid="language-multi-select" className="flex flex-wrap gap-2">
+                {['de','fr','es','it','pt','nl'].map((code) => (
+                  <label key={code} className="flex items-center gap-1 text-sm">
+                    <input
+                      data-testid="language-option"
+                      type="checkbox"
+                      checked={selectedLangs.includes(code)}
+                      onChange={() => setSelectedLangs((prev) => prev.includes(code) ? prev.filter((c) => c !== code) : [...prev, code])}
+                    />
+                    {code}
+                  </label>
+                ))}
+              </div>
+              <div className="mt-2 flex gap-2">
+                <input
+                  placeholder="custom code"
+                  value={newLangCode}
+                  onChange={(e) => setNewLangCode(e.target.value)}
+                  className="rounded-lg border border-slate-300 px-3 py-1.5 text-sm"
+                />
+                <button
+                  data-testid="add-language-submit"
+                  type="button"
+                  disabled={busy || (selectedLangs.length === 0 && !newLangCode.trim())}
+                  onClick={async () => {
+                    const codes = [...selectedLangs];
+                    if (newLangCode.trim()) codes.push(newLangCode.trim().toLowerCase());
+                    for (const code of codes) {
+                      setNewLangCode(code);
+                      setNewLangName(code);
+                      await addLanguage();
+                    }
+                    setSelectedLangs([]);
+                    setNewLangCode('');
+                    setNewLangName('');
+                    setAddLangOpen(false);
+                  }}
+                  className="rounded-lg bg-slate-900 px-3 py-1.5 text-sm text-white disabled:opacity-50"
+                >
+                  {t('translations.addLanguageSubmit', { defaultValue: 'Add ({{count}})', count: selectedLangs.length + (newLangCode.trim() ? 1 : 0) })}
+                </button>
+              </div>
+            </div>
+          )}
 
           <div className="mb-6 p-4 bg-slate-50 border border-slate-200 rounded-xl text-sm text-slate-600">
             <p className="font-medium text-slate-800 mb-1">CDN (after publish)</p>
@@ -1886,9 +1794,20 @@ export function CatalogEditor({ projectId }: { projectId: string }) {
           </div>
 
           {catalog.namespaces.length === 0 && (
-            <p className="text-slate-500">
-              No keys yet. Sync via CLI or enable saveMissing in your app.
-            </p>
+            <div data-testid="editor-empty" className="py-12 text-center">
+              <p className="text-lg font-semibold">No keys yet</p>
+              <p className="mt-2 text-sm text-slate-600">Sync keys from your app or enable saveMissing to auto-create them.</p>
+              <div className="mt-4 flex justify-center gap-2">
+                <button data-testid="editor-empty-sync-cta" onClick={() => navigator.clipboard.writeText('npx lexisync sync')} className="rounded-lg bg-sky-600 px-4 py-2 text-sm text-white">Copy sync command</button>
+                <a href="/settings" className="rounded-lg border border-slate-200 px-4 py-2 text-sm">Enable saveMissing</a>
+              </div>
+            </div>
+          )}
+          {catalog.namespaces.length > 0 && catalog.namespaces.every((ns) => ns.keys.length === 0) && searchInput && (
+            <div className="py-8 text-center">
+              <p data-testid="editor-empty-clear-search" className="text-sm text-slate-600">No keys match '{searchInput}'.</p>
+              <button onClick={() => { setSearchInput(''); }} className="mt-2 text-sm text-sky-600">Clear search</button>
+            </div>
           )}
 
           {catalog.namespaces.map((ns) => (
