@@ -1605,7 +1605,7 @@ export function CatalogEditor({ projectId }: { projectId: string }) {
             <button
               data-testid="add-language-button"
               type="button"
-              onClick={() => setAddLangOpen(true)}
+              onClick={() => setAddLangOpen((o) => !o)}
               className="rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-sm"
             >
               {t('translations.addLanguage', { defaultValue: 'Add language' })}
