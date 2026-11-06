@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useState } from 'react';
+import { KeyRound } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 
 type KeyRow = {
@@ -107,27 +108,35 @@ export function ApiKeysManager({ projectId }: { projectId: string }) {
   const filtered = keys.filter((k) => k.name.toLowerCase().includes(search.toLowerCase()));
 
   return (
-    <section className="mt-8 rounded-xl border border-slate-200 bg-white p-4 sm:p-6">
+    <section className="mt-8 rounded-xl border border-slate-200 bg-white px-6 py-4">
       <div className="mb-4 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <div>
           <h2 className="font-semibold text-slate-900">{t('apiKeys.title', { defaultValue: 'API keys' })}</h2>
-          <p className="mt-1 text-sm text-slate-500">
+          <p className="mt-1 text-sm text-slate-600">
             {t('apiKeys.subtitle', { defaultValue: 'Manage keys for this project. Secrets are shown only once at creation.' })}
           </p>
+          <a href={`/projects/${projectId}?tab=intelligence`} className="mt-1 inline-block text-sm text-sky-600 hover:underline" data-testid="intelligence-tab-link">
+            Need auto-translate policies or style guides? Open Intelligence tab →
+          </a>
         </div>
         <div className="flex gap-2">
-          <input
-            value={search}
-            onChange={(e) => setSearch(e.target.value)}
-            placeholder="Search"
-            className="rounded-lg border border-slate-300 px-3 py-2 text-sm"
-          />
+          {filtered.length >= 5 && (
+            <input
+              data-testid="api-keys-search"
+              type="search"
+              aria-label="Search API keys"
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+              placeholder="Search by name or scope…"
+              className="h-10 rounded-lg border border-slate-300 px-3 py-2 text-sm"
+            />
+          )}
           <button
             data-testid="create-key-button"
             onClick={() => setCreateOpen(true)}
-            className="rounded-lg bg-sky-600 px-4 py-2 text-sm font-semibold text-white hover:bg-sky-500"
+            className="h-10 rounded-lg bg-sky-600 px-4 py-2 text-sm font-semibold text-white hover:bg-sky-500"
           >
-            {t('apiKeys.create', { defaultValue: 'Create key' })}
+            {filtered.length === 0 ? t('apiKeys.emptyCta', { defaultValue: 'Create your first key' }) : t('apiKeys.create', { defaultValue: 'Create key' })}
           </button>
         </div>
       </div>
@@ -141,13 +150,19 @@ export function ApiKeysManager({ projectId }: { projectId: string }) {
           ))}
         </div>
       ) : filtered.length === 0 ? (
-        <div className="py-8 text-center">
-          <p className="text-sm text-slate-500">{t('apiKeys.empty', { defaultValue: 'No API keys yet.' })}</p>
+        <div data-testid="api-keys-empty" role="status" aria-live="polite" className="py-12 text-center">
+          <KeyRound className="mx-auto mb-4 h-10 w-10 text-slate-300" />
+          <h3 className="text-base font-semibold text-slate-900">No API keys yet</h3>
+          <p className="mt-2 text-sm text-slate-600">
+            Create a key to authenticate the CLI, SDK, or MCP server. The secret is shown only once.
+          </p>
           <button
+            data-testid="api-keys-empty-cta"
+            autoFocus
             onClick={() => setCreateOpen(true)}
-            className="mt-3 rounded-lg bg-sky-600 px-4 py-2 text-sm font-semibold text-white hover:bg-sky-500"
+            className="mt-4 h-10 rounded-lg bg-sky-600 px-4 py-2 text-sm font-semibold text-white hover:bg-sky-500"
           >
-            {t('apiKeys.emptyCta', { defaultValue: 'Create your first key' })}
+            Create your first key
           </button>
         </div>
       ) : (
