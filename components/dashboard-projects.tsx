@@ -13,19 +13,10 @@ export type ProjectCard = {
 
 export function DashboardProjects({
   projects,
-  usage,
-  canAddProject,
+  canAddProject = true,
 }: {
   projects: ProjectCard[];
-  usage: {
-    keys: number;
-    maxKeys: number;
-    storage: string;
-    maxStorage: string;
-    projectCount: number;
-    maxProjects: number;
-  };
-  canAddProject: boolean;
+  canAddProject?: boolean;
 }) {
   const { t } = useTranslation('dashboard');
   const router = useRouter();
@@ -39,18 +30,6 @@ export function DashboardProjects({
       <h1 className="mb-2 text-2xl font-bold text-slate-900 sm:text-3xl">
         {t('projects.title', { defaultValue: 'Projects' })}
       </h1>
-      <p className="mb-6 text-sm text-slate-500 sm:mb-8 sm:text-base">
-        {t('projects.usage', {
-          defaultValue:
-            '{{keys}} / {{maxKeys}} keys · {{storage}} / {{maxStorage}} storage · {{projects}} / {{maxProjects}} projects',
-          keys: usage.keys,
-          maxKeys: usage.maxKeys,
-          storage: usage.storage,
-          maxStorage: usage.maxStorage,
-          projects: usage.projectCount,
-          maxProjects: usage.maxProjects,
-        })}
-      </p>
 
       <div className="grid grid-cols-1 gap-4 sm:gap-6 md:grid-cols-2 xl:grid-cols-3">
         {projects.map((p) => (

@@ -3,14 +3,7 @@ import prisma from '@/lib/prisma';
 import { getSession } from '@/lib/session';
 import { DashboardShell } from '@/components/dashboard-shell';
 import { DashboardProjects } from '@/components/dashboard-projects';
-import { PLANS } from '@/lib/plans';
 import { resolveIsPlatformAdmin } from '@/lib/resolve-admin';
-
-function formatBytes(n: number) {
-  if (n < 1024) return `${n} B`;
-  if (n < 1024 * 1024) return `${(n / 1024).toFixed(1)} KB`;
-  return `${(n / (1024 * 1024)).toFixed(2)} MB`;
-}
 
 export default async function HomePage() {
   const session = await getSession();
@@ -31,9 +24,6 @@ export default async function HomePage() {
   if (user?.disabledAt) redirect('/login?error=account_disabled');
 
   const isPlatformAdmin = await resolveIsPlatformAdmin(session.userId);
-  const plan = PLANS.pro;
-  const [keyCount, storageBytes] = [0, 0];
-  const canAddProject = org.projects.length < plan.maxProjects;
 
   return (
     <DashboardShell
@@ -48,15 +38,6 @@ export default async function HomePage() {
           name: p.name,
           description: p.description,
         }))}
-        usage={{
-          keys: keyCount,
-          maxKeys: plan.maxKeys,
-          storage: formatBytes(storageBytes),
-          maxStorage: formatBytes(plan.maxStorageBytes),
-          projectCount: org.projects.length,
-          maxProjects: plan.maxProjects,
-        }}
-        canAddProject={canAddProject}
       />
     </DashboardShell>
   );
