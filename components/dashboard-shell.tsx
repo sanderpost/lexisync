@@ -43,7 +43,14 @@ export function DashboardShell({
   const { t } = useTranslation('dashboard');
   const [mobileOpen, setMobileOpen] = useState(false);
   const [moreOpen, setMoreOpen] = useState(false);
-  const [pinned, setPinned] = useState(false);
+  const [pinned, setPinned] = useState(() => {
+    if (typeof window === 'undefined') return false;
+    try {
+      return window.localStorage.getItem('lx-rail-pinned') === '1';
+    } catch {
+      return false;
+    }
+  });
   const [hovered, setHovered] = useState(false);
 
   // Close drawers on navigation
@@ -72,15 +79,7 @@ export function DashboardShell({
     };
   }, [mobileOpen, moreOpen]);
 
-  // Persist rail pinned state
-  useEffect(() => {
-    try {
-      const v = window.localStorage.getItem('lx-rail-pinned');
-      if (v === '1') setPinned(true);
-    } catch {
-      /* ignore */
-    }
-  }, []);
+  // Persist rail pinned state (write only)
   useEffect(() => {
     try {
       window.localStorage.setItem('lx-rail-pinned', pinned ? '1' : '0');
@@ -232,11 +231,9 @@ export function DashboardShell({
         {t('nav.skipToContent', { defaultValue: 'Skip to content' })}
       </a>
       <aside
-        className={`sticky top-0 hidden h-svh shrink-0 overflow-hidden border-r border-slate-800/80 transition-[width] duration-200 ease-out md:block ${
-          expanded ? 'w-56' : 'w-12'
-        }`}
-        onMouseEnter={() => setHovered(true)}
-        onMouseLeave={() => setHovered(false)}
+        className={`sticky top-0 hidden h-svh shrink-0 overflow-hidden border-r border-slate-800/80 md:block ${expanded ? 'w-56' : 'w-12'} ${pinned ? 'transition-none' : 'transition-[width] duration-200 ease-out motion-reduce:transition-none'}`}
+        onMouseEnter={() => { if (!pinned) setHovered(true); }}
+        onMouseLeave={() => { if (!pinned) setHovered(false); }}
         data-testid="desktop-rail"
         data-expanded={expanded}
       >
