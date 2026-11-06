@@ -457,4 +457,97 @@ program
     }
   });
 
+// ─── CLI OAuth auth ────────────────────────────────────────────────────────
+
+const crypto = require('crypto');
+const http = require('http');
+const { exec } = require('child_process');
+
+function openBrowser(target) {
+  const cmd =
+    process.platform === 'darwin'
+      ? `open ${JSON.stringify(target)}`
+      : process.platform === 'win32'
+        ? `start "" ${JSON.stringify(target)}`
+        : `xdg-open ${JSON.stringify(target)}`;
+  exec(cmd);
+}
+
+function base64Url(buf) {
+  return buf.toString('base64').replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+}
+
+program
+  .command('auth')
+  .description('Authenticate the CLI via browser OAuth (stores API key in config)')
+  .argument('<url>', 'LexiSync base URL (e.g. http://localhost:3000)')
+  .action(async (url) => {
+    try {
+      const base = String(url).replace(/\/$/, '');
+      config.set('apiUrl', base);
+
+      const verifier = base64Url(crypto.randomBytes(32));
+      const challenge = base64Url(crypto.createHash('sha256').update(verifier).digest());
+      const state = base64Url(crypto.randomBytes(16));
+
+      const port = 8765;
+      const redirectUri = `http://localhost:${port}/callback`;
+
+      const code = await new Promise((resolve, reject) => {
+        const server = http.createServer((req, res) => {
+          const u = new URL(req.url, `http://localhost:${port}`);
+          if (u.pathname !== '/callback') {
+            res.statusCode = 404;
+            res.end('Not found');
+            return;
+          }
+          const err = u.searchParams.get('error');
+          const c = u.searchParams.get('code');
+          const st = u.searchParams.get('state');
+          if (err) {
+            res.end(`Auth error: ${err}`);
+            server.close();
+            reject(new Error(err));
+            return;
+          }
+          if (!c || st !== state) {
+            res.statusCode = 400;
+            res.end('Invalid callback');
+            return;
+          }
+          res.end('Authentication successful. You can close this window.');
+          server.close();
+          resolve(c);
+        });
+        server.listen(port, () => {
+          const authUrl = `${base}/api/cli/authorize?redirect_uri=${encodeURIComponent(
+            redirectUri,
+          )}&state=${encodeURIComponent(state)}&code_challenge=${encodeURIComponent(
+            challenge,
+          )}&code_challenge_method=S256`;
+          console.log('Opening browser for authentication...');
+          console.log(authUrl);
+          openBrowser(authUrl);
+        });
+        setTimeout(() => {
+          server.close();
+          reject(new Error('Timed out waiting for auth callback'));
+        }, 5 * 60 * 1000);
+      });
+
+      const tokenRes = await axios.post(`${base}/api/cli/token`, {
+        code,
+        code_verifier: verifier,
+        redirect_uri: redirectUri,
+      });
+      const token = tokenRes.data.token;
+      if (!token) throw new Error('No token returned');
+      config.set('apiKey', token);
+      console.log('Authenticated. API key stored in config.');
+    } catch (err) {
+      console.error(`Error: ${err.response?.data?.error || err.message}`);
+      process.exitCode = 1;
+    }
+  });
+
 program.parse(process.argv);

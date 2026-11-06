@@ -139,6 +139,10 @@ export async function createScopedCredential(opts: {
   organizationId: string;
   name: string;
   scopes: ApiScope[];
+  /** Optional project binding. */
+  projectId?: string | null;
+  /** Optional expiration. */
+  expiresAt?: Date | null;
   /** Pinned at creation. Updated when the dashboard binds the key to a project. */
   sourceLanguage?: string;
 }) {
@@ -148,10 +152,12 @@ export async function createScopedCredential(opts: {
   const row = await prisma.apiCredential.create({
     data: {
       organizationId: opts.organizationId,
+      projectId: opts.projectId ?? null,
       name: opts.name.trim() || 'API key',
       key,
       scopes,
       sourceLanguage: (opts.sourceLanguage || 'en').toLowerCase(),
+      expiresAt: opts.expiresAt ?? null,
     },
   });
   return row;

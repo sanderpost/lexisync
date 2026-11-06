@@ -3,6 +3,7 @@
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import Link from 'next/link';
+import { ApiKeysManager } from '@/components/api-keys-manager';
 
 /**
  * Curated BCP-47 list for project reference-language picker.
@@ -196,6 +197,7 @@ export function ProjectSettingsView({
           })}
         </Link>
       </p>
+      <ApiKeysManager projectId={projectId} />
     </div>
   );
 }
