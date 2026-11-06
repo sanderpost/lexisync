@@ -68,6 +68,9 @@ export async function POST(req: Request) {
   const description = (body.description as string)?.trim() || null;
   if (!name) return NextResponse.json({ error: 'name required' }, { status: 400 });
 
+  const baseLanguage = typeof body.baseLanguage === 'string' ? body.baseLanguage.trim() : 'en';
+  const languages = Array.isArray(body.languages) ? body.languages : [{ code: baseLanguage }];
+
   const org = await prisma.organization.findUnique({ where: { id: orgId } });
   if (!org) return NextResponse.json({ error: 'Not found' }, { status: 404 });
 
@@ -77,7 +80,20 @@ export async function POST(req: Request) {
   }
 
   const project = await prisma.project.create({
-    data: { name, description, organizationId: orgId },
+    data: {
+      name,
+      description,
+      organizationId: orgId,
+      referenceLng: baseLanguage,
+      sourceLanguage: baseLanguage,
+      languages: {
+        create: languages.map((l: { code: string; name?: string }) => ({
+          code: l.code,
+          name: l.name || null,
+          isSource: l.code === baseLanguage,
+        })),
+      },
+    },
   });
 
   return NextResponse.json(project);

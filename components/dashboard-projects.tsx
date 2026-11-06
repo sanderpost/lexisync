@@ -31,21 +31,7 @@ export function DashboardProjects({
   const router = useRouter();
 
   async function handleAddProject() {
-    const name = window.prompt(t('projects.namePrompt', { defaultValue: 'Project name' }));
-    if (!name?.trim()) return;
-    try {
-      const res = await fetch('/api/org', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ name: name.trim() }),
-      });
-      const data = await res.json();
-      if (!res.ok) throw new Error(data.error || 'Failed');
-      router.push(`/projects/${data.id}`);
-      router.refresh();
-    } catch (e) {
-      alert(e instanceof Error ? e.message : 'Failed');
-    }
+    router.push('/projects/new');
   }
 
   return (
