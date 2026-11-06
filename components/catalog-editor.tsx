@@ -7,6 +7,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
 import { useTranslation } from 'react-i18next';
 import { EditorGrid, type EditorRow } from '@/components/editor/editor-grid';
+import { LanguageMultiSelect } from '@/components/language-multiselect';
 import { registerOwnedJob } from '@/components/owned-jobs-registry';
 
 type Lang = { code: string; name: string; isSource?: boolean };
@@ -1613,19 +1614,11 @@ export function CatalogEditor({ projectId }: { projectId: string }) {
 
           {addLangOpen && (
             <div data-testid="add-language-dialog" className="mb-4 rounded-xl border border-slate-200 bg-white p-4">
-              <div data-testid="language-multi-select" className="flex flex-wrap gap-2">
-                {['de','fr','es','it','pt','nl'].map((code) => (
-                  <label key={code} className="flex items-center gap-1 text-sm">
-                    <input
-                      data-testid="language-option"
-                      type="checkbox"
-                      checked={selectedLangs.includes(code)}
-                      onChange={() => setSelectedLangs((prev) => prev.includes(code) ? prev.filter((c) => c !== code) : [...prev, code])}
-                    />
-                    {code}
-                  </label>
-                ))}
-              </div>
+              <LanguageMultiSelect
+                value={selectedLangs}
+                onChange={setSelectedLangs}
+                exclude={[]}
+              />
               <div className="mt-2 flex gap-2">
                 <input
                   placeholder="custom code"
@@ -1652,7 +1645,7 @@ export function CatalogEditor({ projectId }: { projectId: string }) {
                   }}
                   className="rounded-lg bg-slate-900 px-3 py-1.5 text-sm text-white disabled:opacity-50"
                 >
-                  {t('translations.addLanguageSubmit', { defaultValue: 'Add ({{count}})', count: selectedLangs.length + (newLangCode.trim() ? 1 : 0) })}
+                  Add ({selectedLangs.length + (newLangCode.trim() ? 1 : 0)})
                 </button>
               </div>
             </div>

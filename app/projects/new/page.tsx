@@ -4,6 +4,7 @@ import { useState, useMemo } from 'react';
 import { useRouter } from 'next/navigation';
 import { DashboardShell } from '@/components/dashboard-shell';
 import { LANGUAGES_SORTED } from '@/lib/languages';
+import { LanguageMultiSelect } from '@/components/language-multiselect';
 
 export default function NewProjectPage() {
   const router = useRouter();
@@ -123,59 +124,12 @@ export default function NewProjectPage() {
 
         <div className="mb-4">
           <span className="mb-1 block text-sm text-slate-600">Target languages</span>
-          <div className="mb-2 flex flex-wrap gap-2">
-            {targets.map((code) => {
-              const lang = LANGUAGES_SORTED.find((l) => l.code === code);
-              return (
-                <span key={code} data-testid="target-tag" className="inline-flex items-center gap-1 rounded-full bg-slate-100 px-3 py-1 text-sm">
-                  {code} — {lang?.name}
-                  <button
-                    data-testid="target-tag-remove"
-                    type="button"
-                    aria-label={`Remove ${lang?.name}`}
-                    onClick={() => setTargets((prev) => prev.filter((c) => c !== code))}
-                    className="text-slate-500 hover:text-slate-800"
-                  >
-                    ×
-                  </button>
-                </span>
-              );
-            })}
-          </div>
-          <input
-            data-testid="target-language-input"
-            value={targetQuery}
-            onChange={(e) => setTargetQuery(e.target.value)}
-            placeholder="Search languages…"
-            className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
-          />
-          {targetQuery && (
-            <div className="mt-1 max-h-48 overflow-auto rounded-lg border border-slate-200 bg-white shadow">
-              {filteredTargets.map((l) => (
-                <button
-                  key={l.code}
-                  data-testid="target-language-option"
-                  type="button"
-                  onClick={() => {
-                    setTargets((prev) => (prev.includes(l.code) ? prev : [...prev, l.code]));
-                    setTargetQuery('');
-                  }}
-                  className="block w-full px-3 py-2 text-left text-sm hover:bg-slate-50"
-                >
-                  {l.code} — {l.name} ({l.nativeName})
-                </button>
-              ))}
-            </div>
-          )}
-          <p className="mt-1 text-xs text-slate-500">
-            {targets.length} selected
-            {targets.length > 20 ? ' — Many languages — consider adding later' : ''}
-          </p>
-          {targets.length > 0 && (
-            <button type="button" onClick={() => setTargets([])} className="text-xs text-sky-600">
-              Clear all
-            </button>
-          )}
+        <LanguageMultiSelect
+          value={targets}
+          onChange={setTargets}
+          exclude={[base]}
+          placeholder="Search languages…"
+        />
         </div>
 
         {error && (
