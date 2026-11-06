@@ -265,7 +265,7 @@ export function ProjectSettingsView({
                   try {
                     const res = await fetch(`/api/projects/${projectId}`, { method: 'DELETE' });
                     if (!res.ok) throw new Error('Failed to delete project');
-                    router.push('/projects');
+                    router.push('/');
                     router.refresh();
                   } catch (e) {
                     setDeleteError(e instanceof Error ? e.message : 'Failed to delete project');
