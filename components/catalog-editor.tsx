@@ -1561,7 +1561,7 @@ export function CatalogEditor({ projectId }: { projectId: string }) {
 
       {tab === 'editor' && (
         <>
-          <div className="mb-4 flex flex-wrap items-center gap-2">
+          <div className="mb-4 flex flex-wrap items-center gap-2 relative">
             <button
               data-testid="column-picker-button"
               type="button"
@@ -1573,7 +1573,7 @@ export function CatalogEditor({ projectId }: { projectId: string }) {
               {t('translations.columns', { defaultValue: 'Columns' })} ({visibleLangs.length}/{catalog.languages.length})
             </button>
             {columnPickerOpen && (
-              <div data-testid="column-picker-popover" className="rounded-xl border border-slate-200 bg-white p-3 shadow-lg">
+              <div data-testid="column-picker-popover" className="absolute top-full left-0 z-20 mt-2 rounded-xl border border-slate-200 bg-white p-3 shadow-lg">
                 <div className="mb-2 flex gap-2 text-xs">
                   <button type="button" onClick={() => setVisibleLangs(catalog.languages.map((l) => l.code))}>
                     {t('translations.showAll', { defaultValue: 'Show all' })}
