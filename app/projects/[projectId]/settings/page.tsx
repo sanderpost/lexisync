@@ -13,7 +13,7 @@ export default async function ProjectSettingsPage({
   const { projectId } = await params;
   const session = await getSession();
   if (!session.isLoggedIn || !session.userId) {
-    redirect(`/login?returnTo=/dashboard/projects/${projectId}/settings`);
+    redirect(`/login?returnTo=/projects/${projectId}/settings`);
   }
   if (!session.organizationId) redirect('/onboarding/1');
 

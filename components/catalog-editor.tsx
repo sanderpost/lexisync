@@ -995,7 +995,7 @@ export function CatalogEditor({ projectId }: { projectId: string }) {
           <div className="flex flex-wrap items-center gap-3 mt-2">
             <p className="text-slate-500 text-sm font-mono">{projectId}</p>
             <Link
-              href={`/dashboard/projects/${projectId}/settings`}
+              href={`/projects/${projectId}/settings`}
               className="text-sm text-sky-600 hover:underline"
             >
               {t('editor.openSettings', { defaultValue: 'Project settings →' })}

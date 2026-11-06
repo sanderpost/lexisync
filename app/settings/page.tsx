@@ -7,7 +7,7 @@ import { SettingsView } from '@/components/settings-view';
 export default async function SettingsPage() {
   const session = await getSession();
   if (!session.isLoggedIn || !session.userId) {
-    redirect('/login?returnTo=/dashboard/settings');
+    redirect('/login?returnTo=/settings');
   }
   if (!session.organizationId) redirect('/onboarding/1');
 
@@ -42,12 +42,6 @@ export default async function SettingsPage() {
       isPlatformAdmin={isPlatformAdmin}
     >
       <SettingsView
-        userName={user.name || '—'}
-        email={user.email}
-        providers={user.accounts.map((a) => a.provider).join(', ')}
-        secretKey={org.apiKey || ''}
-        publicKey={org.publicApiKey || ''}
-        orgId={org.id}
         orgName={org.name}
         slug={org.slug}
         plan={org.plan}

@@ -21,9 +21,8 @@ export function CommandPalette() {
 
   const actions: Action[] = useMemo(
     () => [
-      { id: 'projects', label: t('nav.projects', { defaultValue: 'Projects' }), run: () => router.push('/dashboard') },
-      { id: 'settings', label: t('nav.apiKeys', { defaultValue: 'API keys' }), run: () => router.push('/dashboard/settings') },
-      { id: 'billing', label: t('nav.billing', { defaultValue: 'Billing' }), run: () => router.push('/dashboard/billing') },
+      { id: 'projects', label: t('nav.projects', { defaultValue: 'Projects' }), run: () => router.push('/') },
+      { id: 'settings', label: t('nav.apiKeys', { defaultValue: 'API keys' }), run: () => router.push('/settings') },
       { id: 'docs', label: t('nav.docs', { defaultValue: 'Docs' }), run: () => router.push('/docs') },
     ],
     [router, t],

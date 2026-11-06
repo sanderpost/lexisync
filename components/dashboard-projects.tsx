@@ -59,7 +59,7 @@ export function DashboardProjects({
               {t('projects.id', { defaultValue: 'ID: {{id}}', id: p.id })}
             </p>
             <Link
-              href={`/dashboard/projects/${p.id}`}
+              href={`/projects/${p.id}`}
               className="mt-4 inline-block text-sm font-medium text-sky-600 hover:text-sky-700"
             >
               {t('projects.open', { defaultValue: 'Translate & publish →' })}

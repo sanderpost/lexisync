@@ -93,19 +93,19 @@ export function DashboardShell({
 
   const nav = [
     {
-      href: '/dashboard',
+      href: '/',
       label: t('nav.projects', { defaultValue: 'Projects' }),
       icon: LayoutGrid,
     },
     {
-      href: '/dashboard/settings',
-      label: t('nav.apiKeys', { defaultValue: 'API keys' }),
+      href: '/settings',
+      label: t('nav.settings', { defaultValue: 'Settings' }),
       icon: KeyRound,
     },
     ...(isPlatformAdmin
       ? [
           {
-            href: '/dashboard/admin',
+            href: '/admin',
             label: t('nav.admin', { defaultValue: 'Admin' }),
             icon: Shield,
           },

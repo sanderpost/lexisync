@@ -177,7 +177,7 @@ async function loadOverview(admin: { id: string; email: string }) {
 export default async function AdminPage() {
   const session = await getSession();
   if (!session.isLoggedIn || !session.userId) {
-    redirect('/login?returnTo=/dashboard/admin');
+    redirect('/login?returnTo=/admin');
   }
 
   const admin = await requirePlatformAdmin();

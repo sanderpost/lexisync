@@ -96,7 +96,7 @@ export function ProjectSettingsView({
   return (
     <div className="mx-auto w-full max-w-3xl p-4 sm:p-6 lg:p-8">
       <div className="mb-6">
-        <Link href={`/dashboard/projects/${projectId}`} className="text-sm text-sky-600">
+        <Link href={`/projects/${projectId}`} className="text-sm text-sky-600">
           ← {t('projectSettings.backToEditor', { defaultValue: 'Catalog editor' })}
         </Link>
         <h1 className="mt-2 text-2xl font-bold text-slate-900 sm:text-3xl">
@@ -189,7 +189,7 @@ export function ProjectSettingsView({
             'Manage auto-translate policy, style guide, glossary, and jobs in the catalog editor.',
         })}{' '}
         <Link
-          href={`/dashboard/projects/${projectId}?tab=intelligence`}
+          href={`/projects/${projectId}?tab=intelligence`}
           className="font-medium text-sky-600 hover:underline"
         >
           {t('projectSettings.openIntelligence', {

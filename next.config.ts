@@ -53,6 +53,14 @@ const nextConfig: NextConfig = {
       bodySizeLimit: '4mb',
     },
   },
+  async redirects() {
+    return [
+      { source: '/dashboard', destination: '/', permanent: false },
+      { source: '/dashboard/projects/:path*', destination: '/projects/:path*', permanent: false },
+      { source: '/dashboard/admin', destination: '/admin', permanent: false },
+      { source: '/dashboard/settings', destination: '/settings', permanent: false },
+    ];
+  },
   async headers() {
     return [
       // App + dashboard — apply full security header set.

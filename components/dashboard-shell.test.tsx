@@ -127,8 +127,8 @@ describe('DashboardShell', () => {
       </DashboardShell>,
     );
     const hrefs = Array.from(document.querySelectorAll('a')).map((a) => a.getAttribute('href'));
-    expect(hrefs).toContain('/dashboard');
-    expect(hrefs).toContain('/dashboard/settings');
+    expect(hrefs).toContain('/');
+    expect(hrefs).toContain('/settings');
     expect(hrefs).toContain('/docs');
   });
 
