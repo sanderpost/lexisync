@@ -422,8 +422,34 @@ export async function POST(req: Request) {
 
     const body = await req.json();
     const projectId = body.projectId as string | undefined;
+    const identifier = (body.identifier as string | undefined)?.trim();
+    if (projectId && identifier) {
+      const organizationId = await resolveOrgId(req);
+      if (!organizationId) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+      const project = await prisma.project.findFirst({ where: { id: projectId, organizationId } });
+      if (!project) return NextResponse.json({ error: 'Not found' }, { status: 404 });
+      const namespaceName = (body.namespace as string | undefined)?.trim() || 'common';
+      let ns = await prisma.namespace.findUnique({ where: { projectId_name: { projectId, name: namespaceName } } });
+      if (!ns) ns = await prisma.namespace.create({ data: { projectId, name: namespaceName } });
+      const existingKey = await prisma.key.findUnique({ where: { namespaceId_identifier: { namespaceId: ns.id, identifier } } });
+      if (existingKey) return NextResponse.json({ error: 'Duplicate key' }, { status: 409 });
+      const key = await prisma.key.create({ data: { identifier, namespaceId: ns.id } });
+      const translations = body.translations as Record<string, string> | undefined;
+      if (translations) {
+        for (const [code, value] of Object.entries(translations)) {
+          if (!value) continue;
+          await prisma.translation.upsert({
+            where: { keyId_languageCode: { keyId: key.id, languageCode: code } },
+            create: { keyId: key.id, languageCode: code, value },
+            update: { value },
+          });
+        }
+      }
+      return NextResponse.json({ id: key.id, identifier: key.identifier, namespace: namespaceName }, { status: 201 });
+    }
+
     const codeRaw = (body.code as string | undefined)?.trim().toLowerCase();
-    const name = (body.name as string | undefined)?.trim();
+  const name = (body.name as string | undefined)?.trim();
 
     if (!projectId || !codeRaw) {
       return NextResponse.json({ error: 'projectId and code required' }, { status: 400 });

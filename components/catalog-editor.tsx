@@ -169,6 +169,12 @@ export function CatalogEditor({ projectId }: { projectId: string }) {
 
   // Density toggle (Slice 2, UX spec): comfortable (default) vs compact.
   const [columnPickerOpen, setColumnPickerOpen] = useState(false);
+  const [addKeyOpen, setAddKeyOpen] = useState(false);
+  const [addKeyName, setAddKeyName] = useState('');
+  const [addKeyNamespace, setAddKeyNamespace] = useState('');
+  const [addKeyDescription, setAddKeyDescription] = useState('');
+  const [addKeyBusy, setAddKeyBusy] = useState(false);
+  const [addKeyError, setAddKeyError] = useState('');
   const [addLangOpen, setAddLangOpen] = useState(false);
   const [selectedLangs, setSelectedLangs] = useState<string[]>([]);
   const [aiTarget, setAiTarget] = useState('');
@@ -1610,6 +1616,14 @@ export function CatalogEditor({ projectId }: { projectId: string }) {
             >
               {t('translations.addLanguage', { defaultValue: 'Add language' })}
             </button>
+            <button
+              data-testid="add-key-button"
+              type="button"
+              onClick={() => setAddKeyOpen(true)}
+              className="rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-sm"
+            >
+              Add key
+            </button>
           </div>
 
           {addLangOpen && (
@@ -1650,14 +1664,6 @@ export function CatalogEditor({ projectId }: { projectId: string }) {
               </div>
             </div>
           )}
-
-          <div className="mb-6 p-4 bg-slate-50 border border-slate-200 rounded-xl text-sm text-slate-600">
-            <p className="font-medium text-slate-800 mb-1">CDN (after publish)</p>
-            <code className="break-all text-xs">
-              {cdnBase}/api/cdn/{projectId}/{version || 'production'}/{sortedVisible[0] || refLang}/
-              {catalog.namespaces[0]?.name || 'common'}
-            </code>
-          </div>
 
           {/* Catalog filter / pagination toolbar (Slice D). */}
           <div className="mb-4 flex flex-wrap items-end gap-3 rounded-xl border border-slate-200 bg-white p-3 text-sm">
@@ -1786,12 +1792,94 @@ export function CatalogEditor({ projectId }: { projectId: string }) {
             </div>
           </div>
 
+          {addKeyOpen && (
+            <div data-testid="add-key-dialog" className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/40">
+              <div className="w-full max-w-lg rounded-xl bg-white p-6">
+                <h3 className="mb-4 text-lg font-semibold">Add key</h3>
+                <input
+                  data-testid="add-key-name"
+                  value={addKeyName}
+                  onChange={(e) => setAddKeyName(e.target.value)}
+                  placeholder="common.welcome.title"
+                  className="mb-3 w-full rounded-lg border border-slate-300 px-3 py-2 font-mono text-sm"
+                />
+                <select
+                  data-testid="add-key-namespace"
+                  value={addKeyNamespace || catalog.namespaces[0]?.name || ''}
+                  onChange={(e) => setAddKeyNamespace(e.target.value)}
+                  className="mb-3 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
+                >
+                  {catalog.namespaces.map((ns) => (
+                    <option key={ns.name} value={ns.name}>{ns.name}</option>
+                  ))}
+                  <option value="__new__">Create new namespace</option>
+                </select>
+                {addKeyNamespace === '__new__' && (
+                  <input
+                    data-testid="add-key-namespace-new"
+                    placeholder="new namespace"
+                    className="mb-3 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
+                    onChange={(e) => setAddKeyNamespace(e.target.value)}
+                  />
+                )}
+                <textarea
+                  data-testid="add-key-description"
+                  value={addKeyDescription}
+                  onChange={(e) => setAddKeyDescription(e.target.value)}
+                  placeholder="What this key is for"
+                  maxLength={280}
+                  className="mb-3 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
+                />
+                {addKeyError && <p data-testid="add-key-error" role="alert" className="mb-3 text-sm text-rose-600">{addKeyError}</p>}
+                <div className="flex justify-end gap-2">
+                  <button
+                    data-testid="add-key-cancel"
+                    type="button"
+                    onClick={() => { setAddKeyOpen(false); setAddKeyName(''); setAddKeyError(''); }}
+                    className="rounded-lg border border-slate-200 px-4 py-2 text-sm text-slate-600"
+                  >
+                    Cancel
+                  </button>
+                  <button
+                    data-testid="add-key-submit"
+                    type="button"
+                    disabled={addKeyBusy || !addKeyName.trim()}
+                    onClick={async () => {
+                      setAddKeyBusy(true);
+                      setAddKeyError('');
+                      try {
+                        const ns = addKeyNamespace && addKeyNamespace !== '__new__' ? addKeyNamespace : (catalog.namespaces[0]?.name || 'common');
+                        const res = await fetch('/api/catalog', {
+                          method: 'POST',
+                          headers: { 'Content-Type': 'application/json' },
+                          body: JSON.stringify({ projectId, identifier: addKeyName.trim(), namespace: ns }),
+                        });
+                        const data = await res.json();
+                        if (!res.ok) throw new Error(data.error || 'Failed to add key');
+                        setAddKeyOpen(false);
+                        setAddKeyName('');
+                        await load();
+                      } catch (e) {
+                        setAddKeyError(e instanceof Error ? e.message : 'Failed to add key');
+                      } finally {
+                        setAddKeyBusy(false);
+                      }
+                    }}
+                    className="rounded-lg bg-sky-600 px-4 py-2 text-sm font-semibold text-white disabled:opacity-50"
+                  >
+                    {addKeyBusy ? 'Saving…' : 'Save key'}
+                  </button>
+                </div>
+              </div>
+            </div>
+          )}
+
           {catalog.namespaces.length === 0 && (
             <div data-testid="editor-empty" className="py-12 text-center">
               <p className="text-lg font-semibold">No keys yet</p>
               <p className="mt-2 text-sm text-slate-600">Sync keys from your app or enable saveMissing to auto-create them.</p>
               <div className="mt-4 flex justify-center gap-2">
-                <button data-testid="editor-empty-sync-cta" onClick={() => navigator.clipboard.writeText('npx lexisync sync')} className="rounded-lg bg-sky-600 px-4 py-2 text-sm text-white">Copy sync command</button>
+                <button data-testid="editor-empty-sync-cta" onClick={() => setAddKeyOpen(true)} className="rounded-lg bg-sky-600 px-4 py-2 text-sm text-white">Add your first key</button>
                 <a href="/settings" className="rounded-lg border border-slate-200 px-4 py-2 text-sm">Enable saveMissing</a>
               </div>
             </div>
