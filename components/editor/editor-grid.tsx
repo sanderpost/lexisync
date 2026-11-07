@@ -2,7 +2,6 @@
 
 import { useRef, useState } from 'react';
 import { useVirtualizer } from '@tanstack/react-virtual';
-import { SectionIndicator } from '@/components/section-indicator';
 
 export type EditorRow = {
   id: string;
@@ -135,7 +134,6 @@ export function EditorGrid({
                 tabIndex={focusedRow === vi.index && focusedCol === 0 ? 0 : -1}
               >
                 <div className="flex items-start gap-2">
-                  <SectionIndicator keyId={k.identifier} />
                   <button
                   type="button"
                   className="text-left hover:text-sky-700 hover:underline"
