@@ -55,7 +55,7 @@ export function EditorGrid({
     <div
       ref={parentRef}
       className="max-h-[70vh] overflow-auto rounded-xl border border-slate-200 bg-white"
-      data-testid="editor-grid"
+      data-testid="translations-table"
       role="grid"
       aria-rowcount={rows.length + 1}
       aria-colcount={cols.length}
@@ -85,6 +85,7 @@ export function EditorGrid({
         {/* header */}
         <div
           className="sticky top-0 z-20 flex border-b border-slate-200 bg-slate-50"
+          data-testid="table-header"
           role="row"
           aria-rowindex={1}
           style={{ height: 36, position: 'sticky', top: 0 }}
@@ -116,7 +117,7 @@ export function EditorGrid({
           return (
             <div
               key={k.id}
-              data-testid="editor-row"
+              data-testid="table-row"
               data-key-id={k.id}
               role="row"
               aria-rowindex={vi.index + 2}

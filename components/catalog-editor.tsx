@@ -1896,7 +1896,7 @@ export function CatalogEditor({ projectId }: { projectId: string }) {
               <h2 className="text-lg font-semibold text-slate-800 mb-3">
                 Namespace <code className="text-sky-700">{ns.name}</code>
                 <span className="text-slate-400 font-normal text-sm ml-2">
-                  {ns.keys.length} keys
+                  {ns.keys.length} {ns.keys.length === 1 ? 'key' : 'keys'}
                 </span>
               </h2>
 <div className="bg-white border border-slate-200 rounded-xl overflow-hidden">
