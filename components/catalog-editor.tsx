@@ -1854,8 +1854,15 @@ export function CatalogEditor({ projectId }: { projectId: string }) {
             </div>
           )}
 
+          {catalog.namespaces.length > 0 && catalog.namespaces.every((ns) => ns.keys.length === 0) && searchInput && (
+            <div data-testid="filter-empty-banner" className="mb-4 rounded-lg border border-amber-200 bg-amber-50 p-3 text-sm text-amber-900">
+              0 of {catalogPage?.total ?? 0} keys visible
+              <button data-testid="clear-filter-button" onClick={() => setSearchInput('')} className="ml-2 text-sky-600">Clear filter</button>
+            </div>
+          )}
+
           {catalog.namespaces.map((ns) => (
-            <section key={ns.name} className="mb-10">
+            <section key={ns.name} id={`ns-${ns.name}`} data-testid="namespace-section" className="mb-10">
               <h2 className="text-lg font-semibold text-slate-800 mb-3">
                 Namespace <code className="text-sky-700">{ns.name}</code>
                 <span className="text-slate-400 font-normal text-sm ml-2">
