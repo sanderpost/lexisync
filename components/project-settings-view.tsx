@@ -5,6 +5,7 @@ import { useRouter } from 'next/navigation';
 import { useTranslation } from 'react-i18next';
 import Link from 'next/link';
 import { ApiKeysManager } from '@/components/api-keys-manager';
+import { ProjectWebhooksPanel } from '@/components/project-webhooks-panel';
 
 /**
  * Curated BCP-47 list for project reference-language picker.
@@ -204,6 +205,7 @@ export function ProjectSettingsView({
         </Link>
       </p>
       <ApiKeysManager projectId={projectId} />
+      <ProjectWebhooksPanel projectId={projectId} />
       <div data-testid="danger-zone" className="mt-8 border-t border-rose-200 pt-6">
         <h2 className="text-base font-semibold text-rose-700">Danger zone</h2>
         <p className="mt-1 text-sm text-slate-500">Irreversible actions that affect this project and all its data.</p>
