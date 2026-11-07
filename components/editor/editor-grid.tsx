@@ -55,7 +55,7 @@ export function EditorGrid({
     <div
       ref={parentRef}
       className="max-h-[70vh] overflow-auto rounded-xl border border-slate-200 bg-white"
-      data-testid="translations-table"
+      data-testid="editor-grid"
       role="grid"
       aria-rowcount={rows.length + 1}
       aria-colcount={cols.length}
@@ -117,7 +117,7 @@ export function EditorGrid({
           return (
             <div
               key={k.id}
-              data-testid="table-row"
+              data-testid="editor-row"
               data-key-id={k.id}
               role="row"
               aria-rowindex={vi.index + 2}
