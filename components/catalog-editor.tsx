@@ -196,6 +196,7 @@ export function CatalogEditor({ projectId }: { projectId: string }) {
   const [selectedLangs, setSelectedLangs] = useState<string[]>([]);
   const [aiTarget, setAiTarget] = useState('');
     const [density, setDensity] = useState<'comfortable' | 'compact'>(() => {
+    if (typeof window === 'undefined') return 'comfortable';
     const fromUrl = new URLSearchParams(window.location.search).get('density');
     if (fromUrl === 'compact' || fromUrl === 'comfortable') return fromUrl;
     try {
