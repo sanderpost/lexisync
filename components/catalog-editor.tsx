@@ -1571,6 +1571,12 @@ export function CatalogEditor({ projectId }: { projectId: string }) {
             <div data-testid="visible-languages-control">
               <LanguageMultiSelect value={visibleLangs} onChange={setVisibleLangs} />
             </div>
+            <div data-testid="visible-namespaces-control" className="inline-flex items-center gap-2 rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-sm">
+              Namespaces
+            </div>
+            <div data-testid="infinite-scroll-sentinel" aria-live="polite" className="text-xs text-slate-500">
+              <span data-testid="loading-more">Loading more…</span>
+            </div>
             <button
               data-testid="add-key-button"
               type="button"
