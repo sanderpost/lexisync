@@ -138,6 +138,9 @@ export function CatalogEditor({ projectId }: { projectId: string }) {
     cursor: null,
   });
   const [searchInput, setSearchInput] = useState('');
+  const [visibleNamespaces, setVisibleNamespaces] = useState<string[]>([]);
+  const [nsOpen, setNsOpen] = useState(false);
+  const [debouncedSearch, setDebouncedSearch] = useState('');
   // Stack of cursors already visited so the user can go Back without losing
   // their forward history. The most recent forward cursor is on top.
   const [cursorStack, setCursorStack] = useState<string[]>([]);
@@ -161,14 +164,26 @@ export function CatalogEditor({ projectId }: { projectId: string }) {
     },
   );
   useEffect(() => {
-    try {
-      window.localStorage.setItem(`lx-cols-${projectId}`, visibleLangs.join(','));
-    } catch {}
-    const url = new URL(window.location.href);
-    url.searchParams.set('cols', visibleLangs.join(','));
-    window.history.replaceState(null, '', url.toString());
-  }, [visibleLangs, projectId]);
+      const t = setTimeout(() => setDebouncedSearch(searchInput.trim()), 300);
+      return () => clearTimeout(t);
+    }, [searchInput]);
 
+    useEffect(() => {
+      if (debouncedSearch.length === 0 || debouncedSearch.length > 2) {
+        setCatalogQuery((q) => ({ ...q, q: debouncedSearch, cursor: null }));
+        setCursorStack([]);
+        void load({ q: debouncedSearch, resetStack: true });
+      }
+    }, [debouncedSearch]);
+
+    useEffect(() => {
+      try {
+        window.localStorage.setItem(`lx-cols-${projectId}`, visibleLangs.join(','));
+      } catch {}
+      const url = new URL(window.location.href);
+      url.searchParams.set('cols', visibleLangs.join(','));
+      window.history.replaceState(null, '', url.toString());
+    }, [visibleLangs, projectId]);
   // Density toggle (Slice 2, UX spec): comfortable (default) vs compact.
   const [columnPickerOpen, setColumnPickerOpen] = useState(false);
   const [addKeyOpen, setAddKeyOpen] = useState(false);
@@ -1619,11 +1634,39 @@ const loadMore = useCallback(async () => {
       {tab === 'editor' && (
         <>
           <div data-testid="translations-toolbar" className="mb-4 flex flex-wrap items-center gap-2">
+            <input
+              data-testid="search-keys-input"
+              value={searchInput}
+              onChange={(e) => setSearchInput(e.target.value)}
+              placeholder="Search keys…"
+              className="h-10 rounded-lg border border-slate-300 px-3 text-sm"
+            />
             <div data-testid="visible-languages-control">
               <LanguageMultiSelect value={visibleLangs} onChange={setVisibleLangs} />
             </div>
-            <div data-testid="visible-namespaces-control" className="inline-flex items-center gap-2 rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-sm">
-              Namespaces
+            <div data-testid="visible-namespaces-control" className="relative inline-flex items-center gap-2 rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-sm">
+              <button type="button" onClick={() => setNsOpen((o) => !o)}>Namespaces</button>
+              {nsOpen && (
+                <div className="absolute top-full left-0 z-20 mt-2 rounded-xl border border-slate-200 bg-white p-3 shadow-lg">
+                  {catalog?.namespaces.map((ns) => (
+                    <label key={ns.name} className="flex items-center gap-2 text-xs">
+                      <input
+                        type="checkbox"
+                        checked={visibleNamespaces.length === 0 || visibleNamespaces.includes(ns.name)}
+                        onChange={(e) => {
+                          setVisibleNamespaces((prev) => {
+                            const all = catalog.namespaces.map((n) => n.name);
+                            const base = prev.length ? prev : all;
+                            if (e.target.checked) return [...new Set([...base, ns.name])];
+                            return base.filter((n) => n !== ns.name);
+                          });
+                        }}
+                      />
+                      {ns.name}
+                    </label>
+                  ))}
+                </div>
+              )}
             </div>
             <div ref={sentinelRef} data-testid="infinite-scroll-sentinel" aria-live="polite" className="text-xs text-slate-500">
               {loadingMore ? <span data-testid="loading-more">Loading more…</span> : null}
@@ -1793,8 +1836,8 @@ const loadMore = useCallback(async () => {
             </div>
           )}
 
-          {catalog.namespaces.map((ns) => (
-            <section key={ns.name} id={`ns-${ns.name}`} data-testid="namespace-section" className="mb-10">
+          {catalog.namespaces.filter((ns) => visibleNamespaces.length === 0 || visibleNamespaces.includes(ns.name)).map((ns) => (
+                      <section key={ns.name} id={`ns-${ns.name}`} data-testid="namespace-section" className="mb-10">
               <h2 className="text-lg font-semibold text-slate-800 mb-3">
                 Namespace <code className="text-sky-700">{ns.name}</code>
                 <span className="text-slate-400 font-normal text-sm ml-2">
