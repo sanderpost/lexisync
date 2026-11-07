@@ -81,7 +81,7 @@ export function EditorGrid({
         }
       }}
     >
-      <div style={{ height: virtualizer.getTotalSize(), position: 'relative', width: '100%' }}>
+      <div style={{ height: virtualizer.getTotalSize() + rowHeight, position: 'relative', width: '100%' }}>
         {/* header */}
         <div
           className="sticky top-0 z-20 flex border-b border-slate-200 bg-slate-50"
