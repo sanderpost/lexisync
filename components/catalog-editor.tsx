@@ -150,6 +150,8 @@ export function CatalogEditor({ projectId }: { projectId: string }) {
     namespace: string | null;
     language: string | null;
   } | null>(null);
+  const [loadingMore, setLoadingMore] = useState(false);
+  const sentinelRef = useRef<HTMLDivElement | null>(null);
   const [tab, setTab] = useState<'editor' | 'stats' | 'releases' | 'quality' | 'intelligence'>(
     () => {
       if (typeof window === 'undefined') return 'editor';
@@ -313,6 +315,43 @@ export function CatalogEditor({ projectId }: { projectId: string }) {
     [projectId, t, catalogQuery, searchInput],
   );
 
+const loadMore = useCallback(async () => {
+    if (!catalogPage?.nextCursor || loadingMore) return;
+    setLoadingMore(true);
+    try {
+      const params = new URLSearchParams({ projectId, limit: '50' });
+      if (catalogQuery.q) params.set('q', catalogQuery.q);
+      params.set('status', catalogQuery.status);
+      if (catalogQuery.language) params.set('language', catalogQuery.language);
+      params.set('cursor', catalogPage.nextCursor);
+      const res = await fetch(`/api/catalog?${params.toString()}`);
+      if (!res.ok) return;
+      const data = (await res.json()) as Catalog & { page?: typeof catalogPage };
+      setCatalog((prev) => {
+        if (!prev) return data;
+        const merged = { ...prev, namespaces: [...prev.namespaces] };
+        for (const ns of data.namespaces || []) {
+          const idx = merged.namespaces.findIndex((n) => n.name === ns.name);
+          if (idx >= 0) {
+            const existing = new Set(merged.namespaces[idx].keys.map((k) => k.id));
+            const added = ns.keys.filter((k) => !existing.has(k.id));
+            merged.namespaces[idx] = {
+              ...merged.namespaces[idx],
+              keys: [...merged.namespaces[idx].keys, ...added],
+            };
+          } else {
+            merged.namespaces.push(ns);
+          }
+        }
+        return merged;
+      });
+      if (data.page) setCatalogPage(data.page);
+      setCatalogQuery((q) => ({ ...q, cursor: data.page?.nextCursor ?? q.cursor }));
+    } finally {
+      setLoadingMore(false);
+    }
+  }, [projectId, catalogPage, catalogQuery, loadingMore]);
+
   const loadInsights = useCallback(async () => {
     const res = await fetch(`/api/projects/${encodeURIComponent(projectId)}/insights?days=30`);
     if (!res.ok) return;
@@ -339,6 +378,18 @@ export function CatalogEditor({ projectId }: { projectId: string }) {
     void load();
     void loadInsights();
   }, [load, loadInsights]);
+
+  useEffect(() => {
+    const node = sentinelRef.current;
+    if (!node || !catalogPage?.nextCursor) return;
+    const obs = new IntersectionObserver((entries) => {
+      if (entries.some((e) => e.isIntersecting)) {
+        void loadMore();
+      }
+    });
+    obs.observe(node);
+    return () => obs.disconnect();
+  }, [catalogPage?.nextCursor, loadMore]);
 
   useEffect(() => {
     if (tab === 'releases') void loadManifests();
@@ -1574,8 +1625,8 @@ export function CatalogEditor({ projectId }: { projectId: string }) {
             <div data-testid="visible-namespaces-control" className="inline-flex items-center gap-2 rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-sm">
               Namespaces
             </div>
-            <div data-testid="infinite-scroll-sentinel" aria-live="polite" className="text-xs text-slate-500">
-              <span data-testid="loading-more">Loading more…</span>
+            <div ref={sentinelRef} data-testid="infinite-scroll-sentinel" aria-live="polite" className="text-xs text-slate-500">
+              {loadingMore ? <span data-testid="loading-more">Loading more…</span> : null}
             </div>
             <button
               data-testid="add-key-button"
