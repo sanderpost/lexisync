@@ -1567,47 +1567,18 @@ export function CatalogEditor({ projectId }: { projectId: string }) {
 
       {tab === 'editor' && (
         <>
-          <div className="mb-4 flex flex-wrap items-center gap-2 relative">
+          <div data-testid="translations-toolbar" className="mb-4 flex flex-wrap items-center gap-2">
+            <div data-testid="visible-languages-control">
+              <LanguageMultiSelect value={visibleLangs} onChange={setVisibleLangs} />
+            </div>
             <button
-              data-testid="column-picker-button"
+              data-testid="add-key-button"
               type="button"
-              onClick={() => setColumnPickerOpen((v) => !v)}
-              aria-expanded={columnPickerOpen}
-              aria-haspopup="dialog"
-              className="rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-sm"
+              onClick={() => setAddKeyOpen(true)}
+              className="h-10 rounded-lg bg-sky-600 px-4 py-2 text-sm font-semibold text-white hover:bg-sky-700"
             >
-              {t('translations.columns', { defaultValue: 'Columns' })} ({visibleLangs.length}/{catalog.languages.length})
+              Add key
             </button>
-            {columnPickerOpen && (
-              <div data-testid="column-picker-popover" className="absolute top-full left-0 z-20 mt-2 rounded-xl border border-slate-200 bg-white p-3 shadow-lg">
-                <div className="mb-2 flex gap-2 text-xs">
-                  <button type="button" onClick={() => setVisibleLangs(catalog.languages.map((l) => l.code))}>
-                    {t('translations.showAll', { defaultValue: 'Show all' })}
-                  </button>
-                  <button type="button" onClick={() => {
-                    const ref = catalog.project.referenceLng || catalog.languages[0]?.code;
-                    setVisibleLangs(ref ? [ref] : []);
-                  }}>
-                    {t('translations.hideAll', { defaultValue: 'Hide all' })}
-                  </button>
-                </div>
-                {catalog.languages.map((l) => {
-                  const isSource = l.code === (catalog.project.referenceLng || catalog.languages[0]?.code);
-                  return (
-                    <label key={l.code} className="flex items-center gap-2 text-sm">
-                      <input
-                        data-testid="column-checkbox"
-                        type="checkbox"
-                        checked={visibleLangs.includes(l.code)}
-                        disabled={isSource}
-                        onChange={() => toggleLangColumn(l.code)}
-                      />
-                      {l.code}
-                    </label>
-                  );
-                })}
-              </div>
-            )}
             <button
               data-testid="add-language-button"
               type="button"
@@ -1615,14 +1586,6 @@ export function CatalogEditor({ projectId }: { projectId: string }) {
               className="rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-sm"
             >
               {t('translations.addLanguage', { defaultValue: 'Add language' })}
-            </button>
-            <button
-              data-testid="add-key-button"
-              type="button"
-              onClick={() => setAddKeyOpen(true)}
-              className="rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-sm"
-            >
-              Add key
             </button>
           </div>
 
