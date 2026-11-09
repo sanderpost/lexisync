@@ -8,7 +8,7 @@ import { NextRequest, NextResponse } from 'next/server';
  *   /{projectId}/{version}/languages        → /cdn/.../languages
  *   /{projectId}/_h/{hash}/{lng}/{ns}.json  → /cdn/.../_h/...
  */
-export function middleware(req: NextRequest) {
+export function proxy(req: NextRequest) {
   const host = (req.headers.get('host') || '').toLowerCase();
   const isCdnHost =
     host === 'cdn.lexisync.app' || host.startsWith('cdn.') || host.startsWith('cdn-');

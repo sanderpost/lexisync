@@ -39,7 +39,7 @@ export function cdnStorageDriver(): CdnStorageDriver {
 }
 
 export function cdnDataDir(): string {
-  return process.env.CDN_DATA_DIR || path.join(process.cwd(), 'data', 'cdn');
+  return process.env.CDN_DATA_DIR || path.join(/*turbopackIgnore: true*/ process.cwd(), 'data', 'cdn');
 }
 
 /** Public base used to build absolute URLs that the CDN proxy can fetch. */
@@ -59,7 +59,7 @@ export function hashJson(data: unknown): string {
 }
 
 async function putFs(pathname: string, body: string): Promise<{ url: string }> {
-  const full = path.join(cdnDataDir(), pathname);
+  const full = path.join(/*turbopackIgnore: true*/ cdnDataDir(), pathname);
   await mkdir(path.dirname(full), { recursive: true });
   await writeFile(full, body, 'utf8');
   const base = storagePublicBase();
@@ -150,7 +150,7 @@ export async function putCdnLanguages(opts: {
 export async function blobExists(pathname: string): Promise<boolean> {
   try {
     if (cdnStorageDriver() === 'fs') {
-      await access(path.join(cdnDataDir(), pathname));
+      await access(path.join(/*turbopackIgnore: true*/ cdnDataDir(), pathname));
       return true;
     }
     const { head } = await import('@vercel/blob');
@@ -165,7 +165,7 @@ export async function blobExists(pathname: string): Promise<boolean> {
 /** Read local CDN object (Docker/fs driver). */
 export async function readCdnFile(pathname: string): Promise<Buffer | null> {
   try {
-    const full = path.join(cdnDataDir(), pathname);
+    const full = path.join(/*turbopackIgnore: true*/ cdnDataDir(), pathname);
     return await readFile(full);
   } catch {
     return null;
