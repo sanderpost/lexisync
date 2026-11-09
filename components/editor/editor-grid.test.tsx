@@ -84,3 +84,87 @@ describe('EditorGrid', () => {
     expect(screen.getAllByTestId('editor-cell')[0].className).toContain('px-3');
   });
 });
+
+describe('EditorGrid sections (single continuous table)', () => {
+  const sections = [
+    {
+      name: 'auth',
+      rows: [
+        {
+          id: 'a1',
+          identifier: 'auth.login',
+          namespace: 'auth',
+          translations: { en: 'Login', nl: 'Inloggen' },
+        },
+      ],
+    },
+    {
+      name: 'common',
+      rows: [
+        {
+          id: 'c1',
+          identifier: 'common.save',
+          namespace: 'common',
+          translations: { en: 'Save' },
+        },
+        {
+          id: 'c2',
+          identifier: 'common.cancel',
+          namespace: 'common',
+          translations: { en: 'Cancel' },
+        },
+      ],
+    },
+  ];
+
+  it('renders one full-width subsection header per namespace with name, count and anchor', () => {
+    render(
+      <EditorGrid sections={sections} visibleLangs={['en', 'nl']} refLang="en" density="compact" />,
+    );
+    expect(screen.getByTestId('translations-table')).toBeTruthy();
+    const headers = screen.getAllByTestId('namespace-section-header');
+    expect(headers.length).toBe(2);
+    expect(headers[0].textContent).toContain('auth');
+    expect(headers[0].textContent).toContain('1 key');
+    expect(headers[1].textContent).toContain('common');
+    expect(headers[1].textContent).toContain('2 keys');
+    expect(headers[0].getAttribute('aria-label')).toBe('auth, 1 key');
+    const anchors = screen.getAllByTestId('namespace-anchor');
+    expect(anchors.length).toBe(2);
+    expect(anchors[0].getAttribute('href')).toBe('#ns-auth');
+    expect(screen.getAllByTestId('editor-row').length).toBe(3);
+  });
+
+  it('drops empty namespace sections', () => {
+    render(
+      <EditorGrid
+        sections={[{ name: 'empty', rows: [] }, ...sections]}
+        visibleLangs={['en']}
+        refLang="en"
+        density="compact"
+      />,
+    );
+    expect(screen.queryByText('empty')).toBeNull();
+    expect(screen.getAllByTestId('namespace-section-header').length).toBe(2);
+  });
+
+  it('renders the infinite-scroll sentinel at the bottom when a load callback is given', () => {
+    render(
+      <EditorGrid
+        sections={sections}
+        visibleLangs={['en']}
+        refLang="en"
+        density="compact"
+        hasMore
+        onEndReached={() => {}}
+      />,
+    );
+    expect(screen.getByTestId('infinite-scroll-sentinel')).toBeTruthy();
+  });
+
+  it('anchor click updates the URL hash', () => {
+    render(<EditorGrid sections={sections} visibleLangs={['en']} refLang="en" density="compact" />);
+    fireEvent.click(screen.getAllByTestId('namespace-anchor')[0]);
+    expect(window.location.hash).toBe('#ns-auth');
+  });
+});

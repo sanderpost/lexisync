@@ -6,7 +6,7 @@ import { ProjectIntelligencePanel } from '@/components/project-intelligence-pane
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
 import { useTranslation } from 'react-i18next';
-import { EditorGrid, type EditorRow } from '@/components/editor/editor-grid';
+import { EditorGrid, type EditorRow, type EditorSection } from '@/components/editor/editor-grid';
 import { LanguageMultiSelect } from '@/components/language-multiselect';
 import { registerOwnedJob } from '@/components/owned-jobs-registry';
 import { EmptyState } from '@/components/empty-state';
@@ -139,8 +139,6 @@ export function CatalogEditor({ projectId }: { projectId: string }) {
     cursor: null,
   });
   const [searchInput, setSearchInput] = useState('');
-  const [visibleNamespaces, setVisibleNamespaces] = useState<string[]>([]);
-  const [nsOpen, setNsOpen] = useState(false);
   const [debouncedSearch, setDebouncedSearch] = useState('');
   // Stack of cursors already visited so the user can go Back without losing
   // their forward history. The most recent forward cursor is on top.
@@ -155,7 +153,6 @@ export function CatalogEditor({ projectId }: { projectId: string }) {
     language: string | null;
   } | null>(null);
   const [loadingMore, setLoadingMore] = useState(false);
-  const sentinelRef = useRef<HTMLDivElement | null>(null);
   const [tab, setTab] = useState<'editor' | 'stats' | 'releases' | 'quality' | 'intelligence'>(
     () => {
       if (typeof window === 'undefined') return 'editor';
@@ -186,7 +183,6 @@ export function CatalogEditor({ projectId }: { projectId: string }) {
       window.history.replaceState(null, '', url.toString());
     }, [visibleLangs, projectId]);
   // Density toggle (Slice 2, UX spec): comfortable (default) vs compact.
-  const [columnPickerOpen, setColumnPickerOpen] = useState(false);
   const [addKeyOpen, setAddKeyOpen] = useState(false);
   const [addKeyName, setAddKeyName] = useState('');
   const [addKeyNamespace, setAddKeyNamespace] = useState('');
@@ -194,6 +190,8 @@ export function CatalogEditor({ projectId }: { projectId: string }) {
   const [addKeyBusy, setAddKeyBusy] = useState(false);
   const [addKeyError, setAddKeyError] = useState('');
   const [addLangOpen, setAddLangOpen] = useState(false);
+  const [columnsOpen, setColumnsOpen] = useState(false);
+  const [columnSearch, setColumnSearch] = useState('');
   const [selectedLangs, setSelectedLangs] = useState<string[]>([]);
   const [aiTarget, setAiTarget] = useState('');
   const [aiStatus, setAiStatus] = useState<{
@@ -373,18 +371,6 @@ const loadMore = useCallback(async () => {
     void load();
     void loadInsights();
   }, [load, loadInsights]);
-
-  useEffect(() => {
-    const node = sentinelRef.current;
-    if (!node || !catalogPage?.nextCursor) return;
-    const obs = new IntersectionObserver((entries) => {
-      if (entries.some((e) => e.isIntersecting)) {
-        void loadMore();
-      }
-    });
-    obs.observe(node);
-    return () => obs.disconnect();
-  }, [catalogPage?.nextCursor, loadMore]);
 
   useEffect(() => {
     if (tab === 'releases') void loadManifests();
@@ -1037,13 +1023,38 @@ const loadMore = useCallback(async () => {
 
   const sortedVisible = useMemo(() => {
     if (!catalog) return visibleLangs;
-    const codes = catalog.languages.map((l) => l.code);
-    return [...visibleLangs].sort((a, b) => {
-      if (a === refLang) return -1;
-      if (b === refLang) return 1;
-      return codes.indexOf(a) - codes.indexOf(b);
-    });
+    const codes = new Set(catalog.languages.map((l) => l.code));
+    const kept = visibleLangs.filter((c) => codes.has(c));
+    // Selection order is display order; the source column is always first.
+    if (!kept.includes(refLang) && codes.has(refLang)) return [refLang, ...kept];
+    return kept;
   }, [visibleLangs, catalog, refLang]);
+
+  // One continuous table: namespaces alphabetical, keys alphabetical within
+  // each namespace. Empty sections are dropped (search with no matches).
+  const sortedSections = useMemo<EditorSection[]>(() => {
+    if (!catalog) return [];
+    return catalog.namespaces
+      .filter((ns) => ns.keys.length > 0)
+      .map((ns) => ({
+        name: ns.name,
+        rows: [...ns.keys]
+          .sort((a, b) => a.identifier.localeCompare(b.identifier))
+          .map((k) => ({
+            id: k.id,
+            identifier: k.identifier,
+            namespace: ns.name,
+            translations: k.translations,
+            meta: k.meta as EditorRow['meta'],
+          })),
+      }))
+      .sort((a, b) => a.name.localeCompare(b.name));
+  }, [catalog]);
+
+  const totalVisibleKeys = useMemo(
+    () => sortedSections.reduce((n, s) => n + s.rows.length, 0),
+    [sortedSections],
+  );
 
   if (error && !catalog) {
     return (
@@ -1600,56 +1611,16 @@ const loadMore = useCallback(async () => {
               placeholder="Search keys…"
               className="h-10 rounded-lg border border-slate-300 px-3 text-sm"
             />
-            <div data-testid="visible-languages-control" className="flex flex-wrap items-center gap-1">
-              {catalog?.languages.map((l) => {
-                const isSource = l.code === refLang;
-                const active = visibleLangs.includes(l.code) || isSource;
-                return (
-                  <button
-                    key={l.code}
-                    data-testid={`language-chip-${l.code}`}
-                    type="button"
-                    disabled={isSource}
-                    aria-pressed={active}
-                    onClick={() => toggleLangColumn(l.code)}
-                    className={`rounded px-2 text-xs font-mono ${isSource ? 'bg-sky-50 text-sky-700' : active ? 'bg-sky-100 text-sky-700' : 'bg-slate-100 text-slate-500'}`}
-                  >
-                    {l.code}
-                  </button>
-                );
-              })}
-            </div>
-            <div data-testid="visible-namespaces-control" className="relative inline-flex items-center gap-2 rounded-lg border border-lx-line bg-white px-3 py-1.5 text-sm">
-              <button type="button" onClick={() => setNsOpen((o) => !o)}>Namespaces</button>
-              {nsOpen && (
-                <div className="absolute top-full left-0 z-20 mt-2 rounded-xl border border-lx-line bg-white p-3 shadow-lg">
-                  <div className="mb-2 flex gap-2 text-xs">
-                    <button data-testid="namespace-all" type="button" onClick={() => setVisibleNamespaces(catalog.namespaces.map((n) => n.name))}>All</button>
-                    <button data-testid="namespace-none" type="button" onClick={() => setVisibleNamespaces([])}>None</button>
-                  </div>
-                  {catalog?.namespaces.map((ns) => (
-                    <label key={ns.name} data-testid={`namespace-chip-${ns.name}`} className="flex items-center gap-2 text-xs">
-                      <input
-                        type="checkbox"
-                        checked={visibleNamespaces.length === 0 || visibleNamespaces.includes(ns.name)}
-                        onChange={(e) => {
-                          setVisibleNamespaces((prev) => {
-                            const all = catalog.namespaces.map((n) => n.name);
-                            const base = prev.length ? prev : all;
-                            if (e.target.checked) return [...new Set([...base, ns.name])];
-                            return base.filter((n) => n !== ns.name);
-                          });
-                        }}
-                      />
-                      {ns.name} {ns.keys.length}
-                    </label>
-                  ))}
-                </div>
-              )}
-            </div>
-            <div ref={sentinelRef} data-testid="infinite-scroll-sentinel" aria-live="polite" className="text-xs text-slate-500">
-              {loadingMore ? <span data-testid="loading-more">Loading more…</span> : null}
-            </div>
+            <button
+              data-testid="manage-columns-button"
+              type="button"
+              aria-label="Manage columns"
+              aria-haspopup="dialog"
+              onClick={() => setColumnsOpen(true)}
+              className="h-10 rounded-lg border border-slate-200 px-3 text-sm"
+            >
+              + Columns
+            </button>
             <button
               data-testid="add-key-button"
               type="button"
@@ -1823,7 +1794,47 @@ const loadMore = useCallback(async () => {
             </div>
           )}
 
-          {catalog.namespaces.length === 0 && (
+          {columnsOpen && (
+            <div data-testid="manage-columns-dialog" role="dialog" aria-modal className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/40">
+              <div className="w-full max-w-md rounded-xl bg-white p-6">
+                <h3 className="text-lg font-semibold">Manage columns</h3>
+                <p className="mt-1 text-sm text-slate-500">Choose which languages appear in the editor. The source language is always shown.</p>
+                <input
+                  data-testid="manage-columns-search"
+                  value={columnSearch}
+                  onChange={(e) => setColumnSearch(e.target.value)}
+                  placeholder="Search languages…"
+                  className="mt-3 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
+                />
+                <div className="mt-2 flex gap-3 text-xs">
+                  <button data-testid="manage-columns-select-all" type="button" onClick={() => setVisibleLangs(catalog.languages.map((l) => l.code))}>Select all</button>
+                  <button data-testid="manage-columns-select-none" type="button" onClick={() => setVisibleLangs([])}>Select none</button>
+                </div>
+                <div className="mt-3 max-h-[60vh] overflow-y-auto">
+                  {catalog.languages.filter((l) => l.code.toLowerCase().includes(columnSearch.toLowerCase())).map((l) => {
+                    const isSource = l.code === refLang;
+                    return (
+                      <label key={l.code} data-testid="manage-columns-option" data-code={l.code} className="flex items-center gap-2 py-1 text-sm">
+                        <input
+                          type="checkbox"
+                          checked={isSource || visibleLangs.includes(l.code)}
+                          disabled={isSource}
+                          onChange={() => toggleLangColumn(l.code)}
+                        />
+                        <span className="font-mono text-xs">{l.code}</span>
+                        {isSource && <span className="rounded bg-sky-50 px-1.5 text-[10px] text-sky-700">Source</span>}
+                      </label>
+                    );
+                  })}
+                </div>
+                <div className="mt-4 flex justify-end">
+                  <button data-testid="manage-columns-done" type="button" onClick={() => setColumnsOpen(false)} className="rounded-lg bg-sky-600 px-4 py-2 text-sm font-semibold text-white">Done</button>
+                </div>
+              </div>
+            </div>
+          )}
+
+          {catalog.namespaces.length === 0 && searchInput.trim().length === 0 && (
             <EmptyState
               variant="no-data"
               title="No keys yet"
@@ -1845,26 +1856,7 @@ const loadMore = useCallback(async () => {
               dataTestId="editor-empty"
             />
           )}
-          {catalog.namespaces.length > 0 && catalog.namespaces.every((ns) => ns.keys.length === 0) && searchInput && (
-            <EmptyState
-              variant="no-results"
-              title={`No keys match '${searchInput}'.`}
-              primaryAction={
-                <button
-                  data-testid="clear-search-cta"
-                  onClick={() => {
-                    setSearchInput('');
-                  }}
-                  className="mt-2 text-sm text-lx-ink-muted underline hover:text-lx-ink"
-                >
-                  Clear search
-                </button>
-              }
-              dataTestId="editor-empty-clear-search"
-            />
-          )}
-
-          {catalog.namespaces.length > 0 && catalog.namespaces.every((ns) => ns.keys.length === 0) && searchInput && (
+          {searchInput.trim().length > 2 && totalVisibleKeys === 0 && (
             <EmptyState
               variant="filtered-empty"
               title={`0 of ${catalogPage?.total ?? 0} keys visible`}
@@ -1882,36 +1874,26 @@ const loadMore = useCallback(async () => {
             />
           )}
 
-          {catalog.namespaces.filter((ns) => visibleNamespaces.length === 0 || visibleNamespaces.includes(ns.name)).map((ns) => (
-                      <section key={ns.name} id={`ns-${ns.name}`} data-testid="namespace-section" className="mb-10">
-              <h2 className="text-lg font-semibold text-slate-800 mb-3">
-                Namespace <code className="text-lx-accent">{ns.name}</code>
-                <span className="text-slate-400 font-normal text-sm ml-2">
-                  {ns.keys.length} {ns.keys.length === 1 ? 'key' : 'keys'}
-                </span>
-              </h2>
-<div className="bg-white border border-lx-line rounded-xl overflow-hidden">
-                <EditorGrid
-                  rows={ns.keys.map((k) => ({
-                    id: k.id,
-                    identifier: k.identifier,
-                    translations: k.translations,
-                    meta: k.meta as EditorRow['meta'],
-                  }))}
-                  visibleLangs={sortedVisible}
-                  refLang={refLang}
-                  density="compact"
-                  busy={busy}
-                  onSaveCell={(identifier, code, v) =>
-                    void saveCell(ns.name, identifier, code, v)
-                  }
-                  onOpenHistory={(keyId, identifier, code) =>
-                    void openHistory(keyId, identifier, code)
-                  }
-                />
-              </div>
-            </section>
-          ))}
+          {sortedSections.length > 0 && (
+            <div className="bg-white border border-lx-line rounded-xl overflow-hidden">
+              <EditorGrid
+                sections={sortedSections}
+                visibleLangs={sortedVisible}
+                refLang={refLang}
+                density="compact"
+                busy={busy}
+                hasMore={!!catalogPage?.nextCursor}
+                loadingMore={loadingMore}
+                onEndReached={() => void loadMore()}
+                onSaveCell={(identifier, code, v, ns) =>
+                  void saveCell(ns ?? '', identifier, code, v)
+                }
+                onOpenHistory={(keyId, identifier, code) =>
+                  void openHistory(keyId, identifier, code)
+                }
+              />
+            </div>
+          )}
         </>
       )}
 
