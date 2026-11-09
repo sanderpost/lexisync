@@ -35,6 +35,11 @@ vi.mock('@tanstack/react-virtual', () => ({
 import { DashboardShell } from './dashboard-shell';
 import { EditorGrid } from './editor/editor-grid';
 import { ReadinessBadge } from './status/readiness-badge';
+import { SettingsView } from './settings-view';
+import { ProjectSettingsView } from './project-settings-view';
+import { ProjectQualityPanel } from './project-quality-panel';
+import { ProjectWebhooksPanel } from './project-webhooks-panel';
+import { EmptyState } from './empty-state';
 
 async function runAxe(container: HTMLElement) {
   const results = await axe.run(container);
@@ -69,6 +74,58 @@ describe('a11y smoke status', () => {
     const violations = results.violations.filter(
       (v) => v.impact === 'critical' || v.impact === 'serious',
     );
+    expect(violations).toEqual([]);
+  });
+});
+
+describe('a11y smoke settings', () => {
+  it('SettingsView has no critical/serious axe violations', async () => {
+    const { container } = render(
+      <SettingsView orgName="Acme" slug="acme" plan="Free" />,
+    );
+    const violations = await runAxe(container);
+    expect(violations).toEqual([]);
+  });
+
+  it('ProjectSettingsView has no critical/serious axe violations', async () => {
+    const { container } = render(
+      <ProjectSettingsView projectId="p1" projectName="Demo" referenceLng="en" languageCount={3} />,
+    );
+    const violations = await runAxe(container);
+    expect(violations).toEqual([]);
+  });
+
+  it('ProjectQualityPanel has no critical/serious axe violations', async () => {
+    const { container } = render(
+      <ProjectQualityPanel projectId="p1" languages={['en', 'de']} />,
+    );
+    const violations = await runAxe(container);
+    expect(violations).toEqual([]);
+  });
+
+  it('ProjectWebhooksPanel has no critical/serious axe violations', async () => {
+    const { container } = render(<ProjectWebhooksPanel projectId="p1" />);
+    const violations = await runAxe(container);
+    expect(violations).toEqual([]);
+  });
+});
+
+describe('a11y smoke empty state', () => {
+  it('EmptyState (no-data) has no critical/serious axe violations', async () => {
+    const { container } = render(<EmptyState variant="no-data" />);
+    const violations = await runAxe(container);
+    expect(violations).toEqual([]);
+  });
+
+  it('EmptyState (no-results) has no critical/serious axe violations', async () => {
+    const { container } = render(<EmptyState variant="no-results" />);
+    const violations = await runAxe(container);
+    expect(violations).toEqual([]);
+  });
+
+  it('EmptyState (filtered-empty) has no critical/serious axe violations', async () => {
+    const { container } = render(<EmptyState variant="filtered-empty" />);
+    const violations = await runAxe(container);
     expect(violations).toEqual([]);
   });
 });

@@ -21,7 +21,7 @@
     }
   },
   "scripts": {
-    "dev": "next dev",
+    "dev": "next dev --turbopack",
     "build": "npm run build:packages && prisma generate && next build",
     "start": "next start",
     "lint": "next lint",
@@ -40,6 +40,7 @@
     "test:packages": "vitest run packages",
     "docker:up": "docker compose --env-file .env.docker up -d --build",
     "docker:down": "docker compose --env-file .env.docker down",
+    "seed:ux-review": "node scripts/seed-ux-review.mjs",
     "typecheck": "tsc --noEmit",
     "ci": "npm run typecheck && npm run format:check && npm run test:coverage"
   },
@@ -72,6 +73,7 @@
     "@vitest/coverage-v8": "^5.0.0",
     "autoprefixer": "^10.4.20",
     "axe-core": "^4.14.0",
+    "canvas": "^3.2.3",
     "postcss": "^8.5.23",
     "prettier": "^3.9.6",
     "prisma": "^6.9.0",

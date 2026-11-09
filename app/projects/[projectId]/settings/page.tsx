@@ -24,7 +24,7 @@ export default async function ProjectSettingsPage({
     prisma.user.findUnique({ where: { id: session.userId } }),
     prisma.project.findFirst({
       where: { id: projectId, organizationId: session.organizationId },
-      include: { _count: { select: { languages: true } } },
+      include: { _count: { select: { languages: true } }, languages: true },
     }),
   ]);
   if (!org || !project) redirect('/dashboard');
@@ -44,6 +44,7 @@ export default async function ProjectSettingsPage({
         projectName={project.name}
         referenceLng={project.referenceLng}
         languageCount={project._count.languages}
+        languages={project.languages.map((l) => ({ code: l.code, name: l.name || l.code, isSource: l.isSource }))}
       />
     </DashboardShell>
   );

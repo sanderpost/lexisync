@@ -123,13 +123,12 @@ export function DashboardShell({
   }
 
   const rail = (
-    <div className="flex h-full max-h-svh flex-col overflow-hidden bg-slate-900 text-white">
+    <div className="flex h-full max-h-svh flex-col overflow-hidden bg-lx-ink text-white">
       <div className="flex h-12 shrink-0 items-center gap-2 px-3">
         <Link
           href="/"
-          className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-sky-500 text-xs font-bold tracking-tight text-white"
+          className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-lx-accent text-xs font-bold tracking-tight text-white"
           onClick={() => setMobileOpen(false)}
-          aria-label={t('brand', { defaultValue: 'LexiSync' })}
         >
           LX
         </Link>
@@ -166,7 +165,7 @@ export function DashboardShell({
               aria-current={active ? 'page' : undefined}
               className={`flex items-center gap-3 rounded-lg px-2 py-2 text-sm font-medium transition-colors ${
                 active
-                  ? 'bg-sky-600 text-white'
+                  ? 'bg-lx-accent text-white'
                   : 'text-slate-300 hover:bg-slate-800 hover:text-white'
               }`}
               data-testid={`nav-${item.href}`}
@@ -195,7 +194,7 @@ export function DashboardShell({
                 <p className="text-xs text-slate-400">
                   {t('nav.signedIn', { defaultValue: 'Signed in' })}
                 </p>
-                <p className="truncate font-medium text-slate-200">{userName}</p>
+                <p className="truncate font-medium text-lx-line">{userName}</p>
               </div>
             )}
           </>
@@ -247,7 +246,7 @@ export function DashboardShell({
       >
         <button
           type="button"
-          className={`absolute inset-0 bg-slate-900/50 transition-opacity ${
+          className={`absolute inset-0 bg-lx-ink/50 transition-opacity ${
             mobileOpen ? 'opacity-100' : 'opacity-0'
           }`}
           aria-label={t('nav.closeMenu', { defaultValue: 'Close menu' })}
@@ -265,14 +264,14 @@ export function DashboardShell({
       <div className="flex min-w-0 flex-1 flex-col">
         {/* Top bar */}
         <header
-          className="sticky top-0 z-30 flex items-center gap-3 border-b border-slate-200/80 bg-white/90 px-3 py-2.5 backdrop-blur"
+          className="sticky top-0 z-30 flex items-center gap-3 border-b border-lx-line/80 bg-white/90 px-3 py-2.5 backdrop-blur"
           data-testid="top-bar"
         >
           {/* Mobile menu trigger */}
           <button
             type="button"
             onClick={() => setMobileOpen(true)}
-            className="inline-flex h-10 w-10 items-center justify-center rounded-lg border border-slate-200 text-slate-700 hover:bg-slate-50 md:hidden"
+            className="inline-flex h-10 w-10 items-center justify-center rounded-lg border border-lx-line text-slate-700 hover:bg-slate-50 md:hidden"
             aria-label={t('nav.openMenu', { defaultValue: 'Open menu' })}
             aria-expanded={mobileOpen}
           >
@@ -298,13 +297,13 @@ export function DashboardShell({
           </div>
         </header>
 
-        <main id="main" className="min-h-0 min-w-0 flex-1 pb-16 md:pb-0">
+        <main id="main" aria-label="Main content" className="min-h-0 min-w-0 flex-1 pb-16 md:pb-0">
           {children}
         </main>
 
         {/* Mobile bottom nav */}
         <nav
-          className="fixed inset-x-0 bottom-0 z-40 flex h-14 items-center justify-around border-t border-slate-200 bg-white/95 px-2 py-1.5 backdrop-blur pb-[env(safe-area-inset-bottom)] md:hidden"
+          className="fixed inset-x-0 bottom-0 z-40 flex h-14 items-center justify-around border-t border-lx-line bg-white/95 px-2 py-1.5 backdrop-blur pb-[env(safe-area-inset-bottom)] md:hidden"
           data-testid="mobile-bottom-nav"
           aria-label={t('nav.mobileNav', { defaultValue: 'Mobile navigation' })}
         >
@@ -316,7 +315,7 @@ export function DashboardShell({
                 key={item.href}
                 href={item.href}
                 className={`flex flex-1 flex-col items-center gap-0.5 rounded-lg px-2 py-1 text-[11px] font-medium ${
-                  active ? 'text-sky-600' : 'text-slate-500 hover:text-slate-900'
+                  active ? 'text-lx-accent' : 'text-slate-500 hover:text-lx-ink'
                 }`}
               >
                 <Icon size={20} />
@@ -327,7 +326,7 @@ export function DashboardShell({
           <button
             type="button"
             onClick={() => setMoreOpen(true)}
-            className="flex flex-1 flex-col items-center gap-0.5 rounded-lg px-2 py-1 text-[11px] font-medium text-slate-500 hover:text-slate-900"
+            className="flex flex-1 flex-col items-center gap-0.5 rounded-lg px-2 py-1 text-[11px] font-medium text-slate-500 hover:text-lx-ink"
             aria-label={t('nav.more', { defaultValue: 'More' })}
             aria-expanded={moreOpen}
           >
@@ -341,7 +340,7 @@ export function DashboardShell({
           <div className="fixed inset-0 z-50 md:hidden" aria-hidden={!moreOpen}>
             <button
               type="button"
-              className="absolute inset-0 bg-slate-900/50"
+              className="absolute inset-0 bg-lx-ink/50"
               aria-label={t('nav.closeMenu', { defaultValue: 'Close menu' })}
               onClick={() => setMoreOpen(false)}
             />

@@ -9,6 +9,7 @@ import { useTranslation } from 'react-i18next';
 import { EditorGrid, type EditorRow } from '@/components/editor/editor-grid';
 import { LanguageMultiSelect } from '@/components/language-multiselect';
 import { registerOwnedJob } from '@/components/owned-jobs-registry';
+import { EmptyState } from '@/components/empty-state';
 
 type Lang = { code: string; name: string; isSource?: boolean };
 
@@ -195,28 +196,6 @@ export function CatalogEditor({ projectId }: { projectId: string }) {
   const [addLangOpen, setAddLangOpen] = useState(false);
   const [selectedLangs, setSelectedLangs] = useState<string[]>([]);
   const [aiTarget, setAiTarget] = useState('');
-    const [density, setDensity] = useState<'comfortable' | 'compact'>(() => {
-    if (typeof window === 'undefined') return 'comfortable';
-    const fromUrl = new URLSearchParams(window.location.search).get('density');
-    if (fromUrl === 'compact' || fromUrl === 'comfortable') return fromUrl;
-    try {
-      const stored = window.localStorage.getItem('lexisync.editor.density');
-      if (stored === 'compact' || stored === 'comfortable') return stored;
-    } catch {
-      /* ignore */
-    }
-    return 'comfortable';
-  });
-  useEffect(() => {
-    try {
-      window.localStorage.setItem('lexisync.editor.density', density);
-    } catch {
-      /* ignore */
-    }
-    const url = new URL(window.location.href);
-    url.searchParams.set('density', density);
-    window.history.replaceState(null, '', url.toString());
-  }, [density]);
   const [aiStatus, setAiStatus] = useState<{
     enabled: boolean;
     dirty: number;
@@ -1070,7 +1049,7 @@ const loadMore = useCallback(async () => {
     return (
       <div className="p-4 sm:p-6 lg:p-8">
         <p className="text-red-600">{error}</p>
-        <Link href="/dashboard" className="text-sky-600 text-sm">
+        <Link href="/dashboard" className="text-lx-accent text-sm">
           {t('editor.backDashboard', { defaultValue: '← Dashboard' })}
         </Link>
       </div>
@@ -1079,8 +1058,26 @@ const loadMore = useCallback(async () => {
 
   if (!catalog) {
     return (
-      <div className="p-4 sm:p-6 lg:p-8 text-slate-500">
-        {t('editor.loading', { defaultValue: 'Loading catalog…' })}
+      <div
+        role="status"
+        aria-live="polite"
+        aria-busy="true"
+        className="p-4 sm:p-6 lg:p-8"
+      >
+        <div className="mb-4 h-8 w-48 animate-pulse motion-reduce:animate-none rounded bg-lx-line" />
+        <div className="space-y-2">
+          {Array.from({ length: 6 }).map((_, i) => (
+            <div
+              key={i}
+              className="flex items-center gap-3 rounded border border-lx-line bg-white p-3"
+            >
+              <div className="h-4 w-48 animate-pulse motion-reduce:animate-none rounded bg-lx-line" />
+              <div className="h-4 flex-1 animate-pulse motion-reduce:animate-none rounded bg-lx-line" />
+              <div className="h-4 w-20 animate-pulse motion-reduce:animate-none rounded bg-lx-line" />
+            </div>
+          ))}
+        </div>
+        <span className="sr-only">{t('editor.loading', { defaultValue: 'Loading catalog…' })}</span>
       </div>
     );
   }
@@ -1089,50 +1086,19 @@ const loadMore = useCallback(async () => {
     <div className="p-4 sm:p-6 lg:p-8 max-w-7xl mx-auto w-full">
       <div className="flex flex-wrap items-start justify-between gap-4 mb-6">
         <div>
-          <Link href="/dashboard" className="text-sm text-sky-600">
+          <Link href="/dashboard" className="text-sm text-lx-accent">
             {t('editor.backProjects', { defaultValue: '← Projects' })}
           </Link>
-          <h1 className="text-3xl font-bold text-slate-900 mt-2">{catalog.project.name}</h1>
+          <h1 className="text-3xl font-bold text-lx-ink mt-2">{catalog.project.name}</h1>
           <div className="flex flex-wrap items-center gap-3 mt-2">
             <p className="text-slate-500 text-sm font-mono">{projectId}</p>
             <Link
               href={`/projects/${projectId}/settings`}
-              className="text-sm text-sky-600 hover:underline"
+              className="text-sm text-lx-accent hover:underline"
             >
               {t('editor.openSettings', { defaultValue: 'Project settings →' })}
             </Link>
           </div>
-        </div>
-        <div className="flex flex-wrap items-end gap-3 bg-white border border-slate-200 rounded-xl p-4">
-          <label className="text-sm">
-            <span className="block text-slate-500 mb-1">
-              {t('editor.publishAs', { defaultValue: 'Publish as version' })}
-            </span>
-            <input
-              className="border border-slate-300 rounded-lg px-3 py-2 w-40 font-mono text-sm"
-              value={version}
-              onChange={(e) => setVersion(e.target.value)}
-              placeholder="production"
-              list="version-suggestions"
-            />
-            <datalist id="version-suggestions">
-              <option value="production" />
-              <option value="staging" />
-            </datalist>
-          </label>
-          <button
-            type="button"
-            disabled={busy || !version.trim()}
-            onClick={() => void publish()}
-            className="bg-sky-600 text-white px-4 py-2 rounded-lg text-sm font-medium disabled:opacity-50"
-            title={t('editor.publishTitle', {
-              defaultValue: 'Snapshots the entire working copy to CDN (all languages & namespaces)',
-            })}
-          >
-            {busy
-              ? t('editor.publishing', { defaultValue: 'Publishing…' })
-              : t('editor.publish', { defaultValue: 'Publish to CDN' })}
-          </button>
         </div>
       </div>
 
@@ -1199,7 +1165,7 @@ const loadMore = useCallback(async () => {
         </div>
       )}
 
-      <div className="flex gap-2 mb-6 border-b border-slate-200 overflow-x-auto">
+      <div className="flex gap-2 mb-6 border-b border-lx-line overflow-x-auto">
         {(
           [
             ['editor', t('editor.tab.translations', { defaultValue: 'Translations' })],
@@ -1215,26 +1181,14 @@ const loadMore = useCallback(async () => {
             onClick={() => setTab(id)}
             className={`px-4 py-2 text-sm font-medium border-b-2 -mb-px shrink-0 ${
               tab === id
-                ? 'border-sky-600 text-sky-700'
+                ? 'border-lx-accent text-lx-accent'
                 : 'border-transparent text-slate-500 hover:text-slate-800'
             }`}
           >
             {label}
           </button>
         ))}
-        <div className="ml-auto flex items-center gap-2 pb-2">
-          <button
-            type="button"
-            data-testid="density-toggle"
-            onClick={() => setDensity((d) => (d === 'comfortable' ? 'compact' : 'comfortable'))}
-            className="rounded-md border border-slate-200 px-2 py-1 text-xs text-slate-600 hover:bg-slate-50"
-            aria-pressed={density === 'compact'}
-          >
-            {density === 'compact'
-              ? t('editor.density.comfortable', { defaultValue: 'Comfortable' })
-              : t('editor.density.compact', { defaultValue: 'Compact' })}
-          </button>
-        </div>
+        <div className="ml-auto flex items-center gap-2 pb-2" />
       </div>
 
       {(msg || error) && (
@@ -1259,11 +1213,11 @@ const loadMore = useCallback(async () => {
 
       {tab === 'releases' && (
         <div className="space-y-8">
-          <section className="rounded-xl border border-slate-200 bg-white p-4 sm:p-6">
-            <h2 className="mb-1 font-semibold text-slate-900">
+          <section className="rounded-xl border border-lx-line bg-white p-4 sm:p-6">
+            <h2 className="mb-1 font-semibold text-lx-ink">
               {t('editor.rollbackHowTitle', { defaultValue: 'How rollback works' })}
             </h2>
-            <p className="mb-3 max-w-3xl text-sm text-slate-600">
+            <p className="mb-3 max-w-3xl text-sm text-lx-ink-muted">
               {t('editor.rollbackHowBody', {
                 defaultValue:
                   'Each publish freezes a PublicationManifest: exact values + revision IDs. Restore to CDN rewrites only the published CDN tag from those snapshots. Your editor working copy stays as-is — apps on that version tag get the old catalog back.',
@@ -1277,10 +1231,10 @@ const loadMore = useCallback(async () => {
             </p>
           </section>
 
-          <section className="rounded-xl border border-slate-200 bg-white p-4 sm:p-6">
+          <section className="rounded-xl border border-lx-line bg-white p-4 sm:p-6">
             <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
               <div>
-                <h2 className="font-semibold text-slate-900">
+                <h2 className="font-semibold text-lx-ink">
                   {t('editor.manifestsTitle', { defaultValue: 'Publication manifests' })}
                 </h2>
                 <p className="text-sm text-slate-500">
@@ -1291,7 +1245,7 @@ const loadMore = useCallback(async () => {
                 type="button"
                 disabled={manifestsLoading || busy}
                 onClick={() => void loadManifests()}
-                className="rounded-lg border border-slate-200 px-3 py-1.5 text-sm text-slate-700"
+                className="rounded-lg border border-lx-line px-3 py-1.5 text-sm text-slate-700"
               >
                 {manifestsLoading
                   ? t('editor.loadingShort', { defaultValue: 'Loading…' })
@@ -1339,7 +1293,7 @@ const loadMore = useCallback(async () => {
                   <tbody>
                     {manifests.map((m) => (
                       <tr key={m.id} className="border-t border-slate-100 align-top">
-                        <td className="whitespace-nowrap py-2 text-xs text-slate-600">
+                        <td className="whitespace-nowrap py-2 text-xs text-lx-ink-muted">
                           {new Date(m.publishedAt || m.createdAt).toLocaleString()}
                         </td>
                         <td className="py-2 font-mono text-xs">
@@ -1357,7 +1311,7 @@ const loadMore = useCallback(async () => {
                                 ? 'bg-emerald-50 text-emerald-800'
                                 : m.status === 'failed'
                                   ? 'bg-red-50 text-red-700'
-                                  : 'bg-slate-100 text-slate-600'
+                                  : 'bg-slate-100 text-lx-ink-muted'
                             }`}
                           >
                             {m.status}
@@ -1368,7 +1322,7 @@ const loadMore = useCallback(async () => {
                             </span>
                           ) : null}
                         </td>
-                        <td className="py-2 text-xs capitalize text-slate-600">{m.source}</td>
+                        <td className="py-2 text-xs capitalize text-lx-ink-muted">{m.source}</td>
                         <td className="py-2 text-xs">{m.entryCount}</td>
                         <td className="break-all py-2 text-xs text-slate-500">
                           {m.actorEmail || '—'}
@@ -1390,14 +1344,14 @@ const loadMore = useCallback(async () => {
                                 setCompareA(m.id);
                                 setTab('releases');
                               }}
-                              className="rounded border border-slate-200 px-2 py-1 text-xs text-slate-600"
+                              className="rounded border border-lx-line px-2 py-1 text-xs text-lx-ink-muted"
                             >
                               Use as A
                             </button>
                             <button
                               type="button"
                               onClick={() => setCompareB(m.id)}
-                              className="rounded border border-slate-200 px-2 py-1 text-xs text-slate-600"
+                              className="rounded border border-lx-line px-2 py-1 text-xs text-lx-ink-muted"
                             >
                               Use as B
                             </button>
@@ -1411,8 +1365,8 @@ const loadMore = useCallback(async () => {
             )}
           </section>
 
-          <section className="rounded-xl border border-slate-200 bg-white p-4 sm:p-6">
-            <h2 className="mb-1 font-semibold text-slate-900">Diff two publications</h2>
+          <section className="rounded-xl border border-lx-line bg-white p-4 sm:p-6">
+            <h2 className="mb-1 font-semibold text-lx-ink">Diff two publications</h2>
             <p className="mb-4 text-sm text-slate-500">
               Compare frozen catalogs (not the live editor). B is typically the newer publish.
             </p>
@@ -1455,7 +1409,7 @@ const loadMore = useCallback(async () => {
                 type="button"
                 disabled={busy || !compareA || !compareB || compareA === compareB}
                 onClick={() => void runCompare()}
-                className="rounded-lg bg-slate-900 px-4 py-2 text-sm font-medium text-white disabled:opacity-40"
+                className="rounded-lg bg-lx-ink px-4 py-2 text-sm font-medium text-white disabled:opacity-40"
               >
                 Compare
               </button>
@@ -1472,7 +1426,7 @@ const loadMore = useCallback(async () => {
                   <span className="rounded-lg bg-amber-50 px-3 py-1 text-amber-900">
                     ~{compare.summary.changed} changed
                   </span>
-                  <span className="rounded-lg bg-slate-100 px-3 py-1 text-slate-600">
+                  <span className="rounded-lg bg-slate-100 px-3 py-1 text-lx-ink-muted">
                     {compare.summary.unchanged} unchanged
                   </span>
                 </div>
@@ -1499,7 +1453,7 @@ const loadMore = useCallback(async () => {
                 {compare.added.length > 0 && (
                   <div>
                     <h3 className="mb-2 text-sm font-medium text-slate-800">Added in B</h3>
-                    <ul className="max-h-40 space-y-1 overflow-y-auto text-xs text-slate-600">
+                    <ul className="max-h-40 space-y-1 overflow-y-auto text-xs text-lx-ink-muted">
                       {compare.added.map((c, i) => (
                         <li key={`a-${i}`} className="font-mono">
                           + {c.namespace}.{c.identifier} [{c.languageCode}]: {c.value.slice(0, 80)}
@@ -1511,7 +1465,7 @@ const loadMore = useCallback(async () => {
                 {compare.removed.length > 0 && (
                   <div>
                     <h3 className="mb-2 text-sm font-medium text-slate-800">Removed in B</h3>
-                    <ul className="max-h-40 space-y-1 overflow-y-auto text-xs text-slate-600">
+                    <ul className="max-h-40 space-y-1 overflow-y-auto text-xs text-lx-ink-muted">
                       {compare.removed.map((c, i) => (
                         <li key={`r-${i}`} className="font-mono">
                           − {c.namespace}.{c.identifier} [{c.languageCode}]: {c.value.slice(0, 80)}
@@ -1528,8 +1482,8 @@ const loadMore = useCallback(async () => {
 
       {tab === 'stats' && (
         <div className="space-y-8">
-          <section className="bg-white border border-slate-200 rounded-xl p-6">
-            <h2 className="font-semibold text-slate-900 mb-1">CDN downloads (last 30 days)</h2>
+          <section className="bg-white border border-lx-line rounded-xl p-6">
+            <h2 className="font-semibold text-lx-ink mb-1">CDN downloads (last 30 days)</h2>
             <p className="text-sm text-slate-500 mb-4">
               Successful GETs on{' '}
               <code className="text-xs bg-slate-100 px-1 rounded">/api/cdn/…</code> per version.
@@ -1538,7 +1492,7 @@ const loadMore = useCallback(async () => {
               <p className="text-slate-400 text-sm">Loading…</p>
             ) : (
               <>
-                <p className="text-3xl font-bold text-slate-900 mb-4">
+                <p className="text-3xl font-bold text-lx-ink mb-4">
                   {insights.cdn.totalHits.toLocaleString()}{' '}
                   <span className="text-base font-medium text-slate-500">hits</span>
                 </p>
@@ -1576,8 +1530,8 @@ const loadMore = useCallback(async () => {
             )}
           </section>
 
-          <section className="bg-white border border-slate-200 rounded-xl p-6">
-            <h2 className="font-semibold text-slate-900 mb-1">Publish audit log</h2>
+          <section className="bg-white border border-lx-line rounded-xl p-6">
+            <h2 className="font-semibold text-lx-ink mb-1">Publish audit log</h2>
             <p className="text-sm text-slate-500 mb-4">Who published which version, and when.</p>
             {!insights?.audit?.length ? (
               <p className="text-sm text-slate-500">
@@ -1606,7 +1560,7 @@ const loadMore = useCallback(async () => {
                   <tbody>
                     {insights.audit.map((e) => (
                       <tr key={e.id} className="border-t border-slate-100 align-top">
-                        <td className="py-2 text-xs text-slate-600 whitespace-nowrap">
+                        <td className="py-2 text-xs text-lx-ink-muted whitespace-nowrap">
                           {new Date(e.createdAt).toLocaleString()}
                         </td>
                         <td className="py-2 font-mono text-xs">{e.version}</td>
@@ -1619,7 +1573,7 @@ const loadMore = useCallback(async () => {
                           </div>
                         </td>
                         <td className="py-2 capitalize text-xs">{e.source}</td>
-                        <td className="py-2 text-xs text-slate-600">
+                        <td className="py-2 text-xs text-lx-ink-muted">
                           {e.languages?.join(', ')} · {e.namespaces?.join(', ')} · {e.slices} slices
                         </td>
                       </tr>
@@ -1634,7 +1588,11 @@ const loadMore = useCallback(async () => {
 
       {tab === 'editor' && (
         <>
-          <div data-testid="translations-toolbar" className="mb-4 flex flex-wrap items-center gap-2">
+          <nav
+            data-testid="translations-toolbar"
+            aria-label="Editor navigation"
+            className="mb-4 flex flex-wrap items-center gap-2"
+          >
             <input
               data-testid="search-keys-input"
               value={searchInput}
@@ -1642,15 +1600,35 @@ const loadMore = useCallback(async () => {
               placeholder="Search keys…"
               className="h-10 rounded-lg border border-slate-300 px-3 text-sm"
             />
-            <div data-testid="visible-languages-control">
-              <LanguageMultiSelect value={visibleLangs} onChange={setVisibleLangs} />
+            <div data-testid="visible-languages-control" className="flex flex-wrap items-center gap-1">
+              {catalog?.languages.map((l) => {
+                const isSource = l.code === refLang;
+                const active = visibleLangs.includes(l.code) || isSource;
+                return (
+                  <button
+                    key={l.code}
+                    data-testid={`language-chip-${l.code}`}
+                    type="button"
+                    disabled={isSource}
+                    aria-pressed={active}
+                    onClick={() => toggleLangColumn(l.code)}
+                    className={`rounded px-2 text-xs font-mono ${isSource ? 'bg-sky-50 text-sky-700' : active ? 'bg-sky-100 text-sky-700' : 'bg-slate-100 text-slate-500'}`}
+                  >
+                    {l.code}
+                  </button>
+                );
+              })}
             </div>
-            <div data-testid="visible-namespaces-control" className="relative inline-flex items-center gap-2 rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-sm">
+            <div data-testid="visible-namespaces-control" className="relative inline-flex items-center gap-2 rounded-lg border border-lx-line bg-white px-3 py-1.5 text-sm">
               <button type="button" onClick={() => setNsOpen((o) => !o)}>Namespaces</button>
               {nsOpen && (
-                <div className="absolute top-full left-0 z-20 mt-2 rounded-xl border border-slate-200 bg-white p-3 shadow-lg">
+                <div className="absolute top-full left-0 z-20 mt-2 rounded-xl border border-lx-line bg-white p-3 shadow-lg">
+                  <div className="mb-2 flex gap-2 text-xs">
+                    <button data-testid="namespace-all" type="button" onClick={() => setVisibleNamespaces(catalog.namespaces.map((n) => n.name))}>All</button>
+                    <button data-testid="namespace-none" type="button" onClick={() => setVisibleNamespaces([])}>None</button>
+                  </div>
                   {catalog?.namespaces.map((ns) => (
-                    <label key={ns.name} className="flex items-center gap-2 text-xs">
+                    <label key={ns.name} data-testid={`namespace-chip-${ns.name}`} className="flex items-center gap-2 text-xs">
                       <input
                         type="checkbox"
                         checked={visibleNamespaces.length === 0 || visibleNamespaces.includes(ns.name)}
@@ -1663,7 +1641,7 @@ const loadMore = useCallback(async () => {
                           });
                         }}
                       />
-                      {ns.name}
+                      {ns.name} {ns.keys.length}
                     </label>
                   ))}
                 </div>
@@ -1676,22 +1654,54 @@ const loadMore = useCallback(async () => {
               data-testid="add-key-button"
               type="button"
               onClick={() => setAddKeyOpen(true)}
-              className="h-10 rounded-lg bg-sky-600 px-4 py-2 text-sm font-semibold text-white hover:bg-sky-700"
+              className="h-10 rounded-lg bg-lx-accent px-4 py-2 text-sm font-semibold text-white hover:bg-lx-accent"
             >
               Add key
             </button>
-            <button
-              data-testid="add-language-button"
-              type="button"
-              onClick={() => setAddLangOpen((o) => !o)}
-              className="rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-sm"
-            >
-              {t('translations.addLanguage', { defaultValue: 'Add language' })}
-            </button>
-          </div>
+            <div className="ml-auto flex items-center gap-2">
+              <label className="text-sm">
+                <span className="sr-only">{t('editor.publishAs', { defaultValue: 'Publish as version' })}</span>
+                <input
+                  className="border border-lx-line rounded-lg px-3 py-2 w-32 font-mono text-sm"
+                  value={version}
+                  onChange={(e) => setVersion(e.target.value)}
+                  placeholder="production"
+                  list="version-suggestions"
+                  aria-label={t('editor.publishAs', { defaultValue: 'Publish as version' })}
+                />
+                <datalist id="version-suggestions">
+                  <option value="production" />
+                  <option value="staging" />
+                </datalist>
+              </label>
+              <div data-testid="publish-control" className="flex items-center gap-3">
+                <span data-testid="publish-percentage" role="progressbar" aria-valuenow={0} aria-valuemin={0} aria-valuemax={100} aria-label="Translation progress" className="text-xs text-slate-500">0% translated</span>
+                <span data-testid="publish-last" className="text-xs text-slate-500">
+                  {lastPublish?.publishedAt ? `Last published: ${new Date(lastPublish.publishedAt).toLocaleDateString()}` : 'Not published'}
+                </span>
+                <span data-testid="publish-changes" className="rounded bg-amber-100 px-1.5 py-0.5 text-[10px] text-amber-900">0 changes since</span>
+                <button
+                  type="button"
+                  data-testid="publish-status"
+                  disabled={busy || !version.trim()}
+                  onClick={() => void publish()}
+                  aria-busy={busy}
+                  aria-label={`Publish to CDN (version ${version.trim() || 'production'})`}
+                  className="bg-lx-accent text-white px-4 py-2 rounded-lg text-sm font-medium disabled:opacity-50"
+                  title={t('editor.publishTitle', {
+                    defaultValue: 'Snapshots the entire working copy to CDN (all languages & namespaces)',
+                  })}
+                >
+                  {busy
+                    ? t('editor.publishing', { defaultValue: 'Publishing…' })
+                    : t('editor.publish', { defaultValue: 'Publish to CDN' })}
+                </button>
+              </div>
+            </div>
+          </nav>
 
           {addLangOpen && (
-            <div data-testid="add-language-dialog" className="mb-4 rounded-xl border border-slate-200 bg-white p-4">
+            <div data-testid="add-language-dialog" className="mb-4 rounded-xl border border-lx-line bg-white p-4">
               <LanguageMultiSelect
                 value={selectedLangs}
                 onChange={setSelectedLangs}
@@ -1721,7 +1731,7 @@ const loadMore = useCallback(async () => {
                     setNewLangName('');
                     setAddLangOpen(false);
                   }}
-                  className="rounded-lg bg-slate-900 px-3 py-1.5 text-sm text-white disabled:opacity-50"
+                  className="rounded-lg bg-lx-ink px-3 py-1.5 text-sm text-white disabled:opacity-50"
                 >
                   Add ({selectedLangs.length + (newLangCode.trim() ? 1 : 0)})
                 </button>
@@ -1732,7 +1742,7 @@ const loadMore = useCallback(async () => {
           {/* Catalog filter / pagination toolbar (Slice D). */}
 
           {addKeyOpen && (
-            <div data-testid="add-key-dialog" className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/40">
+            <div data-testid="add-key-dialog" className="fixed inset-0 z-50 flex items-center justify-center bg-lx-ink/40">
               <div className="w-full max-w-lg rounded-xl bg-white p-6">
                 <h3 className="mb-4 text-lg font-semibold">Add key</h3>
                 <input
@@ -1775,7 +1785,7 @@ const loadMore = useCallback(async () => {
                     data-testid="add-key-cancel"
                     type="button"
                     onClick={() => { setAddKeyOpen(false); setAddKeyName(''); setAddKeyError(''); }}
-                    className="rounded-lg border border-slate-200 px-4 py-2 text-sm text-slate-600"
+                    className="rounded-lg border border-lx-line px-4 py-2 text-sm text-lx-ink-muted"
                   >
                     Cancel
                   </button>
@@ -1804,7 +1814,7 @@ const loadMore = useCallback(async () => {
                         setAddKeyBusy(false);
                       }
                     }}
-                    className="rounded-lg bg-sky-600 px-4 py-2 text-sm font-semibold text-white disabled:opacity-50"
+                    className="rounded-lg bg-lx-accent px-4 py-2 text-sm font-semibold text-white disabled:opacity-50"
                   >
                     {addKeyBusy ? 'Saving…' : 'Save key'}
                   </button>
@@ -1814,38 +1824,73 @@ const loadMore = useCallback(async () => {
           )}
 
           {catalog.namespaces.length === 0 && (
-            <div data-testid="editor-empty" className="py-12 text-center">
-              <p className="text-lg font-semibold">No keys yet</p>
-              <p className="mt-2 text-sm text-slate-600">Sync keys from your app or enable saveMissing to auto-create them.</p>
-              <div className="mt-4 flex justify-center gap-2">
-                <button data-testid="editor-empty-sync-cta" onClick={() => setAddKeyOpen(true)} className="rounded-lg bg-sky-600 px-4 py-2 text-sm text-white">Add your first key</button>
-                <a href="/settings" className="rounded-lg border border-slate-200 px-4 py-2 text-sm">Enable saveMissing</a>
-              </div>
-            </div>
+            <EmptyState
+              variant="no-data"
+              title="No keys yet"
+              description="Sync keys from your app or enable saveMissing to auto-create them."
+              primaryAction={
+                <button
+                  data-testid="add-first-key-cta"
+                  onClick={() => setAddKeyOpen(true)}
+                  className="text-sm font-medium text-lx-accent hover:underline"
+                >
+                  Add your first key
+                </button>
+              }
+              secondaryAction={
+                <a href="/settings" className="rounded-lg border border-lx-line px-4 py-2 text-sm">
+                  Enable saveMissing
+                </a>
+              }
+              dataTestId="editor-empty"
+            />
           )}
           {catalog.namespaces.length > 0 && catalog.namespaces.every((ns) => ns.keys.length === 0) && searchInput && (
-            <div className="py-8 text-center">
-              <p data-testid="editor-empty-clear-search" className="text-sm text-slate-600">No keys match '{searchInput}'.</p>
-              <button onClick={() => { setSearchInput(''); }} className="mt-2 text-sm text-sky-600">Clear search</button>
-            </div>
+            <EmptyState
+              variant="no-results"
+              title={`No keys match '${searchInput}'.`}
+              primaryAction={
+                <button
+                  data-testid="clear-search-cta"
+                  onClick={() => {
+                    setSearchInput('');
+                  }}
+                  className="mt-2 text-sm text-lx-ink-muted underline hover:text-lx-ink"
+                >
+                  Clear search
+                </button>
+              }
+              dataTestId="editor-empty-clear-search"
+            />
           )}
 
           {catalog.namespaces.length > 0 && catalog.namespaces.every((ns) => ns.keys.length === 0) && searchInput && (
-            <div data-testid="filter-empty-banner" className="mb-4 rounded-lg border border-amber-200 bg-amber-50 p-3 text-sm text-amber-900">
-              0 of {catalogPage?.total ?? 0} keys visible
-              <button data-testid="clear-filter-button" onClick={() => setSearchInput('')} className="ml-2 text-sky-600">Clear filter</button>
-            </div>
+            <EmptyState
+              variant="filtered-empty"
+              title={`0 of ${catalogPage?.total ?? 0} keys visible`}
+              description="Try clearing or changing your filters."
+              primaryAction={
+                <button
+                  data-testid="clear-filter-button"
+                  onClick={() => setSearchInput('')}
+                  className="ml-2 text-lx-accent"
+                >
+                  Clear filter
+                </button>
+              }
+              dataTestId="filter-empty-banner"
+            />
           )}
 
           {catalog.namespaces.filter((ns) => visibleNamespaces.length === 0 || visibleNamespaces.includes(ns.name)).map((ns) => (
                       <section key={ns.name} id={`ns-${ns.name}`} data-testid="namespace-section" className="mb-10">
               <h2 className="text-lg font-semibold text-slate-800 mb-3">
-                Namespace <code className="text-sky-700">{ns.name}</code>
+                Namespace <code className="text-lx-accent">{ns.name}</code>
                 <span className="text-slate-400 font-normal text-sm ml-2">
                   {ns.keys.length} {ns.keys.length === 1 ? 'key' : 'keys'}
                 </span>
               </h2>
-<div className="bg-white border border-slate-200 rounded-xl overflow-hidden">
+<div className="bg-white border border-lx-line rounded-xl overflow-hidden">
                 <EditorGrid
                   rows={ns.keys.map((k) => ({
                     id: k.id,
@@ -1855,7 +1900,7 @@ const loadMore = useCallback(async () => {
                   }))}
                   visibleLangs={sortedVisible}
                   refLang={refLang}
-                  density={density}
+                  density="compact"
                   busy={busy}
                   onSaveCell={(identifier, code, v) =>
                     void saveCell(ns.name, identifier, code, v)
@@ -1872,7 +1917,7 @@ const loadMore = useCallback(async () => {
 
       {/* Key revision history drawer */}
       {historyKey && (
-        <div className="fixed inset-0 z-[70] flex justify-end bg-slate-900/40">
+        <div className="fixed inset-0 z-[70] flex justify-end bg-lx-ink/40">
           <button
             type="button"
             className="absolute inset-0 cursor-default"
@@ -1882,21 +1927,21 @@ const loadMore = useCallback(async () => {
               setHistory(null);
             }}
           />
-          <div className="relative flex h-full w-full max-w-md flex-col border-l border-slate-200 bg-white shadow-xl">
-            <div className="border-b border-slate-200 p-4">
+          <div className="relative flex h-full w-full max-w-md flex-col border-l border-lx-line bg-white shadow-xl">
+            <div className="border-b border-lx-line p-4">
               <div className="flex items-start justify-between gap-2">
                 <div>
                   <p className="text-xs uppercase tracking-wide text-slate-500">
                     {t('editor.revisions', { defaultValue: 'Revisions' })}
                   </p>
-                  <h2 className="mt-1 break-all font-mono text-sm font-semibold text-slate-900">
+                  <h2 className="mt-1 break-all font-mono text-sm font-semibold text-lx-ink">
                     {historyKey.identifier}
                   </h2>
                   <p className="mt-1 text-xs text-slate-500">{historyKey.languageCode}</p>
                 </div>
                 <button
                   type="button"
-                  className="rounded-lg border border-slate-200 px-2 py-1 text-sm text-slate-600"
+                  className="rounded-lg border border-lx-line px-2 py-1 text-sm text-lx-ink-muted"
                   onClick={() => {
                     setHistoryKey(null);
                     setHistory(null);
@@ -1934,7 +1979,7 @@ const loadMore = useCallback(async () => {
                             return (
                               <li
                                 key={r.id}
-                                className="rounded-lg border border-slate-200 bg-slate-50 p-3 text-xs"
+                                className="rounded-lg border border-lx-line bg-slate-50 p-3 text-xs"
                               >
                                 <div className="mb-1 flex flex-wrap items-center justify-between gap-1">
                                   <span className="font-mono text-slate-700">rev {r.revision}</span>
@@ -1951,7 +1996,7 @@ const loadMore = useCallback(async () => {
                                     <p className="text-red-700/80 line-through">
                                       {prev.value || '∅'}
                                     </p>
-                                    <p className="font-medium text-slate-900">{r.value || '∅'}</p>
+                                    <p className="font-medium text-lx-ink">{r.value || '∅'}</p>
                                   </div>
                                 ) : (
                                   <p className="mb-2 whitespace-pre-wrap text-slate-800">

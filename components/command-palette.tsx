@@ -66,7 +66,6 @@ export function CommandPalette() {
         data-testid="command-palette-trigger"
         onClick={() => setOpen(true)}
         className="flex w-full items-center gap-2 rounded-lg border border-slate-200 bg-slate-50 px-3 py-1.5 text-sm text-slate-500 hover:bg-slate-100"
-        aria-label={t('commandPalette.open', { defaultValue: 'Open command palette' })}
       >
         <Search size={14} />
         <span className="truncate">

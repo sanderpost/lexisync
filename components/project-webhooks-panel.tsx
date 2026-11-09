@@ -72,14 +72,27 @@ export function ProjectWebhooksPanel({ projectId }: { projectId: string }) {
   }
 
   return (
-    <section className="rounded-xl border border-slate-200 bg-white p-4 sm:p-6 space-y-6">
+    <section
+      aria-labelledby="webhooks-heading"
+      className="rounded-xl border border-lx-line bg-white p-4 sm:p-6 space-y-6"
+    >
       <div>
-        <h3 className="font-semibold text-slate-900">Webhooks</h3>
+        <h3 id="webhooks-heading" className="font-semibold text-lx-ink">
+          Webhooks
+        </h3>
         <p className="text-sm text-slate-500">
           Receive publish, review, issue, and job events. HMAC in X-LexiSync-Signature.
         </p>
       </div>
-      {(msg || error) && <p className={`text-sm ${error ? 'text-red-600' : 'text-emerald-700'}`}>{error || msg}</p>}
+      {(msg || error) && (
+        <p
+          role={error ? 'alert' : 'status'}
+          aria-live="polite"
+          className={`text-sm ${error ? 'text-red-600' : 'text-emerald-700'}`}
+        >
+          {error || msg}
+        </p>
+      )}
       <div className="flex flex-wrap items-end gap-3 rounded-lg border border-slate-100 bg-slate-50 p-3">
         <label className="min-w-[16rem] flex-1 text-xs text-slate-500">
           URL
@@ -94,7 +107,7 @@ export function ProjectWebhooksPanel({ projectId }: { projectId: string }) {
           Events
           <div className="mt-1 flex flex-wrap gap-2">
             {['publish', 'review', 'issue', 'job'].map((ev) => (
-              <label key={ev} className="inline-flex items-center gap-1 rounded border border-slate-200 bg-white px-2 py-1">
+              <label key={ev} className="inline-flex items-center gap-1 rounded border border-lx-line bg-white px-2 py-1">
                 <input
                   type="checkbox"
                   checked={whEvents.includes(ev)}
@@ -111,7 +124,7 @@ export function ProjectWebhooksPanel({ projectId }: { projectId: string }) {
           type="button"
           disabled={busy || !whUrl}
           onClick={() => void createWebhook()}
-          className="rounded-lg bg-slate-900 px-3 py-2 text-sm font-medium text-white disabled:opacity-40"
+          className="rounded-lg bg-lx-ink px-3 py-2 text-sm font-medium text-white disabled:opacity-40"
         >
           Add webhook
         </button>
@@ -124,7 +137,7 @@ export function ProjectWebhooksPanel({ projectId }: { projectId: string }) {
       {!webhooks.length ? (
         <p className="text-sm text-slate-500">No webhooks yet.</p>
       ) : (
-        <ul className="divide-y divide-slate-100 rounded-lg border border-slate-200">
+        <ul className="divide-y divide-slate-100 rounded-lg border border-lx-line">
           {webhooks.map((w) => (
             <li key={w.id} className="flex flex-wrap items-center justify-between gap-2 px-3 py-3 text-sm">
               <div>

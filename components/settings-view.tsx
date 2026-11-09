@@ -36,13 +36,18 @@ export function SettingsView(props: {
   }
 
   return (
-    <div className="mx-auto w-full max-w-3xl p-4 sm:p-6 lg:p-8">
-      <h1 className="mb-2 text-2xl font-bold text-slate-900 sm:text-3xl">
+    <main
+      id="settings-main"
+      data-testid="settings-main"
+      aria-labelledby="settings-title"
+      className="mx-auto w-full max-w-3xl p-4 sm:p-6 lg:p-8"
+    >
+      <h1 id="settings-title" className="mb-2 text-2xl font-bold text-lx-ink sm:text-3xl">
         {t('settings.title', { defaultValue: 'Settings' })}
       </h1>
 
-      <section className="mb-6 rounded-xl border border-slate-200 bg-white p-4 shadow-sm sm:p-6">
-        <h2 className="mb-4 font-semibold text-slate-900">
+      <section className="mb-6 rounded-xl border border-lx-line bg-white p-4 shadow-sm sm:p-6">
+        <h2 className="mb-4 font-semibold text-lx-ink">
           {t('settings.orgTitle', { defaultValue: 'Organization' })}
         </h2>
         <dl className="grid gap-3 text-sm">
@@ -78,15 +83,25 @@ export function SettingsView(props: {
           </button>
         ) : (
           <div className="space-y-3 rounded-lg border border-red-200 bg-white p-4">
+            <label htmlFor="confirm-delete-email" className="block text-sm font-medium text-lx-ink">
+              {t('settings.confirmEmailLabel', { defaultValue: 'Type the organization name to confirm' })}
+            </label>
             <input
+              id="confirm-delete-email"
               type="text"
               autoComplete="off"
               placeholder={props.orgName}
               value={confirmEmail}
               onChange={(e) => setConfirmEmail(e.target.value)}
+              aria-describedby={error ? 'delete-org-error' : undefined}
+              aria-invalid={error ? true : undefined}
               className="w-full rounded-lg border border-slate-300 px-3 py-2 font-mono text-sm"
             />
-            {error && <p className="text-sm text-red-600">{error}</p>}
+            {error && (
+              <p id="delete-org-error" role="alert" className="text-sm text-red-600">
+                {error}
+              </p>
+            )}
             <div className="flex flex-wrap gap-2">
               <button
                 type="button"
@@ -100,7 +115,7 @@ export function SettingsView(props: {
                 type="button"
                 disabled={busy}
                 onClick={() => { setOpen(false); setConfirmEmail(''); setError(''); }}
-                className="rounded-lg border border-slate-200 px-4 py-2 text-sm text-slate-600 hover:bg-slate-50"
+                className="rounded-lg border border-lx-line px-4 py-2 text-sm text-lx-ink-muted hover:bg-slate-50"
               >
                 Cancel
               </button>
@@ -108,6 +123,6 @@ export function SettingsView(props: {
           </div>
         )}
       </section>
-    </div>
+    </main>
   );
 }

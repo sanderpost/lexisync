@@ -59,9 +59,11 @@ Thumbs.db
 *.key
 service-account*.json
 
+# UX review baseline credentials (never commit)
+docs/ux-baseline/*/credentials.md
+
 # Local scratch
 .tmp*
-.tmp_preview.txt
 .tmp-migration.sql
 scripts/_diag*.js
 scripts/_clear_stuck.js
