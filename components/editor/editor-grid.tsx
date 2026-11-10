@@ -316,18 +316,20 @@ export function EditorGrid({
                     tabIndex={isFocused ? 0 : -1}
                     className={`min-w-[14rem] ${cellPad} ${font}`}
                   >
-                    <div className="mb-1 flex flex-wrap items-center gap-1">
-                      {emptyTarget ? (
-                        <span className="rounded bg-amber-100 px-1.5 py-0.5 text-[10px] font-medium text-amber-900">
-                          missing
-                        </span>
-                      ) : null}
-                      {meta?.stale ? (
-                        <span className="rounded bg-amber-100 px-1.5 py-0.5 text-[10px] font-medium text-amber-900">
-                          stale
-                        </span>
-                      ) : null}
-                    </div>
+                    {(emptyTarget && density !== 'compact') || meta?.stale ? (
+                      <div className="mb-1 flex flex-wrap items-center gap-1">
+                        {emptyTarget && density !== 'compact' ? (
+                          <span className="rounded bg-amber-100 px-1.5 py-0.5 text-[10px] font-medium text-amber-900">
+                            missing
+                          </span>
+                        ) : null}
+                        {meta?.stale ? (
+                          <span className="rounded bg-amber-100 px-1.5 py-0.5 text-[10px] font-medium text-amber-900">
+                            stale
+                          </span>
+                        ) : null}
+                      </div>
+                    ) : null}
                     <textarea
                       aria-label={`${k.identifier} — ${code}`}
                       className={`w-full resize-y rounded-lg border px-3 py-2 ${font} min-h-[2.5rem] focus:outline-none focus:ring-2 focus:ring-amber-300 ${
