@@ -58,6 +58,19 @@ describe('EditorGrid', () => {
     expect(textarea?.className).toContain('bg-amber-50/40');
   });
 
+  it('badge is absolutely positioned so it never shifts the textarea', () => {
+    render(
+      <EditorGrid rows={rows} visibleLangs={['en', 'nl']} refLang="en" density="comfortable" />,
+    );
+    const cells = screen.getAllByTestId('editor-cell');
+    const nlCell = cells.find((c) => c.getAttribute('data-lang') === 'nl' && c.closest('[data-testid="editor-row"]')?.textContent?.includes('bye.world'));
+    const badgeWrap = nlCell?.querySelector('div');
+    expect(badgeWrap?.className).toContain('absolute');
+    expect(badgeWrap?.className).not.toContain('mb-1');
+    const textarea = nlCell?.querySelector('textarea');
+    expect(textarea?.className).toContain('min-h-[2rem]');
+  });
+
   it('compact density hides the badge so rows do not overflow', () => {
     render(
       <EditorGrid rows={rows} visibleLangs={['en', 'nl']} refLang="en" density="compact" />,

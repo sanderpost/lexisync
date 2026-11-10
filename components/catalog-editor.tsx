@@ -649,6 +649,21 @@ const loadMore = useCallback(async () => {
   }
 
   const refLang = catalog?.project.referenceLng || 'en';
+  const translationProgress = useMemo(() => {
+    if (!catalog) return { filled: 0, total: 0, percent: 0 };
+    const targetLangs = catalog.languages.filter((l) => l.code !== refLang).map((l) => l.code);
+    let total = 0;
+    let filled = 0;
+    for (const ns of catalog.namespaces) {
+      for (const k of ns.keys) {
+        for (const code of targetLangs) {
+          total += 1;
+          if (k.translations[code]?.trim()) filled += 1;
+        }
+      }
+    }
+    return { filled, total, percent: total ? Math.round((filled / total) * 100) : 0 };
+  }, [catalog, refLang]);
 
   // Default AI target = first non-source visible language
   useEffect(() => {
@@ -1646,11 +1661,13 @@ const loadMore = useCallback(async () => {
                 </datalist>
               </label>
               <div data-testid="publish-control" className="flex items-center gap-3">
-                <span data-testid="publish-percentage" role="progressbar" aria-valuenow={0} aria-valuemin={0} aria-valuemax={100} aria-label="Translation progress" className="text-xs text-slate-500">0% translated</span>
+                <span data-testid="publish-percentage" role="progressbar" aria-valuenow={translationProgress.percent} aria-valuemin={0} aria-valuemax={100} aria-label="Translation progress" className="text-xs text-slate-500">{translationProgress.percent}% translated ({translationProgress.filled}/{translationProgress.total})</span>
                 <span data-testid="publish-last" className="text-xs text-slate-500">
-                  {lastPublish?.publishedAt ? `Last published: ${new Date(lastPublish.publishedAt).toLocaleDateString()}` : 'Not published'}
+                  {lastPublish?.publishedAt ? `Last published: ${new Date(lastPublish.publishedAt).toLocaleDateString()}` : 'Never published'}
                 </span>
-                <span data-testid="publish-changes" className="rounded bg-amber-100 px-1.5 py-0.5 text-[10px] text-amber-900">0 changes since</span>
+                {lastPublish?.publishedAt ? (
+                  <span data-testid="publish-changes" className="rounded bg-amber-100 px-1.5 py-0.5 text-[10px] text-amber-900">0 changes since</span>
+                ) : null}
                 <button
                   type="button"
                   data-testid="publish-status"
