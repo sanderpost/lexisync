@@ -45,6 +45,19 @@ describe('EditorGrid', () => {
     expect(screen.getAllByTestId('editor-cell')[0].getAttribute('data-lang')).toBe('en');
   });
 
+  it('marks empty target cells with a subtle warning state', () => {
+    render(
+      <EditorGrid rows={rows} visibleLangs={['en', 'nl']} refLang="en" density="comfortable" />,
+    );
+    const cells = screen.getAllByTestId('editor-cell');
+    const nlCell = cells.find((c) => c.getAttribute('data-lang') === 'nl' && c.closest('[data-testid="editor-row"]')?.textContent?.includes('bye.world'));
+    expect(nlCell?.getAttribute('data-empty')).toBe('true');
+    expect(nlCell?.getAttribute('aria-label')).toContain('missing translation');
+    const textarea = nlCell?.querySelector('textarea');
+    expect(textarea?.className).toContain('border-amber-300');
+    expect(textarea?.className).toContain('bg-amber-50/40');
+  });
+
   it('roving tabindex: only focused cell is tabbable', () => {
     render(
       <EditorGrid rows={rows} visibleLangs={['en', 'nl']} refLang="en" density="comfortable" />,

@@ -304,17 +304,24 @@ export function EditorGrid({
               {visibleLangs.map((code, ci) => {
                 const meta = k.meta?.[code];
                 const isFocused = isFocusedRow && focusedCol === ci + 1;
+                const emptyTarget = code !== refLang && !k.translations[code]?.trim();
                 return (
                   <div
                     key={code}
                     data-testid="editor-cell"
                     data-lang={code}
+                    data-empty={emptyTarget || undefined}
                     role="gridcell"
-                    aria-label={`${k.identifier} — ${code}`}
+                    aria-label={`${k.identifier} — ${code}${emptyTarget ? ' (missing translation)' : ''}`}
                     tabIndex={isFocused ? 0 : -1}
                     className={`min-w-[14rem] ${cellPad} ${font}`}
                   >
                     <div className="mb-1 flex flex-wrap items-center gap-1">
+                      {emptyTarget ? (
+                        <span className="rounded bg-amber-100 px-1.5 py-0.5 text-[10px] font-medium text-amber-900">
+                          missing
+                        </span>
+                      ) : null}
                       {meta?.stale ? (
                         <span className="rounded bg-amber-100 px-1.5 py-0.5 text-[10px] font-medium text-amber-900">
                           stale
@@ -323,8 +330,12 @@ export function EditorGrid({
                     </div>
                     <textarea
                       aria-label={`${k.identifier} — ${code}`}
-                      className={`w-full resize-y rounded-lg border px-3 py-2 ${font} min-h-[2.5rem] ${
-                        meta?.stale ? 'border-amber-300 bg-amber-50/40' : 'border-slate-200'
+                      className={`w-full resize-y rounded-lg border px-3 py-2 ${font} min-h-[2.5rem] focus:outline-none focus:ring-2 focus:ring-amber-300 ${
+                        emptyTarget
+                          ? 'border-amber-300 border-l-4 bg-amber-50/40'
+                          : meta?.stale
+                            ? 'border-amber-300 bg-amber-50/40'
+                            : 'border-slate-200'
                       }`}
                       defaultValue={k.translations[code] || ''}
                       disabled={busy}
