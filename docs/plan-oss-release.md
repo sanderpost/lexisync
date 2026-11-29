@@ -2,6 +2,11 @@
 
 Status: **Not started** · Owner: PO → Dev · Depends on: `plan-remove-subscriptions.md` (Phases 1–4) for v1.0.0
 
+## Decisions (2026-11-30)
+
+- **Docker image is pushed to GHCR only on `v*` tags** (`latest` only from releases) — approved as a plan item; workflow not changed yet (Phase 4).
+- npm majors without hosted defaults gate the `cdn.lexisync.app` shutdown (`plan-docs-site.md` Phase 4).
+
 ## Goal
 
 `github.com/sanderpost/lexisync` public under MIT, green CI, a documented
@@ -42,12 +47,12 @@ self-host path, and a first **v1.0.0** release: Docker image
 - [ ] Rewrite `README.md`: what it is, screenshot, **self-host quickstart** (`docker compose -f docker-compose.ghcr.yml up`), required env, links to the docs site, packages, contributing. Remove "Live", billing, Stripe.
 - [ ] `.env.docker.example` = complete, commented env reference (source for the docs site config page).
 - [ ] Docker image: non-root user, `HEALTHCHECK` on `/api/health`, OCI labels (source, license, version), multi-arch already on; `prisma migrate deploy` in entrypoint (from remove-subscriptions Phase 4).
-- [ ] npm packages: next **major** removes hosted defaults — `apiUrl` (and `cdnUrl`) required, clear error if missing; update `homepage`/`repository` fields; README per package; `npm deprecate` older versions with a pointer to self-hosting once the CDN wind-down date is known.
+- [ ] npm packages: next **major** removes hosted defaults — `apiUrl` (and `cdnUrl`) required, clear error if missing; update `homepage`/`repository` fields; README per package; `npm deprecate` older versions with a pointer to self-hosting. Publishing these majors unblocks the `cdn.lexisync.app` shutdown.
 - [ ] Publish workflow for all three packages (`lexisync-v*`, `lexisync-react-v*`, `lexisync-mcp-v*` tags or a single release workflow), npm provenance (`--provenance`), `NPM_TOKEN` as granular token.
 - **Accept:** a newcomer can go from README to a running instance + published catalog using only the image and docs.
 
 ### Phase 4 — Release process
-- [ ] Docker workflow: build on PRs (no push), **push only on `v*` tags** (`latest` only from tags) — *recommended, needs user approval*. Optionally keep an `edge` tag from `main`.
+- [ ] Docker workflow: build on PRs (no push), **push only on `v*` tags** (`latest` only from tags) — **decided 2026-11-30**. Optionally keep an `edge` tag from `main`.
 - [ ] Versioning: SemVer; app version = git tag `vX.Y.Z` = image tag; packages versioned independently.
 - [ ] `CHANGELOG.md`: move `[Unreleased]` into `[1.0.0]`, rewrite for self-host audience (drop "Pro defaults", pricing).
 - [ ] GitHub: issue templates (bug, feature, question → Discussions), PR template, labels, Discussions on, branch protection on `main` (required CI, no force push), release notes template.

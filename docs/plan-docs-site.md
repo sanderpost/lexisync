@@ -2,6 +2,13 @@
 
 Status: **Not started** · Owner: PO → Dev · Depends on: nothing (can run in parallel with the other plans)
 
+## Decisions (2026-11-30)
+
+- **Stack: Astro Starlight** — approved.
+- **No hosted users besides the owner** — no notice period, export or user communication needed.
+- **CDN wind-down:** keep `cdn.lexisync.app` until npm packages without hosted defaults are published and the owner's own apps are switched over; no fixed period.
+- Deleting Neon / Blob / secrets still needs an explicit go at execution time, after a final backup.
+
 ## Goal
 
 `lexisync.app` stops serving the hosted LexiSync app and serves a static
@@ -26,7 +33,7 @@ documentation site instead. LexiSync itself is **self-host only**: Docker image
   `packages/lexisync-react/src/createI18n.ts` (`https://lexisync.app`).
   **Anyone using defaults depends on the hosted app + CDN.** See Phase 4.
 
-## Stack recommendation
+## Stack (decided)
 
 **Astro Starlight in a new top-level `site/` directory** (not `docs/`, which holds plans).
 
@@ -72,33 +79,31 @@ Keep the existing slugs where possible so old `/docs/<slug>` links (incl. npm
 - **Accept:** docs site live on the `*.vercel.app` URL; old project and `lexisync.app` untouched.
 
 ### Phase 3 — Cut over the domain
-- [ ] Publish a "LexiSync is now self-host only" notice on the old app (banner/email — see Phase 4) **before** cutover.
 - [ ] Move `lexisync.app` + `www.lexisync.app` from project `lexisync` to `lexisync-docs`. Keep `cdn.lexisync.app` on the old project during the wind-down.
 - [ ] Redirects in `site/vercel.json`:
-  - `/login`, `/onboarding/*`, `/projects/*`, `/settings*`, `/admin*`, `/dashboard*` → `/hosted-service-ended` (explains self-hosting + export).
+  - `/login`, `/onboarding/*`, `/projects/*`, `/settings*`, `/admin*`, `/dashboard*` → `/get-started` (self-hosting).
   - `/pricing` → `/`.
   - `/docs/:slug` → `/:slug` (or keep `/docs` base path — pick one; keeping `/docs` base avoids redirects).
   - `/cdn/:path*` → rewrite to the old project's URL until CDN wind-down ends (old `lexisync` client uses `https://lexisync.app/cdn/...` as fallback).
-  - `/api/*` → static 410 page (or rewrite to old project during wind-down).
-- **Accept:** `lexisync.app` serves docs; old app routes land on the notice page; `cdn.lexisync.app` and `/cdn/*` still serve bundles.
+  - `/api/*` → rewrite to the old project until the owner's CLI/MCP configs point at a self-hosted instance, then drop.
+- **Accept:** `lexisync.app` serves docs; old app routes land on `/get-started`; `cdn.lexisync.app` and `/cdn/*` still serve bundles.
 
-### Phase 4 — Existing hosted users & data (USER DECISION, destructive at the end)
-- [ ] Inventory orgs/projects/last activity from the admin panel (`/admin`) — read-only.
-- [ ] Notify users (email + in-app banner): date hosted service ends; how to export (`npx lexisync pull`, `/api/v1` exports) and self-host; CDN keep-alive date.
-- [ ] Notice period (recommend **60 days**), then app read-only, then off.
-- [ ] CDN wind-down: keep `cdn.lexisync.app` serving existing published bundles for a further period (recommend **until 6 months after notice**), then remove.
-- [ ] Decommission (each step only with explicit user go, after a final backup):
+### Phase 4 — Wind down hosted app & data (deletion = user go at execution time)
+No hosted users besides the owner (decided 2026-11-30) → no notice/export/comms.
+- [ ] Owner moves own projects to a self-hosted instance (`npx lexisync pull` / `/api/v1` export → import).
+- [ ] CDN wind-down: keep `cdn.lexisync.app` (and the `/cdn/*` rewrite) **until npm packages with the new defaults (apiUrl/cdnUrl required) are published** and the owner's apps use them (see `plan-oss-release.md` Phase 3). Only the owner's apps depend on it.
+- [ ] Final backup, then decommission (each deletion only with explicit user go):
   - [ ] Final Neon snapshot/branch + `pg_dump` stored offline (retain 90 days) → delete prod Neon DB/project.
   - [ ] Export Vercel Blob contents (archive) → delete Blob store.
   - [ ] Remove env vars/secrets from project `lexisync` (DB URLs, `SESSION_SECRET`, OAuth, Stripe, OpenAI/AI Gateway, `BLOB_READ_WRITE_TOKEN`), revoke the underlying keys at each provider.
   - [ ] Remove cron `/api/cron/outbox`, then delete/archive Vercel project `lexisync`.
-- **Accept:** no user data or live secrets remain in Vercel/Neon/Blob; backups documented.
+- **Accept:** no data or live secrets remain in Vercel/Neon/Blob; backups documented.
 
 ### Phase 5 — Vercel deploys after cutover
 - The app no longer deploys to Vercel at all. Remove `git.deploymentEnabled` + `crons` + `buildCommand` from root `vercel.json` (or delete it) only **after** the old project is deleted/disconnected from Git — until then keep `main: false` so a push can never redeploy the hosted app.
 - The docs project deploys from `main` normally (only when `site/` changes).
-- Do **not** apply the pending `ApiCredential` migration to the old prod DB unless the hosted app must run again during the notice period (then: snapshot → migrate → redeploy).
+- Do **not** apply the pending `ApiCredential` migration to the old prod DB unless the hosted app must run again before the cutover (then: snapshot → migrate → redeploy).
 
 ## Risks
-- Apps in the wild using package defaults (`lexisync.app`, `cdn.lexisync.app`) break at CDN shutdown → long CDN wind-down + package major release (see `plan-oss-release.md`).
-- Moving the domain loses `/api/*` for any CLI/MCP user still pointing at the hosted app → notice + 410 page.
+- Apps using package defaults (`lexisync.app`, `cdn.lexisync.app`) break at CDN shutdown — only the owner's apps; CDN stays until the new package majors are published and adopted.
+- Moving the domain loses `/api/*` for the owner's CLI/MCP configs → `/api/*` rewrite until switched.
