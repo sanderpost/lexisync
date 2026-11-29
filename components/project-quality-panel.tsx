@@ -69,7 +69,7 @@ export function ProjectQualityPanel({
   languages?: string[];
 }) {
   const { t } = useTranslation();
-  const [sub, setSub] = useState<'status' | 'issues' | 'diff' | 'policy' | 'webhooks'>('status');
+  const [sub, setSub] = useState<'status' | 'issues' | 'diff' | 'policy'>('status');
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -202,7 +202,6 @@ export function ProjectQualityPanel({
       if (sub === 'status') await loadStatus();
       else if (sub === 'issues') await loadIssues();
       else if (sub === 'policy') await loadConfig();
-      else if (sub === 'webhooks') await loadWebhooks();
     } catch (e) {
       flash(null, e instanceof Error ? e.message : 'Load failed');
     } finally {
@@ -449,14 +448,17 @@ export function ProjectQualityPanel({
     ['issues', t('quality.tab.issues', { defaultValue: 'Issues' })],
     ['diff', t('quality.tab.diff', { defaultValue: 'Diff vs published' })],
     ['policy', t('quality.tab.policy', { defaultValue: 'Policy' })],
-    ['webhooks', t('quality.tab.webhooks', { defaultValue: 'Webhooks' })],
   ] as const;
 
   return (
-    <div className="space-y-6">
+    <section
+      aria-labelledby="quality-heading"
+      data-testid="settings-quality-panel"
+      className="space-y-6"
+    >
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
-          <h2 className="text-lg font-semibold text-slate-900">
+          <h2 id="quality-heading" className="text-lg font-semibold text-lx-ink">
             {t('quality.title', { defaultValue: 'Quality & review' })}
           </h2>
           <p className="text-sm text-slate-500">
@@ -471,7 +473,7 @@ export function ProjectQualityPanel({
             type="button"
             disabled={busy}
             onClick={() => void runCheck()}
-            className="rounded-lg bg-sky-600 px-3 py-2 text-sm font-medium text-white disabled:opacity-40"
+            className="rounded-lg bg-lx-accent px-3 py-2 text-sm font-medium text-white disabled:opacity-40"
           >
             {busy
               ? t('quality.running', { defaultValue: 'Running…' })
@@ -489,7 +491,7 @@ export function ProjectQualityPanel({
             type="button"
             disabled={busy}
             onClick={() => void refresh()}
-            className="rounded-lg border border-slate-200 px-3 py-2 text-sm text-slate-700"
+            className="rounded-lg border border-lx-line px-3 py-2 text-sm text-slate-700"
           >
             {t('quality.refresh', { defaultValue: 'Refresh' })}
           </button>
@@ -530,7 +532,7 @@ export function ProjectQualityPanel({
         </div>
       )}
 
-      <div className="flex gap-2 border-b border-slate-200 overflow-x-auto">
+      <div className="flex gap-2 border-b border-lx-line overflow-x-auto">
         {tabs.map(([id, label]) => (
           <button
             key={id}
@@ -538,7 +540,7 @@ export function ProjectQualityPanel({
             onClick={() => setSub(id)}
             className={`shrink-0 border-b-2 px-3 py-2 text-sm font-medium -mb-px ${
               sub === id
-                ? 'border-sky-600 text-sky-700'
+                ? 'border-lx-accent text-lx-accent'
                 : 'border-transparent text-slate-500 hover:text-slate-800'
             }`}
           >
@@ -550,10 +552,10 @@ export function ProjectQualityPanel({
       {/* ── Readiness ── */}
       {sub === 'status' && (
         <div className="space-y-6">
-          <section className="rounded-xl border border-slate-200 bg-white p-4 sm:p-6">
+          <section className="rounded-xl border border-lx-line bg-white p-4 sm:p-6">
             <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
               <div>
-                <h3 className="font-semibold text-slate-900">
+                <h3 className="font-semibold text-lx-ink">
                   {t('quality.readinessTitle', { defaultValue: 'Per-language readiness' })}
                 </h3>
                 <p className="text-sm text-slate-500">
@@ -605,7 +607,7 @@ export function ProjectQualityPanel({
                         <td className="py-2 font-mono text-xs">
                           {l.language}
                           {l.isReference ? (
-                            <span className="ml-1 rounded bg-slate-100 px-1 text-[10px] text-slate-600">
+                            <span className="ml-1 rounded bg-slate-100 px-1 text-[10px] text-lx-ink-muted">
                               ref
                             </span>
                           ) : null}
@@ -636,8 +638,8 @@ export function ProjectQualityPanel({
             )}
           </section>
 
-          <section className="rounded-xl border border-slate-200 bg-white p-4 sm:p-6">
-            <h3 className="mb-1 font-semibold text-slate-900">
+          <section className="rounded-xl border border-lx-line bg-white p-4 sm:p-6">
+            <h3 className="mb-1 font-semibold text-lx-ink">
               {t('quality.bulkTitle', { defaultValue: 'Bulk operations' })}
             </h3>
             <p className="mb-4 text-sm text-slate-500">
@@ -707,7 +709,7 @@ export function ProjectQualityPanel({
 
       {/* ── Issues ── */}
       {sub === 'issues' && (
-        <section className="rounded-xl border border-slate-200 bg-white p-4 sm:p-6">
+        <section className="rounded-xl border border-lx-line bg-white p-4 sm:p-6">
           <div className="mb-4 flex flex-wrap items-end gap-3">
             <label className="text-xs text-slate-500">
               Status
@@ -802,7 +804,7 @@ export function ProjectQualityPanel({
                               ? 'bg-red-50 text-red-700'
                               : i.severity === 'warning'
                                 ? 'bg-amber-50 text-amber-800'
-                                : 'bg-slate-100 text-slate-600'
+                                : 'bg-slate-100 text-lx-ink-muted'
                           }`}
                         >
                           {i.severity}
@@ -814,7 +816,7 @@ export function ProjectQualityPanel({
                         {i.identifier || i.keyId?.slice(0, 8) || '—'}
                       </td>
                       <td className="py-2 font-mono text-xs">{i.languageCode || '—'}</td>
-                      <td className="max-w-xs py-2 text-xs text-slate-600">{i.message}</td>
+                      <td className="max-w-xs py-2 text-xs text-lx-ink-muted">{i.message}</td>
                       <td className="py-2">
                         <div className="flex flex-wrap gap-1">
                           {i.keyId && i.languageCode && (
@@ -853,7 +855,7 @@ export function ProjectQualityPanel({
                                 type="button"
                                 disabled={busy}
                                 onClick={() => void setIssueStatus(i.id, 'resolved')}
-                                className="rounded border border-slate-200 px-2 py-0.5 text-[11px] text-slate-700"
+                                className="rounded border border-lx-line px-2 py-0.5 text-[11px] text-slate-700"
                               >
                                 Resolve
                               </button>
@@ -861,7 +863,7 @@ export function ProjectQualityPanel({
                                 type="button"
                                 disabled={busy}
                                 onClick={() => void setIssueStatus(i.id, 'ignored')}
-                                className="rounded border border-slate-200 px-2 py-0.5 text-[11px] text-slate-500"
+                                className="rounded border border-lx-line px-2 py-0.5 text-[11px] text-slate-500"
                               >
                                 Ignore
                               </button>
@@ -872,7 +874,7 @@ export function ProjectQualityPanel({
                               type="button"
                               disabled={busy}
                               onClick={() => void setIssueStatus(i.id, 'open')}
-                              className="rounded border border-slate-200 px-2 py-0.5 text-[11px] text-slate-700"
+                              className="rounded border border-lx-line px-2 py-0.5 text-[11px] text-slate-700"
                             >
                               Reopen issue
                             </button>
@@ -904,8 +906,8 @@ export function ProjectQualityPanel({
 
       {/* ── Diff ── */}
       {sub === 'diff' && (
-        <section className="rounded-xl border border-slate-200 bg-white p-4 sm:p-6">
-          <h3 className="mb-1 font-semibold text-slate-900">
+        <section className="rounded-xl border border-lx-line bg-white p-4 sm:p-6">
+          <h3 className="mb-1 font-semibold text-lx-ink">
             {t('quality.diffTitle', { defaultValue: 'Working copy vs published' })}
           </h3>
           <p className="mb-4 text-sm text-slate-500">
@@ -927,7 +929,7 @@ export function ProjectQualityPanel({
               type="button"
               disabled={busy}
               onClick={() => void runDiff()}
-              className="rounded-lg bg-slate-900 px-4 py-2 text-sm font-medium text-white disabled:opacity-40"
+              className="rounded-lg bg-lx-ink px-4 py-2 text-sm font-medium text-white disabled:opacity-40"
             >
               {t('quality.runDiff', { defaultValue: 'Diff' })}
             </button>
@@ -978,9 +980,9 @@ export function ProjectQualityPanel({
 
       {/* ── Policy ── */}
       {sub === 'policy' && config && (
-        <section className="rounded-xl border border-slate-200 bg-white p-4 sm:p-6 space-y-6">
+        <section className="rounded-xl border border-lx-line bg-white p-4 sm:p-6 space-y-6">
           <div>
-            <h3 className="font-semibold text-slate-900">
+            <h3 className="font-semibold text-lx-ink">
               {t('quality.policyTitle', { defaultValue: 'Publication & review policy' })}
             </h3>
             <p className="text-sm text-slate-500">
@@ -1004,7 +1006,7 @@ export function ProjectQualityPanel({
                     className={`cursor-pointer rounded-lg border px-2 py-1.5 text-xs font-mono ${
                       on
                         ? 'border-sky-300 bg-sky-50 text-sky-900'
-                        : 'border-slate-200 text-slate-600'
+                        : 'border-lx-line text-lx-ink-muted'
                     }`}
                   >
                     <input
@@ -1110,108 +1112,13 @@ export function ProjectQualityPanel({
             type="button"
             disabled={busy || !configDirty}
             onClick={() => void saveConfig()}
-            className="rounded-lg bg-sky-600 px-4 py-2 text-sm font-medium text-white disabled:opacity-40"
+            className="rounded-lg bg-lx-accent px-4 py-2 text-sm font-medium text-white disabled:opacity-40"
           >
             {t('quality.savePolicy', { defaultValue: 'Save policy' })}
           </button>
         </section>
       )}
 
-      {/* ── Webhooks ── */}
-      {sub === 'webhooks' && (
-        <section className="rounded-xl border border-slate-200 bg-white p-4 sm:p-6 space-y-6">
-          <div>
-            <h3 className="font-semibold text-slate-900">
-              {t('quality.webhooksTitle', { defaultValue: 'Webhooks' })}
-            </h3>
-            <p className="text-sm text-slate-500">
-              {t('quality.webhooksSub', {
-                defaultValue:
-                  'Receive publish, review, issue, and job events. HMAC in X-LexiSync-Signature.',
-              })}
-            </p>
-          </div>
-
-          <div className="flex flex-wrap items-end gap-3 rounded-lg border border-slate-100 bg-slate-50 p-3">
-            <label className="min-w-[16rem] flex-1 text-xs text-slate-500">
-              URL
-              <input
-                className="mt-1 block w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
-                value={whUrl}
-                onChange={(e) => setWhUrl(e.target.value)}
-                placeholder="https://example.com/hooks/lexisync"
-              />
-            </label>
-            <div className="text-xs text-slate-500">
-              Events
-              <div className="mt-1 flex flex-wrap gap-2">
-                {['publish', 'review', 'issue', 'job'].map((ev) => (
-                  <label
-                    key={ev}
-                    className="inline-flex items-center gap-1 rounded border border-slate-200 bg-white px-2 py-1"
-                  >
-                    <input
-                      type="checkbox"
-                      checked={whEvents.includes(ev)}
-                      onChange={() => {
-                        setWhEvents((prev) =>
-                          prev.includes(ev) ? prev.filter((x) => x !== ev) : [...prev, ev],
-                        );
-                      }}
-                    />
-                    {ev}
-                  </label>
-                ))}
-              </div>
-            </div>
-            <button
-              type="button"
-              disabled={busy || !whUrl}
-              onClick={() => void createWebhook()}
-              className="rounded-lg bg-slate-900 px-3 py-2 text-sm font-medium text-white disabled:opacity-40"
-            >
-              {t('quality.addWebhook', { defaultValue: 'Add webhook' })}
-            </button>
-          </div>
-
-          {lastSecret && (
-            <p className="rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 font-mono text-xs text-amber-950">
-              secret (shown once): {lastSecret}
-            </p>
-          )}
-
-          {!webhooks.length ? (
-            <p className="text-sm text-slate-500">
-              {t('quality.noWebhooks', { defaultValue: 'No webhooks yet.' })}
-            </p>
-          ) : (
-            <ul className="divide-y divide-slate-100 rounded-lg border border-slate-200">
-              {webhooks.map((w) => (
-                <li
-                  key={w.id}
-                  className="flex flex-wrap items-center justify-between gap-2 px-3 py-3 text-sm"
-                >
-                  <div>
-                    <div className="break-all font-mono text-xs">{w.url}</div>
-                    <div className="mt-1 text-xs text-slate-500">
-                      {w.events.join(', ')} · {w.enabled ? 'enabled' : 'disabled'} ·{' '}
-                      {w.hasSecret ? 'signed' : 'no secret'}
-                    </div>
-                  </div>
-                  <button
-                    type="button"
-                    disabled={busy}
-                    onClick={() => void deleteWebhook(w.id)}
-                    className="rounded border border-red-200 px-2 py-1 text-xs text-red-700"
-                  >
-                    Delete
-                  </button>
-                </li>
-              ))}
-            </ul>
-          )}
-        </section>
-      )}
-    </div>
+    </section>
   );
 }

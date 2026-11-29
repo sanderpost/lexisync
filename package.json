@@ -6,76 +6,6 @@
     "packages/*",
     "examples/*"
   ],
-  "scripts": {
-    "dev": "next dev",
-    "build": "npm run build:packages && prisma generate && next build",
-    "start": "next start",
-    "lint": "next lint",
-    "format": "prettier --write \"app\" \"components\" \"lib\" \"packages\" \"scripts\" \"*.ts\" \"*.mjs\" \"package.json\" \"tsconfig.json\" \"vitest.config.ts\" \"next.config.ts\"",
-    "format:check": "npx prettier --check \"app\" \"components\" \"lib\" \"packages\" \"scripts\" \"*.ts\" \"*.mjs\" \"package.json\" \"tsconfig.json\" \"vitest.config.ts\" \"next.config.ts\"",
-    "format:diff": "prettier --list-different \"app\" \"components\" \"lib\" \"packages\" \"scripts\" \"*.ts\" \"*.mjs\" \"package.json\" \"tsconfig.json\" \"vitest.config.ts\" \"next.config.ts\"",
-    "test": "vitest run",
-    "db:push": "prisma db push",
-    "db:studio": "prisma studio",
-    "build:packages": "npm run build -w lexisync-react",
-    "test:react": "npm run test -w lexisync-react",
-    "publish:lexisync": "npm publish -w lexisync --access public",
-    "postinstall": "prisma generate",
-    "test:watch": "vitest",
-    "test:coverage": "vitest run --coverage",
-    "test:packages": "vitest run packages",
-    "docker:up": "docker compose --env-file .env.docker up -d --build",
-    "docker:down": "docker compose --env-file .env.docker down",
-    "typecheck": "tsc --noEmit",
-    "ci": "npm run typecheck && npm run format:check && npm run test:coverage"
-  },
-  "dependencies": {
-    "@prisma/client": "^6.9.0",
-    "@stripe/stripe-js": "^5.6.0",
-    "@vercel/blob": "^2.6.1",
-    "@vercel/functions": "^3.7.5",
-    "clsx": "^2.1.1",
-    "i18next": "^26.3.6",
-    "iron-session": "^8.0.4",
-    "lexisync": "^0.2.0",
-    "lexisync-react": "^0.1.0",
-    "lucide-react": "^0.474.0",
-    "next": "^15.5.25",
-    "openai": "^4.104.0",
-    "react": "^19.0.0",
-    "react-dom": "^19.0.0",
-    "react-i18next": "^15.4.1",
-    "stripe": "^17.6.0",
-    "tailwind-merge": "^2.6.0",
-    "zod": "^3.24.1"
-  },
-  "devDependencies": {
-    "@types/node": "^22.15.21",
-    "@types/react": "^19.0.0",
-    "@types/react-dom": "^19.0.0",
-    "@vitest/coverage-v8": "^5.0.0",
-    "autoprefixer": "^10.4.20",
-    "postcss": "^8.5.23",
-    "prettier": "^3.9.6",
-    "prisma": "^6.9.0",
-    "tailwindcss": "^3.4.16",
-    "typescript": "^5.8.3",
-    "vitest": "^5.0.0"
-  },
-  "description": "Developer-first translation management SaaS (Locize-style) \u2014 Next.js + npm monorepo + versioned CDN catalogs.",
-  "author": "Sander Post",
-  "license": "MIT",
-  "repository": {
-    "type": "git",
-    "url": "git+ssh://git@github.com/sanderpost/lexisync.git"
-  },
-  "homepage": "https://lexisync.app",
-  "bugs": {
-    "url": "https://github.com/sanderpost/lexisync/issues"
-  },
-  "engines": {
-    "node": ">=20.0.0"
-  },
   "overrides": {
     "vite": "^6.4.4",
     "postcss-selector-parser": "^7.1.6",
@@ -89,5 +19,79 @@
     "next": {
       "postcss": "^8.5.31"
     }
+  },
+  "scripts": {
+    "dev": "next dev --turbopack",
+    "build": "npm run build:packages && prisma generate && next build",
+    "start": "next start",
+    "format": "prettier --write \"app\" \"components\" \"lib\" \"packages\" \"scripts\" \"*.ts\" \"*.mjs\" \"package.json\" \"tsconfig.json\" \"vitest.config.ts\" \"next.config.ts\"",
+    "format:check": "npx prettier --check \"app\" \"components\" \"lib\" \"packages\" \"scripts\" \"*.ts\" \"*.mjs\" \"package.json\" \"tsconfig.json\" \"vitest.config.ts\" \"next.config.ts\"",
+    "format:diff": "prettier --list-different \"app\" \"components\" \"lib\" \"packages\" \"scripts\" \"*.ts\" \"*.mjs\" \"package.json\" \"tsconfig.json\" \"vitest.config.ts\" \"next.config.ts\"",
+    "test": "vitest run",
+    "db:push": "prisma db push",
+    "db:studio": "prisma studio",
+    "build:packages": "npm run build -w lexisync-react && npm run build -w lexisync-mcp",
+    "test:react": "npm run test -w lexisync-react",
+    "publish:lexisync": "npm publish -w lexisync --access public",
+    "postinstall": "prisma generate",
+    "test:watch": "vitest",
+    "test:coverage": "vitest run --coverage",
+    "test:packages": "vitest run packages",
+    "docker:up": "docker compose --env-file .env.docker up -d --build",
+    "docker:down": "docker compose --env-file .env.docker down",
+    "seed:ux-review": "node scripts/seed-ux-review.mjs",
+    "typecheck": "tsc --noEmit",
+    "ci": "npm run typecheck && npm run format:check && npm run test:coverage"
+  },
+  "dependencies": {
+    "@modelcontextprotocol/sdk": "^1.30.0",
+    "@prisma/client": "^6.9.0",
+    "@stripe/stripe-js": "^5.6.0",
+    "@tanstack/react-virtual": "^3.14.25",
+    "@vercel/blob": "^2.4.0",
+    "@vercel/functions": "^3.7.5",
+    "clsx": "^2.1.1",
+    "i18next": "^26.3.6",
+    "iron-session": "^8.0.4",
+    "lexisync": "^0.2.0",
+    "lexisync-react": "^0.1.0",
+    "lucide-react": "^0.474.0",
+    "next": "^16.4.6",
+    "openai": "^7.49.0",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "react-i18next": "^15.4.1",
+    "stripe": "^17.6.0",
+    "tailwind-merge": "^2.6.0",
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "@types/node": "^22.15.21",
+    "@types/react": "^19.0.0",
+    "@types/react-dom": "^19.0.0",
+    "@vitest/coverage-v8": "^5.0.0",
+    "autoprefixer": "^10.4.20",
+    "axe-core": "^4.14.0",
+    "canvas": "^3.2.3",
+    "postcss": "^8.5.23",
+    "prettier": "^3.9.6",
+    "prisma": "^6.9.0",
+    "tailwindcss": "^3.4.16",
+    "typescript": "^5.8.3",
+    "vitest": "^5.0.0"
+  },
+  "description": "Developer-first translation management SaaS (Locize-style) — Next.js + npm monorepo + versioned CDN catalogs.",
+  "author": "Sander Post",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+ssh://git@github.com/sanderpost/lexisync.git"
+  },
+  "homepage": "https://lexisync.app",
+  "bugs": {
+    "url": "https://github.com/sanderpost/lexisync/issues"
+  },
+  "engines": {
+    "node": ">=20.0.0"
   }
 }

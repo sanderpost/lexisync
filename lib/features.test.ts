@@ -19,15 +19,15 @@ describe('feature flags', () => {
     expect(usePricingEnabled()).toBe(false);
   });
 
-  it('accepts true/1/on (case-insensitive)', () => {
+  it('stays disabled even when env requests pricing', () => {
     process.env.FEATURE_PRICING = 'true';
-    expect(isPricingEnabled()).toBe(true);
+    expect(isPricingEnabled()).toBe(false);
 
     process.env.FEATURE_PRICING = '1';
-    expect(isPricingEnabled()).toBe(true);
+    expect(isPricingEnabled()).toBe(false);
 
     process.env.FEATURE_PRICING = 'ON';
-    expect(isPricingEnabled()).toBe(true);
+    expect(isPricingEnabled()).toBe(false);
 
     process.env.FEATURE_PRICING = 'false';
     expect(isPricingEnabled()).toBe(false);
@@ -41,7 +41,7 @@ describe('feature flags', () => {
     expect(isPricingEnabledPublic()).toBe(false);
 
     process.env.NEXT_PUBLIC_FEATURE_PRICING = 'true';
-    expect(isPricingEnabledPublic()).toBe(true);
-    expect(usePricingEnabled()).toBe(true);
+    expect(isPricingEnabledPublic()).toBe(false);
+    expect(usePricingEnabled()).toBe(false);
   });
 });

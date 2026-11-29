@@ -1,7 +1,7 @@
 import { NextResponse } from 'next/server';
 import prisma from '@/lib/prisma';
 import { getSession } from '@/lib/session';
-import { assertWithinLimits } from '@/lib/subscription';
+import { PLANS } from '@/lib/plans';
 import type { PlanId } from '@/lib/plans';
 import { isPricingEnabled } from '@/lib/features';
 
@@ -49,15 +49,7 @@ export async function PATCH(req: Request) {
     data.onboardingComplete = body.onboardingComplete;
   if (typeof body.name === 'string') data.name = body.name.trim();
 
-  // Only allow free plan via this endpoint; paid plans go through Stripe
-  if (body.plan === 'free' || (body.plan && !isPricingEnabled())) {
-    data.plan = 'free';
-  } else if (body.plan === 'pro') {
-    if (!isPricingEnabled()) {
-      data.plan = 'free';
-    }
-    // paid plan assignment happens via webhook / checkout only
-  }
+  data.plan = 'pro';
 
   const org = await prisma.organization.update({
     where: { id: orgId },
@@ -76,16 +68,32 @@ export async function POST(req: Request) {
   const description = (body.description as string)?.trim() || null;
   if (!name) return NextResponse.json({ error: 'name required' }, { status: 400 });
 
+  const baseLanguage = typeof body.baseLanguage === 'string' ? body.baseLanguage.trim() : 'en';
+  const languages = Array.isArray(body.languages) ? body.languages : [{ code: baseLanguage }];
+
   const org = await prisma.organization.findUnique({ where: { id: orgId } });
   if (!org) return NextResponse.json({ error: 'Not found' }, { status: 404 });
 
-  const limits = await assertWithinLimits(orgId, org.plan as PlanId);
-  if (limits.projectCount >= limits.limits.maxProjects) {
+  const projectCount = await prisma.project.count({ where: { organizationId: orgId } });
+  if (projectCount >= PLANS.pro.maxProjects) {
     return NextResponse.json({ error: 'Project limit reached for your plan' }, { status: 403 });
   }
 
   const project = await prisma.project.create({
-    data: { name, description, organizationId: orgId },
+    data: {
+      name,
+      description,
+      organizationId: orgId,
+      referenceLng: baseLanguage,
+      sourceLanguage: baseLanguage,
+      languages: {
+        create: languages.map((l: { code: string; name?: string }) => ({
+          code: l.code,
+          name: l.name || null,
+          isSource: l.code === baseLanguage,
+        })),
+      },
+    },
   });
 
   return NextResponse.json(project);

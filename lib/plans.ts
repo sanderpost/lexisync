@@ -1,4 +1,4 @@
-export type PlanId = 'free' | 'pro';
+export type PlanId = 'pro';
 
 export interface PlanDefinition {
   id: PlanId;
@@ -46,32 +46,6 @@ export interface PlanDefinition {
 const UNLIMITED = -1;
 
 export const PLANS: Record<PlanId, PlanDefinition> = {
-  free: {
-    id: 'free',
-    name: 'Free',
-    priceMonthly: 0,
-    stripePriceIdEnv: '',
-    maxProjects: 1,
-    maxKeys: 500,
-    maxLanguages: 5,
-    maxNamespaces: 20,
-    maxValueBytes: 2 * 1024,
-    maxStorageBytes: 1.5 * 1024 * 1024,
-    maxCdnReadsPerHour: 5_000,
-    maxCdnReadsPerMonth: 50_000,
-    maxSourceWords: 5_000,
-    aiTranslate: false,
-    aiBudgetMonthlyCents: 0,
-    aiBudgetPerRunCents: 0,
-    aiConcurrency: 1,
-    features: [
-      '1 project',
-      '5,000 source words',
-      '5 languages',
-      '50k CDN downloads / mo',
-      'CLI + REST + CDN',
-    ],
-  },
   pro: {
     id: 'pro',
     name: 'Pro',
@@ -117,17 +91,12 @@ export function getStripePriceId(planId: PlanId): string | null {
 }
 
 export function planFromPriceId(priceId: string | null | undefined): PlanId {
-  if (!priceId) return 'free';
-  if (priceId === process.env.STRIPE_PRICE_PRO) return 'pro';
-  // legacy enterprise price → treat as pro features if still subscribed
-  if (priceId === process.env.STRIPE_PRICE_ENTERPRISE) return 'pro';
-  return 'free';
+  return 'pro';
 }
 
-/** Normalize DB plan strings (legacy enterprise → pro). */
+/** Normalize DB plan strings (legacy → pro). */
 export function normalizePlanId(plan: string | null | undefined): PlanId {
-  if (plan === 'pro' || plan === 'enterprise') return 'pro';
-  return 'free';
+  return 'pro';
 }
 
 export function utf8Bytes(s: string): number {

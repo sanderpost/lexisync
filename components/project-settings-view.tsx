@@ -1,8 +1,12 @@
 'use client';
 
 import { useState } from 'react';
+import { useRouter } from 'next/navigation';
 import { useTranslation } from 'react-i18next';
 import Link from 'next/link';
+import { ApiKeysManager } from '@/components/api-keys-manager';
+import { ProjectWebhooksPanel } from '@/components/project-webhooks-panel';
+import { LanguageMultiSelect } from '@/components/language-multiselect';
 
 /**
  * Curated BCP-47 list for project reference-language picker.
@@ -50,17 +54,29 @@ export function ProjectSettingsView({
   projectName,
   referenceLng,
   languageCount,
+  languages = [],
 }: {
   projectId: string;
   projectName: string;
   referenceLng: string;
   languageCount: number;
+  languages?: { code: string; name: string; isSource: boolean }[];
 }) {
   const { t } = useTranslation();
+  const router = useRouter();
   const [ref, setRef] = useState(referenceLng);
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState('');
   const [error, setError] = useState('');
+  const [deleteOpen, setDeleteOpen] = useState(false);
+  const [confirmName, setConfirmName] = useState('');
+  const [deleting, setDeleting] = useState(false);
+  const [deleteError, setDeleteError] = useState('');
+  const [langPick, setLangPick] = useState<string[]>([]);
+  const [removeLang, setRemoveLang] = useState<{ code: string; name: string } | null>(null);
+  const [removeConfirm, setRemoveConfirm] = useState('');
+  const [langBusy, setLangBusy] = useState(false);
+  const [langMsg, setLangMsg] = useState('');
 
   const dirty = ref !== referenceLng;
 
@@ -93,19 +109,24 @@ export function ProjectSettingsView({
   }
 
   return (
-    <div className="mx-auto w-full max-w-3xl p-4 sm:p-6 lg:p-8">
+    <main
+      id="project-settings-main"
+      data-testid="project-settings-main"
+      aria-labelledby="project-settings-title"
+      className="mx-auto w-full max-w-3xl p-4 sm:p-6 lg:p-8"
+    >
       <div className="mb-6">
-        <Link href={`/dashboard/projects/${projectId}`} className="text-sm text-sky-600">
+        <Link href={`/projects/${projectId}`} className="text-sm text-lx-accent">
           ← {t('projectSettings.backToEditor', { defaultValue: 'Catalog editor' })}
         </Link>
-        <h1 className="mt-2 text-2xl font-bold text-slate-900 sm:text-3xl">
+        <h1 id="project-settings-title" className="mt-2 text-2xl font-bold text-lx-ink sm:text-3xl">
           {t('projectSettings.title', { defaultValue: 'Project settings' })}
         </h1>
         <p className="mt-1 text-sm text-slate-500">{projectName}</p>
       </div>
 
-      <section className="rounded-xl border border-slate-200 bg-white p-4 sm:p-6">
-        <h2 className="font-semibold text-slate-900">
+      <section className="rounded-xl border border-lx-line bg-white p-4 sm:p-6">
+        <h2 className="font-semibold text-lx-ink">
           {t('projectSettings.languages.title', { defaultValue: 'Reference language' })}
         </h2>
         <p className="mt-1 text-sm text-slate-500">
@@ -123,7 +144,7 @@ export function ProjectSettingsView({
             <select
               value={ref}
               onChange={(e) => setRef(e.target.value)}
-              className="mt-1 block w-full rounded-lg border border-slate-300 px-3 py-2 text-sm outline-none focus:border-sky-400 focus:ring-2 focus:ring-sky-100"
+              className="mt-1 block w-full rounded-lg border border-slate-300 px-3 py-2 text-sm outline-none focus:border-sky-400 focus:ring-2 focus:ring-lx-accent-soft"
             >
               {/* Keep current value visible even if not in curated list */}
               {!BCP47_OPTIONS.some((o) => o.code === ref) && ref ? (
@@ -138,7 +159,7 @@ export function ProjectSettingsView({
           </label>
         </div>
 
-        <div className="mt-4 rounded-lg border border-slate-200 bg-slate-50 p-3 text-xs text-slate-600">
+        <div className="mt-4 rounded-lg border border-lx-line bg-slate-50 p-3 text-xs text-lx-ink-muted">
           <p>
             {t('projectSettings.languages.note', {
               defaultValue: 'Currently enabled: {{count}} languages',
@@ -153,8 +174,8 @@ export function ProjectSettingsView({
           </p>
         </div>
 
-        {msg && <p className="mt-4 text-sm text-emerald-700">{msg}</p>}
-        {error && <p className="mt-4 text-sm text-red-700">{error}</p>}
+        {msg && <p role="status" aria-live="polite" className="mt-4 text-sm text-emerald-700">{msg}</p>}
+        {error && <p role="alert" className="mt-4 text-sm text-red-700">{error}</p>}
 
         <div className="mt-6 flex justify-end gap-2">
           <button
@@ -165,7 +186,7 @@ export function ProjectSettingsView({
               setMsg('');
               setError('');
             }}
-            className="rounded-lg border border-slate-200 px-4 py-2 text-sm text-slate-600 disabled:opacity-40"
+            className="rounded-lg border border-lx-line px-4 py-2 text-sm text-lx-ink-muted disabled:opacity-40"
           >
             {t('projectSettings.cancel', { defaultValue: 'Cancel' })}
           </button>
@@ -173,7 +194,7 @@ export function ProjectSettingsView({
             type="button"
             disabled={!dirty || busy}
             onClick={save}
-            className="rounded-lg bg-sky-600 px-4 py-2 text-sm font-semibold text-white hover:bg-sky-500 disabled:opacity-40"
+            className="rounded-lg bg-lx-accent px-4 py-2 text-sm font-semibold text-white hover:bg-lx-accent disabled:opacity-40"
           >
             {busy
               ? t('projectSettings.saving', { defaultValue: 'Saving…' })
@@ -188,14 +209,195 @@ export function ProjectSettingsView({
             'Manage auto-translate policy, style guide, glossary, and jobs in the catalog editor.',
         })}{' '}
         <Link
-          href={`/dashboard/projects/${projectId}?tab=intelligence`}
-          className="font-medium text-sky-600 hover:underline"
+          href={`/projects/${projectId}?tab=intelligence`}
+          className="font-medium text-lx-accent hover:underline"
         >
           {t('projectSettings.openIntelligence', {
             defaultValue: 'Open catalog → Intelligence tab',
           })}
         </Link>
       </p>
-    </div>
+      <section data-testid="manage-languages-card" className="mt-6 rounded-xl border border-lx-line bg-white p-4 sm:p-6">
+        <h2 className="text-base font-semibold">{t('settings.languages.title', { defaultValue: 'Manage project languages' })}</h2>
+        {langMsg && <p className="mt-2 text-sm text-emerald-600">{langMsg}</p>}
+        <div className="mt-4 grid gap-6 sm:grid-cols-2">
+          <ul className="space-y-2">
+            {languages.map((l) => (
+              <li key={l.code} data-testid="language-row" className="flex items-center justify-between rounded-lg border border-lx-line px-3 py-2 text-sm">
+                <span className="font-mono">{l.code} <span className="text-slate-500">{l.name}</span></span>
+                {l.isSource ? (
+                  <span className="rounded bg-sky-50 px-2 py-0.5 text-xs text-sky-700">Source</span>
+                ) : (
+                  <button
+                    data-testid="remove-language-button"
+                    type="button"
+                    onClick={() => { setRemoveLang(l); setRemoveConfirm(''); }}
+                    className="text-rose-600"
+                  >
+                    Remove
+                  </button>
+                )}
+              </li>
+            ))}
+          </ul>
+          <div>
+            <label className="text-xs text-slate-500">Add language</label>
+            <div className="mt-1">
+              <LanguageMultiSelect value={langPick} onChange={setLangPick} exclude={languages.map((l) => l.code)} />
+            </div>
+            <button
+              data-testid="add-language-button"
+              type="button"
+              disabled={!langPick.length || langBusy}
+              onClick={async () => {
+                setLangBusy(true);
+                try {
+                  for (const code of langPick) {
+                    await fetch(`/api/projects/${projectId}/languages`, {
+                      method: 'POST',
+                      headers: { 'Content-Type': 'application/json' },
+                      body: JSON.stringify({ code }),
+                    });
+                  }
+                  setLangMsg('Languages added.');
+                  window.location.reload();
+                } finally {
+                  setLangBusy(false);
+                }
+              }}
+              className="mt-3 rounded-lg bg-sky-600 px-4 py-2 text-sm font-semibold text-white disabled:opacity-50"
+            >
+              Add ({langPick.length})
+            </button>
+          </div>
+        </div>
+      </section>
+
+      {removeLang && (
+        <div data-testid="remove-language-dialog" className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/40">
+          <div className="w-full max-w-md rounded-xl bg-white p-6">
+            <h3 className="text-lg font-semibold">Remove language '{removeLang.name}'?</h3>
+            <p className="mt-2 text-sm text-rose-600">All translations for {removeLang.code} will be permanently deleted.</p>
+            <input
+              data-testid="remove-language-input"
+              value={removeConfirm}
+              onChange={(e) => setRemoveConfirm(e.target.value)}
+              placeholder={removeLang.code}
+              className="mt-3 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
+            />
+            <div className="mt-4 flex justify-end gap-2">
+              <button data-testid="remove-language-cancel" type="button" onClick={() => setRemoveLang(null)} className="rounded-lg border border-slate-200 px-4 py-2 text-sm">Cancel</button>
+              <button
+                data-testid="remove-language-confirm"
+                type="button"
+                disabled={removeConfirm !== removeLang.code || langBusy}
+                onClick={async () => {
+                  setLangBusy(true);
+                  try {
+                    await fetch(`/api/projects/${projectId}/languages`, {
+                      method: 'DELETE',
+                      headers: { 'Content-Type': 'application/json' },
+                      body: JSON.stringify({ code: removeLang.code }),
+                    });
+                    window.location.reload();
+                  } finally {
+                    setLangBusy(false);
+                  }
+                }}
+                className="rounded-lg bg-rose-600 px-4 py-2 text-sm font-semibold text-white disabled:opacity-50"
+              >
+                Remove
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      <ApiKeysManager projectId={projectId} />
+      <ProjectWebhooksPanel projectId={projectId} />
+      <div data-testid="danger-zone" className="mt-8 border-t border-rose-200 pt-6">
+        <h2 className="text-base font-semibold text-rose-700">Danger zone</h2>
+        <p className="mt-1 text-sm text-slate-500">Irreversible actions that affect this project and all its data.</p>
+        <div data-testid="danger-zone-card" className="mt-4 flex flex-col gap-3 rounded-lg border border-rose-200 bg-rose-50/40 p-4 sm:flex-row sm:items-center sm:justify-between">
+          <div>
+            <p className="font-medium text-lx-ink">Delete this project</p>
+            <p className="text-sm text-lx-ink-muted">
+              Permanently remove this project, all keys, translations, versions, and CDN artifacts. This cannot be undone.
+            </p>
+          </div>
+          <button
+            data-testid="delete-project-button"
+            type="button"
+            onClick={() => setDeleteOpen(true)}
+            className="rounded-lg bg-rose-600 px-4 py-2 text-sm font-semibold text-white hover:bg-rose-700"
+          >
+            Delete project
+          </button>
+        </div>
+      </div>
+
+      {deleteOpen && (
+        <div data-testid="delete-project-dialog" role="dialog" aria-modal="true" className="fixed inset-0 z-50 flex items-center justify-center bg-lx-ink/40">
+          <div className="w-full max-w-md rounded-xl bg-white p-6">
+            <h3 className="text-lg font-semibold text-lx-ink">Delete project '{projectName}'?</h3>
+            <ul className="mt-3 list-disc pl-5 text-sm text-rose-700">
+              <li>All keys and translations will be permanently deleted.</li>
+              <li>All published versions and CDN artifacts will be removed.</li>
+              <li>Team members will lose access.</li>
+              <li>This action cannot be undone.</li>
+            </ul>
+            <p className="mt-4 text-sm text-lx-ink-muted">Type {projectName} to confirm</p>
+            <input
+              data-testid="delete-confirm-input"
+              value={confirmName}
+              onChange={(e) => setConfirmName(e.target.value)}
+              placeholder="Project name"
+              aria-describedby={deleteError ? 'delete-project-error' : undefined}
+              aria-invalid={deleteError ? true : undefined}
+              className="mt-2 w-full rounded-lg border border-slate-300 px-3 py-2"
+              autoFocus
+            />
+            {deleteError && (
+              <p id="delete-project-error" role="alert" className="mt-2 text-sm text-red-600">
+                {deleteError}
+              </p>
+            )}
+            <div className="mt-4 flex justify-end gap-2">
+              <button
+                data-testid="delete-cancel-button"
+                type="button"
+                disabled={deleting}
+                onClick={() => { setDeleteOpen(false); setConfirmName(''); setDeleteError(''); }}
+                className="rounded-lg border border-lx-line px-4 py-2 text-sm text-lx-ink-muted"
+              >
+                Cancel
+              </button>
+              <button
+                data-testid="delete-confirm-button"
+                type="button"
+                disabled={deleting || confirmName !== projectName}
+                onClick={async () => {
+                  setDeleting(true);
+                  setDeleteError('');
+                  try {
+                    const res = await fetch(`/api/projects/${projectId}`, { method: 'DELETE' });
+                    if (!res.ok) throw new Error('Failed to delete project');
+                    router.push('/');
+                    router.refresh();
+                  } catch (e) {
+                    setDeleteError(e instanceof Error ? e.message : 'Failed to delete project');
+                    setDeleting(false);
+                  }
+                }}
+                className="rounded-lg bg-rose-600 px-4 py-2 text-sm font-semibold text-white disabled:bg-rose-300"
+              >
+                {deleting ? 'Deleting…' : 'Delete project'}
+              </button>
+            </div>
+            {deleting && <p data-testid="delete-progress" className="mt-2 text-sm text-slate-500">Deletion in progress</p>}
+          </div>
+        </div>
+      )}
+    </main>
   );
 }

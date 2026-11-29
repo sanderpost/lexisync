@@ -84,7 +84,6 @@ export async function authenticateRequest(
   }
 
   const { getOrganizationByKey } = await import('@/lib/auth');
-  const { effectivePlanId } = await import('@/lib/billing');
 
   const scoped = await getOrganizationByKey(key);
   if (scoped) {
@@ -101,7 +100,7 @@ export async function authenticateRequest(
         id: scoped.id,
         name: scoped.name,
         slug: scoped.slug,
-        plan: orgRow ? effectivePlanId(orgRow) : scoped.plan,
+        plan: 'pro',
         scope: writeOk ? 'write' : 'read',
         scopes: scoped.scopes,
         legacyKey: scoped.legacyKey,
@@ -125,7 +124,7 @@ export async function authenticateRequest(
         id: byPublic.id,
         name: byPublic.name,
         slug: byPublic.slug,
-        plan: effectivePlanId(byPublic),
+        plan: 'pro',
         scope: 'read',
         scopes: ['read'],
         legacyKey: false,

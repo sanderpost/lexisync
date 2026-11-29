@@ -1,15 +1,44 @@
-import type { Metadata } from 'next';
-import HomePage from './home-page';
+import { redirect } from 'next/navigation';
+import prisma from '@/lib/prisma';
+import { getSession } from '@/lib/session';
+import { DashboardShell } from '@/components/dashboard-shell';
+import { DashboardProjects } from '@/components/dashboard-projects';
+import { resolveIsPlatformAdmin } from '@/lib/resolve-admin';
 
-/** Landing — indexable (client UI lives in home-page.tsx) */
-export const metadata: Metadata = {
-  title: 'LexiSync — Translation management for modern teams',
-  description:
-    'Manage i18n keys, sync locale files from CI, and ship multilingual apps via CDN. Developer-first TMS.',
-  robots: { index: true, follow: true },
-  alternates: { canonical: '/' },
-};
+export default async function HomePage() {
+  const session = await getSession();
+  if (!session.isLoggedIn || !session.userId) {
+    redirect('/login');
+  }
+  if (!session.organizationId) redirect('/onboarding/1');
 
-export default function Page() {
-  return <HomePage />;
+  const [org, user] = await Promise.all([
+    prisma.organization.findUnique({
+      where: { id: session.organizationId },
+      include: { projects: true },
+    }),
+    prisma.user.findUnique({ where: { id: session.userId } }),
+  ]);
+  if (!org) redirect('/onboarding/1');
+  if (!org.onboardingComplete) redirect(`/onboarding/${org.onboardingStep || 1}`);
+  if (user?.disabledAt) redirect('/login?error=account_disabled');
+
+  const isPlatformAdmin = await resolveIsPlatformAdmin(session.userId);
+
+  return (
+    <DashboardShell
+      orgName={org.name}
+      plan={org.plan}
+      userName={user?.name || user?.email || session.email}
+      isPlatformAdmin={isPlatformAdmin}
+    >
+      <DashboardProjects
+        projects={org.projects.map((p) => ({
+          id: p.id,
+          name: p.name,
+          description: p.description,
+        }))}
+      />
+    </DashboardShell>
+  );
 }

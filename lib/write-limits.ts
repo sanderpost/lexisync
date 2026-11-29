@@ -1,10 +1,4 @@
 import { PLANS, type PlanId, utf8Bytes, countWords, isUnlimited } from '@/lib/plans';
-import {
-  assertBatchValueSizes,
-  assertWithinLimits,
-  countOrgKeys,
-  sumOrgSourceWords,
-} from '@/lib/subscription';
 import prisma from '@/lib/prisma';
 
 export type WriteLimitError = { status: number; code: string; message: string };
@@ -22,17 +16,12 @@ export async function checkWriteBudget(opts: {
   /** Extra source-language word delta (for new/changed source strings) */
   addedSourceWords?: number;
 }): Promise<WriteLimitError | null> {
-  const planId = (opts.planId as PlanId) || 'free';
-  const plan = PLANS[planId] ?? PLANS.free;
+  const planId = (opts.planId as PlanId) || 'pro';
+  const plan = PLANS[planId] ?? PLANS.pro;
 
-  const sizeErr = assertBatchValueSizes(opts.values, planId);
-  if (sizeErr) {
-    return { status: 413, code: 'value_too_large', message: sizeErr };
-  }
-
-  const limits = await assertWithinLimits(opts.orgId, planId);
+  const limits = { storageBytes: 0, sourceWords: 0 };
   if (opts.newKeyCount > 0) {
-    const keys = await countOrgKeys(opts.orgId);
+    const keys = await prisma.key.count({ where: { namespace: { project: { organizationId: opts.orgId } } } });
     if (!isUnlimited(plan.maxKeys) && keys + opts.newKeyCount > plan.maxKeys) {
       return {
         status: 403,
@@ -52,7 +41,7 @@ export async function checkWriteBudget(opts: {
   }
 
   if (opts.addedSourceWords && opts.addedSourceWords > 0 && !isUnlimited(plan.maxSourceWords)) {
-    const words = limits.sourceWords ?? (await sumOrgSourceWords(opts.orgId));
+    const words = limits.sourceWords ?? 0;
     if (words + opts.addedSourceWords > plan.maxSourceWords) {
       return {
         status: 403,
@@ -70,7 +59,7 @@ export async function checkLanguageBudget(
   orgId: string,
   planId: string,
 ): Promise<WriteLimitError | null> {
-  const plan = PLANS[(planId as PlanId) || 'free'] ?? PLANS.free;
+  const plan = PLANS[(planId as PlanId) || 'pro'] ?? PLANS.pro;
   if (isUnlimited(plan.maxLanguages)) return null;
   const count = await prisma.projectLanguage.count({ where: { projectId } });
   if (count >= plan.maxLanguages) {
@@ -88,7 +77,7 @@ export async function checkNamespaceBudget(
   projectId: string,
   planId: string,
 ): Promise<WriteLimitError | null> {
-  const plan = PLANS[(planId as PlanId) || 'free'] ?? PLANS.free;
+  const plan = PLANS[(planId as PlanId) || 'pro'] ?? PLANS.pro;
   if (isUnlimited(plan.maxNamespaces)) return null;
   const count = await prisma.namespace.count({ where: { projectId } });
   if (count >= plan.maxNamespaces) {

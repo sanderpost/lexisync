@@ -32,8 +32,7 @@ export function OnboardingWizard({ step }: { step: number }) {
   const [error, setError] = useState('');
   const [orgName, setOrgName] = useState('');
   const [projectName, setProjectName] = useState('My App');
-  const [keys, setKeys] = useState<{ apiKey?: string; publicApiKey?: string } | null>(null);
-  const [selectedPlan, setSelectedPlan] = useState<PlanId>('free');
+  const [selectedPlan, setSelectedPlan] = useState<PlanId>('pro');
 
   async function createOrg() {
     setLoading(true);
@@ -89,12 +88,12 @@ export function OnboardingWizard({ step }: { step: number }) {
       await fetch('/api/org', {
         method: 'PATCH',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ onboardingStep: 4, plan: 'free' }),
+        body: JSON.stringify({ onboardingStep: 4, plan: 'pro' }),
       });
       await fetch('/api/stripe/checkout', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ planId: 'free' }),
+        body: JSON.stringify({ planId: 'pro' }),
       }).catch(() => {});
       router.replace('/onboarding/4');
     })().catch(() => {});
@@ -107,12 +106,12 @@ export function OnboardingWizard({ step }: { step: number }) {
         await fetch('/api/org', {
           method: 'PATCH',
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ onboardingStep: 4, plan: 'free' }),
+          body: JSON.stringify({ onboardingStep: 4, plan: 'pro' }),
         });
         await fetch('/api/stripe/checkout', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ planId: 'free' }),
+          body: JSON.stringify({ planId: 'pro' }),
         }).catch(() => {});
         router.push('/onboarding/4');
       } finally {
@@ -176,15 +175,6 @@ export function OnboardingWizard({ step }: { step: number }) {
     }
   }
 
-  useEffect(() => {
-    if (step === 5) {
-      fetch('/api/org/keys')
-        .then((r) => r.json())
-        .then((data) => {
-          if (data.apiKey) setKeys(data);
-        });
-    }
-  }, [step]);
 
   async function finish() {
     await fetch('/api/org', {
@@ -192,7 +182,7 @@ export function OnboardingWizard({ step }: { step: number }) {
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ onboardingComplete: true, onboardingStep: 5 }),
     });
-    router.push('/dashboard');
+    router.push('/');
   }
 
   const checkoutSuccess = searchParams.get('checkout') === 'success';
@@ -209,9 +199,9 @@ export function OnboardingWizard({ step }: { step: number }) {
 
   return (
     <div className="min-h-screen bg-slate-50 flex flex-col">
-      <header className="bg-white border-b border-slate-200 px-6 py-4">
+      <header className="bg-white border-b border-lx-line px-6 py-4">
         <div className="max-w-2xl mx-auto flex items-center justify-between">
-          <Link href="/" className="font-bold text-slate-900">
+          <Link href="/" className="font-bold text-lx-ink">
             LexiSync
           </Link>
           <span className="text-sm text-slate-500">
@@ -222,7 +212,7 @@ export function OnboardingWizard({ step }: { step: number }) {
           {STEPS.map((s) => (
             <div
               key={s.n}
-              className={`h-1 flex-1 rounded-full ${s.n <= step ? 'bg-sky-500' : 'bg-slate-200'}`}
+              className={`h-1 flex-1 rounded-full ${s.n <= step ? 'bg-lx-accent' : 'bg-lx-line'}`}
             />
           ))}
         </div>
@@ -237,20 +227,30 @@ export function OnboardingWizard({ step }: { step: number }) {
 
         {step === 1 && (
           <>
-            <h1 className="text-3xl font-bold text-slate-900 mb-2">Name your organization</h1>
-            <p className="text-slate-600 mb-8">
+            <h1 className="text-3xl font-bold text-lx-ink mb-2">Name your organization</h1>
+            <p className="text-lx-ink-muted mb-8">
               You are signed in. Name the workspace for your team (or keep the default from login).
             </p>
+            <label htmlFor="onboarding-org-name" className="block text-sm font-medium text-lx-ink mb-2">
+              Organization name
+            </label>
             <input
-              className="w-full border border-slate-300 rounded-lg px-4 py-3 mb-6"
+              id="onboarding-org-name"
+              className="w-full border border-slate-300 rounded-lg px-4 py-3 mb-2"
               placeholder="Acme Inc."
               value={orgName}
               onChange={(e) => setOrgName(e.target.value)}
+              aria-describedby={orgName.trim() ? undefined : 'onboarding-org-hint'}
+              aria-invalid={!orgName.trim() ? true : undefined}
             />
+            <p id="onboarding-org-hint" className="mb-6 text-xs text-lx-ink-muted">
+              Enter a name to continue.
+            </p>
             <button
               disabled={!orgName.trim() || loading}
               onClick={createOrg}
-              className="bg-sky-600 text-white px-6 py-3 rounded-lg font-medium disabled:opacity-50"
+              aria-disabled={!orgName.trim() || loading}
+              className="bg-lx-accent text-white px-6 py-3 rounded-lg font-medium disabled:opacity-50"
             >
               {loading ? 'Saving…' : 'Continue'}
             </button>
@@ -259,8 +259,8 @@ export function OnboardingWizard({ step }: { step: number }) {
 
         {step === 2 && (
           <>
-            <h1 className="text-3xl font-bold text-slate-900 mb-2">How LexiSync works</h1>
-            <ul className="space-y-4 text-slate-600 mb-8 list-disc pl-5">
+            <h1 className="text-3xl font-bold text-lx-ink mb-2">How LexiSync works</h1>
+            <ul className="space-y-4 text-lx-ink-muted mb-8 list-disc pl-5">
               <li>Store keys per project and namespace</li>
               <li>Sync JSON locale files via CLI or REST</li>
               <li>Fetch translations at runtime or build time</li>
@@ -268,7 +268,7 @@ export function OnboardingWizard({ step }: { step: number }) {
             <button
               onClick={continueFromOverview}
               disabled={loading}
-              className="bg-sky-600 text-white px-6 py-3 rounded-lg font-medium disabled:opacity-50"
+              className="bg-lx-accent text-white px-6 py-3 rounded-lg font-medium disabled:opacity-50"
             >
               {loading ? 'Continuing…' : pricingEnabled ? 'Choose a plan' : 'Create a project'}
             </button>
@@ -277,8 +277,8 @@ export function OnboardingWizard({ step }: { step: number }) {
 
         {step === 3 && pricingEnabled && (
           <>
-            <h1 className="text-3xl font-bold text-slate-900 mb-2">Choose your plan</h1>
-            <p className="text-slate-600 mb-8">
+            <h1 className="text-3xl font-bold text-lx-ink mb-2">Choose your plan</h1>
+            <p className="text-lx-ink-muted mb-8">
               You can change this anytime in the billing portal.
             </p>
             <div className="space-y-4">
@@ -292,8 +292,8 @@ export function OnboardingWizard({ step }: { step: number }) {
                     disabled={loading}
                     className={`w-full text-left border rounded-xl p-5 hover:border-sky-400 transition ${
                       selectedPlan === id
-                        ? 'border-sky-500 ring-2 ring-sky-100'
-                        : 'border-slate-200 bg-white'
+                        ? 'border-lx-accent ring-2 ring-lx-accent-soft'
+                        : 'border-lx-line bg-white'
                     }`}
                   >
                     <div className="flex justify-between items-center">
@@ -316,21 +316,30 @@ export function OnboardingWizard({ step }: { step: number }) {
 
         {step === 4 && (
           <>
-            <h1 className="text-3xl font-bold text-slate-900 mb-2">Create your first project</h1>
+            <h1 className="text-3xl font-bold text-lx-ink mb-2">Create your first project</h1>
             {checkoutSuccess && (
               <p className="text-emerald-600 mb-4 text-sm font-medium">
                 Payment successful — you&apos;re on a paid plan.
               </p>
             )}
+            <label htmlFor="onboarding-project-name" className="block text-sm font-medium text-lx-ink mb-2">
+              Project name
+            </label>
             <input
-              className="w-full border border-slate-300 rounded-lg px-4 py-3 mb-6"
+              id="onboarding-project-name"
+              className="w-full border border-slate-300 rounded-lg px-4 py-3 mb-2"
               value={projectName}
               onChange={(e) => setProjectName(e.target.value)}
+              aria-describedby="onboarding-project-hint"
+              aria-invalid={!projectName.trim() ? true : undefined}
             />
+            <p id="onboarding-project-hint" className="mb-6 text-xs text-lx-ink-muted">
+              This becomes your first project.
+            </p>
             <button
               disabled={loading}
               onClick={createProject}
-              className="bg-sky-600 text-white px-6 py-3 rounded-lg font-medium disabled:opacity-50"
+              className="bg-lx-accent text-white px-6 py-3 rounded-lg font-medium disabled:opacity-50"
             >
               {loading ? 'Saving…' : 'Continue'}
             </button>
@@ -339,28 +348,16 @@ export function OnboardingWizard({ step }: { step: number }) {
 
         {step === 5 && (
           <>
-            <h1 className="text-3xl font-bold text-slate-900 mb-2">Connect the CLI</h1>
-            <p className="text-slate-600 mb-6">
-              Save these keys — the secret key is shown once here.
+            <h1 className="text-3xl font-bold text-lx-ink mb-2">Connect the CLI</h1>
+            <p className="text-lx-ink-muted mb-6">
+              {`Authenticate the CLI with lexisync auth <url> after creating a project key.`}
             </p>
-            {keys && (
-              <div className="space-y-4 mb-8 font-mono text-sm bg-slate-900 text-slate-100 p-5 rounded-xl">
-                <div>
-                  <p className="text-slate-400 text-xs mb-1">Secret API key</p>
-                  <p className="break-all">{keys.apiKey}</p>
-                </div>
-                <div>
-                  <p className="text-slate-400 text-xs mb-1">Public key</p>
-                  <p className="break-all">{keys.publicApiKey}</p>
-                </div>
-              </div>
-            )}
             <pre className="bg-slate-100 p-4 rounded-lg text-sm mb-8 overflow-x-auto">{`npm install -g lexisync
 # or: npx lexisync sync -p <projectId> -f ./locales/en.json -l en
 lexisync sync -p <projectId> -f ./locales/en.json -l en`}</pre>
             <button
               onClick={finish}
-              className="bg-sky-600 text-white px-6 py-3 rounded-lg font-medium"
+              className="bg-lx-accent text-white px-6 py-3 rounded-lg font-medium"
             >
               Open dashboard
             </button>

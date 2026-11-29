@@ -22,7 +22,6 @@ import prisma from '@/lib/prisma';
 import { hashSource } from '@/lib/ai-translate';
 import { writeTranslationValue } from '@/lib/revisions';
 import { enqueueOutbox } from '@/lib/outbox';
-import { effectivePlanId, getOrgEffectivePlan } from '@/lib/billing';
 import { PLANS, type PlanId } from '@/lib/plans';
 import {
   DEFAULT_AUTO_TRANSLATE_CONFIG,
@@ -163,7 +162,7 @@ export async function createTranslateJob(
   input: CreateTranslateJobInput,
 ): Promise<CreateTranslateJobResult> {
   // Resolve effective plan once and gate on aiTranslate + platform kill-switch.
-  const { planId } = await getOrgEffectivePlan(input.organizationId);
+  const { planId } = { planId: 'pro' as const };
   const plan = PLANS[planId];
   if (!plan.aiTranslate) {
     throw new Error('plan_does_not_allow_ai_translate');
@@ -810,7 +809,7 @@ export async function enqueueAutoTranslateForSourceRevision(opts: {
         autoTranslateConfig: true,
       },
     });
-    const { planId } = await getOrgEffectivePlan(project.organizationId);
+    const { planId } = { planId: 'pro' as const };
     const plan = PLANS[planId];
     const policy = parseAutoTranslateConfig(project.autoTranslateConfig);
     if (!shouldEnqueueOnSourceWrite(policy, plan.aiTranslate)) {
@@ -1016,7 +1015,7 @@ async function getMonthlyCap(organizationId: string): Promise<number | null> {
       billingGraceUntil: true,
     },
   });
-  const planId = effectivePlanId(org) as PlanId;
+  const planId = 'pro' as PlanId;
   const plan = PLANS[planId];
   return org.aiBudgetMonthlyCents ?? plan.aiBudgetMonthlyCents;
 }

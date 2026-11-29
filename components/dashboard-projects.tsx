@@ -1,6 +1,7 @@
 'use client';
 
 import Link from 'next/link';
+import { useRouter } from 'next/navigation';
 import { Plus } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 
@@ -12,38 +13,23 @@ export type ProjectCard = {
 
 export function DashboardProjects({
   projects,
-  usage,
-  canAddProject,
+  canAddProject = true,
 }: {
   projects: ProjectCard[];
-  usage: {
-    keys: number;
-    maxKeys: number;
-    storage: string;
-    maxStorage: string;
-    projectCount: number;
-    maxProjects: number;
-  };
-  canAddProject: boolean;
+  canAddProject?: boolean;
 }) {
   const { t } = useTranslation('dashboard');
+  const router = useRouter();
+
+  async function handleAddProject() {
+    router.push('/projects/new');
+  }
+
   return (
     <div className="p-4 sm:p-6 lg:p-8">
       <h1 className="mb-2 text-2xl font-bold text-slate-900 sm:text-3xl">
         {t('projects.title', { defaultValue: 'Projects' })}
       </h1>
-      <p className="mb-6 text-sm text-slate-500 sm:mb-8 sm:text-base">
-        {t('projects.usage', {
-          defaultValue:
-            '{{keys}} / {{maxKeys}} keys · {{storage}} / {{maxStorage}} storage · {{projects}} / {{maxProjects}} projects',
-          keys: usage.keys,
-          maxKeys: usage.maxKeys,
-          storage: usage.storage,
-          maxStorage: usage.maxStorage,
-          projects: usage.projectCount,
-          maxProjects: usage.maxProjects,
-        })}
-      </p>
 
       <div className="grid grid-cols-1 gap-4 sm:gap-6 md:grid-cols-2 xl:grid-cols-3">
         {projects.map((p) => (
@@ -59,7 +45,7 @@ export function DashboardProjects({
               {t('projects.id', { defaultValue: 'ID: {{id}}', id: p.id })}
             </p>
             <Link
-              href={`/dashboard/projects/${p.id}`}
+              href={`/projects/${p.id}`}
               className="mt-4 inline-block text-sm font-medium text-sky-600 hover:text-sky-700"
             >
               {t('projects.open', { defaultValue: 'Translate & publish →' })}
@@ -67,15 +53,16 @@ export function DashboardProjects({
           </div>
         ))}
         {canAddProject ? (
-          <Link
-            href="/onboarding/4"
+          <button
+            type="button"
+            onClick={handleAddProject}
             className="flex min-h-[8rem] flex-col items-center justify-center rounded-xl border-2 border-dashed border-slate-200 p-6 text-slate-400 hover:border-sky-300 hover:text-sky-600 sm:p-8"
           >
             <Plus className="mb-2" />
             <span className="text-sm font-medium">
               {t('projects.add', { defaultValue: 'Add project' })}
             </span>
-          </Link>
+          </button>
         ) : (
           <div className="flex min-h-[8rem] flex-col items-center justify-center rounded-xl border-2 border-dashed border-slate-100 p-6 text-slate-400 sm:p-8">
             <span className="text-center text-sm font-medium">

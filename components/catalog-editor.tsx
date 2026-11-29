@@ -6,8 +6,10 @@ import { ProjectIntelligencePanel } from '@/components/project-intelligence-pane
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
 import { useTranslation } from 'react-i18next';
-import GetToCdnBanner from '@/components/get-to-cdn-banner';
+import { EditorGrid, type EditorRow, type EditorSection } from '@/components/editor/editor-grid';
+import { LanguageMultiSelect } from '@/components/language-multiselect';
 import { registerOwnedJob } from '@/components/owned-jobs-registry';
+import { EmptyState } from '@/components/empty-state';
 
 type Lang = { code: string; name: string; isSource?: boolean };
 
@@ -137,6 +139,7 @@ export function CatalogEditor({ projectId }: { projectId: string }) {
     cursor: null,
   });
   const [searchInput, setSearchInput] = useState('');
+  const [debouncedSearch, setDebouncedSearch] = useState('');
   // Stack of cursors already visited so the user can go Back without losing
   // their forward history. The most recent forward cursor is on top.
   const [cursorStack, setCursorStack] = useState<string[]>([]);
@@ -149,6 +152,7 @@ export function CatalogEditor({ projectId }: { projectId: string }) {
     namespace: string | null;
     language: string | null;
   } | null>(null);
+  const [loadingMore, setLoadingMore] = useState(false);
   const [tab, setTab] = useState<'editor' | 'stats' | 'releases' | 'quality' | 'intelligence'>(
     () => {
       if (typeof window === 'undefined') return 'editor';
@@ -157,6 +161,38 @@ export function CatalogEditor({ projectId }: { projectId: string }) {
         : 'editor';
     },
   );
+  useEffect(() => {
+      const t = setTimeout(() => setDebouncedSearch(searchInput.trim()), 300);
+      return () => clearTimeout(t);
+    }, [searchInput]);
+
+    useEffect(() => {
+      if (debouncedSearch.length === 0 || debouncedSearch.length > 2) {
+        setCatalogQuery((q) => ({ ...q, q: debouncedSearch, cursor: null }));
+        setCursorStack([]);
+        void load({ q: debouncedSearch, resetStack: true });
+      }
+    }, [debouncedSearch]);
+
+    useEffect(() => {
+      try {
+        window.localStorage.setItem(`lx-cols-${projectId}`, visibleLangs.join(','));
+      } catch {}
+      const url = new URL(window.location.href);
+      url.searchParams.set('cols', visibleLangs.join(','));
+      window.history.replaceState(null, '', url.toString());
+    }, [visibleLangs, projectId]);
+  // Density toggle (Slice 2, UX spec): comfortable (default) vs compact.
+  const [addKeyOpen, setAddKeyOpen] = useState(false);
+  const [addKeyName, setAddKeyName] = useState('');
+  const [addKeyNamespace, setAddKeyNamespace] = useState('');
+  const [addKeyDescription, setAddKeyDescription] = useState('');
+  const [addKeyBusy, setAddKeyBusy] = useState(false);
+  const [addKeyError, setAddKeyError] = useState('');
+  const [addLangOpen, setAddLangOpen] = useState(false);
+  const [columnsOpen, setColumnsOpen] = useState(false);
+  const [columnSearch, setColumnSearch] = useState('');
+  const [selectedLangs, setSelectedLangs] = useState<string[]>([]);
   const [aiTarget, setAiTarget] = useState('');
   const [aiStatus, setAiStatus] = useState<{
     enabled: boolean;
@@ -246,14 +282,68 @@ export function CatalogEditor({ projectId }: { projectId: string }) {
           const kept = prev.filter((c) => codes.has(c));
           if (kept.length) return kept;
         }
+        // Persisted selection (URL or localStorage)
+        try {
+          const urlCols = new URLSearchParams(window.location.search).get('cols');
+          const stored = window.localStorage.getItem(`lx-cols-${projectId}`);
+          const raw = urlCols || stored;
+          if (raw) {
+            const parsed = raw.split(',').map((s) => s.trim()).filter(Boolean);
+            const codes = new Set(data.languages.map((l) => l.code));
+            const kept = parsed.filter((c) => codes.has(c));
+            if (kept.length) {
+              // source always visible
+              const ref = data.project.referenceLng || data.languages[0]?.code || 'en';
+              if (!kept.includes(ref)) kept.unshift(ref);
+              return kept;
+            }
+          }
+        } catch {}
         const ref = data.project.referenceLng || data.languages[0]?.code || 'en';
         const others = data.languages.map((l) => l.code).filter((c) => c !== ref);
-        // Show source + first other (e.g. en + nl) so NL is obvious
+        if (others.length <= 3) return data.languages.map((l) => l.code); // all if <=4 langs total? source+3 targets <=4
         return others.length ? [ref, others[0]] : [ref];
       });
     },
     [projectId, t, catalogQuery, searchInput],
   );
+
+const loadMore = useCallback(async () => {
+    if (!catalogPage?.nextCursor || loadingMore) return;
+    setLoadingMore(true);
+    try {
+      const params = new URLSearchParams({ projectId, limit: '50' });
+      if (catalogQuery.q) params.set('q', catalogQuery.q);
+      params.set('status', catalogQuery.status);
+      if (catalogQuery.language) params.set('language', catalogQuery.language);
+      params.set('cursor', catalogPage.nextCursor);
+      const res = await fetch(`/api/catalog?${params.toString()}`);
+      if (!res.ok) return;
+      const data = (await res.json()) as Catalog & { page?: typeof catalogPage };
+      setCatalog((prev) => {
+        if (!prev) return data;
+        const merged = { ...prev, namespaces: [...prev.namespaces] };
+        for (const ns of data.namespaces || []) {
+          const idx = merged.namespaces.findIndex((n) => n.name === ns.name);
+          if (idx >= 0) {
+            const existing = new Set(merged.namespaces[idx].keys.map((k) => k.id));
+            const added = ns.keys.filter((k) => !existing.has(k.id));
+            merged.namespaces[idx] = {
+              ...merged.namespaces[idx],
+              keys: [...merged.namespaces[idx].keys, ...added],
+            };
+          } else {
+            merged.namespaces.push(ns);
+          }
+        }
+        return merged;
+      });
+      if (data.page) setCatalogPage(data.page);
+      setCatalogQuery((q) => ({ ...q, cursor: data.page?.nextCursor ?? q.cursor }));
+    } finally {
+      setLoadingMore(false);
+    }
+  }, [projectId, catalogPage, catalogQuery, loadingMore]);
 
   const loadInsights = useCallback(async () => {
     const res = await fetch(`/api/projects/${encodeURIComponent(projectId)}/insights?days=30`);
@@ -559,6 +649,21 @@ export function CatalogEditor({ projectId }: { projectId: string }) {
   }
 
   const refLang = catalog?.project.referenceLng || 'en';
+  const translationProgress = useMemo(() => {
+    if (!catalog) return { filled: 0, total: 0, percent: 0 };
+    const targetLangs = catalog.languages.filter((l) => l.code !== refLang).map((l) => l.code);
+    let total = 0;
+    let filled = 0;
+    for (const ns of catalog.namespaces) {
+      for (const k of ns.keys) {
+        for (const code of targetLangs) {
+          total += 1;
+          if (k.translations[code]?.trim()) filled += 1;
+        }
+      }
+    }
+    return { filled, total, percent: total ? Math.round((filled / total) * 100) : 0 };
+  }, [catalog, refLang]);
 
   // Default AI target = first non-source visible language
   useEffect(() => {
@@ -933,19 +1038,44 @@ export function CatalogEditor({ projectId }: { projectId: string }) {
 
   const sortedVisible = useMemo(() => {
     if (!catalog) return visibleLangs;
-    const codes = catalog.languages.map((l) => l.code);
-    return [...visibleLangs].sort((a, b) => {
-      if (a === refLang) return -1;
-      if (b === refLang) return 1;
-      return codes.indexOf(a) - codes.indexOf(b);
-    });
+    const codes = new Set(catalog.languages.map((l) => l.code));
+    const kept = visibleLangs.filter((c) => codes.has(c));
+    // Selection order is display order; the source column is always first.
+    if (!kept.includes(refLang) && codes.has(refLang)) return [refLang, ...kept];
+    return kept;
   }, [visibleLangs, catalog, refLang]);
+
+  // One continuous table: namespaces alphabetical, keys alphabetical within
+  // each namespace. Empty sections are dropped (search with no matches).
+  const sortedSections = useMemo<EditorSection[]>(() => {
+    if (!catalog) return [];
+    return catalog.namespaces
+      .filter((ns) => ns.keys.length > 0)
+      .map((ns) => ({
+        name: ns.name,
+        rows: [...ns.keys]
+          .sort((a, b) => a.identifier.localeCompare(b.identifier))
+          .map((k) => ({
+            id: k.id,
+            identifier: k.identifier,
+            namespace: ns.name,
+            translations: k.translations,
+            meta: k.meta as EditorRow['meta'],
+          })),
+      }))
+      .sort((a, b) => a.name.localeCompare(b.name));
+  }, [catalog]);
+
+  const totalVisibleKeys = useMemo(
+    () => sortedSections.reduce((n, s) => n + s.rows.length, 0),
+    [sortedSections],
+  );
 
   if (error && !catalog) {
     return (
       <div className="p-4 sm:p-6 lg:p-8">
         <p className="text-red-600">{error}</p>
-        <Link href="/dashboard" className="text-sky-600 text-sm">
+        <Link href="/dashboard" className="text-lx-accent text-sm">
           {t('editor.backDashboard', { defaultValue: '← Dashboard' })}
         </Link>
       </div>
@@ -954,8 +1084,26 @@ export function CatalogEditor({ projectId }: { projectId: string }) {
 
   if (!catalog) {
     return (
-      <div className="p-4 sm:p-6 lg:p-8 text-slate-500">
-        {t('editor.loading', { defaultValue: 'Loading catalog…' })}
+      <div
+        role="status"
+        aria-live="polite"
+        aria-busy="true"
+        className="p-4 sm:p-6 lg:p-8"
+      >
+        <div className="mb-4 h-8 w-48 animate-pulse motion-reduce:animate-none rounded bg-lx-line" />
+        <div className="space-y-2">
+          {Array.from({ length: 6 }).map((_, i) => (
+            <div
+              key={i}
+              className="flex items-center gap-3 rounded border border-lx-line bg-white p-3"
+            >
+              <div className="h-4 w-48 animate-pulse motion-reduce:animate-none rounded bg-lx-line" />
+              <div className="h-4 flex-1 animate-pulse motion-reduce:animate-none rounded bg-lx-line" />
+              <div className="h-4 w-20 animate-pulse motion-reduce:animate-none rounded bg-lx-line" />
+            </div>
+          ))}
+        </div>
+        <span className="sr-only">{t('editor.loading', { defaultValue: 'Loading catalog…' })}</span>
       </div>
     );
   }
@@ -964,50 +1112,19 @@ export function CatalogEditor({ projectId }: { projectId: string }) {
     <div className="p-4 sm:p-6 lg:p-8 max-w-7xl mx-auto w-full">
       <div className="flex flex-wrap items-start justify-between gap-4 mb-6">
         <div>
-          <Link href="/dashboard" className="text-sm text-sky-600">
+          <Link href="/dashboard" className="text-sm text-lx-accent">
             {t('editor.backProjects', { defaultValue: '← Projects' })}
           </Link>
-          <h1 className="text-3xl font-bold text-slate-900 mt-2">{catalog.project.name}</h1>
+          <h1 className="text-3xl font-bold text-lx-ink mt-2">{catalog.project.name}</h1>
           <div className="flex flex-wrap items-center gap-3 mt-2">
             <p className="text-slate-500 text-sm font-mono">{projectId}</p>
             <Link
-              href={`/dashboard/projects/${projectId}/settings`}
-              className="text-sm text-sky-600 hover:underline"
+              href={`/projects/${projectId}/settings`}
+              className="text-sm text-lx-accent hover:underline"
             >
               {t('editor.openSettings', { defaultValue: 'Project settings →' })}
             </Link>
           </div>
-        </div>
-        <div className="flex flex-wrap items-end gap-3 bg-white border border-slate-200 rounded-xl p-4">
-          <label className="text-sm">
-            <span className="block text-slate-500 mb-1">
-              {t('editor.publishAs', { defaultValue: 'Publish as version' })}
-            </span>
-            <input
-              className="border border-slate-300 rounded-lg px-3 py-2 w-40 font-mono text-sm"
-              value={version}
-              onChange={(e) => setVersion(e.target.value)}
-              placeholder="production"
-              list="version-suggestions"
-            />
-            <datalist id="version-suggestions">
-              <option value="production" />
-              <option value="staging" />
-            </datalist>
-          </label>
-          <button
-            type="button"
-            disabled={busy || !version.trim()}
-            onClick={() => void publish()}
-            className="bg-sky-600 text-white px-4 py-2 rounded-lg text-sm font-medium disabled:opacity-50"
-            title={t('editor.publishTitle', {
-              defaultValue: 'Snapshots the entire working copy to CDN (all languages & namespaces)',
-            })}
-          >
-            {busy
-              ? t('editor.publishing', { defaultValue: 'Publishing…' })
-              : t('editor.publish', { defaultValue: 'Publish to CDN' })}
-          </button>
         </div>
       </div>
 
@@ -1074,7 +1191,7 @@ export function CatalogEditor({ projectId }: { projectId: string }) {
         </div>
       )}
 
-      <div className="flex gap-2 mb-6 border-b border-slate-200 overflow-x-auto">
+      <div className="flex gap-2 mb-6 border-b border-lx-line overflow-x-auto">
         {(
           [
             ['editor', t('editor.tab.translations', { defaultValue: 'Translations' })],
@@ -1090,13 +1207,14 @@ export function CatalogEditor({ projectId }: { projectId: string }) {
             onClick={() => setTab(id)}
             className={`px-4 py-2 text-sm font-medium border-b-2 -mb-px shrink-0 ${
               tab === id
-                ? 'border-sky-600 text-sky-700'
+                ? 'border-lx-accent text-lx-accent'
                 : 'border-transparent text-slate-500 hover:text-slate-800'
             }`}
           >
             {label}
           </button>
         ))}
+        <div className="ml-auto flex items-center gap-2 pb-2" />
       </div>
 
       {(msg || error) && (
@@ -1121,11 +1239,11 @@ export function CatalogEditor({ projectId }: { projectId: string }) {
 
       {tab === 'releases' && (
         <div className="space-y-8">
-          <section className="rounded-xl border border-slate-200 bg-white p-4 sm:p-6">
-            <h2 className="mb-1 font-semibold text-slate-900">
+          <section className="rounded-xl border border-lx-line bg-white p-4 sm:p-6">
+            <h2 className="mb-1 font-semibold text-lx-ink">
               {t('editor.rollbackHowTitle', { defaultValue: 'How rollback works' })}
             </h2>
-            <p className="mb-3 max-w-3xl text-sm text-slate-600">
+            <p className="mb-3 max-w-3xl text-sm text-lx-ink-muted">
               {t('editor.rollbackHowBody', {
                 defaultValue:
                   'Each publish freezes a PublicationManifest: exact values + revision IDs. Restore to CDN rewrites only the published CDN tag from those snapshots. Your editor working copy stays as-is — apps on that version tag get the old catalog back.',
@@ -1139,10 +1257,10 @@ export function CatalogEditor({ projectId }: { projectId: string }) {
             </p>
           </section>
 
-          <section className="rounded-xl border border-slate-200 bg-white p-4 sm:p-6">
+          <section className="rounded-xl border border-lx-line bg-white p-4 sm:p-6">
             <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
               <div>
-                <h2 className="font-semibold text-slate-900">
+                <h2 className="font-semibold text-lx-ink">
                   {t('editor.manifestsTitle', { defaultValue: 'Publication manifests' })}
                 </h2>
                 <p className="text-sm text-slate-500">
@@ -1153,7 +1271,7 @@ export function CatalogEditor({ projectId }: { projectId: string }) {
                 type="button"
                 disabled={manifestsLoading || busy}
                 onClick={() => void loadManifests()}
-                className="rounded-lg border border-slate-200 px-3 py-1.5 text-sm text-slate-700"
+                className="rounded-lg border border-lx-line px-3 py-1.5 text-sm text-slate-700"
               >
                 {manifestsLoading
                   ? t('editor.loadingShort', { defaultValue: 'Loading…' })
@@ -1201,7 +1319,7 @@ export function CatalogEditor({ projectId }: { projectId: string }) {
                   <tbody>
                     {manifests.map((m) => (
                       <tr key={m.id} className="border-t border-slate-100 align-top">
-                        <td className="whitespace-nowrap py-2 text-xs text-slate-600">
+                        <td className="whitespace-nowrap py-2 text-xs text-lx-ink-muted">
                           {new Date(m.publishedAt || m.createdAt).toLocaleString()}
                         </td>
                         <td className="py-2 font-mono text-xs">
@@ -1219,7 +1337,7 @@ export function CatalogEditor({ projectId }: { projectId: string }) {
                                 ? 'bg-emerald-50 text-emerald-800'
                                 : m.status === 'failed'
                                   ? 'bg-red-50 text-red-700'
-                                  : 'bg-slate-100 text-slate-600'
+                                  : 'bg-slate-100 text-lx-ink-muted'
                             }`}
                           >
                             {m.status}
@@ -1230,7 +1348,7 @@ export function CatalogEditor({ projectId }: { projectId: string }) {
                             </span>
                           ) : null}
                         </td>
-                        <td className="py-2 text-xs capitalize text-slate-600">{m.source}</td>
+                        <td className="py-2 text-xs capitalize text-lx-ink-muted">{m.source}</td>
                         <td className="py-2 text-xs">{m.entryCount}</td>
                         <td className="break-all py-2 text-xs text-slate-500">
                           {m.actorEmail || '—'}
@@ -1252,14 +1370,14 @@ export function CatalogEditor({ projectId }: { projectId: string }) {
                                 setCompareA(m.id);
                                 setTab('releases');
                               }}
-                              className="rounded border border-slate-200 px-2 py-1 text-xs text-slate-600"
+                              className="rounded border border-lx-line px-2 py-1 text-xs text-lx-ink-muted"
                             >
                               Use as A
                             </button>
                             <button
                               type="button"
                               onClick={() => setCompareB(m.id)}
-                              className="rounded border border-slate-200 px-2 py-1 text-xs text-slate-600"
+                              className="rounded border border-lx-line px-2 py-1 text-xs text-lx-ink-muted"
                             >
                               Use as B
                             </button>
@@ -1273,8 +1391,8 @@ export function CatalogEditor({ projectId }: { projectId: string }) {
             )}
           </section>
 
-          <section className="rounded-xl border border-slate-200 bg-white p-4 sm:p-6">
-            <h2 className="mb-1 font-semibold text-slate-900">Diff two publications</h2>
+          <section className="rounded-xl border border-lx-line bg-white p-4 sm:p-6">
+            <h2 className="mb-1 font-semibold text-lx-ink">Diff two publications</h2>
             <p className="mb-4 text-sm text-slate-500">
               Compare frozen catalogs (not the live editor). B is typically the newer publish.
             </p>
@@ -1317,7 +1435,7 @@ export function CatalogEditor({ projectId }: { projectId: string }) {
                 type="button"
                 disabled={busy || !compareA || !compareB || compareA === compareB}
                 onClick={() => void runCompare()}
-                className="rounded-lg bg-slate-900 px-4 py-2 text-sm font-medium text-white disabled:opacity-40"
+                className="rounded-lg bg-lx-ink px-4 py-2 text-sm font-medium text-white disabled:opacity-40"
               >
                 Compare
               </button>
@@ -1334,7 +1452,7 @@ export function CatalogEditor({ projectId }: { projectId: string }) {
                   <span className="rounded-lg bg-amber-50 px-3 py-1 text-amber-900">
                     ~{compare.summary.changed} changed
                   </span>
-                  <span className="rounded-lg bg-slate-100 px-3 py-1 text-slate-600">
+                  <span className="rounded-lg bg-slate-100 px-3 py-1 text-lx-ink-muted">
                     {compare.summary.unchanged} unchanged
                   </span>
                 </div>
@@ -1361,7 +1479,7 @@ export function CatalogEditor({ projectId }: { projectId: string }) {
                 {compare.added.length > 0 && (
                   <div>
                     <h3 className="mb-2 text-sm font-medium text-slate-800">Added in B</h3>
-                    <ul className="max-h-40 space-y-1 overflow-y-auto text-xs text-slate-600">
+                    <ul className="max-h-40 space-y-1 overflow-y-auto text-xs text-lx-ink-muted">
                       {compare.added.map((c, i) => (
                         <li key={`a-${i}`} className="font-mono">
                           + {c.namespace}.{c.identifier} [{c.languageCode}]: {c.value.slice(0, 80)}
@@ -1373,7 +1491,7 @@ export function CatalogEditor({ projectId }: { projectId: string }) {
                 {compare.removed.length > 0 && (
                   <div>
                     <h3 className="mb-2 text-sm font-medium text-slate-800">Removed in B</h3>
-                    <ul className="max-h-40 space-y-1 overflow-y-auto text-xs text-slate-600">
+                    <ul className="max-h-40 space-y-1 overflow-y-auto text-xs text-lx-ink-muted">
                       {compare.removed.map((c, i) => (
                         <li key={`r-${i}`} className="font-mono">
                           − {c.namespace}.{c.identifier} [{c.languageCode}]: {c.value.slice(0, 80)}
@@ -1390,8 +1508,8 @@ export function CatalogEditor({ projectId }: { projectId: string }) {
 
       {tab === 'stats' && (
         <div className="space-y-8">
-          <section className="bg-white border border-slate-200 rounded-xl p-6">
-            <h2 className="font-semibold text-slate-900 mb-1">CDN downloads (last 30 days)</h2>
+          <section className="bg-white border border-lx-line rounded-xl p-6">
+            <h2 className="font-semibold text-lx-ink mb-1">CDN downloads (last 30 days)</h2>
             <p className="text-sm text-slate-500 mb-4">
               Successful GETs on{' '}
               <code className="text-xs bg-slate-100 px-1 rounded">/api/cdn/…</code> per version.
@@ -1400,7 +1518,7 @@ export function CatalogEditor({ projectId }: { projectId: string }) {
               <p className="text-slate-400 text-sm">Loading…</p>
             ) : (
               <>
-                <p className="text-3xl font-bold text-slate-900 mb-4">
+                <p className="text-3xl font-bold text-lx-ink mb-4">
                   {insights.cdn.totalHits.toLocaleString()}{' '}
                   <span className="text-base font-medium text-slate-500">hits</span>
                 </p>
@@ -1438,8 +1556,8 @@ export function CatalogEditor({ projectId }: { projectId: string }) {
             )}
           </section>
 
-          <section className="bg-white border border-slate-200 rounded-xl p-6">
-            <h2 className="font-semibold text-slate-900 mb-1">Publish audit log</h2>
+          <section className="bg-white border border-lx-line rounded-xl p-6">
+            <h2 className="font-semibold text-lx-ink mb-1">Publish audit log</h2>
             <p className="text-sm text-slate-500 mb-4">Who published which version, and when.</p>
             {!insights?.audit?.length ? (
               <p className="text-sm text-slate-500">
@@ -1468,7 +1586,7 @@ export function CatalogEditor({ projectId }: { projectId: string }) {
                   <tbody>
                     {insights.audit.map((e) => (
                       <tr key={e.id} className="border-t border-slate-100 align-top">
-                        <td className="py-2 text-xs text-slate-600 whitespace-nowrap">
+                        <td className="py-2 text-xs text-lx-ink-muted whitespace-nowrap">
                           {new Date(e.createdAt).toLocaleString()}
                         </td>
                         <td className="py-2 font-mono text-xs">{e.version}</td>
@@ -1481,7 +1599,7 @@ export function CatalogEditor({ projectId }: { projectId: string }) {
                           </div>
                         </td>
                         <td className="py-2 capitalize text-xs">{e.source}</td>
-                        <td className="py-2 text-xs text-slate-600">
+                        <td className="py-2 text-xs text-lx-ink-muted">
                           {e.languages?.join(', ')} · {e.namespaces?.join(', ')} · {e.slices} slices
                         </td>
                       </tr>
@@ -1496,481 +1614,309 @@ export function CatalogEditor({ projectId }: { projectId: string }) {
 
       {tab === 'editor' && (
         <>
-          <div className="mb-4">
-            <GetToCdnBanner projectId={projectId} />
-          </div>
-          <div className="mb-6 grid lg:grid-cols-3 gap-4">
-            <div className="p-4 bg-white border border-slate-200 rounded-xl">
-              <p className="text-sm font-medium text-slate-800 mb-2">
-                {t('editor.columnsTitle', { defaultValue: 'Columns to show' })}
-              </p>
-              <p className="text-xs text-slate-500 mb-3">
-                {t('editor.columnsTip', {
-                  defaultValue:
-                    'Tip: enable a target language next to {{ref}} to edit side-by-side. Blur a cell to save.',
-                  ref: refLang,
-                })}
-              </p>
-              <div className="flex flex-wrap gap-2">
-                {catalog.languages.map((l) => {
-                  const on = visibleLangs.includes(l.code);
-                  return (
-                    <button
-                      key={l.code}
-                      type="button"
-                      onClick={() => toggleLangColumn(l.code)}
-                      className={`px-3 py-1.5 rounded-full text-xs font-medium border ${
-                        on
-                          ? 'bg-sky-600 text-white border-sky-600'
-                          : 'bg-white text-slate-600 border-slate-200 hover:border-slate-400'
-                      }`}
-                    >
-                      {l.code}
-                      {l.isSource || l.code === refLang
-                        ? ` · ${t('editor.source', { defaultValue: 'source' })}`
-                        : ''}
-                      {l.name && l.name !== l.code ? ` (${l.name})` : ''}
-                    </button>
-                  );
-                })}
-              </div>
-            </div>
-
-            <div className="p-4 bg-white border border-slate-200 rounded-xl">
-              <p className="text-sm font-medium text-slate-800 mb-2">
-                {t('editor.addLanguage', { defaultValue: 'Add language' })}
-              </p>
-              <div className="flex flex-wrap gap-2 items-end">
-                <label className="text-xs text-slate-500">
-                  {t('editor.langCode', { defaultValue: 'Code' })}
-                  <input
-                    className="mt-1 block border border-slate-300 rounded-lg px-3 py-2 w-24 text-sm"
-                    placeholder="de"
-                    value={newLangCode}
-                    onChange={(e) => setNewLangCode(e.target.value)}
-                  />
-                </label>
-                <label className="text-xs text-slate-500">
-                  {t('editor.langName', { defaultValue: 'Name (optional)' })}
-                  <input
-                    className="mt-1 block border border-slate-300 rounded-lg px-3 py-2 w-40 text-sm"
-                    placeholder="Deutsch"
-                    value={newLangName}
-                    onChange={(e) => setNewLangName(e.target.value)}
-                  />
-                </label>
-                <button
-                  type="button"
-                  disabled={busy || !newLangCode.trim()}
-                  onClick={() => void addLanguage()}
-                  className="bg-slate-900 text-white px-4 py-2 rounded-lg text-sm font-medium disabled:opacity-50"
-                >
-                  {t('editor.add', { defaultValue: 'Add' })}
-                </button>
-              </div>
-            </div>
-
-            <div className="p-4 bg-white border border-slate-200 rounded-xl">
-              <p className="text-sm font-medium text-slate-800 mb-1">
-                {t('editor.aiTitle', { defaultValue: 'AI translate' })}
-              </p>
-              <p className="text-xs text-slate-500 mb-3">
-                {t('editor.aiHint', {
-                  defaultValue:
-                    'Via Vercel AI Gateway. Only missing/empty targets, or keys whose source changed after a previous AI run. Manual translations are left alone.',
-                })}
-              </p>
-              <div className="flex flex-wrap gap-2 items-end mb-3">
-                <label className="text-xs text-slate-500">
-                  {t('editor.aiTarget', { defaultValue: 'Target language' })}
-                  <select
-                    className="mt-1 block border border-slate-300 rounded-lg px-3 py-2 text-sm min-w-[8rem]"
-                    value={aiTarget}
-                    onChange={(e) => setAiTarget(e.target.value)}
-                  >
-                    {catalog.languages.filter((l) => isRealLangCode(l.code) && l.code !== refLang)
-                      .length > 0 ? (
-                      <>
-                        <option value="" disabled>
-                          {t('editor.aiPickLanguage', { defaultValue: 'Select a language…' })}
-                        </option>
-                        {catalog.languages
-                          .filter((l) => isRealLangCode(l.code) && l.code !== refLang)
-                          .map((l) => (
-                            <option key={l.code} value={l.code}>
-                              {l.code}
-                              {l.name && l.name !== l.code ? ` (${l.name})` : ''}
-                            </option>
-                          ))}
-                      </>
-                    ) : (
-                      <option value="" disabled>
-                        {t('editor.aiNoLanguages', { defaultValue: 'Add a target language first' })}
-                      </option>
-                    )}
-                  </select>
-                </label>
-                <button
-                  type="button"
-                  disabled={!aiCanRun}
-                  onClick={() => void runAiTranslate()}
-                  className="bg-violet-600 text-white px-4 py-2 rounded-lg text-sm font-medium disabled:opacity-50"
-                >
-                  {aiBusy
-                    ? t('editor.aiBusy', { defaultValue: 'Translating…' })
-                    : cooldownLeft > 0
-                      ? t('editor.aiCooldown', {
-                          defaultValue: 'Regenerating… {{s}}s',
-                          s: Math.ceil(cooldownLeft / 1000),
-                        })
-                      : catalog.languages.filter(
-                            (l) => isRealLangCode(l.code) && l.code !== refLang,
-                          ).length === 0
-                        ? t('editor.aiPickTarget', { defaultValue: 'Add a target language' })
-                        : !aiTarget
-                          ? t('editor.aiPickLanguageShort', { defaultValue: 'Pick a language' })
-                          : t('editor.aiRun', {
-                              defaultValue: 'Translate all missing → {{lng}}',
-                              lng: aiTarget,
-                            })}
-                </button>
-                <button
-                  type="button"
-                  disabled={
-                    aiAllBusy ||
-                    aiBusy ||
-                    !aiStatus?.enabled ||
-                    catalog.languages.filter((l) => isRealLangCode(l.code) && l.code !== refLang)
-                      .length === 0
-                  }
-                  onClick={() => void runAiTranslateAll()}
-                  className="bg-violet-100 text-violet-800 px-4 py-2 rounded-lg text-sm font-medium disabled:opacity-50 hover:bg-violet-200"
-                  title={t('editor.aiAllTitle', {
-                    defaultValue:
-                      'Translate all dirty keys for every enabled target language (sequential, respects per-language cooldown).',
-                  })}
-                >
-                  {aiAllBusy
-                    ? t('editor.aiAllBusy', {
-                        defaultValue: 'Translating all… {{done}}/{{total}} ({{cur}})',
-                        done: aiAllProgress?.done ?? 0,
-                        total: aiAllProgress?.total ?? 0,
-                        cur: aiAllProgress?.current ?? '—',
-                      })
-                    : t('editor.aiAllRun', { defaultValue: 'Translate all languages' })}
-                </button>
-              </div>
-              {cooldownLeft > 0 && (
-                <div className="mb-2">
-                  <div className="h-2 rounded-full bg-slate-100 overflow-hidden">
-                    <div
-                      className="h-full bg-violet-500 transition-[width] duration-200"
-                      style={{ width: `${cooldownPct}%` }}
-                    />
-                  </div>
-                  <p className="text-[11px] text-slate-500 mt-1">
-                    {t('editor.aiCooldownHint', {
-                      defaultValue:
-                        'Regeneration cooldown — button re-enables when the bar empties and source still has dirty keys.',
-                    })}
-                  </p>
-                </div>
-              )}
-              <p className="text-xs text-slate-600">
-                {aiStatus == null
-                  ? t('editor.aiLoading', { defaultValue: 'Loading…' })
-                  : !aiStatus.enabled
-                    ? t('editor.aiPro', {
-                        defaultValue: 'Pro feature — upgrade in Billing to unlock AI translate.',
-                      })
-                    : t('editor.aiDirty', {
-                        defaultValue: '{{n}} missing/stale key(s) for {{lng}} (full catalog)',
-                        n: aiStatus.dirty,
-                        lng: aiTarget,
-                      })}
-              </p>
-              {aiAllProgress && aiAllBusy && (
-                <div className="mt-3">
-                  <div className="h-1.5 rounded-full bg-slate-100 overflow-hidden">
-                    <div
-                      className="h-full bg-violet-400 transition-[width] duration-200"
-                      style={{
-                        width: `${Math.round(
-                          (aiAllProgress.done / Math.max(aiAllProgress.total, 1)) * 100,
-                        )}%`,
-                      }}
-                    />
-                  </div>
-                  <p className="text-[11px] text-slate-500 mt-1">
-                    {t('editor.aiAllProgress', {
-                      defaultValue:
-                        'All-languages progress: {{done}}/{{total}} — current {{cur}}, translated {{n}} so far',
-                      done: aiAllProgress.done,
-                      total: aiAllProgress.total,
-                      cur: aiAllProgress.current ?? '—',
-                      n: aiAllProgress.translated,
-                    })}
-                  </p>
-                </div>
-              )}
-            </div>
-          </div>
-
-          <div className="mb-6 p-4 bg-slate-50 border border-slate-200 rounded-xl text-sm text-slate-600">
-            <p className="font-medium text-slate-800 mb-1">CDN (after publish)</p>
-            <code className="break-all text-xs">
-              {cdnBase}/api/cdn/{projectId}/{version || 'production'}/{sortedVisible[0] || refLang}/
-              {catalog.namespaces[0]?.name || 'common'}
-            </code>
-          </div>
-
-          {/* Catalog filter / pagination toolbar (Slice D). */}
-          <div className="mb-4 flex flex-wrap items-end gap-3 rounded-xl border border-slate-200 bg-white p-3 text-sm">
-            <label className="flex flex-col text-xs text-slate-500">
-              {t('editor.searchKey', { defaultValue: 'Search keys' })}
-              <input
-                type="search"
-                value={searchInput}
-                onChange={(e) => setSearchInput(e.target.value)}
-                onKeyDown={(e) => {
-                  if (e.key === 'Enter') {
-                    setCatalogQuery((q) => ({ ...q, q: searchInput.trim(), cursor: null }));
-                    setCursorStack([]);
-                    void load({ resetStack: true });
-                  }
-                }}
-                placeholder={t('editor.searchPh', {
-                  defaultValue: 'e.g. checkout.button',
-                })}
-                className="mt-1 w-48 rounded-lg border border-slate-300 px-3 py-1.5"
-              />
-            </label>
-            <div className="flex flex-wrap items-center gap-1">
-              <span className="mr-1 text-xs text-slate-500">
-                {t('editor.filterStatus', { defaultValue: 'Status' })}
-              </span>
-              {(['all', 'empty', 'stale', 'unapproved'] as const).map((s) => {
-                const active = catalogQuery.status === s;
-                const requiresLang = s !== 'all';
-                const disabled = requiresLang && !catalogQuery.language;
-                return (
-                  <button
-                    key={s}
-                    type="button"
-                    disabled={disabled}
-                    onClick={() => {
-                      setCatalogQuery((q) => ({ ...q, status: s, cursor: null }));
-                      setCursorStack([]);
-                      void load({ resetStack: true });
-                    }}
-                    className={`rounded-full border px-3 py-1 text-xs ${
-                      active
-                        ? 'border-sky-600 bg-sky-600 text-white'
-                        : 'border-slate-200 bg-white text-slate-700 hover:border-slate-400'
-                    } disabled:cursor-not-allowed disabled:opacity-40`}
-                    title={
-                      disabled
-                        ? t('editor.filterNeedsLang', {
-                            defaultValue: 'Pick a language first',
-                          })
-                        : undefined
-                    }
-                  >
-                    {s === 'all'
-                      ? t('editor.chipAll', { defaultValue: 'All' })
-                      : s === 'empty'
-                        ? t('editor.chipEmpty', { defaultValue: 'Empty' })
-                        : s === 'stale'
-                          ? t('editor.chipStale', { defaultValue: 'Stale' })
-                          : t('editor.chipUnapproved', { defaultValue: 'Unapproved' })}
-                  </button>
-                );
-              })}
-            </div>
-            <label className="flex flex-col text-xs text-slate-500">
-              {t('editor.filterLang', { defaultValue: 'Language' })}
-              <select
-                value={catalogQuery.language}
-                onChange={(e) => {
-                  setCatalogQuery((q) => ({ ...q, language: e.target.value, cursor: null }));
-                  setCursorStack([]);
-                  void load({ resetStack: true });
-                }}
-                className="mt-1 rounded-lg border border-slate-300 px-2 py-1.5"
-              >
-                <option value="">{t('editor.filterLangAll', { defaultValue: '— any —' })}</option>
-                {catalog.languages.map((l) => (
-                  <option key={l.code} value={l.code}>
-                    {l.code}
-                  </option>
-                ))}
-              </select>
-            </label>
+          <nav
+            data-testid="translations-toolbar"
+            aria-label="Editor navigation"
+            className="mb-4 flex flex-wrap items-center gap-2"
+          >
+            <input
+              data-testid="search-keys-input"
+              value={searchInput}
+              onChange={(e) => setSearchInput(e.target.value)}
+              placeholder="Search keys…"
+              className="h-10 rounded-lg border border-slate-300 px-3 text-sm"
+            />
+            <button
+              data-testid="manage-columns-button"
+              type="button"
+              aria-label="Manage columns"
+              aria-haspopup="dialog"
+              onClick={() => setColumnsOpen(true)}
+              className="h-10 rounded-lg border border-slate-200 px-3 text-sm"
+            >
+              + Columns
+            </button>
+            <button
+              data-testid="add-key-button"
+              type="button"
+              onClick={() => setAddKeyOpen(true)}
+              className="h-10 rounded-lg bg-lx-accent px-4 py-2 text-sm font-semibold text-white hover:bg-lx-accent"
+            >
+              Add key
+            </button>
             <div className="ml-auto flex items-center gap-2">
-              {catalogPage ? (
-                <span className="text-xs text-slate-500">
-                  {t('editor.showing', {
-                    defaultValue: 'Showing up to {{limit}} · total {{total}}',
-                    limit: catalogPage.limit,
-                    total: catalogPage.total,
-                  })}
+              <label className="text-sm">
+                <span className="sr-only">{t('editor.publishAs', { defaultValue: 'Publish as version' })}</span>
+                <input
+                  className="border border-lx-line rounded-lg px-3 py-2 w-32 font-mono text-sm"
+                  value={version}
+                  onChange={(e) => setVersion(e.target.value)}
+                  placeholder="production"
+                  list="version-suggestions"
+                  aria-label={t('editor.publishAs', { defaultValue: 'Publish as version' })}
+                />
+                <datalist id="version-suggestions">
+                  <option value="production" />
+                  <option value="staging" />
+                </datalist>
+              </label>
+              <div data-testid="publish-control" className="flex items-center gap-3">
+                <span data-testid="publish-percentage" role="progressbar" aria-valuenow={translationProgress.percent} aria-valuemin={0} aria-valuemax={100} aria-label="Translation progress" className="text-xs text-slate-500">{translationProgress.percent}% translated ({translationProgress.filled}/{translationProgress.total})</span>
+                <span data-testid="publish-last" className="text-xs text-slate-500">
+                  {lastPublish?.publishedAt ? `Last published: ${new Date(lastPublish.publishedAt).toLocaleDateString()}` : 'Never published'}
                 </span>
-              ) : null}
-              <button
-                type="button"
-                disabled={cursorStack.length === 0}
-                onClick={() => {
-                  setCursorStack((s) => {
-                    const next = s.slice(0, -1);
-                    setCatalogQuery((q) => ({
-                      ...q,
-                      cursor: next.length ? next[next.length - 1] : null,
-                    }));
-                    void load();
-                    return next;
-                  });
-                }}
-                className="rounded-lg border border-slate-200 px-3 py-1.5 text-xs text-slate-700 disabled:opacity-40"
-              >
-                ← {t('editor.prev', { defaultValue: 'Prev' })}
-              </button>
-              <button
-                type="button"
-                disabled={!catalogPage?.nextCursor}
-                onClick={() => {
-                  const nc = catalogPage?.nextCursor;
-                  if (!nc) return;
-                  setCursorStack((s) => (catalogQuery.cursor ? [...s, catalogQuery.cursor] : s));
-                  setCatalogQuery((q) => ({ ...q, cursor: nc }));
-                  void load();
-                }}
-                className="rounded-lg border border-slate-200 px-3 py-1.5 text-xs text-slate-700 disabled:opacity-40"
-              >
-                {t('editor.next', { defaultValue: 'Next' })} →
-              </button>
+                {lastPublish?.publishedAt ? (
+                  <span data-testid="publish-changes" className="rounded bg-amber-100 px-1.5 py-0.5 text-[10px] text-amber-900">0 changes since</span>
+                ) : null}
+                <button
+                  type="button"
+                  data-testid="publish-status"
+                  disabled={busy || !version.trim()}
+                  onClick={() => void publish()}
+                  aria-busy={busy}
+                  aria-label={`Publish to CDN (version ${version.trim() || 'production'})`}
+                  className="bg-lx-accent text-white px-4 py-2 rounded-lg text-sm font-medium disabled:opacity-50"
+                  title={t('editor.publishTitle', {
+                    defaultValue: 'Snapshots the entire working copy to CDN (all languages & namespaces)',
+                  })}
+                >
+                  {busy
+                    ? t('editor.publishing', { defaultValue: 'Publishing…' })
+                    : t('editor.publish', { defaultValue: 'Publish to CDN' })}
+                </button>
+              </div>
             </div>
-          </div>
+          </nav>
 
-          {catalog.namespaces.length === 0 && (
-            <p className="text-slate-500">
-              No keys yet. Sync via CLI or enable saveMissing in your app.
-            </p>
+          {addLangOpen && (
+            <div data-testid="add-language-dialog" className="mb-4 rounded-xl border border-lx-line bg-white p-4">
+              <LanguageMultiSelect
+                value={selectedLangs}
+                onChange={setSelectedLangs}
+                exclude={[]}
+              />
+              <div className="mt-2 flex gap-2">
+                <input
+                  placeholder="custom code"
+                  value={newLangCode}
+                  onChange={(e) => setNewLangCode(e.target.value)}
+                  className="rounded-lg border border-slate-300 px-3 py-1.5 text-sm"
+                />
+                <button
+                  data-testid="add-language-submit"
+                  type="button"
+                  disabled={busy || (selectedLangs.length === 0 && !newLangCode.trim())}
+                  onClick={async () => {
+                    const codes = [...selectedLangs];
+                    if (newLangCode.trim()) codes.push(newLangCode.trim().toLowerCase());
+                    for (const code of codes) {
+                      setNewLangCode(code);
+                      setNewLangName(code);
+                      await addLanguage();
+                    }
+                    setSelectedLangs([]);
+                    setNewLangCode('');
+                    setNewLangName('');
+                    setAddLangOpen(false);
+                  }}
+                  className="rounded-lg bg-lx-ink px-3 py-1.5 text-sm text-white disabled:opacity-50"
+                >
+                  Add ({selectedLangs.length + (newLangCode.trim() ? 1 : 0)})
+                </button>
+              </div>
+            </div>
           )}
 
-          {catalog.namespaces.map((ns) => (
-            <section key={ns.name} className="mb-10">
-              <h2 className="text-lg font-semibold text-slate-800 mb-3">
-                Namespace <code className="text-sky-700">{ns.name}</code>
-                <span className="text-slate-400 font-normal text-sm ml-2">
-                  {ns.keys.length} keys
-                </span>
-              </h2>
-              <div className="bg-white border border-slate-200 rounded-xl overflow-x-auto">
-                <table className="w-full text-sm min-w-[640px]">
-                  <thead className="bg-slate-50 text-left text-slate-600">
-                    <tr>
-                      <th className="px-4 py-3 font-medium sticky left-0 bg-slate-50 z-10">Key</th>
-                      {sortedVisible.map((code) => (
-                        <th key={code} className="px-4 py-3 font-medium">
-                          <span className="font-mono">{code}</span>
-                          {code === refLang ? (
-                            <span className="ml-1 text-[10px] uppercase tracking-wide text-slate-400">
-                              source
-                            </span>
-                          ) : null}
-                        </th>
-                      ))}
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {ns.keys.map((k) => (
-                      <tr key={k.id} className="border-t border-slate-100">
-                        <td className="sticky left-0 z-10 w-48 max-w-[12rem] break-all bg-white px-4 py-2 align-top font-mono text-xs text-slate-600">
-                          <button
-                            type="button"
-                            className="text-left hover:text-sky-700 hover:underline"
-                            onClick={() =>
-                              void openHistory(
-                                k.id,
-                                k.identifier,
-                                sortedVisible.find((c) => c !== refLang) || refLang,
-                              )
-                            }
-                            title="Open revision history"
-                          >
-                            {k.identifier}
-                          </button>
-                        </td>
-                        {sortedVisible.map((code) => {
-                          const meta = k.meta?.[code];
-                          return (
-                            <td key={code} className="min-w-[14rem] px-4 py-2">
-                              <div className="mb-1 flex flex-wrap items-center gap-1">
-                                {meta?.stale ? (
-                                  <span className="rounded bg-amber-100 px-1.5 py-0.5 text-[10px] font-medium text-amber-900">
-                                    stale
-                                  </span>
-                                ) : null}
-                                {meta?.reviewStatus && meta.reviewStatus !== 'unreviewed' ? (
-                                  <span
-                                    className={`rounded px-1.5 py-0.5 text-[10px] font-medium ${
-                                      meta.reviewStatus === 'approved'
-                                        ? 'bg-emerald-100 text-emerald-900'
-                                        : meta.reviewStatus === 'rejected'
-                                          ? 'bg-red-100 text-red-800'
-                                          : 'bg-slate-100 text-slate-600'
-                                    }`}
-                                  >
-                                    {meta.reviewStatus}
-                                  </span>
-                                ) : null}
-                                {meta?.origin && meta.origin !== 'human' ? (
-                                  <span className="rounded bg-slate-100 px-1.5 py-0.5 text-[10px] text-slate-600">
-                                    {meta.origin}
-                                  </span>
-                                ) : null}
-                                <button
-                                  type="button"
-                                  className="text-[10px] text-sky-600 hover:underline"
-                                  onClick={() => void openHistory(k.id, k.identifier, code)}
-                                >
-                                  history
-                                </button>
-                              </div>
-                              <textarea
-                                className={`w-full resize-y rounded-lg border px-3 py-2 text-sm min-h-[2.5rem] ${
-                                  meta?.stale
-                                    ? 'border-amber-300 bg-amber-50/40'
-                                    : 'border-slate-200'
-                                }`}
-                                defaultValue={k.translations[code] || ''}
-                                key={`${k.id}-${code}-${k.translations[code] || ''}-${meta?.currentRevisionId || ''}`}
-                                disabled={busy}
-                                rows={2}
-                                placeholder={code === refLang ? '' : k.translations[refLang] || ''}
-                                onBlur={(e) => {
-                                  const v = e.target.value;
-                                  if (v !== (k.translations[code] || '')) {
-                                    void saveCell(ns.name, k.identifier, code, v);
-                                  }
-                                }}
-                              />
-                            </td>
-                          );
-                        })}
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
+          {/* Catalog filter / pagination toolbar (Slice D). */}
+
+          {addKeyOpen && (
+            <div data-testid="add-key-dialog" className="fixed inset-0 z-50 flex items-center justify-center bg-lx-ink/40">
+              <div className="w-full max-w-lg rounded-xl bg-white p-6">
+                <h3 className="mb-4 text-lg font-semibold">Add key</h3>
+                <input
+                  data-testid="add-key-name"
+                  value={addKeyName}
+                  onChange={(e) => setAddKeyName(e.target.value)}
+                  placeholder="common.welcome.title"
+                  className="mb-3 w-full rounded-lg border border-slate-300 px-3 py-2 font-mono text-sm"
+                />
+                <select
+                  data-testid="add-key-namespace"
+                  value={addKeyNamespace || catalog.namespaces[0]?.name || ''}
+                  onChange={(e) => setAddKeyNamespace(e.target.value)}
+                  className="mb-3 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
+                >
+                  {catalog.namespaces.map((ns) => (
+                    <option key={ns.name} value={ns.name}>{ns.name}</option>
+                  ))}
+                  <option value="__new__">Create new namespace</option>
+                </select>
+                {addKeyNamespace === '__new__' && (
+                  <input
+                    data-testid="add-key-namespace-new"
+                    placeholder="new namespace"
+                    className="mb-3 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
+                    onChange={(e) => setAddKeyNamespace(e.target.value)}
+                  />
+                )}
+                <textarea
+                  data-testid="add-key-description"
+                  value={addKeyDescription}
+                  onChange={(e) => setAddKeyDescription(e.target.value)}
+                  placeholder="What this key is for"
+                  maxLength={280}
+                  className="mb-3 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
+                />
+                {addKeyError && <p data-testid="add-key-error" role="alert" className="mb-3 text-sm text-rose-600">{addKeyError}</p>}
+                <div className="flex justify-end gap-2">
+                  <button
+                    data-testid="add-key-cancel"
+                    type="button"
+                    onClick={() => { setAddKeyOpen(false); setAddKeyName(''); setAddKeyError(''); }}
+                    className="rounded-lg border border-lx-line px-4 py-2 text-sm text-lx-ink-muted"
+                  >
+                    Cancel
+                  </button>
+                  <button
+                    data-testid="add-key-submit"
+                    type="button"
+                    disabled={addKeyBusy || !addKeyName.trim()}
+                    onClick={async () => {
+                      setAddKeyBusy(true);
+                      setAddKeyError('');
+                      try {
+                        const ns = addKeyNamespace && addKeyNamespace !== '__new__' ? addKeyNamespace : (catalog.namespaces[0]?.name || 'common');
+                        const res = await fetch('/api/catalog', {
+                          method: 'POST',
+                          headers: { 'Content-Type': 'application/json' },
+                          body: JSON.stringify({ projectId, identifier: addKeyName.trim(), namespace: ns }),
+                        });
+                        const data = await res.json();
+                        if (!res.ok) throw new Error(data.error || 'Failed to add key');
+                        setAddKeyOpen(false);
+                        setAddKeyName('');
+                        await load();
+                      } catch (e) {
+                        setAddKeyError(e instanceof Error ? e.message : 'Failed to add key');
+                      } finally {
+                        setAddKeyBusy(false);
+                      }
+                    }}
+                    className="rounded-lg bg-lx-accent px-4 py-2 text-sm font-semibold text-white disabled:opacity-50"
+                  >
+                    {addKeyBusy ? 'Saving…' : 'Save key'}
+                  </button>
+                </div>
               </div>
-            </section>
-          ))}
+            </div>
+          )}
+
+          {columnsOpen && (
+            <div data-testid="manage-columns-dialog" role="dialog" aria-modal className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/40">
+              <div className="w-full max-w-md rounded-xl bg-white p-6">
+                <h3 className="text-lg font-semibold">Manage columns</h3>
+                <p className="mt-1 text-sm text-slate-500">Choose which languages appear in the editor. The source language is always shown.</p>
+                <input
+                  data-testid="manage-columns-search"
+                  value={columnSearch}
+                  onChange={(e) => setColumnSearch(e.target.value)}
+                  placeholder="Search languages…"
+                  className="mt-3 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
+                />
+                <div className="mt-2 flex gap-3 text-xs">
+                  <button data-testid="manage-columns-select-all" type="button" onClick={() => setVisibleLangs(catalog.languages.map((l) => l.code))}>Select all</button>
+                  <button data-testid="manage-columns-select-none" type="button" onClick={() => setVisibleLangs([])}>Select none</button>
+                </div>
+                <div className="mt-3 max-h-[60vh] overflow-y-auto">
+                  {catalog.languages.filter((l) => l.code.toLowerCase().includes(columnSearch.toLowerCase())).map((l) => {
+                    const isSource = l.code === refLang;
+                    return (
+                      <label key={l.code} data-testid="manage-columns-option" data-code={l.code} className="flex items-center gap-2 py-1 text-sm">
+                        <input
+                          type="checkbox"
+                          checked={isSource || visibleLangs.includes(l.code)}
+                          disabled={isSource}
+                          onChange={() => toggleLangColumn(l.code)}
+                        />
+                        <span className="font-mono text-xs">{l.code}</span>
+                        {isSource && <span className="rounded bg-sky-50 px-1.5 text-[10px] text-sky-700">Source</span>}
+                      </label>
+                    );
+                  })}
+                </div>
+                <div className="mt-4 flex justify-end">
+                  <button data-testid="manage-columns-done" type="button" onClick={() => setColumnsOpen(false)} className="rounded-lg bg-sky-600 px-4 py-2 text-sm font-semibold text-white">Done</button>
+                </div>
+              </div>
+            </div>
+          )}
+
+          {catalog.namespaces.length === 0 && searchInput.trim().length === 0 && (
+            <EmptyState
+              variant="no-data"
+              title="No keys yet"
+              description="Sync keys from your app or enable saveMissing to auto-create them."
+              primaryAction={
+                <button
+                  data-testid="add-first-key-cta"
+                  onClick={() => setAddKeyOpen(true)}
+                  className="text-sm font-medium text-lx-accent hover:underline"
+                >
+                  Add your first key
+                </button>
+              }
+              secondaryAction={
+                <a href="/settings" className="rounded-lg border border-lx-line px-4 py-2 text-sm">
+                  Enable saveMissing
+                </a>
+              }
+              dataTestId="editor-empty"
+            />
+          )}
+          {searchInput.trim().length > 2 && totalVisibleKeys === 0 && (
+            <EmptyState
+              variant="filtered-empty"
+              title={`0 of ${catalogPage?.total ?? 0} keys visible`}
+              description="Try clearing or changing your filters."
+              primaryAction={
+                <button
+                  data-testid="clear-filter-button"
+                  onClick={() => setSearchInput('')}
+                  className="ml-2 text-lx-accent"
+                >
+                  Clear filter
+                </button>
+              }
+              dataTestId="filter-empty-banner"
+            />
+          )}
+
+          {sortedSections.length > 0 && (
+            <div className="bg-white border border-lx-line rounded-xl overflow-hidden">
+              <EditorGrid
+                sections={sortedSections}
+                visibleLangs={sortedVisible}
+                refLang={refLang}
+                density="compact"
+                busy={busy}
+                hasMore={!!catalogPage?.nextCursor}
+                loadingMore={loadingMore}
+                onEndReached={() => void loadMore()}
+                onSaveCell={(identifier, code, v, ns) =>
+                  void saveCell(ns ?? '', identifier, code, v)
+                }
+                onOpenHistory={(keyId, identifier, code) =>
+                  void openHistory(keyId, identifier, code)
+                }
+              />
+            </div>
+          )}
         </>
       )}
 
       {/* Key revision history drawer */}
       {historyKey && (
-        <div className="fixed inset-0 z-[70] flex justify-end bg-slate-900/40">
+        <div className="fixed inset-0 z-[70] flex justify-end bg-lx-ink/40">
           <button
             type="button"
             className="absolute inset-0 cursor-default"
@@ -1980,21 +1926,21 @@ export function CatalogEditor({ projectId }: { projectId: string }) {
               setHistory(null);
             }}
           />
-          <div className="relative flex h-full w-full max-w-md flex-col border-l border-slate-200 bg-white shadow-xl">
-            <div className="border-b border-slate-200 p-4">
+          <div className="relative flex h-full w-full max-w-md flex-col border-l border-lx-line bg-white shadow-xl">
+            <div className="border-b border-lx-line p-4">
               <div className="flex items-start justify-between gap-2">
                 <div>
                   <p className="text-xs uppercase tracking-wide text-slate-500">
                     {t('editor.revisions', { defaultValue: 'Revisions' })}
                   </p>
-                  <h2 className="mt-1 break-all font-mono text-sm font-semibold text-slate-900">
+                  <h2 className="mt-1 break-all font-mono text-sm font-semibold text-lx-ink">
                     {historyKey.identifier}
                   </h2>
                   <p className="mt-1 text-xs text-slate-500">{historyKey.languageCode}</p>
                 </div>
                 <button
                   type="button"
-                  className="rounded-lg border border-slate-200 px-2 py-1 text-sm text-slate-600"
+                  className="rounded-lg border border-lx-line px-2 py-1 text-sm text-lx-ink-muted"
                   onClick={() => {
                     setHistoryKey(null);
                     setHistory(null);
@@ -2032,7 +1978,7 @@ export function CatalogEditor({ projectId }: { projectId: string }) {
                             return (
                               <li
                                 key={r.id}
-                                className="rounded-lg border border-slate-200 bg-slate-50 p-3 text-xs"
+                                className="rounded-lg border border-lx-line bg-slate-50 p-3 text-xs"
                               >
                                 <div className="mb-1 flex flex-wrap items-center justify-between gap-1">
                                   <span className="font-mono text-slate-700">rev {r.revision}</span>
@@ -2049,7 +1995,7 @@ export function CatalogEditor({ projectId }: { projectId: string }) {
                                     <p className="text-red-700/80 line-through">
                                       {prev.value || '∅'}
                                     </p>
-                                    <p className="font-medium text-slate-900">{r.value || '∅'}</p>
+                                    <p className="font-medium text-lx-ink">{r.value || '∅'}</p>
                                   </div>
                                 ) : (
                                   <p className="mb-2 whitespace-pre-wrap text-slate-800">

@@ -11,6 +11,7 @@ import { defineConfig } from 'vitest/config';
  * Thresholds are 100% on the included surface so the badge stays honest.
  */
 export default defineConfig({
+  esbuild: { jsx: 'automatic' },
   resolve: {
     alias: {
       '@': path.resolve(__dirname, '.'),
@@ -21,6 +22,7 @@ export default defineConfig({
     environment: 'node',
     include: [
       'lib/**/*.test.ts',
+      'components/**/*.test.tsx',
       'packages/lexisync/**/*.test.js',
       'packages/lexisync/**/*.test.ts',
       'packages/lexisync-react/src/**/*.test.ts',
