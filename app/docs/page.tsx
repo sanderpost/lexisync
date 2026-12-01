@@ -7,7 +7,7 @@ import { DOC_SECTIONS, DOC_GROUPS, getVisibleDocSections } from '@/lib/docs';
 export const metadata: Metadata = {
   title: 'Documentation · LexiSync',
   description:
-    'Developer guide for LexiSync: dashboard, npm CLI, i18next backend, React SDK, CDN (cdn.lexisync.app), and HTTP API.',
+    'Developer guide for LexiSync: dashboard, npm CLI, i18next backend, React SDK, CDN, and HTTP API.',
   robots: { index: true, follow: true },
   alternates: { canonical: '/docs' },
   openGraph: {
@@ -59,7 +59,7 @@ export default function DocsIndexPage() {
               Get started
             </Link>
             <a
-              href="https://lexisync.app/api/v1"
+              href="/api/v1"
               className="inline-flex items-center rounded-lg border border-slate-300 bg-white px-4 py-2.5 text-sm font-medium text-slate-800 hover:border-slate-400"
               target="_blank"
               rel="noreferrer"
@@ -71,7 +71,7 @@ export default function DocsIndexPage() {
 
         <div className="grid gap-3 sm:grid-cols-3">
           {[
-            { t: 'Dashboard', d: 'Projects, editor, publish, billing' },
+            { t: 'Dashboard', d: 'Projects, editor, publish' },
             { t: 'npm CLI + backend', d: 'sync · pull · publish · i18next' },
             { t: 'CDN', d: 'Versioned JSON, no auth, edge-cache' },
           ].map((c) => (
@@ -116,7 +116,7 @@ export default function DocsIndexPage() {
           full OpenAPI schema is served at{' '}
           <a
             className="text-sky-600 underline"
-            href="https://lexisync.app/api/v1/openapi.json"
+            href="/api/v1/openapi.json"
             target="_blank"
             rel="noreferrer"
           >

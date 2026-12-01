@@ -39,7 +39,9 @@ export function cdnStorageDriver(): CdnStorageDriver {
 }
 
 export function cdnDataDir(): string {
-  return process.env.CDN_DATA_DIR || path.join(/*turbopackIgnore: true*/ process.cwd(), 'data', 'cdn');
+  return (
+    process.env.CDN_DATA_DIR || path.join(/*turbopackIgnore: true*/ process.cwd(), 'data', 'cdn')
+  );
 }
 
 /** Public base used to build absolute URLs that the CDN proxy can fetch. */

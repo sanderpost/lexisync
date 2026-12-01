@@ -107,12 +107,17 @@ export function ProjectWebhooksPanel({ projectId }: { projectId: string }) {
           Events
           <div className="mt-1 flex flex-wrap gap-2">
             {['publish', 'review', 'issue', 'job'].map((ev) => (
-              <label key={ev} className="inline-flex items-center gap-1 rounded border border-lx-line bg-white px-2 py-1">
+              <label
+                key={ev}
+                className="inline-flex items-center gap-1 rounded border border-lx-line bg-white px-2 py-1"
+              >
                 <input
                   type="checkbox"
                   checked={whEvents.includes(ev)}
                   onChange={() =>
-                    setWhEvents((prev) => (prev.includes(ev) ? prev.filter((x) => x !== ev) : [...prev, ev]))
+                    setWhEvents((prev) =>
+                      prev.includes(ev) ? prev.filter((x) => x !== ev) : [...prev, ev],
+                    )
                   }
                 />
                 {ev}
@@ -139,11 +144,15 @@ export function ProjectWebhooksPanel({ projectId }: { projectId: string }) {
       ) : (
         <ul className="divide-y divide-slate-100 rounded-lg border border-lx-line">
           {webhooks.map((w) => (
-            <li key={w.id} className="flex flex-wrap items-center justify-between gap-2 px-3 py-3 text-sm">
+            <li
+              key={w.id}
+              className="flex flex-wrap items-center justify-between gap-2 px-3 py-3 text-sm"
+            >
               <div>
                 <div className="break-all font-mono text-xs">{w.url}</div>
                 <div className="mt-1 text-xs text-slate-500">
-                  {w.events.join(', ')} · {w.enabled ? 'enabled' : 'disabled'} · {w.hasSecret ? 'signed' : 'no secret'}
+                  {w.events.join(', ')} · {w.enabled ? 'enabled' : 'disabled'} ·{' '}
+                  {w.hasSecret ? 'signed' : 'no secret'}
                 </div>
               </div>
               <button

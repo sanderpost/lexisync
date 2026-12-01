@@ -4,8 +4,7 @@ import { createRequire } from 'node:module';
 const require = createRequire(import.meta.url);
 const client = require('./client.js');
 const {
-  DEFAULT_API_URL,
-  DEFAULT_CDN_URL,
+  MISSING_API_URL,
   resolveApiUrl,
   resolveCdnBase,
   rowsToResource,
@@ -31,9 +30,10 @@ describe('resolveApiUrl / resolveCdnBase', () => {
     vi.unstubAllGlobals();
   });
 
-  it('defaults and strips trailing slash', () => {
+  it('requires an apiUrl (no hosted default) and strips trailing slash', () => {
     delete process.env.LEXISYNC_API_URL;
-    expect(resolveApiUrl()).toBe(DEFAULT_API_URL);
+    expect(() => resolveApiUrl()).toThrow(MISSING_API_URL);
+    expect(() => resolveCdnBase()).toThrow(/apiUrl is required/);
     expect(resolveApiUrl('https://x.example/')).toBe('https://x.example');
   });
 
@@ -42,13 +42,12 @@ describe('resolveApiUrl / resolveCdnBase', () => {
     expect(resolveApiUrl()).toBe('https://api.custom');
   });
 
-  it('resolveCdnBase prefers explicit cdnUrl, then env, then default for lexisync.app', () => {
+  it('resolveCdnBase prefers explicit cdnUrl, then env, then {apiUrl}/cdn', () => {
     expect(resolveCdnBase(undefined, 'https://cdn.custom/')).toBe('https://cdn.custom');
     process.env.LEXISYNC_CDN_URL = 'https://env-cdn/';
     expect(resolveCdnBase()).toBe('https://env-cdn');
     delete process.env.LEXISYNC_CDN_URL;
-    expect(resolveCdnBase(DEFAULT_API_URL)).toBe(DEFAULT_CDN_URL);
-    expect(resolveCdnBase('https://staging.lexisync.app')).toBe(DEFAULT_CDN_URL);
+    expect(resolveCdnBase('https://lexisync.app')).toBe('https://lexisync.app/cdn');
     expect(resolveCdnBase('https://selfhosted.example')).toBe('https://selfhosted.example/cdn');
   });
 });
@@ -71,13 +70,13 @@ describe('cdnUrl', () => {
   it('builds .json path on pure CDN host', () => {
     expect(
       cdnUrl({
-        cdnUrl: 'https://cdn.lexisync.app',
+        cdnUrl: 'https://cdn.example.com',
         projectId: 'p1',
         version: 'production',
         language: 'en',
         namespace: 'common',
       }),
-    ).toBe('https://cdn.lexisync.app/p1/production/en/common.json');
+    ).toBe('https://cdn.example.com/p1/production/en/common.json');
   });
 
   it('builds non-.json path when base ends with /cdn', () => {
@@ -93,8 +92,8 @@ describe('cdnUrl', () => {
   });
 
   it('defaults version/language/namespace', () => {
-    const u = cdnUrl({ cdnUrl: 'https://cdn.lexisync.app', projectId: 'p' });
-    expect(u).toBe('https://cdn.lexisync.app/p/latest/en/default.json');
+    const u = cdnUrl({ cdnUrl: 'https://cdn.example.com', projectId: 'p' });
+    expect(u).toBe('https://cdn.example.com/p/latest/en/default.json');
   });
 });
 
@@ -120,7 +119,7 @@ describe('getTranslations', () => {
   it('returns CDN object on success', async () => {
     mockFetchSequence([jsonRes({ hello: 'world' })]);
     const data = await getTranslations({
-      cdnUrl: 'https://cdn.lexisync.app',
+      cdnUrl: 'https://cdn.example.com',
       projectId: 'p',
       namespace: 'common',
       language: 'en',
@@ -135,7 +134,7 @@ describe('getTranslations', () => {
       jsonRes([{ identifier: 'k', value: 'v' }]),
     ]);
     const data = await getTranslations({
-      apiUrl: 'https://lexisync.app',
+      apiUrl: 'https://lexisync.example.com',
       projectId: 'p',
       namespace: 'common',
       language: 'en',
@@ -148,7 +147,7 @@ describe('getTranslations', () => {
     mockFetchSequence([jsonRes('missing', 404)]);
     await expect(
       getTranslations({
-        cdnUrl: 'https://cdn.lexisync.app',
+        cdnUrl: 'https://cdn.example.com',
         projectId: 'p',
         namespace: 'common',
         language: 'en',
@@ -161,7 +160,7 @@ describe('getTranslations', () => {
     mockFetchSequence([jsonRes({}, 404), jsonRes('nope', 500)]);
     await expect(
       getTranslations({
-        apiUrl: 'https://lexisync.app',
+        apiUrl: 'https://lexisync.example.com',
         projectId: 'p',
         namespace: 'common',
         language: 'en',
@@ -173,7 +172,7 @@ describe('getTranslations', () => {
   it('defaults version to latest when omitted', async () => {
     mockFetchSequence([jsonRes({ a: 1 })]);
     await getTranslations({
-      cdnUrl: 'https://cdn.lexisync.app',
+      cdnUrl: 'https://cdn.example.com',
       projectId: 'p',
       namespace: 'common',
       language: 'en',
@@ -315,9 +314,14 @@ describe('v1 helpers', () => {
     );
   });
 
-  it('discoverApi works with no args', async () => {
+  it('discoverApi without args uses LEXISYNC_API_URL, else throws', async () => {
+    const prevUrl = process.env.LEXISYNC_API_URL;
+    process.env.LEXISYNC_API_URL = 'https://lexisync.example.com';
     mockFetchSequence([jsonRes({ routes: [] })]);
     await expect(discoverApi()).resolves.toEqual({ routes: [] });
+    delete process.env.LEXISYNC_API_URL;
+    await expect(discoverApi()).rejects.toThrow(/apiUrl is required/);
+    if (prevUrl !== undefined) process.env.LEXISYNC_API_URL = prevUrl;
   });
 });
 
@@ -347,6 +351,21 @@ describe('branch coverage extras', () => {
     );
   });
 
+  it('listVersions tolerates a non-JSON error body', async () => {
+    mockFetchSequence([
+      {
+        ok: false,
+        status: 504,
+        json: async () => {
+          throw new Error('not json');
+        },
+      },
+    ]);
+    await expect(listVersions({ apiUrl: 'https://x', projectId: 'p' })).rejects.toThrow(
+      /List versions failed \(504\)/,
+    );
+  });
+
   it('v1Fetch stringifies non-string error objects', async () => {
     mockFetchSequence([jsonRes({ error: { code: 1, nested: true } }, 400)]);
     await expect(getMe({ apiUrl: 'https://x', apiKey: 'k' })).rejects.toThrow(/nested/);
@@ -359,7 +378,7 @@ describe('branch coverage extras', () => {
       jsonRes([{ identifier: 'x', value: '1' }]),
     ]);
     const data = await getTranslations({
-      apiUrl: 'https://lexisync.app',
+      apiUrl: 'https://lexisync.example.com',
       projectId: 'p',
       namespace: 'common',
       language: 'en',
@@ -371,7 +390,7 @@ describe('branch coverage extras', () => {
     mockFetchSequence([jsonRes({ error: 'nope' }, 200)]);
     await expect(
       getTranslations({
-        cdnUrl: 'https://cdn.lexisync.app',
+        cdnUrl: 'https://cdn.example.com',
         projectId: 'p',
         namespace: 'common',
         language: 'en',
@@ -425,7 +444,6 @@ describe('branch coverage extras', () => {
   it('resolveCdnBase without process.env.LEXISYNC_CDN_URL uses api host rules', () => {
     const prev = process.env.LEXISYNC_CDN_URL;
     delete process.env.LEXISYNC_CDN_URL;
-    expect(resolveCdnBase('https://app.lexisync.app')).toBe(DEFAULT_CDN_URL);
     expect(resolveCdnBase('https://other.example.com')).toBe('https://other.example.com/cdn');
     if (prev !== undefined) process.env.LEXISYNC_CDN_URL = prev;
   });
@@ -437,7 +455,7 @@ describe('branch coverage extras', () => {
     ]);
     await expect(
       getTranslations({
-        apiUrl: 'https://lexisync.app',
+        apiUrl: 'https://lexisync.example.com',
         projectId: 'p',
         namespace: 'common',
         language: 'en',
@@ -448,7 +466,7 @@ describe('branch coverage extras', () => {
     mockFetchSequence([{ ok: false, status: 404, json: async () => ({}), text: async () => '' }]);
     await expect(
       getTranslations({
-        cdnUrl: 'https://cdn.lexisync.app',
+        cdnUrl: 'https://cdn.example.com',
         projectId: 'p',
         namespace: 'common',
         language: 'en',
@@ -460,7 +478,7 @@ describe('branch coverage extras', () => {
   it('getTranslations without namespace omits query param on legacy', async () => {
     mockFetchSequence([jsonRes({}, 404), jsonRes([{ identifier: 'a', value: '1' }])]);
     const data = await getTranslations({
-      apiUrl: 'https://lexisync.app',
+      apiUrl: 'https://lexisync.example.com',
       projectId: 'p',
       language: 'en',
       version: 'latest',

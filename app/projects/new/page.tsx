@@ -55,7 +55,10 @@ export default function NewProjectPage() {
           baseLanguage: base,
           languages: [
             { code: base, name: baseLang?.name },
-            ...targets.map((code) => ({ code, name: LANGUAGES_SORTED.find((l) => l.code === code)?.name })),
+            ...targets.map((code) => ({
+              code,
+              name: LANGUAGES_SORTED.find((l) => l.code === code)?.name,
+            })),
           ],
         }),
       });
@@ -70,12 +73,13 @@ export default function NewProjectPage() {
   }
 
   return (
-    <DashboardShell orgName="" plan="pro" commandPaletteSlot={null} readinessBadgeSlot={null}>
+    <DashboardShell orgName="" commandPaletteSlot={null} readinessBadgeSlot={null}>
       <div data-testid="create-project-page" className="mx-auto max-w-2xl px-6 py-8">
         <p className="mb-2 text-sm text-slate-500">Projects / New project</p>
         <h1 className="mb-2 text-2xl font-semibold text-slate-900">Create a project</h1>
         <p className="mb-6 text-sm text-slate-500">
-          Set up a project, pick your base language and target languages. You can change these later.
+          Set up a project, pick your base language and target languages. You can change these
+          later.
         </p>
 
         <label className="mb-4 block text-sm">
@@ -98,8 +102,14 @@ export default function NewProjectPage() {
               role="combobox"
               aria-expanded={baseOpen}
               value={baseOpen ? baseQuery : `${base} — ${baseLang?.name || ''}`}
-              onFocus={() => { setBaseOpen(true); setBaseQuery(''); }}
-              onChange={(e) => { setBaseQuery(e.target.value); setBaseOpen(true); }}
+              onFocus={() => {
+                setBaseOpen(true);
+                setBaseQuery('');
+              }}
+              onChange={(e) => {
+                setBaseQuery(e.target.value);
+                setBaseOpen(true);
+              }}
               onBlur={() => setTimeout(() => setBaseOpen(false), 150)}
               className="w-full rounded-lg border border-slate-300 px-3 py-2"
             />
@@ -110,7 +120,12 @@ export default function NewProjectPage() {
                     key={l.code}
                     data-testid="base-language-option"
                     type="button"
-                    onMouseDown={() => { setBase(l.code); setBaseOpen(false); if (targets.includes(l.code)) setTargets((p) => p.filter((c) => c !== l.code)); }}
+                    onMouseDown={() => {
+                      setBase(l.code);
+                      setBaseOpen(false);
+                      if (targets.includes(l.code))
+                        setTargets((p) => p.filter((c) => c !== l.code));
+                    }}
                     className="block w-full px-3 py-2 text-left text-sm hover:bg-slate-50"
                   >
                     {l.code} — {l.name} ({l.nativeName})
@@ -119,17 +134,19 @@ export default function NewProjectPage() {
               </div>
             )}
           </div>
-          <p className="mt-1 text-xs text-slate-500">The language your source copy is written in. Can be changed later.</p>
+          <p className="mt-1 text-xs text-slate-500">
+            The language your source copy is written in. Can be changed later.
+          </p>
         </div>
 
         <div className="mb-4">
           <span className="mb-1 block text-sm text-slate-600">Target languages</span>
-        <LanguageMultiSelect
-          value={targets}
-          onChange={setTargets}
-          exclude={[base]}
-          placeholder="Search languages…"
-        />
+          <LanguageMultiSelect
+            value={targets}
+            onChange={setTargets}
+            exclude={[base]}
+            placeholder="Search languages…"
+          />
         </div>
 
         {error && (

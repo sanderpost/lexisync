@@ -5,7 +5,9 @@ privately rather than opening a public GitHub issue.
 
 ## Reporting
 
-Email: **security@lexisync.app**
+Use GitHub **private vulnerability reporting**:
+<https://github.com/sanderpost/lexisync/security/advisories/new>
+(repository → *Security* → *Report a vulnerability*).
 
 Include:
 
@@ -21,23 +23,28 @@ reasonable window to investigate and ship a fix before public disclosure.
 
 In scope:
 
-- LexiSync SaaS app (this repo's `/` and `/app`)
-- `packages/lexisync` (npm CLI)
+- The LexiSync app in this repository (self-hosted), incl. the Docker image
+  `ghcr.io/sanderpost/lexisync`
+- `packages/lexisync` (npm CLI + i18next backend)
 - `packages/lexisync-react`
+- `packages/lexisync-mcp`
 
 Out of scope:
 
-- Third-party integrations you configure yourself (Stripe, Vercel Blob, OAuth providers)
+- Third-party integrations you configure yourself (S3/Vercel Blob storage, OAuth providers, AI providers)
 - Vulnerabilities in dependencies — please report upstream, then let us know
   so we can bump
 
 ## Supported versions
 
-| Version                           | Supported            |
-| --------------------------------- | -------------------- |
-| latest `main` branch              | ✅                   |
-| published `lexisync@x.y.z` on npm | ✅ for current major |
-| anything older                    | ❌ best-effort only  |
+| Version                                         | Supported            |
+| ----------------------------------------------- | -------------------- |
+| latest release (`vX.Y.Z` image) and `main`      | ✅                   |
+| npm packages (`lexisync*`)                      | ✅ for current major |
+| anything older                                  | ❌ best-effort only  |
+
+Self-hosters are responsible for their own deployment (TLS, database, secrets, OS updates);
+upgrade to the latest release to receive fixes.
 
 ## Hall of fame
 

@@ -38,7 +38,10 @@ async function handle(req: NextRequest) {
       const ns = await prisma.namespace.findFirst({ where: { projectId, name: nsName } });
       if (!ns) return {};
       const rows = await prisma.translation.findMany({
-        where: { key: { namespaceId: ns.id }, ...(langs?.length ? { languageCode: { in: langs } } : {}) },
+        where: {
+          key: { namespaceId: ns.id },
+          ...(langs?.length ? { languageCode: { in: langs } } : {}),
+        },
         include: { key: true },
       });
       const out: Record<string, Record<string, string>> = {};

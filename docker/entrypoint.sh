@@ -11,12 +11,30 @@ if [ -z "$SESSION_SECRET" ] || [ "${#SESSION_SECRET}" -lt 32 ]; then
   echo "[lexisync] WARNING: SESSION_SECRET missing or short — set a ≥32 char secret"
 fi
 
-if [ "${SKIP_DB_PUSH:-0}" != "1" ]; then
-  echo "[lexisync] prisma db push"
-  if [ -x ./node_modules/.bin/prisma ]; then
-    ./node_modules/.bin/prisma db push --skip-generate --accept-data-loss || true
+# Database migrations (prisma migrate deploy). Fails loudly — back up first.
+# SKIP_MIGRATIONS=1 (or legacy SKIP_DB_PUSH=1) skips this step.
+if [ "${SKIP_MIGRATIONS:-${SKIP_DB_PUSH:-0}}" != "1" ]; then
+  PRISMA="${PRISMA_CLI:-/opt/prisma-cli/node_modules/.bin/prisma}"
+  if [ ! -x "$PRISMA" ]; then
+    echo "[lexisync] ERROR: prisma binary missing — cannot migrate"
+    exit 1
+  fi
+  echo "[lexisync] prisma migrate deploy"
+  if ! OUT=$($PRISMA migrate deploy 2>&1); then
+    echo "$OUT"
+    if echo "$OUT" | grep -q "P3005"; then
+      # Existing database created by `prisma db push` (pre-1.0 images):
+      # mark the baseline as applied, then apply the remaining migrations.
+      echo "[lexisync] existing schema without migration history — baselining"
+      $PRISMA migrate resolve --applied 0_init
+      $PRISMA migrate resolve --applied 20260726174420_add_source_language
+      $PRISMA migrate deploy
+    else
+      echo "[lexisync] ERROR: migrations failed"
+      exit 1
+    fi
   else
-    echo "[lexisync] prisma binary missing — skip db push"
+    echo "$OUT"
   fi
 fi
 

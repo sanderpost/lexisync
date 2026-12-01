@@ -1,10 +1,12 @@
 import Link from 'next/link';
 import { ReactNode } from 'react';
-import { isPricingEnabled } from '@/lib/features';
-import { PLANS } from '@/lib/plans';
 
-const API_BASE = 'https://lexisync.app';
-const CDN_BASE = 'https://cdn.lexisync.app';
+// Examples use this instance's URL (self-hosted); placeholder when unset.
+const API_BASE = (process.env.NEXT_PUBLIC_APP_URL || 'https://lexisync.example.com').replace(
+  /\/$/,
+  '',
+);
+const CDN_BASE = (process.env.NEXT_PUBLIC_CDN_URL || `${API_BASE}/cdn`).replace(/\/$/, '');
 
 function Code({ children }: { children: string }) {
   return (
@@ -166,8 +168,11 @@ export function DashboardSection() {
       <H3>Projects</H3>
       <Ul>
         <li>List of projects in your org; click one to open the catalog editor.</li>
-        <li>Create a project from the dashboard (subject to plan limits).</li>
-        <li>Usage meters: keys, storage, project count vs plan caps.</li>
+        <li>Create a project from the dashboard.</li>
+        <li>
+          Usage meters: keys, storage and project count (limits are optional, set by your
+          administrator).
+        </li>
       </Ul>
 
       <H3>Translate & publish (catalog editor)</H3>
@@ -256,7 +261,7 @@ export function ConceptsSection() {
     <Table
       headers={['Term', 'Meaning']}
       rows={[
-        ['Organization', 'Your workspace: plan, billing, API keys, members.'],
+        ['Organization', 'Your workspace: name, API keys, members.'],
         ['Project', 'One product or app (own keys, languages, CDN catalogs).'],
         ['Namespace', 'Bucket of keys — e.g. common, auth, marketing.'],
         ['Key', 'Stable id inside a namespace, e.g. nav.signIn.'],
@@ -421,7 +426,7 @@ npx lexisync publish -p $PROJECT_ID -v production`}</Code>
         headers={['Variable', 'Required', 'Notes']}
         rows={[
           ['LEXISYNC_API_KEY', 'yes (writes)', 'sk_… secret — full or scoped credentials.'],
-          ['LEXISYNC_API_URL', 'no', 'Default https://lexisync.app'],
+          ['LEXISYNC_API_URL', 'yes', 'Base URL of your LexiSync instance (no default)'],
           ['LEXISYNC_PROJECT_ID', 'no', 'Avoid -p on every call'],
           ['LEXISYNC_VERSION', 'no', 'Default latest (working copy)'],
         ]}
@@ -480,7 +485,7 @@ await i18next
     backend: {
       projectId: process.env.LEXISYNC_PROJECT_ID!,
       version: 'production',
-      apiUrl: 'https://lexisync.app',
+      apiUrl: '${API_BASE}',
       apiKey: undefined, // CDN is public; only set for working-copy writes
     },
     fallbackLng: 'en',
@@ -508,7 +513,7 @@ export function ReactSection() {
 <LexiSyncProvider
   projectId={process.env.NEXT_PUBLIC_LEXISYNC_PROJECT_ID!}
   version="production"
-  apiUrl="https://lexisync.app"
+  apiUrl="${API_BASE}"
 >
   <App />
 </LexiSyncProvider>
@@ -554,9 +559,9 @@ export function CdnSection() {
         <Inline>/cdn/...</Inline>.
       </P>
       <Code>{`# Example
-https://cdn.lexisync.app/{projectId}/production/en/common.json
+https://cdn.example.com/{projectId}/production/en/common.json
 # is rewritten to
-https://lexisync.app/cdn/{projectId}/production/en/common`}</Code>
+${API_BASE}/cdn/{projectId}/production/en/common`}</Code>
       <H3>Cache behaviour</H3>
       <Ul>
         <li>Publish revalidates the floating tag immediately.</li>
@@ -577,7 +582,7 @@ export function ApiSection() {
       <Table
         headers={['Method', 'Path', 'Notes']}
         rows={[
-          ['GET', '/api/v1/me', 'Self + org + plan'],
+          ['GET', '/api/v1/me', 'Self + organization'],
           ['GET', '/api/v1/projects', 'List projects'],
           ['POST', '/api/v1/projects', 'Create project'],
           ['GET', '/api/v1/projects/{id}', 'Project detail'],
@@ -685,55 +690,6 @@ Content-Type: application/json
   );
 }
 
-export function PlansSection() {
-  const pricing = isPricingEnabled();
-  const free = PLANS.pro;
-  const pro = PLANS.pro;
-  if (!pricing) {
-    return (
-      <P>
-        LexiSync currently runs without plan pricing. Quotas and limits are enforced at the service
-        level.
-      </P>
-    );
-  }
-  return (
-    <Table
-      headers={['Plan', 'Free', 'Pro']}
-      rows={[
-        ['Projects', String(free.maxProjects), 'Unlimited'],
-        ['Keys', String(free.maxKeys), 'Unlimited'],
-        ['Languages', String(free.maxLanguages), 'Unlimited'],
-        ['Namespaces', String(free.maxNamespaces), 'Unlimited'],
-        [
-          'CDN / month',
-          free.maxCdnReadsPerMonth.toLocaleString(),
-          pro.maxCdnReadsPerMonth.toLocaleString(),
-        ],
-        ['Source words', '—', pro.maxSourceWords.toLocaleString()],
-        ['AI translate', '—', 'GPT-4.1 nano'],
-        ['Price', '€0', '€4.99 / mo'],
-      ]}
-    />
-  );
-}
-
-export function BillingSection() {
-  return (
-    <>
-      <P>Upgrade to Pro via Stripe Checkout. Manage cards and invoices in the Customer Portal.</P>
-      <H3>Failure recovery</H3>
-      <Ul>
-        <li>Failed payment → grace window (default 7 days).</li>
-        <li>After grace → entitlements revert to Free limits.</li>
-        <li>Customer Portal lets you update cards or cancel.</li>
-      </Ul>
-      <Code>{`# Direct link to the portal
-${API_BASE}/dashboard/billing → "Open Stripe billing portal"`}</Code>
-    </>
-  );
-}
-
 export function ErrorsSection() {
   return (
     <Table
@@ -778,8 +734,9 @@ export function AutoTranslateSection() {
           repair).
         </li>
         <li>
-          <strong>Budgets</strong> — per-run and monthly org caps; Pro plan defaults apply when org
-          fields are null.
+          <strong>Budgets</strong> — per-run and monthly org caps; when org fields are null the
+          <Inline>AI_BUDGET_PER_RUN_CENTS</Inline> / <Inline>AI_BUDGET_MONTHLY_CENTS</Inline> env
+          defaults apply (unset = no cap).
         </li>
         <li>
           <strong>Provenance</strong> — every generated revision stores provider, model, source
@@ -1228,7 +1185,5 @@ export const SECTION_RENDERERS: Record<string, () => ReactNode> = {
   ai: AiSection,
   'auto-translate': AutoTranslateSection,
   'translation-flow': TranslationFlowSection,
-  plans: PlansSection,
-  billing: BillingSection,
   errors: ErrorsSection,
 };

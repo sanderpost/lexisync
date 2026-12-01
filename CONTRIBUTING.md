@@ -16,7 +16,7 @@ This is an npm workspaces monorepo:
 ```
 app/         Next.js SaaS
 components/  React UI primitives + docs sections
-lib/         Server utilities (Prisma, auth, revisions, publish, billing)
+lib/         Server utilities (Prisma, auth, revisions, publish, limits)
 prisma/      Prisma schema
 packages/    Published npm packages
 examples/    Demos that double as integration smoke tests
@@ -27,7 +27,7 @@ examples/    Demos that double as integration smoke tests
 ```bash
 npm install
 cp .env.example .env.local        # then fill in real values
-npx prisma db push
+npx prisma migrate deploy   # schema changes: npx prisma migrate dev --name <change>
 npm run dev                       # http://localhost:3000
 ```
 
@@ -51,7 +51,7 @@ You will need:
 ## House rules
 
 - **Server code lives in `lib/`**, route handlers in `app/api/`. Do not embed
-  Prisma calls in components — go through a `lib/` helper so scopes, plans, and
+  Prisma calls in components — go through a `lib/` helper so scopes, limits, and
   audit-logging stay consistent.
 - **All writes go through `lib/revisions.ts`** (or `lib/cdn-storage.ts` for the
   outbox). Avoid direct `prisma.translation.create/update` in route handlers.
@@ -73,14 +73,14 @@ group, and `title` / `description`. Add the renderer to
 `components/docs/sections.tsx` and register it in `SECTION_RENDERERS`. The
 sitemap picks it up automatically.
 
-## Releasing a package
+## Releasing
 
-```bash
-npm run build:packages
-npm run test:react
-cd packages/lexisync && npm publish
-cd packages/lexisync-react && npm publish
-```
+**App / Docker image** — bump `version` in the root `package.json`, move the `[Unreleased]`
+entries in `CHANGELOG.md` under the new version, merge, then tag `vX.Y.Z` on `main`. The tag
+builds and pushes `ghcr.io/sanderpost/lexisync:X.Y.Z`, `X.Y` and `latest`.
 
-CI (`/.github/workflows/publish-lexisync.yml`) handles the npm publish
-flow for tagged releases.
+**npm packages** — versioned independently. Bump `packages/<name>/package.json`, merge, then
+tag `<name>-vX.Y.Z` (e.g. `lexisync-react-v1.0.1`).
+[`publish-packages.yml`](./.github/workflows/publish-packages.yml) tests, builds and publishes
+(with npm provenance once the repo is public). A manual dry run is available via
+*Actions → Publish npm packages → Run workflow*.

@@ -52,11 +52,7 @@ beforeEach(() => {
 
 describe('DashboardShell', () => {
   it('renders collapsed rail by default and expands on hover', () => {
-    render(
-      <DashboardShell orgName="Acme" plan="Free">
-        {null}
-      </DashboardShell>,
-    );
+    render(<DashboardShell orgName="Acme">{null}</DashboardShell>);
     const rail = screen.getByTestId('desktop-rail');
     expect(rail.getAttribute('data-expanded')).toBe('false');
     fireEvent.mouseEnter(rail);
@@ -66,11 +62,7 @@ describe('DashboardShell', () => {
   });
 
   it('stays expanded when pinned even after mouse leave', () => {
-    render(
-      <DashboardShell orgName="Acme" plan="Free">
-        {null}
-      </DashboardShell>,
-    );
+    render(<DashboardShell orgName="Acme">{null}</DashboardShell>);
     const rail = screen.getByTestId('desktop-rail');
     const railScope = within(screen.getByTestId('desktop-rail'));
     const pinBtn = railScope.getByLabelText(/pin sidebar/i);
@@ -86,7 +78,7 @@ describe('DashboardShell', () => {
     render(
       <DashboardShell
         orgName="Acme"
-        plan="Free"
+
         commandPaletteSlot={<span>PALETTE</span>}
         readinessBadgeSlot={<span>READY</span>}
       >
@@ -98,21 +90,13 @@ describe('DashboardShell', () => {
   });
 
   it('renders top bar and mobile bottom nav', () => {
-    render(
-      <DashboardShell orgName="Acme" plan="Free">
-        {null}
-      </DashboardShell>,
-    );
+    render(<DashboardShell orgName="Acme">{null}</DashboardShell>);
     expect(screen.getByTestId('top-bar')).toBeTruthy();
     expect(screen.getByTestId('mobile-bottom-nav')).toBeTruthy();
   });
 
   it('mobile bottom nav contains first nav items + More', () => {
-    render(
-      <DashboardShell orgName="Acme" plan="Free">
-        {null}
-      </DashboardShell>,
-    );
+    render(<DashboardShell orgName="Acme">{null}</DashboardShell>);
     const nav = screen.getByTestId('mobile-bottom-nav');
     // default pricing disabled, not admin: Projects, API keys, Docs => 3 links + More
     const links = nav.querySelectorAll('a');
@@ -121,11 +105,7 @@ describe('DashboardShell', () => {
   });
 
   it('includes expected routes (no route breakage)', () => {
-    render(
-      <DashboardShell orgName="Acme" plan="Free">
-        {null}
-      </DashboardShell>,
-    );
+    render(<DashboardShell orgName="Acme">{null}</DashboardShell>);
     const hrefs = Array.from(document.querySelectorAll('a')).map((a) => a.getAttribute('href'));
     expect(hrefs).toContain('/');
     expect(hrefs).toContain('/settings');
@@ -134,7 +114,7 @@ describe('DashboardShell', () => {
 
   it('renders children in main', () => {
     render(
-      <DashboardShell orgName="Acme" plan="Free">
+      <DashboardShell orgName="Acme">
         <div>CHILD_CONTENT</div>
       </DashboardShell>,
     );
@@ -144,19 +124,11 @@ describe('DashboardShell', () => {
 
 describe('DashboardShell pin persistence', () => {
   it('restores pinned state from localStorage across remount', () => {
-    const { unmount } = render(
-      <DashboardShell orgName="Acme" plan="Free">
-        {null}
-      </DashboardShell>,
-    );
+    const { unmount } = render(<DashboardShell orgName="Acme">{null}</DashboardShell>);
     const scope = within(screen.getByTestId('desktop-rail'));
     fireEvent.click(scope.getByLabelText(/pin sidebar/i));
     unmount();
-    render(
-      <DashboardShell orgName="Acme" plan="Free">
-        {null}
-      </DashboardShell>,
-    );
+    render(<DashboardShell orgName="Acme">{null}</DashboardShell>);
     expect(screen.getByTestId('desktop-rail').getAttribute('data-expanded')).toBe('true');
   });
 });

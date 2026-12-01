@@ -1,14 +1,18 @@
 import prisma from '@/lib/prisma';
 import { generateApiKey } from '@/lib/utils';
-import { defaultPlanId } from '@/lib/deploy-mode';
 
 export type ApiScope = 'read' | 'source:write' | 'translation:write' | 'publish' | 'mcp';
 
-export const ALL_SCOPES: ApiScope[] = ['read', 'source:write', 'translation:write', 'publish', 'mcp'];
+export const ALL_SCOPES: ApiScope[] = [
+  'read',
+  'source:write',
+  'translation:write',
+  'publish',
+  'mcp',
+];
 
 export type AuthOrg = {
   id: string;
-  plan: string;
   apiKey: string | null;
   publicApiKey: string | null;
   name: string;
@@ -52,7 +56,6 @@ export async function getOrganizationByKey(apiKey: string): Promise<AuthOrg | nu
       organization: {
         select: {
           id: true,
-          plan: true,
           apiKey: true,
           publicApiKey: true,
           name: true,
@@ -68,7 +71,6 @@ export async function getOrganizationByKey(apiKey: string): Promise<AuthOrg | nu
     });
     return {
       id: cred.organization.id,
-      plan: cred.organization.plan,
       apiKey: cred.organization.apiKey,
       publicApiKey: cred.organization.publicApiKey,
       name: cred.organization.name,
@@ -84,7 +86,6 @@ export async function getOrganizationByKey(apiKey: string): Promise<AuthOrg | nu
     where: { apiKey },
     select: {
       id: true,
-      plan: true,
       apiKey: true,
       publicApiKey: true,
       name: true,
@@ -122,8 +123,6 @@ export async function createOrganization(name: string) {
       slug,
       apiKey,
       publicApiKey,
-      plan: defaultPlanId(),
-      subscriptionStatus: defaultPlanId() === 'pro' ? 'active' : null,
       onboardingStep: 1,
     },
   });

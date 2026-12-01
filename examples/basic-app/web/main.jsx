@@ -5,7 +5,7 @@ import './styles.css';
 
 const projectId = import.meta.env.VITE_LEXISYNC_PROJECT_ID || '';
 const apiKey = import.meta.env.VITE_LEXISYNC_API_KEY || '';
-const apiUrl = import.meta.env.VITE_LEXISYNC_API_URL || 'https://lexisync.app';
+const apiUrl = import.meta.env.VITE_LEXISYNC_API_URL || 'http://localhost:3000';
 const version = import.meta.env.VITE_LEXISYNC_VERSION || 'latest';
 
 function AppBody() {

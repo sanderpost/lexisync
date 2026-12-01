@@ -22,7 +22,6 @@ export default async function SettingsPage() {
         id: true,
         name: true,
         slug: true,
-        plan: true,
         apiKey: true,
         publicApiKey: true,
       },
@@ -37,15 +36,10 @@ export default async function SettingsPage() {
   return (
     <DashboardShell
       orgName={org.name}
-      plan={org.plan}
       userName={user.name || user.email}
       isPlatformAdmin={isPlatformAdmin}
     >
-      <SettingsView
-        orgName={org.name}
-        slug={org.slug}
-        plan={org.plan}
-      />
+      <SettingsView orgName={org.name} slug={org.slug} />
     </DashboardShell>
   );
 }

@@ -1,9 +1,7 @@
 import { NextResponse } from 'next/server';
 import prisma from '@/lib/prisma';
 import { getSession } from '@/lib/session';
-import { PLANS } from '@/lib/plans';
-import type { PlanId } from '@/lib/plans';
-import { isPricingEnabled } from '@/lib/features';
+import { getLimits, isUnlimited, limitMessage } from '@/lib/limits';
 
 async function getOrgId() {
   const session = await getSession();
@@ -49,8 +47,6 @@ export async function PATCH(req: Request) {
     data.onboardingComplete = body.onboardingComplete;
   if (typeof body.name === 'string') data.name = body.name.trim();
 
-  data.plan = 'pro';
-
   const org = await prisma.organization.update({
     where: { id: orgId },
     data,
@@ -74,9 +70,15 @@ export async function POST(req: Request) {
   const org = await prisma.organization.findUnique({ where: { id: orgId } });
   if (!org) return NextResponse.json({ error: 'Not found' }, { status: 404 });
 
-  const projectCount = await prisma.project.count({ where: { organizationId: orgId } });
-  if (projectCount >= PLANS.pro.maxProjects) {
-    return NextResponse.json({ error: 'Project limit reached for your plan' }, { status: 403 });
+  const { maxProjects } = getLimits();
+  if (!isUnlimited(maxProjects)) {
+    const projectCount = await prisma.project.count({ where: { organizationId: orgId } });
+    if (projectCount >= maxProjects) {
+      return NextResponse.json(
+        { error: limitMessage('Project', maxProjects, 'LIMIT_MAX_PROJECTS') },
+        { status: 403 },
+      );
+    }
   }
 
   const project = await prisma.project.create({

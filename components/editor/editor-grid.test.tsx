@@ -50,7 +50,11 @@ describe('EditorGrid', () => {
       <EditorGrid rows={rows} visibleLangs={['en', 'nl']} refLang="en" density="comfortable" />,
     );
     const cells = screen.getAllByTestId('editor-cell');
-    const nlCell = cells.find((c) => c.getAttribute('data-lang') === 'nl' && c.closest('[data-testid="editor-row"]')?.textContent?.includes('bye.world'));
+    const nlCell = cells.find(
+      (c) =>
+        c.getAttribute('data-lang') === 'nl' &&
+        c.closest('[data-testid="editor-row"]')?.textContent?.includes('bye.world'),
+    );
     expect(nlCell?.getAttribute('data-empty')).toBe('true');
     expect(nlCell?.getAttribute('aria-label')).toContain('missing translation');
     const textarea = nlCell?.querySelector('textarea');
@@ -63,7 +67,11 @@ describe('EditorGrid', () => {
       <EditorGrid rows={rows} visibleLangs={['en', 'nl']} refLang="en" density="comfortable" />,
     );
     const cells = screen.getAllByTestId('editor-cell');
-    const nlCell = cells.find((c) => c.getAttribute('data-lang') === 'nl' && c.closest('[data-testid="editor-row"]')?.textContent?.includes('bye.world'));
+    const nlCell = cells.find(
+      (c) =>
+        c.getAttribute('data-lang') === 'nl' &&
+        c.closest('[data-testid="editor-row"]')?.textContent?.includes('bye.world'),
+    );
     const badgeWrap = nlCell?.querySelector('div');
     expect(badgeWrap?.className).toContain('absolute');
     expect(badgeWrap?.className).not.toContain('mb-1');
@@ -72,11 +80,13 @@ describe('EditorGrid', () => {
   });
 
   it('compact density hides the badge so rows do not overflow', () => {
-    render(
-      <EditorGrid rows={rows} visibleLangs={['en', 'nl']} refLang="en" density="compact" />,
-    );
+    render(<EditorGrid rows={rows} visibleLangs={['en', 'nl']} refLang="en" density="compact" />);
     const cells = screen.getAllByTestId('editor-cell');
-    const nlCell = cells.find((c) => c.getAttribute('data-lang') === 'nl' && c.closest('[data-testid="editor-row"]')?.textContent?.includes('bye.world'));
+    const nlCell = cells.find(
+      (c) =>
+        c.getAttribute('data-lang') === 'nl' &&
+        c.closest('[data-testid="editor-row"]')?.textContent?.includes('bye.world'),
+    );
     expect(nlCell?.getAttribute('data-empty')).toBe('true');
     expect(nlCell?.textContent).not.toContain('missing');
     const textarea = nlCell?.querySelector('textarea');

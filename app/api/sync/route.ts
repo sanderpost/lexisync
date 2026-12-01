@@ -2,7 +2,7 @@ import { NextResponse } from 'next/server';
 import prisma from '@/lib/prisma';
 import { requireOrgFromApiKey } from '@/lib/auth';
 import { applySyncBatch, flattenLocaleJson } from '@/lib/sync';
-import { utf8Bytes } from '@/lib/plans';
+import { utf8Bytes } from '@/lib/limits';
 
 export async function POST(req: Request) {
   try {

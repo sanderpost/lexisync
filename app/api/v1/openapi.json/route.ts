@@ -4,7 +4,7 @@ export const runtime = 'nodejs';
 
 /** Minimal OpenAPI 3.1 document for AI tool-calling / SDK generation. */
 export async function GET() {
-  const base = process.env.NEXT_PUBLIC_APP_URL || 'https://lexisync.app';
+  const base = process.env.NEXT_PUBLIC_APP_URL || 'http://localhost:3000';
 
   const doc = {
     openapi: '3.1.0',

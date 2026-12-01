@@ -2,13 +2,7 @@
 
 import { useTranslation } from 'react-i18next';
 
-export function PublishDialog({
-  open,
-  onClose,
-}: {
-  open: boolean;
-  onClose: () => void;
-}) {
+export function PublishDialog({ open, onClose }: { open: boolean; onClose: () => void }) {
   const { t } = useTranslation('dashboard');
   if (!open) return null;
   return (

@@ -1,7 +1,7 @@
 import prisma from '@/lib/prisma';
 import { createOrganization } from '@/lib/auth';
 import { hashPassword, validatePasswordStrength, verifyPassword } from '@/lib/password';
-import { isLocalAuthEnabled, isPublicSignupEnabled, defaultPlanId } from '@/lib/deploy-mode';
+import { isLocalAuthEnabled, isPublicSignupEnabled } from '@/lib/deploy-mode';
 import { isPlatformAdminEmail } from '@/lib/platform-admin';
 
 export { isLocalAuthEnabled, isPublicSignupEnabled };
@@ -26,13 +26,6 @@ async function ensureOrgForUser(userId: string, email: string, name?: string | n
   const orgName =
     (name && `${name.split(' ')[0]}'s workspace`) || `${email.split('@')[0]} workspace`;
   const org = await createOrganization(orgName);
-  // createOrganization already sets plan via defaultPlanId — ensure if legacy path
-  if (defaultPlanId() === 'pro' && org.plan !== 'pro') {
-    await prisma.organization.update({
-      where: { id: org.id },
-      data: { plan: 'pro', subscriptionStatus: 'active' },
-    });
-  }
   await prisma.membership.create({
     data: { userId, organizationId: org.id, role: 'owner' },
   });

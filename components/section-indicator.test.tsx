@@ -16,6 +16,8 @@ describe('SectionIndicator', () => {
   });
   it('aria-hidden default', () => {
     const { container } = render(<SectionIndicator keyId="x.y" />);
-    expect(container.querySelector('[data-testid="section-indicator"]')?.getAttribute('aria-hidden')).toBe('true');
+    expect(
+      container.querySelector('[data-testid="section-indicator"]')?.getAttribute('aria-hidden'),
+    ).toBe('true');
   });
 });

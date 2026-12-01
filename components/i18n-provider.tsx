@@ -12,7 +12,6 @@ import {
 import i18next, { type i18n as I18n } from 'i18next';
 import { I18nextProvider, useTranslation } from 'react-i18next';
 import LexiSyncBackend from 'lexisync';
-import { usePricingEnabled } from '@/lib/features';
 
 /**
  * App i18n — LexiSync dogfoods itself.
@@ -35,8 +34,10 @@ import { usePricingEnabled } from '@/lib/features';
 
 const NS = ['common', 'marketing', 'auth', 'dashboard'] as const;
 
-const DEFAULT_API_URL = 'https://lexisync.app';
-const DEFAULT_CDN_URL = 'https://cdn.lexisync.app';
+/** Self-hosted: default to this instance (the app serves catalogs at /cdn). */
+function currentOrigin(): string {
+  return typeof window !== 'undefined' ? window.location.origin : 'http://localhost:3000';
+}
 
 type LangOption = { code: string; name: string };
 
@@ -72,7 +73,6 @@ type LocaleCtx = {
   lng: string;
   setLng: (lng: string) => void;
   languages: LangOption[];
-  pricingEnabled: boolean;
 };
 
 const LocaleContext = createContext<LocaleCtx | null>(null);
@@ -121,8 +121,8 @@ export function I18nInit({
   /** Auto-push missing keys (only effective with apiKey). */
   saveMissing?: boolean;
 }) {
-  const resolvedApiUrl = (apiUrl || DEFAULT_API_URL).replace(/\/$/, '');
-  const resolvedCdnUrl = (cdnUrl || DEFAULT_CDN_URL).replace(/\/$/, '');
+  const resolvedApiUrl = (apiUrl || currentOrigin()).replace(/\/$/, '');
+  const resolvedCdnUrl = (cdnUrl || `${resolvedApiUrl}/cdn`).replace(/\/$/, '');
   const resolvedVersion = version || 'production';
   const resolvedReferenceLng = (referenceLng || sourceLanguage || 'en').toLowerCase();
   const [lng, setLngState] = useState<string>(() => detectLng(SUPPORTED_LANGS.map((l) => l.code)));
@@ -263,11 +263,9 @@ export function I18nInit({
     if (typeof document !== 'undefined') document.documentElement.lang = next;
   }, []);
 
-  const pricingEnabled = usePricingEnabled();
-
   const localeValue = useMemo<LocaleCtx>(
-    () => ({ lng, setLng, languages, pricingEnabled }),
-    [lng, setLng, languages, pricingEnabled],
+    () => ({ lng, setLng, languages }),
+    [lng, setLng, languages],
   );
 
   const tree = <LocaleContext.Provider value={localeValue}>{children}</LocaleContext.Provider>;

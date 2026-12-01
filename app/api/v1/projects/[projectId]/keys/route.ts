@@ -1,7 +1,6 @@
 import prisma from '@/lib/prisma';
 import { authenticateRequest, apiOk, apiError, corsPreflight, requireProject } from '@/lib/api';
 import { checkWriteBudget } from '@/lib/write-limits';
-import type { PlanId } from '@/lib/plans';
 import { writeTranslationValue } from '@/lib/revisions';
 
 export const runtime = 'nodejs';
@@ -155,7 +154,6 @@ export async function POST(req: Request, ctx: Ctx) {
 
   const budget = await checkWriteBudget({
     orgId: auth.org.id,
-    planId: auth.org.plan as PlanId,
     newKeyCount,
     values,
   });

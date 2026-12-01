@@ -18,13 +18,20 @@ const config = createConfig();
 const program = new Command();
 
 function apiBase() {
-  return resolveApiUrl(process.env.LEXISYNC_API_URL || config.get('apiUrl'));
+  const url = process.env.LEXISYNC_API_URL || config.get('apiUrl');
+  if (!url) {
+    throw new Error(
+      'No LexiSync server configured. Run `lexisync config api-url https://your-instance` ' +
+        'or set LEXISYNC_API_URL.',
+    );
+  }
+  return resolveApiUrl(url);
 }
 
 program
   .name('lexisync')
   .description('LexiSync CLI — sync, pull, publish versioned catalogs (Locize-style)')
-  .version('0.2.0');
+  .version(require('../package.json').version);
 
 program
   .command('init')
@@ -529,10 +536,13 @@ program
           console.log(authUrl);
           openBrowser(authUrl);
         });
-        setTimeout(() => {
-          server.close();
-          reject(new Error('Timed out waiting for auth callback'));
-        }, 5 * 60 * 1000);
+        setTimeout(
+          () => {
+            server.close();
+            reject(new Error('Timed out waiting for auth callback'));
+          },
+          5 * 60 * 1000,
+        );
       });
 
       const tokenRes = await axios.post(`${base}/api/cli/token`, {

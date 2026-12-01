@@ -20,7 +20,6 @@ vi.mock('react-i18next', () => ({
     t: (key: string, opts?: any) => (opts?.defaultValue ? opts.defaultValue : key),
   }),
 }));
-vi.mock('@/lib/features', () => ({ usePricingEnabled: () => false }));
 vi.mock('@/components/i18n-provider', () => ({
   LanguageSwitcher: () => <button type="button">LanguageSwitcher</button>,
 }));
@@ -48,11 +47,7 @@ async function runAxe(container: HTMLElement) {
 
 describe('a11y smoke', () => {
   it('DashboardShell has no critical/serious axe violations', async () => {
-    const { container } = render(
-      <DashboardShell orgName="Acme" plan="Free">
-        {null}
-      </DashboardShell>,
-    );
+    const { container } = render(<DashboardShell orgName="Acme">{null}</DashboardShell>);
     const violations = await runAxe(container);
     expect(violations).toEqual([]);
   });
@@ -80,9 +75,7 @@ describe('a11y smoke status', () => {
 
 describe('a11y smoke settings', () => {
   it('SettingsView has no critical/serious axe violations', async () => {
-    const { container } = render(
-      <SettingsView orgName="Acme" slug="acme" plan="Free" />,
-    );
+    const { container } = render(<SettingsView orgName="Acme" slug="acme" />);
     const violations = await runAxe(container);
     expect(violations).toEqual([]);
   });
@@ -96,9 +89,7 @@ describe('a11y smoke settings', () => {
   });
 
   it('ProjectQualityPanel has no critical/serious axe violations', async () => {
-    const { container } = render(
-      <ProjectQualityPanel projectId="p1" languages={['en', 'de']} />,
-    );
+    const { container } = render(<ProjectQualityPanel projectId="p1" languages={['en', 'de']} />);
     const violations = await runAxe(container);
     expect(violations).toEqual([]);
   });

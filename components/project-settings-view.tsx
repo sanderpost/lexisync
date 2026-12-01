@@ -174,8 +174,16 @@ export function ProjectSettingsView({
           </p>
         </div>
 
-        {msg && <p role="status" aria-live="polite" className="mt-4 text-sm text-emerald-700">{msg}</p>}
-        {error && <p role="alert" className="mt-4 text-sm text-red-700">{error}</p>}
+        {msg && (
+          <p role="status" aria-live="polite" className="mt-4 text-sm text-emerald-700">
+            {msg}
+          </p>
+        )}
+        {error && (
+          <p role="alert" className="mt-4 text-sm text-red-700">
+            {error}
+          </p>
+        )}
 
         <div className="mt-6 flex justify-end gap-2">
           <button
@@ -217,21 +225,35 @@ export function ProjectSettingsView({
           })}
         </Link>
       </p>
-      <section data-testid="manage-languages-card" className="mt-6 rounded-xl border border-lx-line bg-white p-4 sm:p-6">
-        <h2 className="text-base font-semibold">{t('settings.languages.title', { defaultValue: 'Manage project languages' })}</h2>
+      <section
+        data-testid="manage-languages-card"
+        className="mt-6 rounded-xl border border-lx-line bg-white p-4 sm:p-6"
+      >
+        <h2 className="text-base font-semibold">
+          {t('settings.languages.title', { defaultValue: 'Manage project languages' })}
+        </h2>
         {langMsg && <p className="mt-2 text-sm text-emerald-600">{langMsg}</p>}
         <div className="mt-4 grid gap-6 sm:grid-cols-2">
           <ul className="space-y-2">
             {languages.map((l) => (
-              <li key={l.code} data-testid="language-row" className="flex items-center justify-between rounded-lg border border-lx-line px-3 py-2 text-sm">
-                <span className="font-mono">{l.code} <span className="text-slate-500">{l.name}</span></span>
+              <li
+                key={l.code}
+                data-testid="language-row"
+                className="flex items-center justify-between rounded-lg border border-lx-line px-3 py-2 text-sm"
+              >
+                <span className="font-mono">
+                  {l.code} <span className="text-slate-500">{l.name}</span>
+                </span>
                 {l.isSource ? (
                   <span className="rounded bg-sky-50 px-2 py-0.5 text-xs text-sky-700">Source</span>
                 ) : (
                   <button
                     data-testid="remove-language-button"
                     type="button"
-                    onClick={() => { setRemoveLang(l); setRemoveConfirm(''); }}
+                    onClick={() => {
+                      setRemoveLang(l);
+                      setRemoveConfirm('');
+                    }}
                     className="text-rose-600"
                   >
                     Remove
@@ -243,7 +265,11 @@ export function ProjectSettingsView({
           <div>
             <label className="text-xs text-slate-500">Add language</label>
             <div className="mt-1">
-              <LanguageMultiSelect value={langPick} onChange={setLangPick} exclude={languages.map((l) => l.code)} />
+              <LanguageMultiSelect
+                value={langPick}
+                onChange={setLangPick}
+                exclude={languages.map((l) => l.code)}
+              />
             </div>
             <button
               data-testid="add-language-button"
@@ -274,10 +300,15 @@ export function ProjectSettingsView({
       </section>
 
       {removeLang && (
-        <div data-testid="remove-language-dialog" className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/40">
+        <div
+          data-testid="remove-language-dialog"
+          className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/40"
+        >
           <div className="w-full max-w-md rounded-xl bg-white p-6">
             <h3 className="text-lg font-semibold">Remove language '{removeLang.name}'?</h3>
-            <p className="mt-2 text-sm text-rose-600">All translations for {removeLang.code} will be permanently deleted.</p>
+            <p className="mt-2 text-sm text-rose-600">
+              All translations for {removeLang.code} will be permanently deleted.
+            </p>
             <input
               data-testid="remove-language-input"
               value={removeConfirm}
@@ -286,7 +317,14 @@ export function ProjectSettingsView({
               className="mt-3 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
             />
             <div className="mt-4 flex justify-end gap-2">
-              <button data-testid="remove-language-cancel" type="button" onClick={() => setRemoveLang(null)} className="rounded-lg border border-slate-200 px-4 py-2 text-sm">Cancel</button>
+              <button
+                data-testid="remove-language-cancel"
+                type="button"
+                onClick={() => setRemoveLang(null)}
+                className="rounded-lg border border-slate-200 px-4 py-2 text-sm"
+              >
+                Cancel
+              </button>
               <button
                 data-testid="remove-language-confirm"
                 type="button"
@@ -317,12 +355,18 @@ export function ProjectSettingsView({
       <ProjectWebhooksPanel projectId={projectId} />
       <div data-testid="danger-zone" className="mt-8 border-t border-rose-200 pt-6">
         <h2 className="text-base font-semibold text-rose-700">Danger zone</h2>
-        <p className="mt-1 text-sm text-slate-500">Irreversible actions that affect this project and all its data.</p>
-        <div data-testid="danger-zone-card" className="mt-4 flex flex-col gap-3 rounded-lg border border-rose-200 bg-rose-50/40 p-4 sm:flex-row sm:items-center sm:justify-between">
+        <p className="mt-1 text-sm text-slate-500">
+          Irreversible actions that affect this project and all its data.
+        </p>
+        <div
+          data-testid="danger-zone-card"
+          className="mt-4 flex flex-col gap-3 rounded-lg border border-rose-200 bg-rose-50/40 p-4 sm:flex-row sm:items-center sm:justify-between"
+        >
           <div>
             <p className="font-medium text-lx-ink">Delete this project</p>
             <p className="text-sm text-lx-ink-muted">
-              Permanently remove this project, all keys, translations, versions, and CDN artifacts. This cannot be undone.
+              Permanently remove this project, all keys, translations, versions, and CDN artifacts.
+              This cannot be undone.
             </p>
           </div>
           <button
@@ -337,7 +381,12 @@ export function ProjectSettingsView({
       </div>
 
       {deleteOpen && (
-        <div data-testid="delete-project-dialog" role="dialog" aria-modal="true" className="fixed inset-0 z-50 flex items-center justify-center bg-lx-ink/40">
+        <div
+          data-testid="delete-project-dialog"
+          role="dialog"
+          aria-modal="true"
+          className="fixed inset-0 z-50 flex items-center justify-center bg-lx-ink/40"
+        >
           <div className="w-full max-w-md rounded-xl bg-white p-6">
             <h3 className="text-lg font-semibold text-lx-ink">Delete project '{projectName}'?</h3>
             <ul className="mt-3 list-disc pl-5 text-sm text-rose-700">
@@ -367,7 +416,11 @@ export function ProjectSettingsView({
                 data-testid="delete-cancel-button"
                 type="button"
                 disabled={deleting}
-                onClick={() => { setDeleteOpen(false); setConfirmName(''); setDeleteError(''); }}
+                onClick={() => {
+                  setDeleteOpen(false);
+                  setConfirmName('');
+                  setDeleteError('');
+                }}
                 className="rounded-lg border border-lx-line px-4 py-2 text-sm text-lx-ink-muted"
               >
                 Cancel
@@ -394,7 +447,11 @@ export function ProjectSettingsView({
                 {deleting ? 'Deleting…' : 'Delete project'}
               </button>
             </div>
-            {deleting && <p data-testid="delete-progress" className="mt-2 text-sm text-slate-500">Deletion in progress</p>}
+            {deleting && (
+              <p data-testid="delete-progress" className="mt-2 text-sm text-slate-500">
+                Deletion in progress
+              </p>
+            )}
           </div>
         </div>
       )}

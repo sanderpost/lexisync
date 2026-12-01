@@ -74,7 +74,7 @@ export async function GET() {
           memberships: {
             select: {
               role: true,
-              organization: { select: { id: true, name: true, plan: true, slug: true } },
+              organization: { select: { id: true, name: true, slug: true } },
             },
           },
         },
@@ -86,8 +86,6 @@ export async function GET() {
           id: true,
           name: true,
           slug: true,
-          plan: true,
-          subscriptionStatus: true,
           createdAt: true,
           _count: { select: { projects: true, memberships: true } },
         },
@@ -163,7 +161,6 @@ export async function GET() {
           role: m.role,
           id: m.organization.id,
           name: m.organization.name,
-          plan: m.organization.plan,
           slug: m.organization.slug,
         })),
       })),

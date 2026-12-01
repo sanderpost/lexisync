@@ -5,7 +5,10 @@ import { useVirtualizer } from '@tanstack/react-virtual';
 import { LANGUAGES_SORTED, type Language } from '@/lib/languages';
 
 function normalize(s: string) {
-  return s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+  return s
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .toLowerCase();
 }
 
 export function LanguageMultiSelect({
@@ -102,7 +105,11 @@ export function LanguageMultiSelect({
           value={query}
           disabled={disabled}
           onFocus={() => setOpen(true)}
-          onChange={(e) => { setQuery(e.target.value); setOpen(true); setHighlight(0); }}
+          onChange={(e) => {
+            setQuery(e.target.value);
+            setOpen(true);
+            setHighlight(0);
+          }}
           onKeyDown={(e) => {
             if (e.key === 'Backspace' && !query && value.length) {
               remove(value[value.length - 1]);
@@ -148,7 +155,9 @@ export function LanguageMultiSelect({
           className="absolute z-50 mt-1 max-h-64 w-full overflow-auto rounded-lg border border-slate-200 bg-white shadow"
         >
           {filtered.length === 0 ? (
-            <div className="px-3 py-2 text-sm text-slate-500">No languages found for '{query}'.</div>
+            <div className="px-3 py-2 text-sm text-slate-500">
+              No languages found for '{query}'.
+            </div>
           ) : (
             <div style={{ height: `${rowVirtualizer.getTotalSize()}px`, position: 'relative' }}>
               {rowVirtualizer.getVirtualItems().map((virtualRow) => {

@@ -35,12 +35,7 @@ export function EmptyState({
         : t('empty.filteredEmptyDesc', { defaultValue: 'Try clearing or changing your filters.' });
 
   return (
-    <div
-      data-testid={dataTestId}
-      role="status"
-      aria-live="polite"
-      className="py-12 text-center"
-    >
+    <div data-testid={dataTestId} role="status" aria-live="polite" className="py-12 text-center">
       <p className="text-lg font-semibold text-lx-ink">{title ?? defaultTitle}</p>
       <p className="mt-2 text-sm text-lx-ink-muted">{description ?? defaultDesc}</p>
       {(primaryAction || secondaryAction) && (

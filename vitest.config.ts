@@ -5,7 +5,7 @@ import { defineConfig } from 'vitest/config';
  * Monorepo unit tests.
  *
  * Coverage scope = pure / package logic that is unit-testable without a live
- * database, Stripe, or OAuth. Next.js route handlers and React shells are
+ * database or OAuth. Next.js route handlers and React shells are
  * integration-tested separately (or via Playwright later).
  *
  * Thresholds are 100% on the included surface so the badge stays honest.
@@ -34,8 +34,7 @@ export default defineConfig({
       reportsDirectory: './coverage',
       include: [
         'lib/utils.ts',
-        'lib/plans.ts',
-        'lib/features.ts',
+        'lib/limits.ts',
         'lib/cdn-paths.ts',
         'lib/rate-limit.ts',
         'lib/api-scopes.ts',
@@ -74,9 +73,8 @@ export default defineConfig({
       thresholds: {
         lines: 100,
         functions: 100,
-        // helper-only; round-trip through `??` chains can hit a v8 dead
-        // branch that doesn't reflect real untested logic. 99% keeps the
-        // badge honest without holding up the build for noise.
+        // v8 reports a few defensive guards as uncovered branches; 99% keeps
+        // the badge honest without holding up the build for noise.
         branches: 99,
         statements: 100,
       },

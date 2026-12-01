@@ -3,34 +3,6 @@
  *
  * Pure arithmetic so the job runner can call this before any side effects.
  */
-import type { PlanId } from '@/lib/plans';
-
-export type PlanBudget = {
-  aiTranslate: boolean;
-  aiBudgetMonthlyCents: number;
-  aiBudgetPerRunCents: number;
-  aiConcurrency: number;
-};
-
-/** Plan-level defaults for AI budgets and concurrency. */
-export function planBudgetDefaults(plan: PlanId): PlanBudget {
-  if (plan === 'pro') {
-    return {
-      aiTranslate: true,
-      aiBudgetMonthlyCents: 10000, // $100
-      aiBudgetPerRunCents: 10000, // effectively open
-      aiConcurrency: 2,
-    };
-  }
-  // free
-  return {
-    aiTranslate: false,
-    aiBudgetMonthlyCents: 0,
-    aiBudgetPerRunCents: 0,
-    aiConcurrency: 1,
-  };
-}
-
 export type CanSpendInput = {
   monthlyUsedCents: number;
   runUsedCents: number;

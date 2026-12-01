@@ -29,15 +29,11 @@ export default async function ProjectQualityPage({
   return (
     <DashboardShell
       orgName={org.name}
-      plan={org.plan}
       userName={user?.name || user?.email || session.email}
       isPlatformAdmin={isPlatformAdmin}
     >
       <div className="p-4" data-testid="quality-page">
-        <ProjectQualityPanel
-          projectId={project.id}
-          languages={[]}
-        />
+        <ProjectQualityPanel projectId={project.id} languages={[]} />
       </div>
     </DashboardShell>
   );

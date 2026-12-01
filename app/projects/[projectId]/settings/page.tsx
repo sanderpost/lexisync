@@ -35,7 +35,6 @@ export default async function ProjectSettingsPage({
   return (
     <DashboardShell
       orgName={org.name}
-      plan={org.plan}
       userName={user?.name || user?.email || session.email}
       isPlatformAdmin={isPlatformAdmin}
     >
@@ -44,7 +43,11 @@ export default async function ProjectSettingsPage({
         projectName={project.name}
         referenceLng={project.referenceLng}
         languageCount={project._count.languages}
-        languages={project.languages.map((l) => ({ code: l.code, name: l.name || l.code, isSource: l.isSource }))}
+        languages={project.languages.map((l) => ({
+          code: l.code,
+          name: l.name || l.code,
+          isSource: l.isSource,
+        }))}
       />
     </DashboardShell>
   );
