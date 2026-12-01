@@ -1,36 +1,126 @@
 {
   "$schema": "https://openapi.vercel.sh/vercel.json",
+  "framework": "astro",
+  "buildCommand": "npm run build",
+  "outputDirectory": "dist",
+  "installCommand": "npm ci",
   "redirects": [
-    { "source": "/login", "destination": "/get-started", "permanent": false },
-    { "source": "/onboarding", "destination": "/get-started", "permanent": false },
-    { "source": "/onboarding/:path*", "destination": "/get-started", "permanent": false },
-    { "source": "/projects", "destination": "/get-started", "permanent": false },
-    { "source": "/projects/:path*", "destination": "/get-started", "permanent": false },
-    { "source": "/settings", "destination": "/get-started", "permanent": false },
-    { "source": "/settings/:path*", "destination": "/get-started", "permanent": false },
-    { "source": "/admin", "destination": "/get-started", "permanent": false },
-    { "source": "/admin/:path*", "destination": "/get-started", "permanent": false },
-    { "source": "/dashboard", "destination": "/get-started", "permanent": false },
-    { "source": "/dashboard/:path*", "destination": "/get-started", "permanent": false },
-    { "source": "/pricing", "destination": "/", "permanent": false },
-    { "source": "/billing", "destination": "/", "permanent": false },
-    { "source": "/docs", "destination": "/", "permanent": false },
-    { "source": "/docs/plans", "destination": "/", "permanent": false },
-    { "source": "/docs/billing", "destination": "/", "permanent": false },
-    { "source": "/docs/:slug", "destination": "/:slug", "permanent": false }
+    {
+      "source": "/login",
+      "destination": "/get-started",
+      "permanent": false
+    },
+    {
+      "source": "/onboarding",
+      "destination": "/get-started",
+      "permanent": false
+    },
+    {
+      "source": "/onboarding/:path*",
+      "destination": "/get-started",
+      "permanent": false
+    },
+    {
+      "source": "/projects",
+      "destination": "/get-started",
+      "permanent": false
+    },
+    {
+      "source": "/projects/:path*",
+      "destination": "/get-started",
+      "permanent": false
+    },
+    {
+      "source": "/settings",
+      "destination": "/get-started",
+      "permanent": false
+    },
+    {
+      "source": "/settings/:path*",
+      "destination": "/get-started",
+      "permanent": false
+    },
+    {
+      "source": "/admin",
+      "destination": "/get-started",
+      "permanent": false
+    },
+    {
+      "source": "/admin/:path*",
+      "destination": "/get-started",
+      "permanent": false
+    },
+    {
+      "source": "/dashboard",
+      "destination": "/get-started",
+      "permanent": false
+    },
+    {
+      "source": "/dashboard/:path*",
+      "destination": "/get-started",
+      "permanent": false
+    },
+    {
+      "source": "/pricing",
+      "destination": "/",
+      "permanent": false
+    },
+    {
+      "source": "/billing",
+      "destination": "/",
+      "permanent": false
+    },
+    {
+      "source": "/docs",
+      "destination": "/",
+      "permanent": false
+    },
+    {
+      "source": "/docs/plans",
+      "destination": "/",
+      "permanent": false
+    },
+    {
+      "source": "/docs/billing",
+      "destination": "/",
+      "permanent": false
+    },
+    {
+      "source": "/docs/:slug",
+      "destination": "/:slug",
+      "permanent": false
+    }
   ],
   "rewrites": [
-    { "source": "/cdn/:path*", "destination": "https://lexisync.app/cdn/:path*" },
-    { "source": "/api/:path*", "destination": "https://lexisync.app/api/:path*" }
+    {
+      "source": "/cdn/:path*",
+      "destination": "https://lexisync.app/cdn/:path*"
+    },
+    {
+      "source": "/api/:path*",
+      "destination": "https://lexisync.app/api/:path*"
+    }
   ],
   "headers": [
     {
       "source": "/(.*)",
       "headers": [
-        { "key": "X-Content-Type-Options", "value": "nosniff" },
-        { "key": "Referrer-Policy", "value": "strict-origin-when-cross-origin" },
-        { "key": "X-Frame-Options", "value": "DENY" },
-        { "key": "X-XSS-Protection", "value": "0" },
+        {
+          "key": "X-Content-Type-Options",
+          "value": "nosniff"
+        },
+        {
+          "key": "Referrer-Policy",
+          "value": "strict-origin-when-cross-origin"
+        },
+        {
+          "key": "X-Frame-Options",
+          "value": "DENY"
+        },
+        {
+          "key": "X-XSS-Protection",
+          "value": "0"
+        },
         {
           "key": "Permissions-Policy",
           "value": "camera=(), microphone=(), geolocation=(), payment=()"
