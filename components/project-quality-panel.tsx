@@ -1118,7 +1118,6 @@ export function ProjectQualityPanel({
           </button>
         </section>
       )}
-
     </section>
   );
 }

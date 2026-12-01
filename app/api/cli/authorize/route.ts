@@ -12,8 +12,7 @@ type CodeRecord = {
   expiresAt: number;
 };
 
-const STORE: Map<string, CodeRecord> =
-  (globalThis as any).__lexisyncCliCodes || new Map();
+const STORE: Map<string, CodeRecord> = (globalThis as any).__lexisyncCliCodes || new Map();
 (globalThis as any).__lexisyncCliCodes = STORE;
 
 function cleanup() {
@@ -29,7 +28,10 @@ export async function GET(req: Request) {
   const method = searchParams.get('code_challenge_method') || 'S256';
 
   if (!redirectUri || !codeChallenge) {
-    return NextResponse.json({ error: 'redirect_uri and code_challenge required' }, { status: 400 });
+    return NextResponse.json(
+      { error: 'redirect_uri and code_challenge required' },
+      { status: 400 },
+    );
   }
   if (method !== 'S256') {
     return NextResponse.json({ error: 'code_challenge_method must be S256' }, { status: 400 });
@@ -38,7 +40,9 @@ export async function GET(req: Request) {
   const session = await getSession();
   if (!session.isLoggedIn || !session.userId || !session.organizationId) {
     const returnTo = req.url;
-    return NextResponse.redirect(new URL(`/login?returnTo=${encodeURIComponent(returnTo)}`, req.url));
+    return NextResponse.redirect(
+      new URL(`/login?returnTo=${encodeURIComponent(returnTo)}`, req.url),
+    );
   }
 
   cleanup();

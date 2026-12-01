@@ -4,11 +4,7 @@ import { useRouter } from 'next/navigation';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
-export function SettingsView(props: {
-  orgName: string;
-  slug: string;
-  plan: string;
-}) {
+export function SettingsView(props: { orgName: string; slug: string; plan: string }) {
   const { t } = useTranslation('dashboard');
   const router = useRouter();
   const [confirmEmail, setConfirmEmail] = useState('');
@@ -71,7 +67,10 @@ export function SettingsView(props: {
           {t('settings.dangerTitle', { defaultValue: 'Danger zone' })}
         </h2>
         <p className="mb-4 text-sm text-red-900/80">
-          {t('settings.dangerBody', { defaultValue: 'Permanently delete this organization and all its projects. This cannot be undone.' })}
+          {t('settings.dangerBody', {
+            defaultValue:
+              'Permanently delete this organization and all its projects. This cannot be undone.',
+          })}
         </p>
         {!open ? (
           <button
@@ -84,7 +83,9 @@ export function SettingsView(props: {
         ) : (
           <div className="space-y-3 rounded-lg border border-red-200 bg-white p-4">
             <label htmlFor="confirm-delete-email" className="block text-sm font-medium text-lx-ink">
-              {t('settings.confirmEmailLabel', { defaultValue: 'Type the organization name to confirm' })}
+              {t('settings.confirmEmailLabel', {
+                defaultValue: 'Type the organization name to confirm',
+              })}
             </label>
             <input
               id="confirm-delete-email"
@@ -114,7 +115,11 @@ export function SettingsView(props: {
               <button
                 type="button"
                 disabled={busy}
-                onClick={() => { setOpen(false); setConfirmEmail(''); setError(''); }}
+                onClick={() => {
+                  setOpen(false);
+                  setConfirmEmail('');
+                  setError('');
+                }}
                 className="rounded-lg border border-lx-line px-4 py-2 text-sm text-lx-ink-muted hover:bg-slate-50"
               >
                 Cancel

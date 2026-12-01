@@ -98,6 +98,4 @@ export const LANGUAGES_DEDUPED: Language[] = LANGUAGES.filter((l) => {
   seen.add(l.code);
   return true;
 });
-export const LANGUAGES_SORTED = [...LANGUAGES_DEDUPED].sort((a, b) =>
-  a.name.localeCompare(b.name),
-);
+export const LANGUAGES_SORTED = [...LANGUAGES_DEDUPED].sort((a, b) => a.name.localeCompare(b.name));

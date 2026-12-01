@@ -44,7 +44,11 @@ export default async function ProjectSettingsPage({
         projectName={project.name}
         referenceLng={project.referenceLng}
         languageCount={project._count.languages}
-        languages={project.languages.map((l) => ({ code: l.code, name: l.name || l.code, isSource: l.isSource }))}
+        languages={project.languages.map((l) => ({
+          code: l.code,
+          name: l.name || l.code,
+          isSource: l.isSource,
+        }))}
       />
     </DashboardShell>
   );

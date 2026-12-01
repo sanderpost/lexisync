@@ -34,10 +34,7 @@ export default async function ProjectQualityPage({
       isPlatformAdmin={isPlatformAdmin}
     >
       <div className="p-4" data-testid="quality-page">
-        <ProjectQualityPanel
-          projectId={project.id}
-          languages={[]}
-        />
+        <ProjectQualityPanel projectId={project.id} languages={[]} />
       </div>
     </DashboardShell>
   );

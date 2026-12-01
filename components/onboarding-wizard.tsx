@@ -175,7 +175,6 @@ export function OnboardingWizard({ step }: { step: number }) {
     }
   }
 
-
   async function finish() {
     await fetch('/api/org', {
       method: 'PATCH',
@@ -231,7 +230,10 @@ export function OnboardingWizard({ step }: { step: number }) {
             <p className="text-lx-ink-muted mb-8">
               You are signed in. Name the workspace for your team (or keep the default from login).
             </p>
-            <label htmlFor="onboarding-org-name" className="block text-sm font-medium text-lx-ink mb-2">
+            <label
+              htmlFor="onboarding-org-name"
+              className="block text-sm font-medium text-lx-ink mb-2"
+            >
               Organization name
             </label>
             <input
@@ -322,7 +324,10 @@ export function OnboardingWizard({ step }: { step: number }) {
                 Payment successful — you&apos;re on a paid plan.
               </p>
             )}
-            <label htmlFor="onboarding-project-name" className="block text-sm font-medium text-lx-ink mb-2">
+            <label
+              htmlFor="onboarding-project-name"
+              className="block text-sm font-medium text-lx-ink mb-2"
+            >
               Project name
             </label>
             <input

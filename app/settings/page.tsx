@@ -41,11 +41,7 @@ export default async function SettingsPage() {
       userName={user.name || user.email}
       isPlatformAdmin={isPlatformAdmin}
     >
-      <SettingsView
-        orgName={org.name}
-        slug={org.slug}
-        plan={org.plan}
-      />
+      <SettingsView orgName={org.name} slug={org.slug} plan={org.plan} />
     </DashboardShell>
   );
 }

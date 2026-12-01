@@ -21,7 +21,9 @@ export async function checkWriteBudget(opts: {
 
   const limits = { storageBytes: 0, sourceWords: 0 };
   if (opts.newKeyCount > 0) {
-    const keys = await prisma.key.count({ where: { namespace: { project: { organizationId: opts.orgId } } } });
+    const keys = await prisma.key.count({
+      where: { namespace: { project: { organizationId: opts.orgId } } },
+    });
     if (!isUnlimited(plan.maxKeys) && keys + opts.newKeyCount > plan.maxKeys) {
       return {
         status: 403,

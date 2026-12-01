@@ -80,9 +80,7 @@ describe('a11y smoke status', () => {
 
 describe('a11y smoke settings', () => {
   it('SettingsView has no critical/serious axe violations', async () => {
-    const { container } = render(
-      <SettingsView orgName="Acme" slug="acme" plan="Free" />,
-    );
+    const { container } = render(<SettingsView orgName="Acme" slug="acme" plan="Free" />);
     const violations = await runAxe(container);
     expect(violations).toEqual([]);
   });
@@ -96,9 +94,7 @@ describe('a11y smoke settings', () => {
   });
 
   it('ProjectQualityPanel has no critical/serious axe violations', async () => {
-    const { container } = render(
-      <ProjectQualityPanel projectId="p1" languages={['en', 'de']} />,
-    );
+    const { container } = render(<ProjectQualityPanel projectId="p1" languages={['en', 'de']} />);
     const violations = await runAxe(container);
     expect(violations).toEqual([]);
   });

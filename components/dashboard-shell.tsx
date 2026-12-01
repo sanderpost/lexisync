@@ -231,8 +231,12 @@ export function DashboardShell({
       </a>
       <aside
         className={`sticky top-0 hidden h-svh shrink-0 overflow-hidden border-r border-slate-800/80 md:block ${expanded ? 'w-56' : 'w-12'} ${pinned ? 'transition-none' : 'transition-[width] duration-200 ease-out motion-reduce:transition-none'}`}
-        onMouseEnter={() => { if (!pinned) setHovered(true); }}
-        onMouseLeave={() => { if (!pinned) setHovered(false); }}
+        onMouseEnter={() => {
+          if (!pinned) setHovered(true);
+        }}
+        onMouseLeave={() => {
+          if (!pinned) setHovered(false);
+        }}
         data-testid="desktop-rail"
         data-expanded={expanded}
       >

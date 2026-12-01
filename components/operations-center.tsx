@@ -435,12 +435,15 @@ export function OperationsCenter({ mode = 'fab' }: { mode?: 'fab' | 'bell' } = {
         </div>
       )}
 
-{badgeCount > 0 && mode === 'bell' && (
+      {badgeCount > 0 && mode === 'bell' && (
         <button
           type="button"
           onClick={() => setOpen((o) => !o)}
           aria-expanded={open}
-          aria-label={t('ops.fabOpen', { defaultValue: 'Open operations center ({{count}} active)', count: badgeCount })}
+          aria-label={t('ops.fabOpen', {
+            defaultValue: 'Open operations center ({{count}} active)',
+            count: badgeCount,
+          })}
           className="relative inline-flex h-9 w-9 items-center justify-center rounded-md text-slate-700 hover:bg-slate-100 focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-400"
           data-testid="ops-bell"
         >
