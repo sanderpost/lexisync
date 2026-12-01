@@ -88,16 +88,11 @@ existing slugs stable so `/docs/<slug>` redirects keep working), then register
 it in the `sidebar` in `site/astro.config.mjs`. Run `npm run build` and
 `npm run check` in `site/`.
 
-## Releasing a package
+## Releasing
 
-```bash
-npm run build:packages
-npm run test:packages
-cd packages/lexisync && npm publish
-cd packages/lexisync-react && npm publish
-cd packages/lexisync-mcp && npm publish
-```
-
-CI (`.github/workflows/publish-lexisync.yml`) handles the npm publish flow
-for tagged releases. Container images are published to GHCR on `v*` tags
-(`.github/workflows/docker-publish.yml`).
+Bump the root `package.json` and `packages/{lexisync,lexisync-react,lexisync-mcp}`
+to the same `X.Y.Z`, update `CHANGELOG.md`, merge to `main`, then tag `vX.Y.Z`.
+[`.github/workflows/release.yml`](https://github.com/sanderpost/lexisync/blob/main/.github/workflows/release.yml)
+publishes the GHCR image (`ghcr.io/sanderpost/lexisync:X.Y.Z`) and all three npm
+packages (with provenance once the repository is public). A dry run is available
+via *Actions → Release → Run workflow*.
