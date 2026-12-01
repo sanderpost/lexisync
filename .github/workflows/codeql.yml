@@ -1,7 +1,6 @@
 name: CodeQL
 
-# Code scanning is free for public repositories. While the repo is private (no GitHub
-# Advanced Security) the job is skipped instead of failing.
+# Code scanning is free for public repositories.
 on:
   push:
     branches: [main]
@@ -9,11 +8,11 @@ on:
     branches: [main]
   schedule:
     - cron: '27 4 * * 1'
+  workflow_dispatch:
 
 jobs:
   analyze:
     name: Analyze (javascript-typescript)
-    if: github.event.repository.private == false
     runs-on: ubuntu-latest
     permissions:
       contents: read
