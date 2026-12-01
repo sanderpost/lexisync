@@ -12,3 +12,4 @@ badges
 .env.docker
 *.md
 vercel.json
+next-env.d.ts
