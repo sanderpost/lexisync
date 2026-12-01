@@ -75,12 +75,12 @@ sitemap picks it up automatically.
 
 ## Releasing
 
-**App / Docker image** — bump `version` in the root `package.json`, move the `[Unreleased]`
-entries in `CHANGELOG.md` under the new version, merge, then tag `vX.Y.Z` on `main`. The tag
-builds and pushes `ghcr.io/sanderpost/lexisync:X.Y.Z`, `X.Y` and `latest`.
-
-**npm packages** — versioned independently. Bump `packages/<name>/package.json`, merge, then
-tag `<name>-vX.Y.Z` (e.g. `lexisync-react-v1.0.1`).
-[`publish-packages.yml`](./.github/workflows/publish-packages.yml) tests, builds and publishes
-(with npm provenance once the repo is public). A manual dry run is available via
-*Actions → Publish npm packages → Run workflow*.
+**Release (app, Docker image, and npm packages)** — bump `version` in the root
+`package.json` and in `packages/{lexisync,lexisync-react,lexisync-mcp}/package.json`
+to the same `X.Y.Z`, move the `[Unreleased]` entries in `CHANGELOG.md` under the new
+version, merge, then tag `vX.Y.Z` on `main`.
+[`.github/workflows/release.yml`](./.github/workflows/release.yml) builds and pushes
+`ghcr.io/sanderpost/lexisync:X.Y.Z`, `X.Y` and `latest`, and publishes all three npm
+packages (with npm provenance once the repo is public). The tag version must match
+each package's `package.json`. A manual dry run is available via
+*Actions → Release → Run workflow*.

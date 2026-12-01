@@ -15,7 +15,7 @@ jobs:
     name: Unit tests + coverage
     runs-on: ubuntu-latest
     permissions:
-      contents: write
+      contents: read
 
     steps:
       - name: Checkout
@@ -51,18 +51,6 @@ jobs:
             badges/
           if-no-files-found: error
 
-      - name: Commit coverage badge (main only)
-        if: github.ref == 'refs/heads/main' && github.event_name == 'push'
-        run: |
-          git config user.name "github-actions[bot]"
-          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add badges/coverage.svg badges/coverage.json
-          if git diff --cached --quiet; then
-            echo "Badge unchanged"
-          else
-            git commit -m "chore(ci): update coverage badge [skip ci]"
-            git push
-          fi
   secrets:
     name: Secret scan (gitleaks)
     runs-on: ubuntu-latest

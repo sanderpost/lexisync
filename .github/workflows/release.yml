@@ -1,0 +1,279 @@
+# Unified release: on a v* tag, publish the Docker image to GHCR and all three
+# npm packages (lexisync, lexisync-react, lexisync-mcp) with provenance once
+# the repository is public.
+#
+# PRs and workflow_dispatch (dry-run) build and pack but do not publish.
+# Secret: NPM_TOKEN (granular npm token with publish rights on the three packages).
+
+name: Release
+
+on:
+  push:
+    tags: ['v*']
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+    inputs:
+      dry_run:
+        description: 'Only test + pack (do not publish)'
+        type: boolean
+        default: true
+      tag:
+        description: 'npm dist-tag'
+        type: string
+        default: 'latest'
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+env:
+  REGISTRY: ghcr.io
+  IMAGE_NAME: ${{ github.repository }}
+
+jobs:
+  packages:
+    name: Test and pack npm packages
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: read
+    outputs:
+      version: ${{ steps.ver.outputs.version }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v5
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v5
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+
+      - name: Resolve versions
+        id: ver
+        env:
+          REF_NAME: ${{ github.ref_name }}
+          EVENT: ${{ github.event_name }}
+        run: |
+          set -euo pipefail
+          VERSIONS=""
+          for NAME in lexisync lexisync-react lexisync-mcp; do
+            VER=$(node -p "require('./packages/$NAME/package.json').version")
+            VERSIONS="${VERSIONS}${VERSIONS:+, }${NAME}@${VER}"
+            echo "$NAME=$VER" >> "$GITHUB_OUTPUT"
+            if [ "$EVENT" = "push" ] && [ "${REF_NAME#v}" != "$VER" ]; then
+              echo "::error::$NAME@$VER does not match tag $REF_NAME"
+              exit 1
+            fi
+          done
+          echo "version=$(node -p "require('./packages/lexisync/package.json').version")" >> "$GITHUB_OUTPUT"
+          echo "Packages: $VERSIONS"
+
+      - name: Install
+        run: npm ci
+
+      - name: Test
+        run: |
+          set -euo pipefail
+          npx vitest run packages/lexisync
+          npm run test -w lexisync-react
+          npx tsc --noEmit -p packages/lexisync-mcp
+
+      - name: Build
+        run: |
+          npm run build -w lexisync-react
+          npm run build -w lexisync-mcp
+
+      - name: Pack (verify tarball)
+        run: |
+          set -euo pipefail
+          for NAME in lexisync lexisync-react lexisync-mcp; do
+            (
+              cd "packages/$NAME"
+              npm pack
+              tar -tzf ./*.tgz
+              if tar -tzf ./*.tgz | grep -E '(^|/)\.(npmrc|env)'; then
+                echo "::error::secret-looking file in $NAME tarball"
+                exit 1
+              fi
+            )
+          done
+
+  docker-build:
+    name: Build and push image
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v5
+
+      - name: Set up QEMU
+        uses: docker/setup-qemu-action@v3
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v3
+
+      - name: Log in to GHCR
+        if: github.event_name != 'pull_request'
+        uses: docker/login-action@v3
+        with:
+          registry: ${{ env.REGISTRY }}
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Extract metadata
+        id: meta
+        uses: docker/metadata-action@v5
+        with:
+          images: ${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}
+          tags: |
+            type=ref,event=pr
+            type=semver,pattern={{version}}
+            type=semver,pattern={{major}}.{{minor}}
+            type=sha,format=long
+
+      - name: Build and push
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          file: Dockerfile
+          platforms: linux/amd64,linux/arm64
+          push: ${{ startsWith(github.ref, 'refs/tags/v') }}
+          tags: ${{ steps.meta.outputs.tags }}
+          labels: ${{ steps.meta.outputs.labels }}
+          build-args: |
+            VERSION=${{ steps.meta.outputs.version }}
+            REVISION=${{ github.sha }}
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+          provenance: false
+
+  docker-smoke:
+    name: Image smoke test (amd64 + Postgres)
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: lexisync
+          POSTGRES_PASSWORD: lexisync
+          POSTGRES_DB: lexisync
+        ports: ['5432:5432']
+        options: >-
+          --health-cmd "pg_isready -U lexisync" --health-interval 5s --health-timeout 5s --health-retries 10
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v5
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v3
+
+      - name: Build (amd64, load)
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          file: Dockerfile
+          platforms: linux/amd64
+          load: true
+          tags: lexisync:smoke
+          cache-from: type=gha
+          provenance: false
+
+      - name: Run container
+        run: |
+          docker run -d --name lx --network host \
+            -e DATABASE_URL=postgresql://lexisync:lexisync@127.0.0.1:5432/lexisync \
+            -e SESSION_SECRET=smoke-test-session-secret-0123456789abcdef \
+            -e SELF_HOSTED=true -e LOCAL_AUTH=true \
+            -e NEXT_PUBLIC_APP_URL=http://smoke.example:3000 \
+            lexisync:smoke
+          for i in $(seq 1 60); do
+            s=$(docker inspect -f '{{.State.Health.Status}}' lx 2>/dev/null || echo missing)
+            [ "$s" = "healthy" ] && break
+            [ "$(docker inspect -f '{{.State.Running}}' lx)" = true ] || { docker logs lx; exit 1; }
+            sleep 3
+          done
+          docker logs lx
+          [ "$s" = "healthy" ] || { echo "::error::container not healthy ($s)"; exit 1; }
+
+      - name: Assertions
+        run: |
+          set -e
+          curl -fsS http://127.0.0.1:3000/api/health | tee /dev/stderr | grep -q '"db":"ok"'
+          # runtime (not build-time) NEXT_PUBLIC_APP_URL is honoured by server routes
+          curl -fsS http://127.0.0.1:3000/api/v1 | grep -q 'http://smoke.example:3000/api/v1'
+          # non-root user
+          test "$(docker exec lx id -u)" = 1001
+          # app code is not writable by the runtime user
+          ! docker exec lx sh -c 'touch /app/server.js' 2>/dev/null
+          # migrations applied on first start, idempotent on restart
+          docker logs lx 2>&1 | grep -q 'prisma migrate deploy'
+          docker restart lx
+          for i in $(seq 1 40); do
+            curl -fsS http://127.0.0.1:3000/api/health >/dev/null 2>&1 && break
+            sleep 3
+          done
+          docker logs lx 2>&1 | grep -q 'No pending migrations to apply'
+
+      - name: Logs on failure
+        if: failure()
+        run: docker logs lx || true
+
+  npm-publish:
+    name: Publish npm packages
+    needs: [packages, docker-smoke]
+    if: github.event_name == 'push' || (github.event_name == 'workflow_dispatch' && inputs.dry_run == false)
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: read
+      id-token: write # npm provenance
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v5
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v5
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+          registry-url: https://registry.npmjs.org
+          always-auth: true
+
+      - name: Install
+        run: npm ci
+
+      - name: Build
+        run: |
+          npm run build -w lexisync-react
+          npm run build -w lexisync-mcp
+
+      - name: Publish
+        env:
+          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
+          DIST_TAG: ${{ inputs.tag || 'latest' }}
+          PROVENANCE: ${{ github.event.repository.private == false && '--provenance' || '' }}
+        run: |
+          set -euo pipefail
+          if [ -z "${NODE_AUTH_TOKEN:-}" ]; then
+            echo "::error::NPM_TOKEN is not set"
+            exit 1
+          fi
+          for NAME in lexisync lexisync-react lexisync-mcp; do
+            VER=$(node -p "require('./packages/$NAME/package.json').version")
+            if curl -fsS "https://registry.npmjs.org/${NAME}/${VER}" >/dev/null 2>&1; then
+              echo "::notice::${NAME}@${VER} already published — skipping"
+              continue
+            fi
+            (
+              cd "packages/$NAME"
+              # shellcheck disable=SC2086
+              npm publish --access public --tag "$DIST_TAG" $PROVENANCE
+            )
+            echo "Published ${NAME}@${VER}"
+          done

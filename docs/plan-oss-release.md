@@ -48,14 +48,14 @@ self-host path, and a first **v1.0.0** release: Docker image
 - [x] `.env.docker.example` = complete, commented env reference (source for the docs site config page).
 - [x] Docker image (+ `tini`, read-only app files, node healthcheck, runtime `NEXT_PUBLIC_*`, CI smoke test): non-root user, `HEALTHCHECK` on `/api/health`, OCI labels (source, license, version), multi-arch already on; `prisma migrate deploy` in entrypoint (from remove-subscriptions Phase 4).
 - [x] npm packages 1.0.0 prepared (not published): next **major** removes hosted defaults — `apiUrl` (and `cdnUrl`) required, clear error if missing; update `homepage`/`repository` fields; README per package; `npm deprecate` older versions (owner, after publish) with a pointer to self-hosting. Publishing these majors unblocks the `cdn.lexisync.app` shutdown.
-- [x] Publish workflow for all three packages (`publish-packages.yml`; provenance auto-enabled once public) (`lexisync-v*`, `lexisync-react-v*`, `lexisync-mcp-v*` tags or a single release workflow), npm provenance (`--provenance`), `NPM_TOKEN` as granular token.
+- [x] Single release workflow on `v*` tags (`release.yml`) publishes the GHCR image and all three npm packages with provenance once public; `NPM_TOKEN` as repo secret. Replaced `docker-publish.yml` and `publish-packages.yml`.
 - **Accept:** a newcomer can go from README to a running instance + published catalog using only the image and docs.
 
 ### Phase 4 — Release process
 - [x] Docker workflow: build on PRs (no push), **push only on `v*` tags** (`latest` only from tags) — **decided 2026-11-30**. Optionally keep an `edge` tag from `main`.
 - [x] Versioning (documented in `CHANGELOG.md` + `CONTRIBUTING.md`): SemVer; app version = git tag `vX.Y.Z` = image tag; packages versioned independently.
 - [x] `CHANGELOG.md`: move `[Unreleased]` into `[1.0.0]`, rewrite for self-host audience (drop "Pro defaults", pricing).
-- [ ] GitHub: issue templates (bug, feature, question → Discussions) ✅, PR template ✅, labels ✅, Discussions on ✅, release notes template (`.github/release.yml`) ✅, branch protection on `main` (required CI, no force push) — needs public repo (or GitHub Pro); note the CI coverage-badge job pushes to `main` directly.
+- [ ] GitHub: issue templates (bug, feature, question → Discussions) ✅, PR template ✅, labels ✅, Discussions on ✅, release notes template (`.github/release.yml`) ✅, branch protection on `main` (required CI, no force push) — needs public repo (or GitHub Pro). Coverage badge is artifact-only (no push to `main`).
 - **Accept:** tagging `v1.0.0` produces image `1.0.0`, `1.0`, `latest` on GHCR and a GitHub Release with notes.
 
 ### Phase 5 — Go public
