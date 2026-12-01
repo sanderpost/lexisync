@@ -1,0 +1,43 @@
+---
+title: CDN
+description: Versioned JSON catalogs served from your instance — floating tags for apps, immutable hashes for builds.
+---
+
+import { Aside } from '@astrojs/starlight/components';
+
+The LexiSync CDN serves published catalogs. No auth is required for reads.
+On a self-hosted instance the same app container serves both the dashboard
+and the CDN (often via a `cdn.` hostname — see [Reverse proxy](/self-hosting/reverse-proxy/)).
+
+Replace `$CDN` with `NEXT_PUBLIC_CDN_URL` (or the app origin if you have not
+split the hostname) and `$API` with `NEXT_PUBLIC_APP_URL`.
+
+| URL | Use | Cache |
+| --- | --- | ----- |
+| `$CDN/{projectId}/production/{lng}/{ns}` | Apps (floating tag) | `max-age=0, must-revalidate` |
+| `$CDN/{projectId}/immutable/{hash}/{lng}/{ns}` | Pinned builds | immutable, 1 year |
+| `$API/api/cdn/{projectId}/latest/{lng}/{ns}` | Dev / saveMissing | short TTL |
+
+Typical public URL shape:
+
+```
+https://cdn.example.com/{projectId}/production/en/common.json
+```
+
+The app also serves the same catalogs under `/cdn/{projectId}/{version}/{lng}/{namespace}`.
+
+Storage is local disk (`CDN_STORAGE=fs`, files under `CDN_DATA_DIR`) or
+Vercel Blob (`CDN_STORAGE=blob`). See [Configuration](/self-hosting/configuration/).
+
+## Cache behaviour
+
+- Publish revalidates the floating tag immediately.
+- Immutable hashes stay cached for 1 year.
+- Near-realtime hit counters are aggregated on a schedule.
+
+<Aside type="note" title="Hosted CDN wind-down">
+`cdn.lexisync.app` still serves previously published bundles for existing
+package defaults. New setups must use their own instance. The hosted CDN
+will be turned off after npm packages that require explicit `apiUrl` /
+`cdnUrl` are published and adopted.
+</Aside>

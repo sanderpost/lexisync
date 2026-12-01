@@ -1,0 +1,73 @@
+---
+title: React SDK
+description: createLexiSyncI18n — wire LexiSync into React apps with react-i18next.
+---
+
+import { Aside } from '@astrojs/starlight/components';
+
+[`lexisync-react`](https://www.npmjs.com/package/lexisync-react) provides
+`createLexiSyncI18n` (and `resolveConfig`). It returns an i18next instance
+backed by LexiSync. In React, wrap your tree with react-i18next's
+`I18nextProvider` and use `useTranslation`.
+
+```bash
+npm install lexisync-react lexisync i18next react-i18next
+```
+
+```tsx
+import { createLexiSyncI18n } from 'lexisync-react';
+import { I18nextProvider, useTranslation } from 'react-i18next';
+import { useEffect, useState, type ReactNode } from 'react';
+import type { i18n as I18nInstance } from 'i18next';
+
+export function App() {
+  const [i18n, setI18n] = useState<I18nInstance | null>(null);
+
+  useEffect(() => {
+    void createLexiSyncI18n({
+      projectId: import.meta.env.VITE_LEXISYNC_PROJECT_ID,
+      apiKey: import.meta.env.VITE_LEXISYNC_API_KEY, // only for saveMissing
+      apiUrl: import.meta.env.VITE_LEXISYNC_API_URL, // your instance
+      cdnUrl: import.meta.env.VITE_LEXISYNC_CDN_URL,
+      version: 'production', // or "latest" in development
+      lng: 'en',
+      ns: 'common',
+      saveMissing: import.meta.env.DEV,
+    }).then(setI18n);
+  }, []);
+
+  if (!i18n) return null;
+  return (
+    <I18nextProvider i18n={i18n}>
+      <Greeting />
+    </I18nextProvider>
+  );
+}
+
+function Greeting() {
+  const { t } = useTranslation('common');
+  return <h1>{t('greeting')}</h1>;
+}
+```
+
+<Aside type="note" title="Older exports were removed">
+`LexiSyncProvider`, `useT`, and `useLexiSync` are **not** exported from
+current `lexisync-react`. Use `createLexiSyncI18n` plus react-i18next as
+shown above. Some older README / example snippets in the repo are stale.
+</Aside>
+
+## Config
+
+| Option | Required | Notes |
+| ------ | -------- | ----- |
+| `projectId` | yes | From the dashboard. |
+| `apiUrl` | **yes, in practice** | Your instance origin. Current default is still `https://lexisync.app`. |
+| `cdnUrl` | recommended | Your CDN origin. |
+| `apiKey` | for writes | `sk_…`; required if `saveMissing` is on. |
+| `version` | no | Read path. Default `latest`. Use `production` (or a tag) in production. |
+| `lng` / `fallbackLng` | no | Default `en`. |
+| `ns` / `defaultNS` | no | Default `common`. `ns` may be a string or an array. |
+| `saveMissing` | no | Pushes missing keys to the working copy when `apiKey` is set, regardless of the read `version`. |
+
+`resolveConfig(config)` applies the same defaults without starting i18next —
+useful in tests.

@@ -1,0 +1,34 @@
+---
+title: AI translate
+description: Background AI translation via an OpenAI-compatible provider or Vercel AI Gateway. Cooldowns, scoping, and origin tracking.
+---
+
+AI translate fills missing or empty targets. Manual translations are never
+overwritten.
+
+On a self-hosted instance, configure a provider with `OPENAI_API_KEY` /
+`OPENAI_BASE_URL` / `AI_TRANSLATE_MODEL`, or optionally `AI_GATEWAY_API_KEY`
+for Vercel AI Gateway. Keys can also be edited in the admin UI. See
+[Configuration](/self-hosting/configuration/).
+
+## Behaviour
+
+- Targets filled only when missing or empty, or when source changed after a prior AI run.
+- Targets with no `aiSourceHash` (manual) are always left alone.
+- Each saved value stamps `aiSourceHash` + `origin=ai`.
+- 60-second cooldown between runs per (project, language).
+
+## API
+
+```http
+POST /api/ai/translate
+Content-Type: application/json
+
+{ "projectId": "…", "languageCode": "de" }
+```
+
+The response includes `translated`, `remainingDirty`, and the next
+`cooldownUntil`.
+
+For policy-driven jobs (fill missing, refresh stale, translation memory),
+see [Auto-translate](/auto-translate/).

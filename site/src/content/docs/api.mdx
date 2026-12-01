@@ -1,0 +1,56 @@
+---
+title: HTTP API
+description: REST endpoints for projects, namespaces, keys, translations, versions, and publishing.
+---
+
+REST endpoints under `/api/v1` on **your** instance. Authenticate with either
+a session cookie or an API key in the `x-api-key` header.
+
+The live OpenAPI document is served by the instance itself:
+
+```
+GET {NEXT_PUBLIC_APP_URL}/api/v1/openapi.json
+```
+
+## v1
+
+| Method | Path | Notes |
+| ------ | ---- | ----- |
+| `GET` | `/api/v1/me` | Current user and organization |
+| `GET` | `/api/v1/projects` | List projects |
+| `POST` | `/api/v1/projects` | Create project |
+| `GET` | `/api/v1/projects/{id}` | Project detail |
+| `GET` | `/api/v1/projects/{id}/keys` | List keys (paginated) |
+| `POST` | `/api/v1/projects/{id}/keys` | Upsert key |
+| `GET` | `/api/v1/projects/{id}/translations` | List translations |
+| `POST` | `/api/v1/projects/{id}/translations` | Upsert translation |
+| `GET` | `/api/v1/projects/{id}/versions` | List versions |
+| `POST` | `/api/v1/projects/{id}/versions` | Publish |
+| `GET` | `/api/v1/openapi.json` | OpenAPI 3.1 schema |
+
+Related quality / CI helpers used by the CLI:
+
+| Method | Path | Notes |
+| ------ | ---- | ----- |
+| `GET` | `/api/v1/projects/{id}/check` | Quality checks (`lexisync check`) |
+| `GET` | `/api/v1/projects/{id}/status` | Readiness summary (`lexisync status`) |
+| `GET` | `/api/v1/projects/{id}/diff?since=` | Working copy vs a published version |
+| `POST` | `/api/v1/projects/{id}/review` | approve / reject / reopen |
+| `POST` | `/api/v1/projects/{id}/jobs/translate` | Start a translate job |
+| `GET` | `/api/v1/projects/{id}/jobs` | List jobs |
+| `GET` | `/api/v1/projects/{id}/jobs/{jobId}` | Job detail |
+| `POST` | `/api/v1/projects/{id}/jobs/{jobId}` | `cancel` or `retry_quarantined` |
+
+## Publishing (legacy paths still in use)
+
+| Method | Path | Notes |
+| ------ | ---- | ----- |
+| `POST` | `/api/publish` | Publish / rollback / `retry_outbox` |
+| `GET` | `/api/publish?manifests=1` | List publication manifests |
+| `GET` | `/api/publish?manifestId=` | Manifest detail + entries |
+| `GET` | `/api/publish?compareA&compareB` | Diff two manifests |
+| `GET` | `/api/history` | Key revisions or quality issues |
+| `POST` | `/api/history` | Restore a translation revision |
+| `POST` | `/api/sync` | CLI `sync` upload |
+
+Status codes: [Errors](/errors/).

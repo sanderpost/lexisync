@@ -1,0 +1,123 @@
+---
+title: Configuration
+description: Environment variables for a self-hosted LexiSync instance.
+---
+
+import { Aside } from '@astrojs/starlight/components';
+
+Copy `.env.docker.example` to `.env.docker` (or pass the same names into
+`docker run` / your orchestrator). Variable names are read by the app at
+runtime unless noted as `NEXT_PUBLIC_*` (those are inlined at **image build**
+time for the official image — set them anyway so generated links and the
+browser bundle agree; custom builds should pass them as build args).
+
+## Required
+
+| Variable | Purpose |
+| -------- | ------- |
+| `DATABASE_URL` | Postgres 14+ connection string. Also used as the default for `POSTGRES_PRISMA_URL` and `POSTGRES_URL_NON_POOLING` if those are unset. |
+| `SESSION_SECRET` | Cookie / session encryption. **Must be at least 32 characters.** The container logs a warning if it is missing or short. |
+
+Generate secrets with `openssl rand -hex 32`.
+
+## Strongly recommended
+
+| Variable | Purpose |
+| -------- | ------- |
+| `ENCRYPTION_KEY` | Key used to encrypt stored secrets (API credentials and similar). If unset, the app falls back to `SESSION_SECRET`. Set it explicitly and do not rotate it casually — changing it makes existing encrypted values unreadable. |
+| `NEXT_PUBLIC_APP_URL` | Public origin of the dashboard and API, e.g. `https://lexisync.example.com`. Defaults to `http://localhost:3000`. |
+| `NEXT_PUBLIC_CDN_URL` | Public CDN origin, e.g. `https://cdn.lexisync.example.com`. May be the same as the app origin. |
+| `INTERNAL_APP_URL` | Origin the container uses to reach itself (CDN file URLs, internal fetch). Default `http://127.0.0.1:3000`. |
+
+## Auth
+
+| Variable | Default (compose) | Purpose |
+| -------- | ----------------- | ------- |
+| `SELF_HOSTED` | `true` | Marks the process as a self-hosted deployment. |
+| `LOCAL_AUTH` | `true` | Enable email/password login. |
+| `ALLOW_PUBLIC_SIGNUP` | `false` | When `false`, only a platform admin can create local accounts (after the first user). Set `true` only if you want an open registration page. |
+| `PLATFORM_ADMIN_EMAILS` | empty | Comma-separated emails that are treated as platform admins. |
+| `GITHUB_CLIENT_ID` / `GITHUB_CLIENT_SECRET` | empty | Optional GitHub OAuth. Leave empty to hide the provider. |
+| `GOOGLE_CLIENT_ID` / `GOOGLE_CLIENT_SECRET` | empty | Optional Google OAuth. |
+| `MICROSOFT_CLIENT_ID` / `MICROSOFT_CLIENT_SECRET` | empty | Optional Microsoft OAuth. |
+| `MICROSOFT_TENANT_ID` | `common` | Azure tenant (`common` or a specific id). |
+
+OAuth callback URLs:
+
+- `https://<your-app-host>/api/auth/callback/github`
+- `https://<your-app-host>/api/auth/callback/google`
+- `https://<your-app-host>/api/auth/callback/microsoft`
+
+## CDN storage
+
+| Variable | Default | Purpose |
+| -------- | ------- | ------- |
+| `CDN_STORAGE` | `fs` in the GHCR compose file | `fs` (or `local` / `filesystem`) writes published catalogs to disk. `blob` (or `vercel`) uses Vercel Blob. If unset, Blob is used when `BLOB_READ_WRITE_TOKEN` is set, otherwise `fs`. |
+| `CDN_DATA_DIR` | `/data/cdn` | Directory for the `fs` driver. Persist this volume. |
+| `BLOB_READ_WRITE_TOKEN` | empty | Vercel Blob token, only when `CDN_STORAGE=blob`. |
+| `BLOB_PUBLIC_BASE_URL` | empty | Public base of the Blob store. |
+| `CDN_HIT_SECRET` | empty | Optional shared secret for edge → hit-counter requests. |
+
+There is no S3 driver today.
+
+## AI providers
+
+| Variable | Purpose |
+| -------- | ------- |
+| `OPENAI_API_KEY` | Bring-your-own key for an OpenAI-compatible API. Also editable in the admin UI. |
+| `OPENAI_BASE_URL` | Default `https://api.openai.com/v1`. |
+| `AI_TRANSLATE_MODEL` | Default `gpt-4.1-nano`. |
+| `AI_GATEWAY_API_KEY` | Optional [Vercel AI Gateway](https://vercel.com/docs/ai-gateway) key. |
+| `AI_GATEWAY_BASE_URL` | Optional Gateway override. |
+
+## Other
+
+| Variable | Purpose |
+| -------- | ------- |
+| `APP_PORT` | Host port published by Compose. Default `3000`. |
+| `CRON_SECRET` | Shared secret for cron-style routes (outbox drain, etc.). |
+| `SKIP_DB_PUSH` | Set to `1` to skip the startup schema sync. See [Upgrading](/self-hosting/upgrade/). |
+
+## Optional operator limits
+
+Usage caps are **optional and unlimited by default**. The subscription-removal
+work introduces these environment variables (commented out in env examples).
+Until that ships, the current image may still carry leftover plan-shaped caps
+— do not depend on them.
+
+| Variable | Meaning (when set to a positive integer) |
+| -------- | ---------------------------------------- |
+| `LIMIT_MAX_PROJECTS` | Max projects on the instance |
+| `LIMIT_MAX_KEYS` | Max keys |
+| `LIMIT_MAX_LANGUAGES` | Max languages |
+| `LIMIT_MAX_NAMESPACES` | Max namespaces |
+| `LIMIT_MAX_VALUE_BYTES` | Max bytes per translation value (a modest default such as 16 KiB may remain as input validation) |
+| `LIMIT_MAX_STORAGE_BYTES` | Max stored catalog bytes |
+| `LIMIT_CDN_READS_PER_HOUR` | CDN read cap per hour |
+| `LIMIT_CDN_READS_PER_MONTH` | CDN read cap per month |
+| `LIMIT_MAX_SOURCE_WORDS` | Max source words |
+| `AI_BUDGET_MONTHLY_CENTS` | Monthly AI spend cap in cents; unset = no cap |
+
+A baseline CDN abuse rate limit still applies and will stay configurable.
+
+## Removed subscription variables
+
+Do **not** set these. They belong to the old hosted billing model and are
+being removed from the app. If a current image still reads them, they have no
+place in a new deploy.
+
+| Variable | Status |
+| -------- | ------ |
+| `FEATURE_PRICING` | Removed |
+| `NEXT_PUBLIC_FEATURE_PRICING` | Removed |
+| `STRIPE_SECRET_KEY` | Removed |
+| `STRIPE_WEBHOOK_SECRET` | Removed |
+| `STRIPE_PRICE_PRO` | Removed |
+| `SELF_HOST_DEFAULT_PLAN` | Removed |
+| `FORCE_PRO_FEATURES` | Removed |
+
+<Aside type="caution" title="Compose file lag">
+`docker-compose.ghcr.yml` in the repository may still pass some of the names
+above until the subscription-removal branch lands. You can omit them from
+`.env.docker`.
+</Aside>

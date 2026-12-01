@@ -1,0 +1,72 @@
+---
+title: Reverse proxy
+description: Terminate TLS with Caddy and serve the app plus a cdn. hostname.
+---
+
+import { Aside } from '@astrojs/starlight/components';
+
+The app container listens on port 3000. Put a reverse proxy in front for TLS
+and, optionally, a dedicated CDN hostname.
+
+## Caddy profile (bundled)
+
+`docker-compose.ghcr.yml` defines an optional `caddy` service behind the
+`tls` profile. The Caddyfile is [`docker/Caddyfile`](https://github.com/sanderpost/lexisync/blob/main/docker/Caddyfile):
+
+```
+{
+  email {$ACME_EMAIL}
+}
+
+{$APP_DOMAIN} {
+  encode gzip zstd
+  reverse_proxy app:3000
+}
+
+cdn.{$APP_DOMAIN} {
+  encode gzip zstd
+  reverse_proxy app:3000 {
+    header_up Host {host}
+    header_up X-Forwarded-Host {host}
+  }
+  header {
+    Access-Control-Allow-Origin *
+  }
+}
+```
+
+Set in `.env.docker`:
+
+```bash
+APP_DOMAIN=lexisync.example.com
+ACME_EMAIL=you@example.com
+NEXT_PUBLIC_APP_URL=https://lexisync.example.com
+NEXT_PUBLIC_CDN_URL=https://cdn.lexisync.example.com
+```
+
+DNS:
+
+- Apex (or the name in `APP_DOMAIN`) → your host
+- `cdn.<APP_DOMAIN>` → the same host
+
+Start with TLS:
+
+```bash
+docker compose --env-file .env.docker -f docker-compose.ghcr.yml --profile tls up -d
+```
+
+Caddy obtains certificates via ACME. The app middleware uses the `Host`
+header to treat the `cdn.` name as the CDN origin — keep `header_up Host`
+as in the stock Caddyfile.
+
+## Other proxies
+
+Any reverse proxy works (nginx, Traefik, Caddy outside Compose). Forward:
+
+- `Host` and `X-Forwarded-Host` / `X-Forwarded-Proto`
+- The same routing: apex → app, `cdn.` → app (same container)
+
+<Aside type="tip">
+On a first local run you can skip the proxy entirely and set both
+`NEXT_PUBLIC_APP_URL` and `NEXT_PUBLIC_CDN_URL` to `http://localhost:3000`.
+</Aside>

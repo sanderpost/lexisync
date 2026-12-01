@@ -1,0 +1,72 @@
+---
+title: MCP server
+description: LexiSync MCP server — 11 tools over stdio or HTTP, authenticated with a scoped API key.
+---
+
+import { Aside } from '@astrojs/starlight/components';
+
+LexiSync ships an MCP server in the `lexisync-mcp` package so MCP-compatible
+clients (agents, IDEs) can list projects, read and write translations, publish,
+and trigger translation jobs.
+
+It reuses the platform `lib/*` layer — no business logic is duplicated.
+
+## Auth
+
+Use an API key that includes the `mcp` scope (see [API keys](/keys/)).
+`ALL_SCOPES` is `read`, `source:write`, `translation:write`, `publish`, and
+`mcp`.
+
+- **HTTP:** `x-api-key` or `Authorization: Bearer`
+- **stdio:** `LEXISYNC_API_KEY`
+
+## Transports
+
+### HTTP / SSE (Streamable HTTP)
+
+On your instance:
+
+```
+GET|POST|DELETE /api/mcp
+```
+
+Point the MCP client at `https://<your-app-host>/api/mcp` and send the key
+on each request.
+
+### stdio
+
+From a source checkout of LexiSync (the stdio script talks to the app's
+Prisma layer directly, so it must run beside the instance, not against a
+remote URL):
+
+```bash
+export LEXISYNC_API_KEY=sk_your_secret
+npx tsx scripts/mcp-stdio.ts
+```
+
+The key must belong to an organization and include the `mcp` scope.
+
+<Aside type="note">
+The published `lexisync-mcp` package currently exports
+`createLexiSyncMcpServer` and `handleMcpHttpRequest` as a library. The HTTP
+route is served by the self-hosted app; the stdio entry is
+`scripts/mcp-stdio.ts` in the repo.
+</Aside>
+
+## Tools
+
+All 11 tools:
+
+| Tool | Description | Arguments |
+| ---- | ----------- | --------- |
+| `ping` | Health check for the LexiSync MCP server | — |
+| `list_projects` | List projects belonging to the authenticated organization | — |
+| `get_project` | Get a single project | `projectId` |
+| `list_catalog` | List namespaces/keys for a project | `projectId`, optional `namespace` |
+| `get_translations` | Get translations for keys/languages | `projectId`, `namespace`, optional `keys[]`, `langs[]` |
+| `set_translation` | Set a translation value (with revision) | `projectId`, `namespace`, `identifier`, `lang`, `value` |
+| `publish` | Publish a version to the CDN | `projectId`, `version`, optional `langs[]`, `namespaces[]` |
+| `get_quality_status` | Quality / readiness status for a project | `projectId` |
+| `list_issues` | List quality issues | `projectId`, optional `status`, `severity`, `language`, `limit` |
+| `trigger_translate` | Trigger translation for missing/stale keys | `projectId`, optional `mode`, `targetLanguages[]`, `namespace` |
+| `get_job_status` | Status of a translation job | `projectId`, `jobId` |

@@ -1,0 +1,44 @@
+---
+title: API keys
+description: Secret and public keys, scoped credentials, rotation, and how to use them safely.
+---
+
+LexiSync ships two key types per organization and supports scoped credentials
+for fine access control.
+
+## Org keys
+
+| Key | Scope | Use |
+| --- | ----- | --- |
+| `sk_…` | Full (legacy) | CLI / CI / server. Treat as a password. |
+| `pub_…` | `read` | Read-only API. Public distribution if needed. CDN reads usually need no key. |
+
+## Scoped credentials
+
+Create additional `sk_…` keys with a subset of scopes:
+
+- `read` — list, get, insights.
+- `source:write` — upsert keys and source-language translations.
+- `translation:write` — upsert non-source translations.
+- `publish` — publish / rollback / retry outbox.
+- `mcp` — call the [MCP server](/mcp/).
+
+The full secret is shown once at creation. Store it in a secret manager or CI
+variable (`LEXISYNC_API_KEY`). Never commit it.
+
+```bash
+# Create a scoped credential (session cookie from a logged-in browser)
+curl -X POST -H "Cookie: $SESSION" \
+  -H "Content-Type: application/json" \
+  -d '{"name":"ci-translate","scopes":["read","translation:write"]}' \
+  "$LEXISYNC_API_URL/api/org/keys"
+
+# Rotate the org secret
+curl -X POST -H "Cookie: $SESSION" \
+  -H "Content-Type: application/json" \
+  -d '{"action":"rotate","which":"secret"}' \
+  "$LEXISYNC_API_URL/api/org/keys"
+```
+
+`which` may be `secret`, `public`, or `both`. Rotation takes effect
+immediately — update every client that used the old value.

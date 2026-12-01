@@ -1,0 +1,35 @@
+# Builds the Starlight docs site. Isolated from the app CI / lockfile.
+name: docs-site
+
+on:
+  pull_request:
+    paths:
+      - 'site/**'
+      - '.github/workflows/docs-site.yml'
+  push:
+    branches: [main]
+    paths:
+      - 'site/**'
+      - '.github/workflows/docs-site.yml'
+
+defaults:
+  run:
+    working-directory: site
+
+env:
+  ASTRO_TELEMETRY_DISABLED: "1"
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version-file: site/.nvmrc
+          cache: npm
+          cache-dependency-path: site/package-lock.json
+      - run: npm ci
+      - run: npm run build
+      - run: npm run check

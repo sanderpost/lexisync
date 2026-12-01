@@ -1,0 +1,82 @@
+---
+title: LexiSync
+description: Open-source translation management. Self-host with Docker and publish versioned CDN catalogs.
+template: splash
+hero:
+  tagline: Open-source translation management. Self-host in minutes, then sync, translate, and publish versioned CDN catalogs.
+  actions:
+    - text: Self-host in 5 minutes
+      link: /get-started/
+      icon: right-arrow
+      variant: primary
+    - text: View on GitHub
+      link: https://github.com/sanderpost/lexisync
+      icon: github
+      variant: minimal
+---
+
+import { Card, CardGrid, LinkButton } from '@astrojs/starlight/components';
+
+LexiSync is **free and open source**. There is no hosted product and no subscription.
+You run your own instance with the Docker image
+[`ghcr.io/sanderpost/lexisync`](https://github.com/sanderpost/lexisync/pkgs/container/lexisync)
+and talk to it from your apps with the npm packages
+[`lexisync`](https://www.npmjs.com/package/lexisync),
+[`lexisync-react`](https://www.npmjs.com/package/lexisync-react), and
+[`lexisync-mcp`](https://www.npmjs.com/package/lexisync-mcp).
+
+## What you get
+
+<CardGrid stagger>
+  <Card title="Working copy → publish → CDN" icon="rocket">
+    Push source strings, translate in the dashboard, then publish a named version
+    (`lexisync publish -v production`) to a versioned catalog.
+  </Card>
+  <Card title="Reproducible history" icon="seti:clock">
+    Every write is a revision. Every publish is a manifest of revision IDs and
+    value snapshots. Roll back a CDN tag without rewriting the editor.
+  </Card>
+  <Card title="Versioned JSON over HTTPS" icon="document">
+    Apps load `GET /cdn/{projectId}/{version}/{lng}/{ns}` — floating tags for
+    live apps, immutable content-hash URLs for pinned builds.
+  </Card>
+  <Card title="CLI, i18next, React, MCP" icon="puzzle">
+    Official packages for CI, runtime loading, React apps, and MCP-compatible
+    agents. Point them at **your** instance.
+  </Card>
+</CardGrid>
+
+## Self-host in 5 minutes
+
+```bash
+# From a clone of github.com/sanderpost/lexisync
+cp .env.docker.example .env.docker
+# Set DATABASE_URL, SESSION_SECRET (≥32 chars), and your public URLs.
+
+docker compose --env-file .env.docker -f docker-compose.ghcr.yml up -d
+curl -s http://localhost:3000/api/health
+```
+
+Open the app, create the first platform admin, then a project and API key.
+Full walkthrough: [Get started](/get-started/).
+
+## Packages must point at your instance
+
+Current `lexisync` / `lexisync-react` releases still default `apiUrl` to
+`https://lexisync.app` and `cdnUrl` to `https://cdn.lexisync.app`. Always set
+them to your self-hosted origin:
+
+```bash
+export LEXISYNC_API_URL=https://lexisync.example.com
+export LEXISYNC_CDN_URL=https://cdn.lexisync.example.com
+```
+
+A future major of the packages will require these explicitly.
+
+## Next
+
+- [Configuration](/self-hosting/configuration/) — environment variables
+- [CLI reference](/cli/) — `npx lexisync …`
+- [React package](/react/) — `createLexiSyncI18n`
+- [MCP](/mcp/) — 11 tools for agents
+- [Contributing](/contributing/)
