@@ -1,6 +1,6 @@
 # Plan — Remove all subscription / billing / plan code
 
-Status: **Partially done** · Owner: PO → Dev · Replaces `remove-subscriptions-plan.md`
+Status: **Done in code** (PR #27, `4451ad7`, 2026-12-01) — only open item: applying the migrations to the hosted prod DB (owner decision; see `plan-docs-site.md` Phase 4) · Owner: PO → Dev · Replaces `remove-subscriptions-plan.md`
 
 ## Goal
 
@@ -57,40 +57,41 @@ ledger for operator budgets), `AiUsageLedger`, `WebhookSubscription` (outbound w
 ## Phases
 
 ### Phase 0 — Safety
-- [ ] Branch + worktree; tests green before starting.
-- [ ] **Migration baseline first** (see Phase 4): the repo has only one migration (`20260726174420_add_source_language`, 0 `CREATE TABLE`) for 30 models; schema is applied with `prisma db push --accept-data-loss` in `docker/entrypoint.sh`.
+- [x] Branch + worktree; tests green before starting.
+- [x] **Migration baseline first** (see Phase 4): the repo has only one migration (`20260726174420_add_source_language`, 0 `CREATE TABLE`) for 30 models; schema is applied with `prisma db push --accept-data-loss` in `docker/entrypoint.sh`.
 
 ### Phase 1 — Limits instead of plans
-- [ ] Add `lib/limits.ts` (+ tests, 100% coverage) per target design.
-- [ ] Switch all callers listed above to `limits`; remove `PLANS`, `PlanId`, `getStripePriceId`, `planFromPriceId`, `normalizePlanId`, price/features fields.
-- [ ] Rewrite limit/"upgrade" messages (write-limits, CDN route).
-- [ ] `lib/i18n-intelligence/{budget,jobs}.ts`: AI budget from org override → env → unlimited; drop billing/subscription gating.
+- [x] Add `lib/limits.ts` (+ tests, 100% coverage) per target design.
+- [x] Switch all callers listed above to `limits`; remove `PLANS`, `PlanId`, `getStripePriceId`, `planFromPriceId`, `normalizePlanId`, price/features fields.
+- [x] Rewrite limit/"upgrade" messages (write-limits, CDN route).
+- [x] `lib/i18n-intelligence/{budget,jobs}.ts`: AI budget from org override → env → unlimited; drop billing/subscription gating.
 - **Accept:** `git grep -nE 'PLANS|PlanId|priceMonthly|[Uu]pgrade to' -- app lib components` empty; default install has no caps besides value-size validation.
 
 ### Phase 2 — Flags, deploy mode, auth
-- [ ] Delete `lib/features.ts` + tests; remove `pricingEnabled` from i18n context and all callers.
-- [ ] `lib/deploy-mode.ts`: remove `defaultPlanId`, `forceProFeatures`; remove `defaultPlan`/`forcePro` from both auth status routes.
-- [ ] `lib/auth.ts`, `lib/local-auth.ts`, seed: stop writing `plan`/`subscriptionStatus`.
-- [ ] Delete stale `lib/*.js` / `lib/*.d.ts` copies after confirming no importer (`git grep`), or regenerate if a package needs them.
+- [x] Delete `lib/features.ts` + tests; remove `pricingEnabled` from i18n context and all callers.
+- [x] `lib/deploy-mode.ts`: remove `defaultPlanId`, `forceProFeatures`; remove `defaultPlan`/`forcePro` from both auth status routes.
+- [x] `lib/auth.ts`, `lib/local-auth.ts`, seed: stop writing `plan`/`subscriptionStatus`.
+- [x] Delete stale `lib/*.js` / `lib/*.d.ts` copies after confirming no importer (`git grep`), or regenerate if a package needs them.
 - **Accept:** `git grep -niE 'pricing|forcePro|defaultPlan|SELF_HOST_DEFAULT_PLAN' -- app lib components scripts` only hits `ai-pricing`.
 
 ### Phase 3 — UI, docs, config
-- [ ] Onboarding wizard: remove plan step + Stripe calls; steps renumbered; tests updated.
-- [ ] Admin panel/overview: drop `subscriptionStatus`.
-- [ ] In-app docs: remove `plans`, `billing` sections + `requiresPricing`; clean copy. (If the docs site plan lands first, delete in-app marketing/docs pages instead.)
-- [ ] Remove `/pricing` from home, marketing shell, robots, sitemap.
-- [ ] Remove `stripe`, `@stripe/stripe-js`; regenerate lockfile with the CI npm version (see OSS plan).
-- [ ] CSP: drop all `stripe.com` hosts.
-- [ ] Env examples, compose files, `docker/README.md`: remove pricing/plan/Stripe vars; add `LIMIT_*` (commented, unlimited).
-- [ ] README/CONTRIBUTING/SECURITY/CHANGELOG: remove billing mentions.
+- [x] Onboarding wizard: remove plan step + Stripe calls; steps renumbered; tests updated.
+- [x] Admin panel/overview: drop `subscriptionStatus`.
+- [x] In-app docs: remove `plans`, `billing` sections + `requiresPricing`; clean copy. (If the docs site plan lands first, delete in-app marketing/docs pages instead.)
+- [x] Remove `/pricing` from home, marketing shell, robots, sitemap.
+- [x] Remove `stripe`, `@stripe/stripe-js`; regenerate lockfile with the CI npm version (see OSS plan).
+- [x] CSP: drop all `stripe.com` hosts.
+- [x] Env examples, compose files, `docker/README.md`: remove pricing/plan/Stripe vars; add `LIMIT_*` (commented, unlimited).
+- [x] README/CONTRIBUTING/SECURITY/CHANGELOG: remove billing mentions.
 - **Accept:** `git grep -niE 'stripe|subscription(Id|Status|PriceId)|billing|FEATURE_PRICING|/pricing'` returns no hits outside `CHANGELOG` history entries and `prisma/migrations`.
 
 ### Phase 4 — Database (migration; snapshot first)
-- [ ] **Baseline migrations:** generate `0_init` from the current schema *before* billing removal (`prisma migrate diff --from-empty --to-schema-datamodel …`), mark as applied on existing DBs (`prisma migrate resolve --applied 0_init`), document for self-hosters.
-- [ ] Include the pending `ApiCredential.projectId` (FK → Project, cascade) + `ApiCredential.expiresAt` in the baseline (or a separate migration if a DB already has `0_init` without them).
-- [ ] Migration `remove_billing`: drop `Organization.{stripe_id, subscriptionId, subscriptionStatus, subscriptionPriceId, plan, billingGraceUntil, billingSuspendedAt}`, drop table `BillingEvent`.
-- [ ] `docker/entrypoint.sh`: replace `prisma db push --accept-data-loss || true` with `prisma migrate deploy` (fail loudly); keep `SKIP_DB_PUSH` → rename `SKIP_MIGRATIONS`.
-- [ ] Upgrade notes: "take a DB backup/snapshot before upgrading".
+- [x] **Baseline migrations:** generate `0_init` from the current schema *before* billing removal (`prisma migrate diff --from-empty --to-schema-datamodel …`), mark as applied on existing DBs (`prisma migrate resolve --applied 0_init`), document for self-hosters.
+- [x] Include the pending `ApiCredential.projectId` (FK → Project, cascade) + `ApiCredential.expiresAt` in the baseline (or a separate migration if a DB already has `0_init` without them).
+- [x] Migration `remove_billing`: drop `Organization.{stripe_id, subscriptionId, subscriptionStatus, subscriptionPriceId, plan, billingGraceUntil, billingSuspendedAt}`, drop table `BillingEvent`.
+- [x] `docker/entrypoint.sh`: replace `prisma db push --accept-data-loss || true` with `prisma migrate deploy` (fail loudly); keep `SKIP_DB_PUSH` → rename `SKIP_MIGRATIONS`.
+- [x] Upgrade notes: "take a DB backup/snapshot before upgrading" (`docker/README.md` → Upgrading).
+- Tested on fresh DBs and on a legacy `db push` DB built from the pre-removal schema (not on a copy of prod).
 - **Accept:** fresh DB: `migrate deploy` creates the full schema; existing DB (copy of a real one): baseline-resolve + deploy succeeds with no data loss in non-billing tables; `prisma migrate status` clean.
 
 ### Phase 5 — Verify

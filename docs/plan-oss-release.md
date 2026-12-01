@@ -1,6 +1,6 @@
 # Plan — Open-source release (GitHub public + GHCR image + npm)
 
-Status: **Not started** · Owner: PO → Dev · Depends on: `plan-remove-subscriptions.md` (Phases 1–4) for v1.0.0
+Status: **In progress** — Phase 1 done (PR #25, `4a24dfd`) · Owner: PO → Dev · Depends on: `plan-remove-subscriptions.md` (Phases 1–4) for v1.0.0
 
 ## Decisions (2026-11-30)
 
@@ -22,24 +22,24 @@ self-host path, and a first **v1.0.0** release: Docker image
 - `publish-lexisync.yml` publishes only `lexisync` (tag `lexisync-v*`). npm: `lexisync@0.2.1`, `lexisync-react@0.1.2` (repo says 1.0.0), `lexisync-mcp` unpublished.
 - npm packages default to the hosted service (`https://lexisync.app`, `https://cdn.lexisync.app`) — breaks once the hosted app is gone (`plan-docs-site.md`).
 - GitHub reports 9 Dependabot alerts (3 high, 6 moderate); local `npm audit`: 4 (3 high). `docs/security-risk-acceptance.md` covers braces #43.
-- Test seed default password `UxReview!2026` is in `scripts/seed-ux-review.mjs`, `docs/ux-walkthrough-translation-management.md`, and git history (staging test accounts `*@lexisync.test`).
+- A test seed default password was hard-coded in `scripts/seed-ux-review.mjs` and docs, and is in git history (staging test accounts `*@lexisync.test`). Removed from the tree in PR #25.
 - `README.md` describes the hosted SaaS ("Live", "Stripe-ready billing", Stripe setup).
 
 ## Phases
 
 ### Phase 1 — CI green
-- [ ] Pick one Node/npm for dev + CI: **Node 24 LTS** (Vercel project already uses 24.x). Add `.nvmrc` (`24`), `engines.node: ">=22"`, `packageManager: "npm@11.x"`; CI `setup-node` `node-version-file: .nvmrc`.
-- [ ] Regenerate `package-lock.json` with that npm (`rm -rf node_modules && npm install`), commit; verify `npm ci` on a clean runner.
-- [ ] `npx prettier --write` on the CI globs (one formatting-only commit; add to `.git-blame-ignore-revs`).
-- [ ] Coverage: add tests for the uncovered `lib/` units, or lower thresholds to measured values with a TODO (recommend: tests for new code stay at 100%, set global to current floor, ratchet up).
-- [ ] Bump GitHub Actions to Node-24-native versions (checkout/setup-node v5).
+- [x] Pick one Node/npm for dev + CI: **Node 24 LTS** (Vercel project already uses 24.x). Add `.nvmrc` (`24`), `engines.node: ">=22"`, `packageManager: "npm@11.x"`; CI `setup-node` `node-version-file: .nvmrc`.
+- [x] Regenerate `package-lock.json` with that npm (`rm -rf node_modules && npm install`), commit; verify `npm ci` on a clean runner.
+- [x] `npx prettier --write` on the CI globs (one formatting-only commit; add to `.git-blame-ignore-revs`).
+- [x] Coverage: add tests for the uncovered `lib/` units, or lower thresholds to measured values with a TODO (recommend: tests for new code stay at 100%, set global to current floor, ratchet up).
+- [x] Bump GitHub Actions to Node-24-native versions (checkout/setup-node v5).
 - **Accept:** CI green on `main` and on PRs; `npm ci` works on Node 24 from clean.
 
 ### Phase 2 — Security & hygiene
-- [ ] Run `gitleaks detect --log-opts="--all"` (full history) + GitHub secret scanning once public; triage every hit. If a real secret is found: **rotate it**, then decide on history rewrite (`git filter-repo`) before going public.
-- [ ] Test password: remove the default from `scripts/seed-ux-review.mjs` (require `SEED_ADMIN_PASSWORD`), scrub from docs; delete/rotate the `*@lexisync.test` accounts on any live DB. History rewrite not needed if the accounts are gone.
-- [ ] Confirm `.env*` (except examples), `docs/ux-baseline/*/credentials.md`, `coverage/`, `.vercel/` are git-ignored and absent from history.
-- [ ] Resolve Dependabot/npm audit highs (merge open dependabot PRs or overrides); document accepted risks in `docs/security-risk-acceptance.md`.
+- [x] Run `gitleaks detect --log-opts="--all"` (full history) — done 2026-12-01 (also on a mirror clone incl. PR refs); findings reported to the owner, rotation/purge pending; `gitleaks` now runs in CI + GitHub secret scanning once public; triage every hit. If a real secret is found: **rotate it**, then decide on history rewrite (`git filter-repo`) before going public.
+- [x] Test password: remove the default from `scripts/seed-ux-review.mjs` (require `SEED_ADMIN_PASSWORD`), scrub from docs (PR #25). Open (owner): delete/rotate the `*@lexisync.test` accounts on any live DB. History rewrite not needed if the accounts are gone.
+- [x] Confirm `.env*` (except examples), `docs/ux-baseline/*/credentials.md`, `coverage/`, `.vercel/` are git-ignored and absent from history.
+- [x] Resolve Dependabot/npm audit highs (2026-12-01: `effect` via override — Prisma 7 still pins a vulnerable `effect`; `i18next` ≥ 26.3.4) (merge open dependabot PRs or overrides); document accepted risks in `docs/security-risk-acceptance.md`.
 - [ ] Enable: Dependabot security updates, secret scanning + push protection, CodeQL, private vulnerability reporting (`SECURITY.md` points to it).
 - **Accept:** gitleaks clean (or all hits rotated and documented); 0 open high alerts or each documented.
 

@@ -12,8 +12,8 @@ Executed or superseded plans are removed from this directory and live in git his
 
 | # | Doc | Status | Summary |
 |---|---|---|---|
-| 1 | [plan-remove-subscriptions.md](./plan-remove-subscriptions.md) | **Partially done** | Remove remaining Stripe/plan/pricing code; limits → optional env (unlimited default); migration baseline + billing columns drop + pending `ApiCredential` columns. |
-| 2 | [plan-oss-release.md](./plan-oss-release.md) | Not started | CI fix (Node/npm lockfile, Prettier, coverage), secrets scan, README for self-hosting, packages without hosted defaults, release process (Docker push on `v*` tags only — decided), go public with v1.0.0. |
+| 1 | [plan-remove-subscriptions.md](./plan-remove-subscriptions.md) | **Done in code** (prod DB migration pending owner) | Remove remaining Stripe/plan/pricing code; limits → optional env (unlimited default); migration baseline + billing columns drop + pending `ApiCredential` columns. |
+| 2 | [plan-oss-release.md](./plan-oss-release.md) | In progress | CI fix (Node/npm lockfile, Prettier, coverage), secrets scan, README for self-hosting, packages without hosted defaults, release process (Docker push on `v*` tags only — decided), go public with v1.0.0. |
 | 3 | [plan-docs-site.md](./plan-docs-site.md) | Not started | Static Starlight site in `site/` (decided), new Vercel project, move `lexisync.app` to it; CDN stays until new npm majors ship; decommission prod data after final backup (deletion needs user go). |
 | – | [ux-design-audit.md](./ux-design-audit.md) | Partially done | UI consistency backlog: `components/ui` primitives, `PageHeader`, surface tokens, `motion-safe`. |
 
@@ -24,8 +24,8 @@ Plans 2 and 3 can start in parallel with 1; the v1.0.0 release (plan 2, Phase 5)
 | Doc | Notes |
 |---|---|
 | [mcp.md](./mcp.md) | MCP server. Tool list outdated (11 tools in `packages/lexisync-mcp/src/server.ts`); moves to the docs site. |
-| [security-risk-acceptance.md](./security-risk-acceptance.md) | braces #43 risk acceptance. |
+| [security-risk-acceptance.md](./security-risk-acceptance.md) | Accepted dependency risks (braces #43, `effect` override). |
 | [ux-review-rubric.md](./ux-review-rubric.md) | Per-release UX review standard; references hosted infra (Vercel preview, Neon, SSO) — update for self-host. |
-| [ux-walkthrough-translation-management.md](./ux-walkthrough-translation-management.md) | QA walkthrough; contains the test seed password (scrub per plan-oss-release Phase 2). |
+| [ux-walkthrough-translation-management.md](./ux-walkthrough-translation-management.md) | QA walkthrough; seed password comes from `SEED_ADMIN_PASSWORD`. |
 
 Open item from the 2026-11-07 UX review: **m4** — optional refactor of the `catalog-editor` monolith.

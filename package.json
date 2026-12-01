@@ -7,6 +7,7 @@
     "examples/*"
   ],
   "overrides": {
+    "effect": "^3.22.5",
     "vite": "^6.4.4",
     "postcss-selector-parser": "^7.1.6",
     "undici": "^6.28.1",
