@@ -12,7 +12,7 @@ export default function robots(): MetadataRoute.Robots {
     rules: [
       {
         userAgent: '*',
-        allow: ['/', '/docs', '/docs/*', '/pricing'],
+        allow: ['/', '/docs', '/docs/*'],
         disallow: [
           '/dashboard',
           '/dashboard/',
@@ -26,7 +26,7 @@ export default function robots(): MetadataRoute.Robots {
       },
       {
         userAgent: 'Googlebot',
-        allow: ['/', '/docs', '/docs/*', '/pricing'],
+        allow: ['/', '/docs', '/docs/*'],
         disallow: ['/dashboard', '/login', '/onboarding', '/api/', '/cdn/'],
       },
     ],

@@ -2,7 +2,7 @@ import { NextResponse } from 'next/server';
 import { listConfiguredProviders } from '@/lib/oauth';
 import { getSession } from '@/lib/session';
 import { isLocalAuthEnabled, isBootstrapOpen, isPublicSignupEnabled } from '@/lib/local-auth';
-import { isSelfHosted, defaultPlanId, forceProFeatures } from '@/lib/deploy-mode';
+import { isSelfHosted } from '@/lib/deploy-mode';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -53,8 +53,6 @@ export async function GET() {
       bootstrap,
       publicSignup: isPublicSignupEnabled(),
       selfHosted: isSelfHosted(),
-      defaultPlan: defaultPlanId(),
-      forcePro: forceProFeatures(),
     },
     {
       headers: {

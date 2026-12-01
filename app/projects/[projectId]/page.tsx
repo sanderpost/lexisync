@@ -36,7 +36,6 @@ export default async function ProjectCatalogPage({
   return (
     <DashboardShell
       orgName={org.name}
-      plan={org.plan}
       userName={user?.name || user?.email || session.email}
       isPlatformAdmin={isPlatformAdmin}
     >

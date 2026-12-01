@@ -22,7 +22,7 @@ import prisma from '@/lib/prisma';
 import { hashSource } from '@/lib/ai-translate';
 import { writeTranslationValue } from '@/lib/revisions';
 import { enqueueOutbox } from '@/lib/outbox';
-import { PLANS, type PlanId } from '@/lib/plans';
+import { getLimits } from '@/lib/limits';
 import {
   DEFAULT_AUTO_TRANSLATE_CONFIG,
   parseAutoTranslateConfig,
@@ -155,18 +155,13 @@ export function selectJobCandidates(input: SelectCandidatesInput): JobCandidate[
 /**
  * Create a TranslateJob, its items, and enqueue the first segment via outbox.
  *
- * Plan gate: rejects when the org's effective plan has `aiTranslate: false`.
+ * Gate: rejects when the platform admin disabled AI.
  * Idempotent on `idempotencyKey` — repeat calls return the same job.
  */
 export async function createTranslateJob(
   input: CreateTranslateJobInput,
 ): Promise<CreateTranslateJobResult> {
-  // Resolve effective plan once and gate on aiTranslate + platform kill-switch.
-  const { planId } = { planId: 'pro' as const };
-  const plan = PLANS[planId];
-  if (!plan.aiTranslate) {
-    throw new Error('plan_does_not_allow_ai_translate');
-  }
+  // Gate on the platform kill-switch.
   const platformPricing = await getAiPricing();
   if (!platformPricing.enabled) {
     throw new Error('ai_disabled_by_platform_admin');
@@ -241,12 +236,12 @@ export async function createTranslateJob(
     project.referenceLng,
   );
 
-  // Determine per-run budget cap: org override > plan default > null.
+  // Determine per-run budget cap: org override > AI_BUDGET_PER_RUN_CENTS > null (no cap).
   const org = await prisma.organization.findUniqueOrThrow({
     where: { id: input.organizationId },
     select: { aiBudgetPerRunCents: true },
   });
-  const budgetRunCents = org.aiBudgetPerRunCents ?? plan.aiBudgetPerRunCents ?? null;
+  const budgetRunCents = org.aiBudgetPerRunCents ?? getLimits().aiBudgetPerRunCents;
 
   // Load active keys + current translations + source value, then ask the
   // pure selector which (key × lang) pairs actually need work.
@@ -809,10 +804,8 @@ export async function enqueueAutoTranslateForSourceRevision(opts: {
         autoTranslateConfig: true,
       },
     });
-    const { planId } = { planId: 'pro' as const };
-    const plan = PLANS[planId];
     const policy = parseAutoTranslateConfig(project.autoTranslateConfig);
-    if (!shouldEnqueueOnSourceWrite(policy, plan.aiTranslate)) {
+    if (!shouldEnqueueOnSourceWrite(policy, true)) {
       return { enqueued: false, reason: 'policy_disabled' };
     }
     const out = await createTranslateJob({
@@ -1007,17 +1000,9 @@ async function sumOrgMonthlyAiCents(organizationId: string): Promise<number> {
 async function getMonthlyCap(organizationId: string): Promise<number | null> {
   const org = await prisma.organization.findUniqueOrThrow({
     where: { id: organizationId },
-    select: {
-      aiBudgetMonthlyCents: true,
-      plan: true,
-      billingSuspendedAt: true,
-      subscriptionStatus: true,
-      billingGraceUntil: true,
-    },
+    select: { aiBudgetMonthlyCents: true },
   });
-  const planId = 'pro' as PlanId;
-  const plan = PLANS[planId];
-  return org.aiBudgetMonthlyCents ?? plan.aiBudgetMonthlyCents;
+  return org.aiBudgetMonthlyCents ?? getLimits().aiBudgetMonthlyCents;
 }
 
 async function checkBudget(input: {

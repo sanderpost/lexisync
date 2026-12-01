@@ -70,7 +70,7 @@ export async function POST(req: Request, ctx: Ctx) {
     });
   } catch (e) {
     const msg = e instanceof Error ? e.message : String(e);
-    const status = msg === 'plan_does_not_allow_ai_translate' ? 402 : 400;
+    const status = msg === 'ai_disabled_by_platform_admin' ? 403 : 400;
     return apiError(msg, msg, status);
   }
 }

@@ -4,11 +4,6 @@ import { DOC_SECTIONS, DOC_GROUPS, getDocSection, getVisibleDocSections } from '
 describe('docs catalog', () => {
   const prev = { ...process.env };
 
-  beforeEach(() => {
-    delete process.env.NEXT_PUBLIC_FEATURE_PRICING;
-    delete process.env.FEATURE_PRICING;
-  });
-
   afterEach(() => {
     process.env = { ...prev };
   });
@@ -29,18 +24,10 @@ describe('docs catalog', () => {
     expect(getDocSection('nope')).toBeNull();
   });
 
-  it('hides pricing sections when pricing flag is off', () => {
-    process.env.FEATURE_PRICING = 'false';
+  it('exposes every section (no pricing/billing sections)', () => {
     const visible = getVisibleDocSections();
-    expect(visible.some((s) => s.slug === 'plans')).toBe(false);
-    expect(visible.some((s) => s.slug === 'billing')).toBe(false);
+    expect(visible.some((s) => (s.slug as string) === 'plans')).toBe(false);
+    expect(visible.some((s) => (s.slug as string) === 'billing')).toBe(false);
     expect(visible.some((s) => s.slug === 'get-started')).toBe(true);
-  });
-
-  it('keeps pricing sections hidden in pro-only world', () => {
-    process.env.FEATURE_PRICING = 'true';
-    const visible = getVisibleDocSections();
-    expect(visible.some((s) => s.slug === 'plans')).toBe(false);
-    expect(visible.some((s) => s.slug === 'billing')).toBe(false);
   });
 });

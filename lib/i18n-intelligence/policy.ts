@@ -113,15 +113,15 @@ function cloneDefault(): AutoTranslateConfig {
  *
  * Honors `onSourceWrite`:
  * - `off`            → never
- * - `enqueue`        → every source write (when planAiEnabled)
- * - `enqueue_if_pro` → only when planAiEnabled (defense in depth)
+ * - `enqueue`        → every source write (when AI is enabled)
+ * - `enqueue_if_pro` → legacy value, treated like `enqueue`
  */
 export function shouldEnqueueOnSourceWrite(
   config: AutoTranslateConfig,
-  planAiEnabled: boolean,
+  aiEnabled: boolean,
 ): boolean {
   if (!config.enabled) return false;
-  if (!planAiEnabled) return false;
+  if (!aiEnabled) return false;
   if (config.onSourceWrite === 'off') return false;
   return true;
 }

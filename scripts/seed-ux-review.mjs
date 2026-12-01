@@ -172,8 +172,6 @@ async function main() {
       data: {
         name: ORG_NAME,
         slug: 'ux-review-demo-org',
-        plan: 'pro',
-        subscriptionStatus: 'active',
         onboardingComplete: true,
       },
     });

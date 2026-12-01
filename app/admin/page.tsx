@@ -70,7 +70,7 @@ async function loadOverview(admin: { id: string; email: string }) {
         memberships: {
           select: {
             role: true,
-            organization: { select: { id: true, name: true, plan: true, slug: true } },
+            organization: { select: { id: true, name: true, slug: true } },
           },
         },
       },
@@ -82,8 +82,6 @@ async function loadOverview(admin: { id: string; email: string }) {
         id: true,
         name: true,
         slug: true,
-        plan: true,
-        subscriptionStatus: true,
         createdAt: true,
         _count: { select: { projects: true, memberships: true } },
       },
@@ -163,7 +161,6 @@ async function loadOverview(admin: { id: string; email: string }) {
         role: m.role,
         id: m.organization.id,
         name: m.organization.name,
-        plan: m.organization.plan,
         slug: m.organization.slug,
       })),
     })),
@@ -186,15 +183,13 @@ export default async function AdminPage() {
   }
 
   let orgName = 'Platform';
-  let plan = 'admin';
   if (session.organizationId) {
     const org = await prisma.organization.findUnique({
       where: { id: session.organizationId },
-      select: { name: true, plan: true },
+      select: { name: true },
     });
     if (org) {
       orgName = org.name;
-      plan = org.plan;
     }
   }
 
@@ -208,12 +203,7 @@ export default async function AdminPage() {
   }
 
   return (
-    <DashboardShell
-      orgName={orgName}
-      plan={plan}
-      userName={session.name || session.email}
-      isPlatformAdmin
-    >
+    <DashboardShell orgName={orgName} userName={session.name || session.email} isPlatformAdmin>
       <AdminPanel initialData={initialData} initialError={loadError} />
     </DashboardShell>
   );

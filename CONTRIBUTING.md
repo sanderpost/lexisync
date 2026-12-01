@@ -16,7 +16,7 @@ This is an npm workspaces monorepo:
 ```
 app/         Next.js SaaS
 components/  React UI primitives + docs sections
-lib/         Server utilities (Prisma, auth, revisions, publish, billing)
+lib/         Server utilities (Prisma, auth, revisions, publish, limits)
 prisma/      Prisma schema
 packages/    Published npm packages
 examples/    Demos that double as integration smoke tests
@@ -27,7 +27,7 @@ examples/    Demos that double as integration smoke tests
 ```bash
 npm install
 cp .env.example .env.local        # then fill in real values
-npx prisma db push
+npx prisma migrate deploy   # schema changes: npx prisma migrate dev --name <change>
 npm run dev                       # http://localhost:3000
 ```
 
@@ -51,7 +51,7 @@ You will need:
 ## House rules
 
 - **Server code lives in `lib/`**, route handlers in `app/api/`. Do not embed
-  Prisma calls in components — go through a `lib/` helper so scopes, plans, and
+  Prisma calls in components — go through a `lib/` helper so scopes, limits, and
   audit-logging stay consistent.
 - **All writes go through `lib/revisions.ts`** (or `lib/cdn-storage.ts` for the
   outbox). Avoid direct `prisma.translation.create/update` in route handlers.

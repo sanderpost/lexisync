@@ -6,8 +6,21 @@ to [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Removed
+- All subscription, billing and plan code: Stripe integration remnants, `lib/plans.ts`,
+  `lib/features.ts` (pricing flag), plan step in onboarding, plan display in the dashboard,
+  admin and settings, Billing/Plans docs, `stripe` / `@stripe/stripe-js`, Stripe CSP hosts,
+  `FEATURE_PRICING`, `STRIPE_*`, `SELF_HOST_DEFAULT_PLAN`, `FORCE_PRO_FEATURES`.
+- Database: `Organization` billing columns and the `BillingEvent` table (migration
+  `20261201000000_remove_billing`).
+
+### Changed
+- Usage limits are optional operator settings (`LIMIT_*`, `AI_BUDGET_*` env), unlimited by default.
+- Prisma Migrate replaces `prisma db push --accept-data-loss` in the Docker entrypoint
+  (`prisma migrate deploy`; existing databases are baselined automatically).
+
 ### Added
-- Self-host: single-container Docker + external `DATABASE_URL`, local email/password auth, admin user create, Pro defaults.
+- Self-host: single-container Docker + external `DATABASE_URL`, local email/password auth, admin user create.
 - Platform admin **AI pricing** (token $/MTok, model, batch limits) — drives ledger cost and request gating.
 
 - **Phase 3 — Automated language intelligence**: provider abstraction, translation memory (exact/normalized), glossary, style guide, auto-translate policies, translate jobs with budgets/retry/quarantine, provenance on revisions, dashboard Intelligence tab, and jobs APIs. Defaults **off**.

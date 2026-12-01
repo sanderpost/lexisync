@@ -21,7 +21,7 @@ dashboard, publish versioned CDN catalogs with reproducible manifests.
 - **Versioned JSON over HTTPS** — `GET /cdn/{projectId}/{version}/{lng}/{ns}` from
   edge-cached Blob storage. Long-cache immutable hash URLs for build-time pinning.
 - **Type-safe SDKs** — npm CLI + i18next backend + React Provider.
-- **Stripe-ready billing** — Free / Pro €4.99 plans, customer portal, grace window.
+- **Free & self-hosted** — MIT licensed, no plans or paywalls; optional operator limits (`LIMIT_*`).
 - **Audit log + outbox** — every privileged action recorded; CDN writes idempotent.
 
 ---
@@ -31,12 +31,12 @@ dashboard, publish versioned CDN catalogs with reproducible manifests.
 ```
 .
 ├── app/                     Next.js 15 SaaS (App Router)
-│   ├── (marketing)          /, /docs, /pricing
+│   ├── (marketing)          /, /docs
 │   ├── (auth)               /login
-│   ├── dashboard/           /dashboard, /projects/[id], /settings, /billing, /admin
+│   ├── dashboard/           /dashboard, /projects/[id], /settings, /admin
 │   └── api/                 REST + v1 openapi.json
 ├── components/              React UI primitives + docs sections
-├── lib/                     Server utilities: prisma, auth, revisions, publish, billing
+├── lib/                     Server utilities: prisma, auth, revisions, publish, limits
 ├── prisma/                  Prisma schema + migrations
 ├── packages/
 │   ├── lexisync             npm CLI + i18next backend
@@ -61,10 +61,10 @@ npm install
 
 # 2. Configure
 cp .env.example .env.local
-# Fill DATABASE_URL, SESSION_SECRET, OAuth + Stripe + AI Gateway keys.
+# Fill DATABASE_URL, SESSION_SECRET, optional OAuth + AI keys.
 
 # 3. Database
-npx prisma db push
+npx prisma migrate deploy
 
 # 4. Run
 npm run dev          # http://localhost:3000
@@ -84,7 +84,7 @@ cd examples/basic-app && npm install && npm run dev:web
 | `npm run start`                                   | Production server                                 |
 | `npm run lint`                                    | `next lint`                                       |
 | `npm run format` / `format:check` / `format:diff` | Prettier                                          |
-| `npm run db:push` / `db:studio`                   | Prisma push / GUI                                 |
+| `npm run db:migrate` / `db:studio`                | Apply Prisma migrations / GUI                     |
 | `npm run test:react`                              | vitest in `packages/lexisync-react` (coverage)    |
 | `npm run build:packages`                          | Build all packages                                |
 | `npm run publish:lexisync`                        | Publish `lexisync` to npm                         |
@@ -136,12 +136,12 @@ node scripts/coverage-badge.mjs   # regenerate badges/coverage.svg
 
 | Area                 | Path                                                     |
 | -------------------- | -------------------------------------------------------- |
-| Platform helpers     | `lib/{utils,plans,features,docs,cdn-*,rate-limit}.ts`    |
+| Platform helpers     | `lib/{utils,limits,docs,cdn-*,rate-limit}.ts`         |
 | npm `lexisync`       | `packages/lexisync/lib/{backend,client,config-store}.js` |
 | npm `lexisync-react` | `packages/lexisync-react/src/{createI18n,index}.ts`      |
 
 Next.js route handlers / React shells are intentionally out of unit-coverage
-scope (they need DB/OAuth/Stripe). CI fails if thresholds drop below 100%.
+scope (they need DB/OAuth). CI fails if thresholds drop below 100%.
 
 The coverage badge in this README is refreshed on every push to `main` by
 `.github/workflows/ci.yml`.
@@ -150,7 +150,7 @@ The coverage badge in this README is refreshed on every push to `main` by
 
 - Security policy: [`SECURITY.md`](./SECURITY.md).
 - Geo firewall: **EU + NA only** on Vercel.
-- Plan limits and abuse caps live in [`lib/plans.ts`](./lib/plans.ts) and
+- Optional limits and abuse caps live in [`lib/limits.ts`](./lib/limits.ts) and
   [`lib/write-limits.ts`](./lib/write-limits.ts).
 - CSP is in **report-only** mode today; flip to enforcing after triaging initial
   violations. Headers are defined in `next.config.ts`.

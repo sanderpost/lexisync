@@ -27,11 +27,7 @@ services:
       # --- Deploy mode (self-host defaults) ---
       SELF_HOSTED: ${SELF_HOSTED:-true}
       LOCAL_AUTH: ${LOCAL_AUTH:-true}
-      SELF_HOST_DEFAULT_PLAN: ${SELF_HOST_DEFAULT_PLAN:-pro}
-      FORCE_PRO_FEATURES: ${FORCE_PRO_FEATURES:-true}
       ALLOW_PUBLIC_SIGNUP: ${ALLOW_PUBLIC_SIGNUP:-false}
-      FEATURE_PRICING: ${FEATURE_PRICING:-false}
-      NEXT_PUBLIC_FEATURE_PRICING: ${NEXT_PUBLIC_FEATURE_PRICING:-false}
       # --- URLs ---
       NEXT_PUBLIC_APP_URL: ${NEXT_PUBLIC_APP_URL:-http://localhost:3000}
       NEXT_PUBLIC_CDN_URL: ${NEXT_PUBLIC_CDN_URL:-http://localhost:3000}
@@ -53,7 +49,7 @@ services:
       PLATFORM_ADMIN_EMAILS: ${PLATFORM_ADMIN_EMAILS:-}
       CRON_SECRET: ${CRON_SECRET:-}
       CDN_HIT_SECRET: ${CDN_HIT_SECRET:-}
-      SKIP_DB_PUSH: ${SKIP_DB_PUSH:-0}
+      SKIP_MIGRATIONS: ${SKIP_MIGRATIONS:-0}
     volumes:
       - lexisync_data:/data
     healthcheck:

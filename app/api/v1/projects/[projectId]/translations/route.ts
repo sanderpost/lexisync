@@ -2,7 +2,6 @@ import prisma from '@/lib/prisma';
 import { authenticateRequest, apiOk, apiError, corsPreflight, requireProject } from '@/lib/api';
 import { buildWorkingNamespace, getPublishedNamespace } from '@/lib/catalog';
 import { checkWriteBudget } from '@/lib/write-limits';
-import type { PlanId } from '@/lib/plans';
 import { ensureKey, writeTranslationValue } from '@/lib/revisions';
 import { rateLimit } from '@/lib/rate-limit';
 
@@ -102,7 +101,6 @@ export async function PUT(req: Request, ctx: Ctx) {
 
   const budget = await checkWriteBudget({
     orgId: auth.org.id,
-    planId: auth.org.plan as PlanId,
     newKeyCount,
     values,
   });

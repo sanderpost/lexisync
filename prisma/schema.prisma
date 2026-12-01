@@ -70,21 +70,12 @@ model Organization {
   slug                 String                   @unique
   apiKey               String?                  @unique
   publicApiKey         String?                  @unique
-  stripeCustomerId     String?                  @unique @map("stripe_id")
-  subscriptionId       String?                  @unique
-  subscriptionStatus   String?
-  subscriptionPriceId  String?
-  plan                 String                   @default("free")
-  /// After payment_failed, Pro features remain until this timestamp
-  billingGraceUntil    DateTime?
-  /// Set when grace ends or hard cancel/unpaid — effective plan is free
-  billingSuspendedAt   DateTime?
   onboardingStep       Int                      @default(1)
   onboardingComplete   Boolean                  @default(false)
   // ── Phase 3 AI budget / concurrency ────────────────────────────────────
-  /// Monthly AI budget in cents. null = use plan default.
+  /// Monthly AI budget in cents. null = AI_BUDGET_MONTHLY_CENTS env (unset = no cap).
   aiBudgetMonthlyCents Int?
-  /// Per-run AI budget in cents. null = use plan default.
+  /// Per-run AI budget in cents. null = AI_BUDGET_PER_RUN_CENTS env (unset = no cap).
   aiBudgetPerRunCents  Int?
   /// Maximum concurrent AI provider calls for this org.
   aiConcurrency        Int                      @default(2)
@@ -92,27 +83,12 @@ model Organization {
   updatedAt            DateTime                 @updatedAt
   projects             Project[]
   memberships          Membership[]
-  billingEvents        BillingEvent[]
   apiCredentials       ApiCredential[]
   translationMemory    TranslationMemoryEntry[]
   aiUsage              AiUsageLedger[]
   translateJobs        TranslateJob[]
 
   @@map("Organization")
-}
-
-model BillingEvent {
-  id             String       @id @default(cuid())
-  organizationId String
-  organization   Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
-  type           String
-  stripeEventId  String?      @unique
-  stripeObjectId String?
-  payload        Json?
-  createdAt      DateTime     @default(now())
-
-  @@index([organizationId, createdAt])
-  @@map("BillingEvent")
 }
 
 model Project {
@@ -641,7 +617,7 @@ model TranslateJobItem {
   @@index([keyId, languageCode])
 }
 
-/// AiUsageLedger (Phase 3) — per-call billing trace.
+/// AiUsageLedger (Phase 3) — per-call AI cost trace.
 model AiUsageLedger {
   id             String        @id @default(cuid())
   organizationId String

@@ -30,10 +30,10 @@ const securityHeaders = [
       "style-src 'self' 'unsafe-inline'",
       "img-src 'self' data: https:",
       "font-src 'self' data:",
-      "connect-src 'self' https://api.stripe.com https://*.s3.amazonaws.com https://*.blob.vercel-storage.com https://api.openai.com https://*.openai.azure.com https://ai-gateway.vercel.sh",
-      "frame-src 'self' https://js.stripe.com https://hooks.stripe.com",
+      "connect-src 'self' https://*.s3.amazonaws.com https://*.blob.vercel-storage.com https://api.openai.com https://*.openai.azure.com https://ai-gateway.vercel.sh",
+      "frame-src 'self'",
       "frame-ancestors 'none'",
-      "form-action 'self' https://api.stripe.com",
+      "form-action 'self'",
       "base-uri 'self'",
       // report-uri omitted for now — add /api/csp-report when you start
       // actively triaging violations. Browsers still capture violations

@@ -24,7 +24,6 @@ import { useTranslation } from 'react-i18next';
 export function DashboardShell({
   children,
   orgName,
-  plan,
   userName,
   isPlatformAdmin = false,
   commandPaletteSlot = null,
@@ -32,7 +31,6 @@ export function DashboardShell({
 }: {
   children: React.ReactNode;
   orgName: string;
-  plan: string;
   userName?: string;
   isPlatformAdmin?: boolean;
   commandPaletteSlot?: React.ReactNode;
@@ -185,9 +183,6 @@ export function DashboardShell({
                 {t('nav.organization', { defaultValue: 'Organization' })}
               </p>
               <p className="truncate font-medium">{orgName}</p>
-              <p className="mt-1 text-xs text-slate-500">
-                {t('nav.plan', { defaultValue: '{{plan}} plan', plan })}
-              </p>
             </div>
             {userName && (
               <div>

@@ -1,6 +1,6 @@
 /**
  * Self-host / Docker deploy mode helpers.
- * Vercel SaaS stays the default when these env flags are unset.
+ * When these env flags are unset the app runs in plain (non-Docker) mode.
  */
 
 function truthy(v: string | undefined | null): boolean {
@@ -42,17 +42,4 @@ export function isLocalAuthEnabled(): boolean {
  */
 export function isPublicSignupEnabled(): boolean {
   return truthy(process.env.ALLOW_PUBLIC_SIGNUP) || truthy(process.env.PUBLIC_SIGNUP);
-}
-
-/**
- * Default plan for new orgs + effective plan when pricing is off / self-host.
- * Defaults to `pro` on self-host so every account has Pro features.
- */
-export function defaultPlanId(): 'pro' {
-  return 'pro';
-}
-
-/** When true, billing gates never force free (all Pro). */
-export function forceProFeatures(): boolean {
-  return true;
 }
