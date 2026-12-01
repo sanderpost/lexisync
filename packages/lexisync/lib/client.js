@@ -1,13 +1,17 @@
 'use strict';
 
-const DEFAULT_API_URL = 'https://lexisync.app';
-const DEFAULT_CDN_URL = 'https://cdn.lexisync.app';
+/**
+ * LexiSync is self-hosted: there is no default server. Pass `apiUrl` (the base URL of
+ * your instance, e.g. https://lexisync.example.com) or set LEXISYNC_API_URL.
+ */
+const MISSING_API_URL =
+  'LexiSync: apiUrl is required. Pass the base URL of your self-hosted instance ' +
+  '(e.g. apiUrl: "https://lexisync.example.com") or set LEXISYNC_API_URL.';
 
 function resolveApiUrl(override) {
   const raw =
-    override ||
-    (typeof process !== 'undefined' && process.env && process.env.LEXISYNC_API_URL) ||
-    DEFAULT_API_URL;
+    override || (typeof process !== 'undefined' && process.env && process.env.LEXISYNC_API_URL);
+  if (!raw) throw new Error(MISSING_API_URL);
   return String(raw).replace(/\/$/, '');
 }
 
@@ -26,8 +30,8 @@ function rowsToResource(rows) {
 
 /**
  * CDN URLs:
- *   https://cdn.lexisync.app/{projectId}/{version}/{lng}/{ns}.json
- *   https://lexisync.app/cdn/{projectId}/{version}/{lng}/{ns}
+ *   {cdnUrl}/{projectId}/{version}/{lng}/{ns}.json       (dedicated CDN host, cdnUrl set)
+ *   {apiUrl}/cdn/{projectId}/{version}/{lng}/{ns}        (default: served by the app)
  * version "latest" = working copy; other versions = published catalogs (immediate after publish).
  */
 function resolveCdnBase(apiUrl, cdnUrl) {
@@ -35,12 +39,7 @@ function resolveCdnBase(apiUrl, cdnUrl) {
   if (typeof process !== 'undefined' && process.env && process.env.LEXISYNC_CDN_URL) {
     return String(process.env.LEXISYNC_CDN_URL).replace(/\/$/, '');
   }
-  // Prefer dedicated CDN host when using the default production API
-  const base = resolveApiUrl(apiUrl);
-  if (base === DEFAULT_API_URL || base.endsWith('lexisync.app')) {
-    return DEFAULT_CDN_URL;
-  }
-  return `${base}/cdn`;
+  return `${resolveApiUrl(apiUrl)}/cdn`;
 }
 
 function cdnUrl({ apiUrl, cdnUrl: cdnBase, projectId, version, language, namespace }) {
@@ -51,7 +50,7 @@ function cdnUrl({ apiUrl, cdnUrl: cdnBase, projectId, version, language, namespa
   if (root.endsWith('/cdn')) {
     return `${root}/${encodeURIComponent(projectId)}/${v}/${lng}/${ns}`;
   }
-  // Pure CDN domain base (cdn.lexisync.app)
+  // Dedicated CDN host (cdnUrl / LEXISYNC_CDN_URL)
   return `${root}/${encodeURIComponent(projectId)}/${v}/${lng}/${ns}.json`;
 }
 
@@ -246,8 +245,7 @@ async function reportMissing({
 }
 
 module.exports = {
-  DEFAULT_API_URL,
-  DEFAULT_CDN_URL,
+  MISSING_API_URL,
   resolveApiUrl,
   resolveCdnBase,
   rowsToResource,

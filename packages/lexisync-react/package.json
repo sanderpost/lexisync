@@ -1,7 +1,7 @@
 {
   "name": "lexisync-react",
   "version": "1.0.0",
-  "description": "React bindings for LexiSync — Provider, hooks, saveMissing, versioned CDN catalogs",
+  "description": "React bindings for self-hosted LexiSync — Provider, hooks, saveMissing, versioned CDN catalogs",
   "license": "MIT",
   "type": "module",
   "main": "./dist/index.cjs",
@@ -16,7 +16,9 @@
   },
   "files": [
     "dist",
-    "src"
+    "src",
+    "README.md",
+    "LICENSE"
   ],
   "sideEffects": false,
   "scripts": {
@@ -31,7 +33,7 @@
     "react-i18next": ">=14.0.0"
   },
   "dependencies": {
-    "lexisync": "*"
+    "lexisync": "^1.0.0"
   },
   "devDependencies": {
     "@testing-library/react": "^16.2.0",
@@ -53,7 +55,7 @@
     "url": "git+https://github.com/sanderpost/lexisync.git",
     "directory": "packages/lexisync-react"
   },
-  "homepage": "https://lexisync.app/docs/react",
+  "homepage": "https://github.com/sanderpost/lexisync/tree/main/packages/lexisync-react#readme",
   "bugs": {
     "url": "https://github.com/sanderpost/lexisync/issues"
   },

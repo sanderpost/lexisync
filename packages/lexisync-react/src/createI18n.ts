@@ -2,8 +2,6 @@ import i18next, { type i18n as I18nInstance } from 'i18next';
 import LexiSyncBackend from 'lexisync';
 import type { LexiSyncConfig } from './types';
 
-const DEFAULT_API_URL = 'https://lexisync.app';
-
 export function resolveConfig(
   config: LexiSyncConfig,
 ): Required<
@@ -16,13 +14,18 @@ export function resolveConfig(
   if (!config.projectId || !String(config.projectId).trim()) {
     throw new Error('LexiSync: projectId is required');
   }
+  if (!config.apiUrl || !String(config.apiUrl).trim()) {
+    throw new Error(
+      'LexiSync: apiUrl is required — the base URL of your self-hosted LexiSync instance',
+    );
+  }
   const version = config.version || 'latest';
   const ns = config.ns ?? 'common';
   const defaultNS = config.defaultNS || (Array.isArray(ns) ? ns[0] : ns) || 'common';
   return {
     ...config,
     projectId: config.projectId,
-    apiUrl: (config.apiUrl || DEFAULT_API_URL).replace(/\/$/, ''),
+    apiUrl: String(config.apiUrl).trim().replace(/\/$/, ''),
     version,
     lng: config.lng || 'en',
     fallbackLng: config.fallbackLng ?? 'en',

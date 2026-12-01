@@ -32,8 +32,12 @@ describe('public URLs', () => {
     process.env = { ...prev };
   });
 
-  it('defaults to cdn.lexisync.app', () => {
-    expect(publicCdnBase()).toBe('https://cdn.lexisync.app');
+  it('defaults to {app}/cdn (no hosted default)', () => {
+    expect(publicCdnBase()).toBe('http://localhost:3000/cdn');
+    process.env.APP_URL = 'https://i18n.example.com/';
+    expect(publicCdnBase()).toBe('https://i18n.example.com/cdn');
+    process.env.NEXT_PUBLIC_APP_URL = 'https://app.example.com';
+    expect(publicCdnBase()).toBe('https://app.example.com/cdn');
   });
 
   it('honours NEXT_PUBLIC_CDN_URL and strips trailing slash', () => {

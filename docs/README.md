@@ -13,7 +13,7 @@ Executed or superseded plans are removed from this directory and live in git his
 | # | Doc | Status | Summary |
 |---|---|---|---|
 | 1 | [plan-remove-subscriptions.md](./plan-remove-subscriptions.md) | **Done in code** (prod DB migration pending owner) | Remove remaining Stripe/plan/pricing code; limits → optional env (unlimited default); migration baseline + billing columns drop + pending `ApiCredential` columns. |
-| 2 | [plan-oss-release.md](./plan-oss-release.md) | In progress | CI fix (Node/npm lockfile, Prettier, coverage), secrets scan, README for self-hosting, packages without hosted defaults, release process (Docker push on `v*` tags only — decided), go public with v1.0.0. |
+| 2 | [plan-oss-release.md](./plan-oss-release.md) | Phases 1–4 done; Phase 5 + owner items open | CI fix (Node/npm lockfile, Prettier, coverage), secrets scan, README for self-hosting, packages without hosted defaults, release process (Docker push on `v*` tags only — decided), go public with v1.0.0. |
 | 3 | [plan-docs-site.md](./plan-docs-site.md) | Not started | Static Starlight site in `site/` (decided), new Vercel project, move `lexisync.app` to it; CDN stays until new npm majors ship; decommission prod data after final backup (deletion needs user go). |
 | – | [ux-design-audit.md](./ux-design-audit.md) | Partially done | UI consistency backlog: `components/ui` primitives, `PageHeader`, surface tokens, `motion-safe`. |
 

@@ -1,0 +1,58 @@
+name: Bug report
+description: Something in LexiSync (app, Docker image or npm packages) doesn't work as expected
+labels: ['bug', 'triage']
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for reporting! **Security issues: do not file them here** — use
+        [private vulnerability reporting](https://github.com/sanderpost/lexisync/security/advisories/new).
+        Never paste secrets (API keys, `SESSION_SECRET`, database URLs) into an issue.
+  - type: dropdown
+    id: component
+    attributes:
+      label: Component
+      options:
+        - App (dashboard / editor / API)
+        - Docker image / compose
+        - npm lexisync (CLI / i18next backend)
+        - npm lexisync-react
+        - npm lexisync-mcp / MCP endpoint
+        - Other
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: Version
+      description: Image tag (e.g. `1.0.0`) and/or package version
+      placeholder: ghcr.io/sanderpost/lexisync:1.0.0, lexisync@1.0.0
+    validations:
+      required: true
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened?
+      description: What you did, what you expected, what happened instead.
+    validations:
+      required: true
+  - type: textarea
+    id: repro
+    attributes:
+      label: Steps to reproduce
+      placeholder: |
+        1. …
+        2. …
+    validations:
+      required: true
+  - type: textarea
+    id: logs
+    attributes:
+      label: Logs
+      description: Relevant `docker logs` / browser console / CLI output (redact secrets).
+      render: shell
+  - type: textarea
+    id: env
+    attributes:
+      label: Environment
+      description: OS, Docker version, Postgres version/provider, reverse proxy, Node version (packages).

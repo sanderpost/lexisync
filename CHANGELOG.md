@@ -4,45 +4,59 @@ All notable changes to LexiSync are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/) and this project adheres
 to [Semantic Versioning](https://semver.org/).
 
+The app/Docker image is versioned by git tags `vX.Y.Z`; the npm packages (`lexisync`,
+`lexisync-react`, `lexisync-mcp`) are versioned independently (tags `<package>-vX.Y.Z`).
+
 ## [Unreleased]
 
-### Removed
-- All subscription, billing and plan code: Stripe integration remnants, `lib/plans.ts`,
-  `lib/features.ts` (pricing flag), plan step in onboarding, plan display in the dashboard,
-  admin and settings, Billing/Plans docs, `stripe` / `@stripe/stripe-js`, Stripe CSP hosts,
-  `FEATURE_PRICING`, `STRIPE_*`, `SELF_HOST_DEFAULT_PLAN`, `FORCE_PRO_FEATURES`.
-- Database: `Organization` billing columns and the `BillingEvent` table (migration
-  `20261201000000_remove_billing`).
+## [1.0.0] - unreleased (date set when `v1.0.0` is tagged)
 
-### Changed
-- Usage limits are optional operator settings (`LIMIT_*`, `AI_BUDGET_*` env), unlimited by default.
-- Prisma Migrate replaces `prisma db push --accept-data-loss` in the Docker entrypoint
-  (`prisma migrate deploy`; existing databases are baselined automatically).
+First open-source release. LexiSync is now **free, MIT licensed and self-host only**:
+Docker image `ghcr.io/sanderpost/lexisync` + npm packages. The hosted service at
+lexisync.app is being retired.
 
 ### Added
-- Self-host: single-container Docker + external `DATABASE_URL`, local email/password auth, admin user create.
-- Platform admin **AI pricing** (token $/MTok, model, batch limits) — drives ledger cost and request gating.
-
-- **Phase 3 — Automated language intelligence**: provider abstraction, translation memory (exact/normalized), glossary, style guide, auto-translate policies, translate jobs with budgets/retry/quarantine, provenance on revisions, dashboard Intelligence tab, and jobs APIs. Defaults **off**.
-- Per-section docs pages at `/docs/[slug]` with per-page metadata, sitemap
-  entries, and OpenGraph cards.
-- Key rotation for `sk_…` / `pub_…` from Settings (with audit log entry).
-- `lexisync` and `lexisync-react` packages on npm.
-- PublicationManifest model, rollback flow, and per-key revision history.
-- Scoped credentials (`read` / `source:write` / `translation:write` /
-  `publish`) on `/api/org/keys`.
-- Vercel AI Gateway integration for AI translate.
-- Geo firewall (EU + NA) on Vercel.
+- **Self-hosting**: single app container + Postgres. `docker-compose.ghcr.yml` with an optional
+  bundled Postgres (`--profile postgres`) and Caddy TLS (`--profile tls`); complete env reference
+  in `.env.docker.example`; local email/password auth with first-user platform admin.
+- **Database migrations** with Prisma Migrate. The container runs `prisma migrate deploy` on
+  start; databases created by pre-1.0 images (`prisma db push`) are baselined automatically.
+- **Optional operator limits** (`LIMIT_*`, `AI_BUDGET_*`), unlimited by default.
+- **Language intelligence**: provider abstraction (any OpenAI-compatible endpoint, BYOK),
+  translation memory, glossary, style guide, auto-translate policies, translate jobs with
+  budgets/retry/quarantine, provenance on revisions. Off by default.
+- Platform admin: AI pricing (token $/MTok, model, batch limits), local account management.
+- Versioned publishing: `PublicationManifest`, rollback, per-key revision history, immutable
+  hash URLs.
+- Scoped credentials (`read` / `source:write` / `translation:write` / `publish` / `mcp`) and
+  key rotation with audit log.
+- MCP endpoint at `/api/mcp` and the `lexisync-mcp` package.
+- Docker image hardening: non-root user under `tini`, read-only app files, Node-based
+  `HEALTHCHECK` (no curl), OCI labels incl. version/revision, multi-arch (amd64/arm64).
+- CI: secret scanning (gitleaks), image smoke test (migrations + health) on every PR.
 
 ### Changed
+- **npm packages 1.0 have no hosted default** — `apiUrl` is required (`lexisync`,
+  `lexisync-react`), CDN defaults to `{apiUrl}/cdn`. Pre-1.0 versions defaulted to lexisync.app.
+- The app serves catalogs itself at `/cdn/...` by default (filesystem storage); a dedicated CDN
+  host is optional (`NEXT_PUBLIC_CDN_URL`).
+- `NEXT_PUBLIC_APP_URL` / `NEXT_PUBLIC_CDN_URL` are read at runtime by the Docker image (not
+  baked in at build time).
+- Docker images are published only for release tags (`X.Y.Z`, `X.Y`, `latest`).
+- Node 24 / npm 11 for development, CI and the image.
 
-- Marketing homepage redesigned with shared theme tokens.
-- Catalog editor i18n expanded to ~140 EN/NL keys.
-- Stripe wiring landed behind `FEATURE_PRICING` flag.
+### Removed
+- All subscription, billing and plan code: Stripe, pricing page and flag, plan step in
+  onboarding, plan display in dashboard/admin/settings, Billing/Plans docs, `stripe` /
+  `@stripe/stripe-js`, Stripe CSP hosts, and the env vars `FEATURE_PRICING`, `STRIPE_*`,
+  `SELF_HOST_DEFAULT_PLAN`, `FORCE_PRO_FEATURES`.
+- Database: `Organization` billing columns and the `BillingEvent` table (migration
+  `20261201000000_remove_billing`). **Back up before upgrading.**
 
 ### Fixed
+- v1 writes go through `writeTranslationValue`; fine-grained scopes; secured internal cleanup
+  route; outbox cron; write rate limits.
+- AI translate 500 caused by `response_format` rejected by some OpenAI-compatible gateways.
 
-- **Product core:** v1 writes via `writeTranslationValue`; fine-grained scopes; secured internal cleanup; AI→jobs; outbox cron; write rate limits.
-- 404 on private GitHub App logins for non-owners — recommend classic
-  OAuth App for product login.
-- AI translate 500 caused by `response_format` rejected by AI Gateway.
+### Security
+- `effect` (via Prisma) forced to a patched version; `i18next` ≥ 26.3.4; `cross-spawn` 7.1.2.

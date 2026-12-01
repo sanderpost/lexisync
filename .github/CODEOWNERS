@@ -7,9 +7,13 @@
 /app/api/org/keys/                      @sanderpost
 /app/api/account/                       @sanderpost
 /app/api/admin/                         @sanderpost
-/middleware.ts                          @sanderpost
+/proxy.ts                               @sanderpost
+/docker/                                @sanderpost
+/Dockerfile                             @sanderpost
+/.github/workflows/                     @sanderpost
 /next.config.ts                         @sanderpost
 
 # Public packages are reviewed by the package owner
 /packages/lexisync/                     @sanderpost
 /packages/lexisync-react/               @sanderpost
+/packages/lexisync-mcp/                 @sanderpost

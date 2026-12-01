@@ -1,0 +1,18 @@
+# Categories for GitHub's auto-generated release notes (labels on merged PRs).
+changelog:
+  exclude:
+    labels: ['skip-changelog']
+    authors: ['dependabot', 'github-actions']
+  categories:
+    - title: Breaking changes
+      labels: ['breaking']
+    - title: Features
+      labels: ['enhancement', 'feature']
+    - title: Fixes
+      labels: ['bug']
+    - title: Security
+      labels: ['security']
+    - title: Docs
+      labels: ['documentation']
+    - title: Other changes
+      labels: ['*']
