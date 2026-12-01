@@ -61,3 +61,12 @@ can crash a local build. That is not a meaningful threat model for a dev depende
 
 Nothing was changed, so there is nothing to verify. `git diff main...HEAD` is empty apart
 from this file. The gates on `main` (`ad4d3fd`) are green.
+---
+
+# `effect` override (GHSA-7589-6fvf-x4pw), 2026-12-01
+
+`prisma` → `@prisma/config` pins `effect` to an exact vulnerable version (6.19.x: `3.21.0`;
+even Prisma 7.10.1 pins `3.20.0`), so a Prisma major upgrade does not fix the alert.
+`package.json` `overrides` forces `effect@^3.22.5` (same major, patched). Only the Prisma CLI
+config loader uses it (`prisma generate`, `prisma migrate deploy`); both are covered by CI and
+the Docker entrypoint smoke test. Remove the override once Prisma ships a patched pin.

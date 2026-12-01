@@ -13,7 +13,7 @@
   },
   "dependencies": {
     "dotenv": "^16.4.7",
-    "i18next": "^24.2.2",
+    "i18next": "^26.7.2",
     "lexisync": "*",
     "lexisync-react": "*",
     "react": "^19.0.0",
