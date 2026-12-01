@@ -21,7 +21,11 @@ const prisma = new PrismaClient();
 
 const OWNER_EMAIL = 'ux-review-owner@lexisync.test';
 const TRANSLATOR_EMAIL = 'ux-review-translator@lexisync.test';
-const PASSWORD = process.env.SEED_ADMIN_PASSWORD || 'UxReview!2026';
+const PASSWORD = process.env.SEED_ADMIN_PASSWORD;
+if (!PASSWORD || PASSWORD.length < 12) {
+  console.error('SEED_ADMIN_PASSWORD must be set (min 12 chars).');
+  process.exit(1);
+}
 const ORG_NAME = 'UX Review Demo Org';
 const PROJECT_NAME = 'UX Review Demo';
 const NAMESPACES = ['common', 'editor'];
@@ -165,7 +169,13 @@ async function main() {
   let org = await prisma.organization.findFirst({ where: { name: ORG_NAME } });
   if (!org) {
     org = await prisma.organization.create({
-      data: { name: ORG_NAME, slug: 'ux-review-demo-org', plan: 'pro', subscriptionStatus: 'active', onboardingComplete: true },
+      data: {
+        name: ORG_NAME,
+        slug: 'ux-review-demo-org',
+        plan: 'pro',
+        subscriptionStatus: 'active',
+        onboardingComplete: true,
+      },
     });
   } else {
     // Ensure onboarding is complete for seeded accounts (B1 fix)
@@ -264,7 +274,9 @@ async function main() {
   console.log(`TRANSLATOR_EMAIL=${TRANSLATOR_EMAIL}`);
   console.log(`PASSWORD=${PASSWORD}`);
   console.log('═══════════════════════════════════════════════════');
-  console.log('\nCredentials written to stdout only. Store in docs/ux-baseline/<release>/credentials.md (gitignored).');
+  console.log(
+    '\nCredentials written to stdout only. Store in docs/ux-baseline/<release>/credentials.md (gitignored).',
+  );
 }
 
 main()

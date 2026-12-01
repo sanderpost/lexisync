@@ -529,10 +529,13 @@ program
           console.log(authUrl);
           openBrowser(authUrl);
         });
-        setTimeout(() => {
-          server.close();
-          reject(new Error('Timed out waiting for auth callback'));
-        }, 5 * 60 * 1000);
+        setTimeout(
+          () => {
+            server.close();
+            reject(new Error('Timed out waiting for auth callback'));
+          },
+          5 * 60 * 1000,
+        );
       });
 
       const tokenRes = await axios.post(`${base}/api/cli/token`, {

@@ -36,11 +36,7 @@ export function EditorInspector({
         Translation details
       </h2>
       <p className="font-mono text-xs text-slate-500">{selected.namespace}</p>
-      <p
-        className="mt-1 font-semibold text-slate-900"
-        role="status"
-        aria-live="polite"
-      >
+      <p className="mt-1 font-semibold text-slate-900" role="status" aria-live="polite">
         {selected.identifier}
       </p>
       <p className="mt-2 text-xs text-slate-500">{selected.id}</p>

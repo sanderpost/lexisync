@@ -31,7 +31,6 @@ describe('isUnlimited / withinCap', () => {
   });
 });
 
-
 describe('normalizePlanId', () => {
   it('normalizes legacy enterprise and unknown', () => {
     expect(normalizePlanId('pro')).toBe('pro');

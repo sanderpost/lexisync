@@ -1,8 +1,13 @@
 import React from 'react';
 
-const COLORS = ['bg-slate-400','bg-sky-400','bg-indigo-400','bg-violet-400','bg-slate-400'];
+const COLORS = ['bg-slate-400', 'bg-sky-400', 'bg-indigo-400', 'bg-violet-400', 'bg-slate-400'];
 
-export function SectionIndicator({ keyId, sortSegments = false, variant = 'inline', onSegmentClick }: {
+export function SectionIndicator({
+  keyId,
+  sortSegments = false,
+  variant = 'inline',
+  onSegmentClick,
+}: {
   keyId: string;
   sortSegments?: boolean;
   variant?: 'inline' | 'inspector';
@@ -16,17 +21,24 @@ export function SectionIndicator({ keyId, sortSegments = false, variant = 'inlin
     return [ns, ...sorted];
   }, [keyId, sortSegments]);
 
-  const display = segments.length > 6
-    ? [segments[0], '…', segments[segments.length - 1]]
-    : segments;
+  const display =
+    segments.length > 6 ? [segments[0], '…', segments[segments.length - 1]] : segments;
 
   const barHeight = variant === 'inspector' ? 'h-2' : 'h-1.5';
 
   return (
-    <span data-testid="section-indicator" aria-hidden={onSegmentClick ? undefined : 'true'} className="inline-flex items-center gap-1">
+    <span
+      data-testid="section-indicator"
+      aria-hidden={onSegmentClick ? undefined : 'true'}
+      className="inline-flex items-center gap-1"
+    >
       {display.map((seg, i) => {
         if (seg === '…') {
-          return <span key="ellipsis" data-testid="section-ellipsis" className="text-xs text-slate-400">…</span>;
+          return (
+            <span key="ellipsis" data-testid="section-ellipsis" className="text-xs text-slate-400">
+              …
+            </span>
+          );
         }
         const depth = Math.min(i, COLORS.length - 1);
         const label = i === 0 ? 'Namespace' : 'Subnamespace';
@@ -42,7 +54,12 @@ export function SectionIndicator({ keyId, sortSegments = false, variant = 'inlin
         );
         if (onSegmentClick) {
           return (
-            <button key={`${seg}-${i}`} type="button" aria-label={`Filter by ${seg}`} onClick={() => onSegmentClick(seg, depth)}>
+            <button
+              key={`${seg}-${i}`}
+              type="button"
+              aria-label={`Filter by ${seg}`}
+              onClick={() => onSegmentClick(seg, depth)}
+            >
               {bar}
             </button>
           );

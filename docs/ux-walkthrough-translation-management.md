@@ -16,7 +16,7 @@
 - **Database:** Neon branch `ux-review-<release>` (create before pass; delete after). `DATABASE_URL`/`POSTGRES_PRISMA_URL`/`POSTGRES_URL_NON_POOLING` set in Vercel preview env to the branch URL.
 - **Seed:** run `npm run seed:ux-review` (script `scripts/seed-ux-review.mjs`, idempotent). Outputs `DEMO_PROJECT_ID` + `DEMO_SEED_VERSION`. Stores demo project "UX Review Demo": ~30 keys across `common` + `editor` namespaces, source `en`, targets `de`/`fr`, intentional gaps.
 - **Accounts (local auth, no OAuth):**
-  - `ux-review-owner@lexisync.test` — owner role (password: `SEED_ADMIN_PASSWORD` or default `UxReview!2026`)
+  - `ux-review-owner@lexisync.test` — owner role (password: value of the `SEED_ADMIN_PASSWORD` env var; required, no default)
   - `ux-review-translator@lexisync.test` — translator role (same password)
 - **Credentials file:** `docs/ux-baseline/<release>/credentials.md` (gitignored — never commit).
 - **Reviewer access section:** URL = staging alias; creds = the two seeded accounts above; env = Neon branch DB (already seeded). No feature flags required — seed data is DB-backed.
