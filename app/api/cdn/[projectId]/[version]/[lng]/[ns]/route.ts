@@ -1,7 +1,7 @@
 import { NextResponse } from 'next/server';
 import { getPublishedNamespace, buildWorkingNamespace } from '@/lib/catalog';
 import prisma from '@/lib/prisma';
-import { PLANS } from '@/lib/plans';
+import { getLimits, isUnlimited } from '@/lib/limits';
 import { clientIp, rateLimit } from '@/lib/rate-limit';
 import { recordCdnHit } from '@/lib/cdn-stats';
 
@@ -40,22 +40,19 @@ export async function GET(
       return NextResponse.json({ error: 'Not found' }, { status: 404 });
     }
 
-    const plan = PLANS.pro;
+    const limits = getLimits();
     const ip = clientIp(req);
+    const hour = 60 * 60 * 1000;
 
-    const ipLimit = rateLimit({
-      key: `cdn:ip:${ip}`,
-      limit: Math.min(2_000, plan.maxCdnReadsPerHour),
-      windowMs: 60 * 60 * 1000,
-    });
-    const projLimit = rateLimit({
-      key: `cdn:proj:${projectId}`,
-      limit: plan.maxCdnReadsPerHour,
-      windowMs: 60 * 60 * 1000,
-    });
-    if (!ipLimit.ok || !projLimit.ok) {
+    const ipLimit = isUnlimited(limits.cdnReadsPerIpPerHour)
+      ? null
+      : rateLimit({ key: `cdn:ip:${ip}`, limit: limits.cdnReadsPerIpPerHour, windowMs: hour });
+    const projLimit = isUnlimited(limits.cdnReadsPerHour)
+      ? null
+      : rateLimit({ key: `cdn:proj:${projectId}`, limit: limits.cdnReadsPerHour, windowMs: hour });
+    if ((ipLimit && !ipLimit.ok) || (projLimit && !projLimit.ok)) {
       return NextResponse.json(
-        { error: 'CDN rate limit exceeded. Try again later or upgrade.' },
+        { error: 'CDN rate limit exceeded. Try again later.' },
         {
           status: 429,
           headers: {
@@ -78,7 +75,16 @@ export async function GET(
       headers: {
         'Cache-Control': 'public, max-age=30, stale-while-revalidate=60',
         'Access-Control-Allow-Origin': '*',
-        'X-RateLimit-Remaining': String(Math.min(ipLimit.remaining, projLimit.remaining)),
+        ...(ipLimit || projLimit
+          ? {
+              'X-RateLimit-Remaining': String(
+                Math.min(
+                  ipLimit?.remaining ?? Number.MAX_SAFE_INTEGER,
+                  projLimit?.remaining ?? Number.MAX_SAFE_INTEGER,
+                ),
+              ),
+            }
+          : {}),
         'X-CDN-Source': 'working-copy',
       },
     });

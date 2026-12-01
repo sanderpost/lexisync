@@ -15,7 +15,6 @@ export async function GET(req: Request) {
       id: auth.org.id,
       name: auth.org.name,
       slug: auth.org.slug,
-      plan: auth.org.plan,
     },
     scope: auth.org.scope,
   });

@@ -5,7 +5,6 @@ import { MarketingShell } from '@/components/marketing-shell';
 import { DocsSidebar } from '@/components/docs-sidebar';
 import { getDocSection, getVisibleDocSections, DOC_SECTIONS, type DocSectionId } from '@/lib/docs';
 import { SECTION_RENDERERS } from '@/components/docs/sections';
-import { isPricingEnabled } from '@/lib/features';
 
 type Params = { slug: string };
 
@@ -19,7 +18,7 @@ export function generateStaticParams(): Params[] {
 export function generateMetadata({ params }: { params: Promise<Params> }): Promise<Metadata> {
   return params.then(({ slug }) => {
     const section = getDocSection(slug);
-    if (!section || (section.requiresPricing && !isPricingEnabled())) {
+    if (!section) {
       return {
         title: 'Not found · LexiSync',
         robots: { index: false, follow: false },
@@ -44,13 +43,13 @@ export function generateMetadata({ params }: { params: Promise<Params> }): Promi
 export default async function DocSlugPage({ params }: { params: Promise<Params> }) {
   const { slug } = await params;
   const section = getDocSection(slug);
-  if (!section || (section.requiresPricing && !isPricingEnabled())) {
+  if (!section) {
     notFound();
   }
   const Renderer = SECTION_RENDERERS[section.slug];
   if (!Renderer) notFound();
 
-  const sidebar = DOC_SECTIONS.filter((s) => !s.requiresPricing || isPricingEnabled()).map((s) => ({
+  const sidebar = DOC_SECTIONS.map((s) => ({
     id: s.slug,
     label: s.label,
   }));

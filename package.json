@@ -28,6 +28,8 @@
     "format:check": "npx prettier --check \"app\" \"components\" \"lib\" \"packages\" \"scripts\" \"*.ts\" \"*.mjs\" \"package.json\" \"tsconfig.json\" \"vitest.config.ts\" \"next.config.ts\"",
     "format:diff": "prettier --list-different \"app\" \"components\" \"lib\" \"packages\" \"scripts\" \"*.ts\" \"*.mjs\" \"package.json\" \"tsconfig.json\" \"vitest.config.ts\" \"next.config.ts\"",
     "test": "vitest run",
+    "db:migrate": "prisma migrate deploy",
+    "db:migrate:dev": "prisma migrate dev",
     "db:push": "prisma db push",
     "db:studio": "prisma studio",
     "build:packages": "npm run build -w lexisync-react && npm run build -w lexisync-mcp",
@@ -46,7 +48,6 @@
   "dependencies": {
     "@modelcontextprotocol/sdk": "^1.30.0",
     "@prisma/client": "^6.9.0",
-    "@stripe/stripe-js": "^5.6.0",
     "@tanstack/react-virtual": "^3.14.25",
     "@vercel/blob": "^2.4.0",
     "@vercel/functions": "^3.7.5",
@@ -61,7 +62,6 @@
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
     "react-i18next": "^15.4.1",
-    "stripe": "^17.6.0",
     "tailwind-merge": "^2.6.0",
     "zod": "^4.6.7"
   },

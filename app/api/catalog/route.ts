@@ -467,7 +467,6 @@ export async function POST(req: Request) {
 
     const project = await prisma.project.findFirst({
       where: { id: projectId, organizationId },
-      include: { organization: { select: { plan: true } } },
     });
     if (!project) {
       return NextResponse.json({ error: 'Not found' }, { status: 404 });
@@ -478,11 +477,7 @@ export async function POST(req: Request) {
     });
     if (!existing) {
       const { checkLanguageBudget } = await import('@/lib/write-limits');
-      const budget = await checkLanguageBudget(
-        projectId,
-        organizationId,
-        project.organization.plan || 'pro',
-      );
+      const budget = await checkLanguageBudget(projectId);
       if (budget) {
         return NextResponse.json(
           { error: budget.message, code: budget.code },

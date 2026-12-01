@@ -44,14 +44,12 @@ type Overview = {
     createdAt: string;
     providers: string[];
     loginCount: number;
-    orgs: { id: string; name: string; plan: string; role: string }[];
+    orgs: { id: string; name: string; role: string }[];
   }[];
   organizations: {
     id: string;
     name: string;
     slug: string;
-    plan: string;
-    subscriptionStatus: string | null;
     createdAt: string;
     _count: { projects: number; memberships: number };
   }[];
@@ -512,7 +510,7 @@ export function AdminPanel({
                     <td className="px-3 py-3 text-xs sm:px-4">
                       {u.orgs.map((o) => (
                         <div key={o.id}>
-                          {o.name} <span className="text-slate-400">({o.plan})</span>
+                          {o.name} <span className="text-slate-400">({o.role})</span>
                         </div>
                       ))}
                     </td>
@@ -587,9 +585,6 @@ export function AdminPanel({
                   {t('admin.orgs.col.org', { defaultValue: 'Organization' })}
                 </th>
                 <th className="px-3 py-3 font-medium sm:px-4">
-                  {t('admin.orgs.col.plan', { defaultValue: 'Plan' })}
-                </th>
-                <th className="px-3 py-3 font-medium sm:px-4">
                   {t('admin.orgs.col.projects', { defaultValue: 'Projects' })}
                 </th>
                 <th className="px-3 py-3 font-medium sm:px-4">
@@ -606,12 +601,6 @@ export function AdminPanel({
                   <td className="px-3 py-3 sm:px-4">
                     <div className="font-medium">{o.name}</div>
                     <div className="font-mono text-xs text-slate-400">{o.slug}</div>
-                  </td>
-                  <td className="px-3 py-3 capitalize sm:px-4">
-                    {o.plan}
-                    {o.subscriptionStatus ? (
-                      <span className="block text-xs text-slate-400">{o.subscriptionStatus}</span>
-                    ) : null}
                   </td>
                   <td className="px-3 py-3 sm:px-4">{o._count.projects}</td>
                   <td className="px-3 py-3 sm:px-4">{o._count.memberships}</td>

@@ -13,7 +13,7 @@ curl -s http://localhost:3000/api/health
 Open the app → **Create platform admin** (first user).  
 Later: **Platform admin → Accounts → Create local account**.
 
-All orgs get **Pro** features when `SELF_HOST_DEFAULT_PLAN=pro` / `FORCE_PRO_FEATURES=true` (compose defaults).
+LexiSync is free and has no plans: every feature is available. Usage limits are optional (`LIMIT_*`, unlimited by default).
 
 ## Env
 
@@ -23,8 +23,8 @@ All orgs get **Pro** features when `SELF_HOST_DEFAULT_PLAN=pro` / `FORCE_PRO_FEA
 | `SESSION_SECRET` | Cookie encryption (≥32 chars) |
 | `LOCAL_AUTH` | Email/password login (default on when self-host) |
 | `ALLOW_PUBLIC_SIGNUP` | Open registration (default off) |
-| `SELF_HOST_DEFAULT_PLAN` | `pro` (default) or `free` |
-| `FORCE_PRO_FEATURES` | Bypass billing gates → Pro limits |
+| `LIMIT_*`, `AI_BUDGET_*` | Optional caps (see `.env.docker.example`); unlimited when unset |
+| `SKIP_MIGRATIONS` | `1` skips `prisma migrate deploy` on start (default runs it) |
 | `OPENAI_*` | BYOK; also editable in admin UI |
 | `NEXT_PUBLIC_APP_URL` / `NEXT_PUBLIC_CDN_URL` | Apex + cdn subdomain |
 
@@ -39,11 +39,11 @@ docker compose --env-file .env.docker --profile tls up -d
 
 ## Vercel
 
-Unchanged. Leave `SELF_HOSTED` unset; use Blob + OAuth + optional Stripe.
+Not supported for new installs — LexiSync is self-host only (Docker).
 
 ## Use the prebuilt image from GitHub Container Registry
 
-Every push to `main` (and tags) publishes an image to GHCR:
+Release tags (`v*`) publish an image to GHCR:
 
 ```bash
 docker login ghcr.io -u <your-github-username>
@@ -56,14 +56,20 @@ docker run --rm -p 3000:3000 \
   -e DATABASE_URL="postgresql://user:pass@your-db:5432/lexisync?sslmode=require" \
   -e SESSION_SECRET="$(openssl rand -hex 32)" \
   -e SELF_HOSTED=true -e LOCAL_AUTH=true \
-  -e SELF_HOST_DEFAULT_PLAN=pro -e FORCE_PRO_FEATURES=true \
   -e NEXT_PUBLIC_APP_URL=http://localhost:3000 \
   -v lexisync_data:/data \
   ghcr.io/sanderpost/lexisync:latest
 ```
 
-Tags: `latest` · `main` · `sha-<long>` · `vX.Y.Z` (on tag push).
+Tags: `X.Y.Z` · `X.Y` · `latest` · `sha-<long>` (on `v*` tag push).
 
 Visibility: package inherits repo visibility (private). Share with collaborators by granting them `read:packages`.
 
 Or use the Compose file as-is — set `app: image: ghcr.io/sanderpost/lexisync:latest` to skip the build step.
+
+## Upgrading
+
+The container runs `prisma migrate deploy` on start. **Back up your database first.**
+Databases created by older images (which used `prisma db push`) are baselined automatically
+on first start, after which the remaining migrations (incl. dropping the old billing columns)
+are applied.

@@ -9,7 +9,6 @@ export type ApiOrg = {
   id: string;
   name: string;
   slug: string;
-  plan: string;
   scope: 'read' | 'write';
   scopes: ApiScope[];
   legacyKey: boolean;
@@ -100,7 +99,6 @@ export async function authenticateRequest(
         id: scoped.id,
         name: scoped.name,
         slug: scoped.slug,
-        plan: 'pro',
         scope: writeOk ? 'write' : 'read',
         scopes: scoped.scopes,
         legacyKey: scoped.legacyKey,
@@ -124,7 +122,6 @@ export async function authenticateRequest(
         id: byPublic.id,
         name: byPublic.name,
         slug: byPublic.slug,
-        plan: 'pro',
         scope: 'read',
         scopes: ['read'],
         legacyKey: false,

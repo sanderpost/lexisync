@@ -198,7 +198,6 @@ export function CatalogEditor({ projectId }: { projectId: string }) {
     enabled: boolean;
     dirty: number;
     cooldownMs: number;
-    plan?: string;
   } | null>(null);
   const [aiBusy, setAiBusy] = useState(false);
   const [cooldownLeft, setCooldownLeft] = useState(0);
@@ -691,7 +690,6 @@ export function CatalogEditor({ projectId }: { projectId: string }) {
       enabled: !!data.enabled,
       dirty: data.dirty ?? 0,
       cooldownMs: data.cooldownMs ?? 0,
-      plan: data.plan,
     });
     setCooldownLeft(data.cooldownMs ?? 0);
   }, [projectId, aiTarget, refLang]);

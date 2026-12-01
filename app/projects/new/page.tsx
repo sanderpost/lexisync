@@ -73,7 +73,7 @@ export default function NewProjectPage() {
   }
 
   return (
-    <DashboardShell orgName="" plan="pro" commandPaletteSlot={null} readinessBadgeSlot={null}>
+    <DashboardShell orgName="" commandPaletteSlot={null} readinessBadgeSlot={null}>
       <div data-testid="create-project-page" className="mx-auto max-w-2xl px-6 py-8">
         <p className="mb-2 text-sm text-slate-500">Projects / New project</p>
         <h1 className="mb-2 text-2xl font-semibold text-slate-900">Create a project</h1>

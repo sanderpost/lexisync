@@ -12,7 +12,6 @@ import {
 import i18next, { type i18n as I18n } from 'i18next';
 import { I18nextProvider, useTranslation } from 'react-i18next';
 import LexiSyncBackend from 'lexisync';
-import { usePricingEnabled } from '@/lib/features';
 
 /**
  * App i18n — LexiSync dogfoods itself.
@@ -72,7 +71,6 @@ type LocaleCtx = {
   lng: string;
   setLng: (lng: string) => void;
   languages: LangOption[];
-  pricingEnabled: boolean;
 };
 
 const LocaleContext = createContext<LocaleCtx | null>(null);
@@ -263,11 +261,9 @@ export function I18nInit({
     if (typeof document !== 'undefined') document.documentElement.lang = next;
   }, []);
 
-  const pricingEnabled = usePricingEnabled();
-
   const localeValue = useMemo<LocaleCtx>(
-    () => ({ lng, setLng, languages, pricingEnabled }),
-    [lng, setLng, languages, pricingEnabled],
+    () => ({ lng, setLng, languages }),
+    [lng, setLng, languages],
   );
 
   const tree = <LocaleContext.Provider value={localeValue}>{children}</LocaleContext.Provider>;

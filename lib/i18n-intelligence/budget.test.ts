@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { canSpend, estimateBatchCostCents, planBudgetDefaults } from './budget';
+import { canSpend, estimateBatchCostCents } from './budget';
 
 describe('canSpend', () => {
   it('allows spend when both caps are null (uncapped)', () => {
@@ -75,15 +75,5 @@ describe('estimateBatchCostCents', () => {
 
   it('honours explicit centsPerItem override', () => {
     expect(estimateBatchCostCents(80, 2)).toBe(160);
-  });
-});
-
-describe('planBudgetDefaults', () => {
-  it('pro plan → aiTranslate on, higher defaults', () => {
-    const out = planBudgetDefaults('pro');
-    expect(out.aiTranslate).toBe(true);
-    expect(out.aiBudgetMonthlyCents).toBeGreaterThan(0);
-    expect(out.aiBudgetPerRunCents).toBeGreaterThan(0);
-    expect(out.aiConcurrency).toBe(2);
   });
 });

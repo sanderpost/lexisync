@@ -1,6 +1,5 @@
 import Link from 'next/link';
 import { ReactNode } from 'react';
-import { isPricingEnabled } from '@/lib/features';
 import { AuthNav } from '@/components/auth-nav';
 
 /**
@@ -12,13 +11,12 @@ export function MarketingShell({
   wide = false,
 }: {
   children: ReactNode;
-  active?: 'docs' | 'pricing';
+  active?: 'docs';
   wide?: boolean;
 }) {
-  const pricing = isPricingEnabled();
   const max = wide ? 'max-w-6xl' : 'max-w-5xl';
 
-  const link = (href: string, label: string, key: 'docs' | 'pricing' | 'other', className = '') => {
+  const link = (href: string, label: string, key: 'docs' | 'other', className = '') => {
     const isActive = active === key;
     return (
       <Link
@@ -50,7 +48,6 @@ export function MarketingShell({
           </Link>
           <nav className="flex max-w-full flex-wrap items-center justify-end gap-2 text-sm sm:gap-4">
             {link('/docs', 'Docs', 'docs', 'hidden sm:inline')}
-            {pricing && link('/pricing', 'Pricing', 'pricing', 'hidden sm:inline')}
             <AuthNav variant="light" />
           </nav>
         </div>
@@ -72,11 +69,6 @@ export function MarketingShell({
             <Link href="/docs" className="hover:text-sky-700">
               Docs
             </Link>
-            {pricing && (
-              <Link href="/pricing" className="hover:text-sky-700">
-                Pricing
-              </Link>
-            )}
             <AuthNav variant="light" showGetStarted={false} />
           </div>
           <p className="text-xs text-slate-400">© {new Date().getFullYear()} LexiSync</p>

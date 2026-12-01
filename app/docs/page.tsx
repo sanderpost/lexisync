@@ -71,7 +71,7 @@ export default function DocsIndexPage() {
 
         <div className="grid gap-3 sm:grid-cols-3">
           {[
-            { t: 'Dashboard', d: 'Projects, editor, publish, billing' },
+            { t: 'Dashboard', d: 'Projects, editor, publish' },
             { t: 'npm CLI + backend', d: 'sync · pull · publish · i18next' },
             { t: 'CDN', d: 'Versioned JSON, no auth, edge-cache' },
           ].map((c) => (

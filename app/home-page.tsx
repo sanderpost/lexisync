@@ -4,7 +4,6 @@ import Link from 'next/link';
 import { ArrowRight } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { LanguageSwitcher } from '@/components/i18n-provider';
-import { usePricingEnabled } from '@/lib/features';
 import { AuthNav, AuthPrimaryCta } from '@/components/auth-nav';
 
 /**
@@ -13,7 +12,6 @@ import { AuthNav, AuthPrimaryCta } from '@/components/auth-nav';
  */
 export default function HomePage() {
   const { t } = useTranslation('marketing');
-  const pricing = usePricingEnabled();
 
   const features = [
     {
@@ -26,7 +24,7 @@ export default function HomePage() {
     {
       n: '02',
       title: t('feature.ns.title', { defaultValue: 'Namespaces' }),
-      desc: t('feature.ns.desc', { defaultValue: 'common, auth, billing — not one giant blob.' }),
+      desc: t('feature.ns.desc', { defaultValue: 'common, auth, settings — not one giant blob.' }),
     },
     {
       n: '03',
@@ -76,11 +74,6 @@ export default function HomePage() {
           <Link href="/docs" className="hidden hover:text-slate-900 sm:inline">
             {t('nav.docs', { defaultValue: 'Docs' })}
           </Link>
-          {pricing && (
-            <Link href="/pricing" className="hidden hover:text-slate-900 sm:inline">
-              {t('nav.pricing', { defaultValue: 'Pricing' })}
-            </Link>
-          )}
           <AuthNav variant="light" />
         </nav>
       </header>

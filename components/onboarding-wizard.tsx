@@ -1,38 +1,22 @@
 'use client';
 
 import Link from 'next/link';
-import { useRouter, useSearchParams } from 'next/navigation';
+import { useRouter } from 'next/navigation';
 import { useEffect, useState } from 'react';
-import { PLANS, type PlanId } from '@/lib/plans';
 
-const pricingEnabled =
-  process.env.NEXT_PUBLIC_FEATURE_PRICING === 'true' ||
-  process.env.NEXT_PUBLIC_FEATURE_PRICING === '1' ||
-  process.env.NEXT_PUBLIC_FEATURE_PRICING === 'on';
-
-const STEPS = pricingEnabled
-  ? [
-      { n: 1, title: 'Organization' },
-      { n: 2, title: 'Overview' },
-      { n: 3, title: 'Plan' },
-      { n: 4, title: 'Project' },
-      { n: 5, title: 'API & CLI' },
-    ]
-  : [
-      { n: 1, title: 'Organization' },
-      { n: 2, title: 'Overview' },
-      { n: 4, title: 'Project' },
-      { n: 5, title: 'API & CLI' },
-    ];
-
+// Step 3 (plan selection) was removed; /onboarding/3 redirects to step 4.
+const STEPS = [
+  { n: 1, title: 'Organization' },
+  { n: 2, title: 'Overview' },
+  { n: 4, title: 'Project' },
+  { n: 5, title: 'API & CLI' },
+];
 export function OnboardingWizard({ step }: { step: number }) {
   const router = useRouter();
-  const searchParams = useSearchParams();
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
   const [orgName, setOrgName] = useState('');
   const [projectName, setProjectName] = useState('My App');
-  const [selectedPlan, setSelectedPlan] = useState<PlanId>('pro');
 
   async function createOrg() {
     setLoading(true);
@@ -81,71 +65,28 @@ export function OnboardingWizard({ step }: { step: number }) {
     };
   }, [step, router]);
 
-  // Pricing off: never show plan picker — land on project step
+  // Legacy step 3 (plan picker) → project step
   useEffect(() => {
-    if (pricingEnabled || step !== 3) return;
+    if (step !== 3) return;
     (async () => {
       await fetch('/api/org', {
         method: 'PATCH',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ onboardingStep: 4, plan: 'pro' }),
+        body: JSON.stringify({ onboardingStep: 4 }),
       });
-      await fetch('/api/stripe/checkout', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ planId: 'pro' }),
-      }).catch(() => {});
       router.replace('/onboarding/4');
     })().catch(() => {});
   }, [step, router]);
 
   async function continueFromOverview() {
-    if (!pricingEnabled) {
-      setLoading(true);
-      try {
-        await fetch('/api/org', {
-          method: 'PATCH',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ onboardingStep: 4, plan: 'pro' }),
-        });
-        await fetch('/api/stripe/checkout', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ planId: 'pro' }),
-        }).catch(() => {});
-        router.push('/onboarding/4');
-      } finally {
-        setLoading(false);
-      }
-      return;
-    }
-    router.push('/onboarding/3');
-  }
-
-  async function selectPlan(planId: PlanId) {
-    setSelectedPlan(planId);
     setLoading(true);
-    setError('');
     try {
-      const res = await fetch('/api/stripe/checkout', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ planId }),
-      });
-      const data = await res.json();
-      if (!res.ok) throw new Error(data.error || 'Checkout failed');
-      if (data.url) {
-        window.location.href = data.url;
-        return;
-      }
       await fetch('/api/org', {
         method: 'PATCH',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ onboardingStep: 4, plan: planId }),
+        body: JSON.stringify({ onboardingStep: 4 }),
       });
       router.push('/onboarding/4');
-    } catch (e) {
-      setError(e instanceof Error ? e.message : 'Error');
     } finally {
       setLoading(false);
     }
@@ -183,18 +124,6 @@ export function OnboardingWizard({ step }: { step: number }) {
     });
     router.push('/');
   }
-
-  const checkoutSuccess = searchParams.get('checkout') === 'success';
-
-  useEffect(() => {
-    if (step === 4 && checkoutSuccess) {
-      fetch('/api/org', {
-        method: 'PATCH',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ onboardingStep: 4 }),
-      }).catch(() => {});
-    }
-  }, [step, checkoutSuccess]);
 
   return (
     <div className="min-h-screen bg-slate-50 flex flex-col">
@@ -272,58 +201,16 @@ export function OnboardingWizard({ step }: { step: number }) {
               disabled={loading}
               className="bg-lx-accent text-white px-6 py-3 rounded-lg font-medium disabled:opacity-50"
             >
-              {loading ? 'Continuing…' : pricingEnabled ? 'Choose a plan' : 'Create a project'}
+              {loading ? 'Continuing…' : 'Create a project'}
             </button>
           </>
         )}
 
-        {step === 3 && pricingEnabled && (
-          <>
-            <h1 className="text-3xl font-bold text-lx-ink mb-2">Choose your plan</h1>
-            <p className="text-lx-ink-muted mb-8">
-              You can change this anytime in the billing portal.
-            </p>
-            <div className="space-y-4">
-              {(Object.keys(PLANS) as PlanId[]).map((id) => {
-                const plan = PLANS[id];
-                return (
-                  <button
-                    key={id}
-                    type="button"
-                    onClick={() => selectPlan(id)}
-                    disabled={loading}
-                    className={`w-full text-left border rounded-xl p-5 hover:border-sky-400 transition ${
-                      selectedPlan === id
-                        ? 'border-lx-accent ring-2 ring-lx-accent-soft'
-                        : 'border-lx-line bg-white'
-                    }`}
-                  >
-                    <div className="flex justify-between items-center">
-                      <span className="font-semibold text-lg">{plan.name}</span>
-                      <span className="font-bold">
-                        {plan.priceMonthly === 0 ? 'Free' : `€${plan.priceMonthly}/mo`}
-                      </span>
-                    </div>
-                    <p className="text-sm text-slate-500 mt-2">{plan.features.join(' · ')}</p>
-                  </button>
-                );
-              })}
-            </div>
-          </>
-        )}
-
-        {step === 3 && !pricingEnabled && (
-          <p className="text-slate-500 text-sm">Redirecting to project setup…</p>
-        )}
+        {step === 3 && <p className="text-slate-500 text-sm">Redirecting to project setup…</p>}
 
         {step === 4 && (
           <>
             <h1 className="text-3xl font-bold text-lx-ink mb-2">Create your first project</h1>
-            {checkoutSuccess && (
-              <p className="text-emerald-600 mb-4 text-sm font-medium">
-                Payment successful — you&apos;re on a paid plan.
-              </p>
-            )}
             <label
               htmlFor="onboarding-project-name"
               className="block text-sm font-medium text-lx-ink mb-2"

@@ -1,7 +1,7 @@
 import { NextResponse } from 'next/server';
 import prisma from '@/lib/prisma';
 import { requireOrgFromApiKey, hasScope, type AuthOrg } from '@/lib/auth';
-import { utf8Bytes } from '@/lib/plans';
+import { utf8Bytes } from '@/lib/limits';
 import { ensureKey, writeTranslationValue } from '@/lib/revisions';
 
 export async function GET(req: Request) {
@@ -145,10 +145,6 @@ export async function POST(req: Request) {
       select: { id: true },
     });
     const isNewKey = !before;
-    if (isNewKey) {
-      // Pro plan: no key limit enforcement
-    }
-
     const { keyId } = await ensureKey(projectId, namespace, identifier);
 
     const result = await writeTranslationValue({

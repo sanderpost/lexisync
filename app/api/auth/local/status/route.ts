@@ -1,6 +1,6 @@
 import { NextResponse } from 'next/server';
 import { isLocalAuthEnabled, isPublicSignupEnabled, isBootstrapOpen } from '@/lib/local-auth';
-import { isSelfHosted, defaultPlanId, forceProFeatures } from '@/lib/deploy-mode';
+import { isSelfHosted } from '@/lib/deploy-mode';
 import { listConfiguredProviders } from '@/lib/oauth';
 
 export const runtime = 'nodejs';
@@ -15,7 +15,5 @@ export async function GET() {
     publicSignup: isPublicSignupEnabled(),
     oauthProviders: listConfiguredProviders(),
     selfHosted: isSelfHosted(),
-    defaultPlan: defaultPlanId(),
-    forcePro: forceProFeatures(),
   });
 }

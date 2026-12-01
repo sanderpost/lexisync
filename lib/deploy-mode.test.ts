@@ -1,5 +1,5 @@
 import { describe, it, expect, beforeEach, afterEach } from 'vitest';
-import { isSelfHosted, isLocalAuthEnabled, defaultPlanId, forceProFeatures } from './deploy-mode';
+import { isSelfHosted, isLocalAuthEnabled } from './deploy-mode';
 
 const keys = [
   'SELF_HOSTED',
@@ -10,12 +10,6 @@ const keys = [
   'LOCAL_AUTH_DISABLED',
   'GITHUB_CLIENT_ID',
   'GITHUB_CLIENT_SECRET',
-  'SELF_HOST_DEFAULT_PLAN',
-  'DEFAULT_PLAN',
-  'FORCE_PRO_FEATURES',
-  'FEATURE_PRICING',
-  'NEXT_PUBLIC_FEATURE_PRICING',
-  'STRIPE_SECRET_KEY',
 ];
 
 describe('deploy-mode', () => {
@@ -34,8 +28,6 @@ describe('deploy-mode', () => {
   it('detects self-host via flag', () => {
     process.env.SELF_HOSTED = 'true';
     expect(isSelfHosted()).toBe(true);
-    expect(defaultPlanId()).toBe('pro');
-    expect(forceProFeatures()).toBe(true);
   });
 
   it('local auth auto when self-host without oauth', () => {

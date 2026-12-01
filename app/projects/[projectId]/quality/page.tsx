@@ -29,7 +29,6 @@ export default async function ProjectQualityPage({
   return (
     <DashboardShell
       orgName={org.name}
-      plan={org.plan}
       userName={user?.name || user?.email || session.email}
       isPlatformAdmin={isPlatformAdmin}
     >

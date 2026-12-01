@@ -4,7 +4,7 @@ import { useRouter } from 'next/navigation';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
-export function SettingsView(props: { orgName: string; slug: string; plan: string }) {
+export function SettingsView(props: { orgName: string; slug: string }) {
   const { t } = useTranslation('dashboard');
   const router = useRouter();
   const [confirmEmail, setConfirmEmail] = useState('');
@@ -55,10 +55,7 @@ export function SettingsView(props: { orgName: string; slug: string; plan: strin
             <dt className="text-slate-500">{t('settings.slug', { defaultValue: 'Slug' })}</dt>
             <dd className="break-all font-mono text-slate-700">{props.slug}</dd>
           </div>
-          <div>
-            <dt className="text-slate-500">{t('settings.plan', { defaultValue: 'Plan' })}</dt>
-            <dd className="font-medium capitalize">{props.plan}</dd>
-          </div>
+          <div></div>
         </dl>
       </section>
 

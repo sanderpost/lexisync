@@ -1,5 +1,4 @@
 import { ReactNode } from 'react';
-import { isPricingEnabled } from '@/lib/features';
 
 export type DocSectionId =
   | 'get-started'
@@ -17,8 +16,6 @@ export type DocSectionId =
   | 'keys'
   | 'ai'
   | 'auto-translate'
-  | 'plans'
-  | 'billing'
   | 'errors';
 
 export type DocSection = {
@@ -27,8 +24,6 @@ export type DocSection = {
   group: 'getting-started' | 'dashboard' | 'concepts' | 'publish' | 'sdk' | 'cdn' | 'api' | 'ops';
   title: string;
   description: string;
-  /** Pricing/plan-aware: hidden when pricing flag is off */
-  requiresPricing?: boolean;
 };
 
 export const DOC_SECTIONS: DocSection[] = [
@@ -45,8 +40,7 @@ export const DOC_SECTIONS: DocSection[] = [
     label: 'Dashboard UI',
     group: 'dashboard',
     title: 'Dashboard UI — user guide',
-    description:
-      'Tour of the LexiSync dashboard: projects, catalog editor, publishes, releases, billing.',
+    description: 'Tour of the LexiSync dashboard: projects, catalog editor, publishes, releases.',
   },
   {
     slug: 'concepts',
@@ -151,22 +145,6 @@ export const DOC_SECTIONS: DocSection[] = [
       'Translation memory, glossary, style guide, jobs, budgets, provenance, and auto-translate policies.',
   },
   {
-    slug: 'plans',
-    label: 'Plans & limits',
-    group: 'ops',
-    title: 'Plans and limits',
-    description: 'Free and Pro plan limits, CDN throughput, source words, and enrollment.',
-    requiresPricing: true,
-  },
-  {
-    slug: 'billing',
-    label: 'Billing',
-    group: 'ops',
-    title: 'Billing & Stripe',
-    description: 'Stripe Checkout, customer portal, grace window, and downgrade behavior.',
-    requiresPricing: true,
-  },
-  {
     slug: 'errors',
     label: 'Errors',
     group: 'ops',
@@ -180,8 +158,7 @@ export function getDocSection(slug: string): DocSection | null {
 }
 
 export function getVisibleDocSections(): DocSection[] {
-  const pricing = isPricingEnabled();
-  return DOC_SECTIONS.filter((s) => pricing || !s.requiresPricing);
+  return DOC_SECTIONS;
 }
 
 export const DOC_GROUPS: Array<{ id: DocSection['group']; label: string }> = [
