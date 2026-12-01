@@ -6,12 +6,19 @@ This directory is **not** part of the npm workspaces monorepo — it has its own
 
 ## Develop
 
-Requires **Node.js 22+**.
+Requires **Node.js 24** (see `site/.nvmrc`; same as the rest of the repo).
 
 ```bash
 cd site
 npm ci
 npm run dev
+```
+
+Site search (Pagefind) is **not available in `astro dev`**. Use a production build
+to try it:
+
+```bash
+npm run build && npm run preview
 ```
 
 ## Build
