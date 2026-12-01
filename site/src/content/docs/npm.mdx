@@ -1,0 +1,89 @@
+---
+title: npm package — lexisync
+description: Official CLI, i18next backend, and small HTTP client for Node.js, CI, and build tools.
+---
+
+import { Aside } from '@astrojs/starlight/components';
+
+Install the official package: CLI, i18next backend, and a small HTTP client.
+
+```bash
+npm install lexisync
+# optional peer for the i18next backend
+npm install i18next
+```
+
+```bash
+npx lexisync --help
+```
+
+Requires **Node.js ≥ 18**.
+
+## CLI
+
+```bash
+npx lexisync sync -p $PROJECT_ID -f ./locales/en.json -l en
+npx lexisync pull -p $PROJECT_ID -n common -l en -v production -o ./locales/en.json
+npx lexisync publish -p $PROJECT_ID -v production
+```
+
+Full command list: [CLI reference](/cli/).
+
+## Environment
+
+| Variable | Required | Notes |
+| -------- | -------- | ----- |
+| `LEXISYNC_API_KEY` | yes (writes) | `sk_…` secret — full or scoped credentials. |
+| `LEXISYNC_API_URL` | **yes, in practice** | Origin of **your** LexiSync instance. |
+| `LEXISYNC_CDN_URL` | recommended | CDN origin of your instance. |
+| `LEXISYNC_PROJECT_ID` | no | Avoid `-p` on every call. |
+| `LEXISYNC_VERSION` | no | Default `latest` (working copy). |
+
+<Aside type="caution" title="Do not rely on package defaults">
+Current package versions default `LEXISYNC_API_URL` to `https://lexisync.app`
+and the CDN to `https://cdn.lexisync.app`. Those hosted defaults are going
+away in a future major. Always set both URLs to your self-hosted instance.
+</Aside>
+
+Config is also stored in `~/.lexisync/config.json`. Flags such as `--api-url`
+and `--api-key` override env where supported.
+
+## HTTP client
+
+```js
+const {
+  discoverApi,
+  getMe,
+  listLanguages,
+  downloadCatalog,
+  reportMissing,
+  publishVersion,
+  cdnUrl,
+} = require('lexisync/client');
+
+const apiUrl = process.env.LEXISYNC_API_URL; // your instance
+const apiKey = process.env.LEXISYNC_API_KEY;
+
+await discoverApi({ apiUrl });
+await getMe({ apiUrl, apiKey });
+await listLanguages({ apiUrl, apiKey, projectId: '…' });
+await downloadCatalog({
+  apiUrl,
+  apiKey,
+  projectId: '…',
+  version: 'latest',
+  format: 'nested', // or "flat"
+});
+
+cdnUrl({
+  apiUrl,
+  cdnUrl: process.env.LEXISYNC_CDN_URL,
+  projectId: '…',
+  version: 'production',
+  language: 'en',
+  namespace: 'common',
+});
+```
+
+Also: `require('lexisync/backend')` for the i18next backend. See
+[i18next](/i18next/).

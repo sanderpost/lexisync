@@ -1,0 +1,23 @@
+---
+title: Errors
+description: API status codes, retry semantics, and common root causes.
+---
+
+| Status | Meaning |
+| ------ | ------- |
+| `200` | OK |
+| `400` | Bad payload / invalid language code / unknown action |
+| `401` | Missing or invalid API key or session |
+| `403` | Missing API scope, or a public key used on a write |
+| `404` | Unknown project, manifest, or endpoint |
+| `409` | Conflict — duplicate key on an idempotency key |
+| `429` | Rate limit, optional operator CDN/AI cap, or AI cooldown |
+| `500` | Server error — retry with backoff |
+| `502` / `503` | Gateway / upstream — retry with backoff |
+
+`403` from an optional operator limit (once `LIMIT_*` env vars ship) means
+the administrator of the instance set a cap — not a commercial upgrade wall.
+
+For `429` during AI translate, wait until `cooldownUntil` from the last
+response. For publish retries, see [Revisions](/revisions/) (`retry_outbox`,
+`idempotencyKey`).

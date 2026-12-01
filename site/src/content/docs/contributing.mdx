@@ -1,0 +1,103 @@
+---
+title: Contributing
+description: Local development, pull-request process, and house rules for LexiSync.
+---
+
+Thanks for taking the time to contribute. This page covers local development,
+the pull-request process, and a few house rules so reviews go fast.
+
+The canonical file in the repo is
+[`CONTRIBUTING.md`](https://github.com/sanderpost/lexisync/blob/main/CONTRIBUTING.md);
+this page is the self-host / docs-site oriented version of the same guidance.
+
+## Code of conduct
+
+Everyone who interacts with the project is expected to follow
+[`CODE_OF_CONDUCT.md`](https://github.com/sanderpost/lexisync/blob/main/CODE_OF_CONDUCT.md).
+Be specific, kind, and assume good faith.
+
+## Project layout
+
+This is an npm workspaces monorepo. The documentation site in `site/` is
+**outside** the workspaces and has its own lockfile.
+
+```
+app/         Next.js app (self-hosted dashboard + API)
+components/  React UI primitives
+lib/         Server utilities (Prisma, auth, revisions, publish)
+prisma/      Prisma schema
+packages/    Published npm packages (lexisync, lexisync-react, lexisync-mcp)
+examples/    Demos that double as integration smoke tests
+site/        This documentation site (Astro Starlight)
+docker/      Caddyfile, entrypoint, self-host notes
+```
+
+## Development setup
+
+```bash
+npm install
+cp .env.example .env.local        # then fill in real values
+npx prisma db push
+npm run dev                       # http://localhost:3000
+```
+
+You will need:
+
+- Node.js 20+ and npm 10+
+- A Postgres database
+- Optional: OAuth credentials for at least one provider (GitHub is the easiest)
+- Optional: an OpenAI-compatible or AI Gateway key for AI translate
+- For local CDN files, `CDN_STORAGE=fs` (default when no Blob token is set)
+
+To work on the docs site:
+
+```bash
+cd site
+npm ci
+npm run dev
+```
+
+## Pull-request checklist
+
+- [ ] `npm run typecheck` (and lint, if you touched the app) is clean
+- [ ] `npm run format:check` is clean (run `npm run format` first)
+- [ ] `npm run build` succeeds locally when you changed the app
+- [ ] For docs: `cd site && npm run build && npm run check`
+- [ ] Tests added or updated where behaviour changed
+- [ ] Commit message follows Conventional Commits (`feat:`, `fix:`, `chore:`, `docs:`, …)
+- [ ] PR description links any relevant issue
+
+## House rules
+
+- **Server code lives in `lib/`**, route handlers in `app/api/`. Do not embed Prisma calls in components — go through a `lib/` helper so scopes and audit-logging stay consistent.
+- **All writes go through `lib/revisions.ts`** (or `lib/cdn-storage.ts` for the outbox). Avoid direct `prisma.translation.create/update` in route handlers.
+- **Privileged actions** (`/api/org/keys`, `/api/admin/*`, account delete) call `lib/audit-log.ts`. Don't skip it.
+- **No secrets in commits.** Use `.env.local` or your orchestrator's secret store.
+- **TypeScript strict** — no `any` without a comment, no `// @ts-ignore`.
+
+## Adding API keys / scopes
+
+1. Add the scope literal in `lib/auth.ts` (`ALL_SCOPES`).
+2. Update `parseScopes` if the format is non-trivial.
+3. Add an i18n string for any user-facing copy.
+
+## Adding a docs page
+
+Docs live in `site/src/content/docs/` as Markdown or MDX. Add a file (keep
+existing slugs stable so `/docs/<slug>` redirects keep working), then register
+it in the `sidebar` in `site/astro.config.mjs`. Run `npm run build` and
+`npm run check` in `site/`.
+
+## Releasing a package
+
+```bash
+npm run build:packages
+npm run test:packages
+cd packages/lexisync && npm publish
+cd packages/lexisync-react && npm publish
+cd packages/lexisync-mcp && npm publish
+```
+
+CI (`.github/workflows/publish-lexisync.yml`) handles the npm publish flow
+for tagged releases. Container images are published to GHCR on `v*` tags
+(`.github/workflows/docker-publish.yml`).

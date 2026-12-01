@@ -1,0 +1,53 @@
+---
+title: i18next backend
+description: Wire i18next to load from your LexiSync CDN, with optional saveMissing back into the working copy.
+---
+
+import { Aside } from '@astrojs/starlight/components';
+
+The `lexisync` package is an i18next backend. It loads catalogs from your
+instance CDN and, optionally, writes missing keys back to the working copy.
+
+```js
+import i18next from 'i18next';
+import LexiSyncBackend from 'lexisync';
+
+await i18next.use(LexiSyncBackend).init({
+  lng: 'en',
+  ns: ['common'],
+  defaultNS: 'common',
+  backend: {
+    projectId: 'YOUR_PROJECT_ID',
+    apiKey: process.env.LEXISYNC_API_KEY, // needed for saveMissing
+    apiUrl: process.env.LEXISYNC_API_URL, // your instance — do not omit
+    cdnUrl: process.env.LEXISYNC_CDN_URL,
+    version: 'production', // use "latest" in development
+  },
+  saveMissing: true, // writes go to the working copy
+  saveMissingTo: 'current',
+});
+
+i18next.t('hello');
+```
+
+CommonJS:
+
+```js
+const LexiSyncBackend = require('lexisync');
+// also: require('lexisync/backend')
+```
+
+<Aside type="caution">
+If you omit `apiUrl`, current package versions default to
+`https://lexisync.app`. Always set `apiUrl` and `cdnUrl` to your instance.
+</Aside>
+
+## saveMissing
+
+Pass `apiKey` with `source:write` scope (or a full secret) to enable
+`saveMissing`. Missing keys are appended to the working copy as a revision
+with origin `saveMissing`, in the project's reference language.
+
+`saveMissing` writes to the working copy even when the **read** `version` is
+a published tag such as `production`. Use that carefully in production
+clients — prefer enabling it only in development.

@@ -1,0 +1,52 @@
+---
+title: Dashboard UI
+description: Tour of the LexiSync dashboard — projects, catalog editor, publishes, and releases.
+---
+
+import { Aside } from '@astrojs/starlight/components';
+
+Everything product managers and developers need lives in the dashboard of
+your self-hosted instance (the app origin you set as `NEXT_PUBLIC_APP_URL`).
+
+## Projects
+
+- List of projects in your organization; click one to open the catalog editor.
+- Create a project from the dashboard.
+
+## Translate & publish (catalog editor)
+
+- **Columns to show** — toggle languages (e.g. `en` + `nl`) side by side. Blur a cell to save the working copy (creates a revision).
+- **Add language** — register a new locale code; fill translations then publish.
+- **AI translate** — fills only missing/empty targets (or keys where source changed after a prior AI run). 60s cooldown bar between runs. Origin tagged `ai`. Requires an AI provider key; see [AI translate](/ai/).
+- **Intelligence tab** — configure auto-translate policy, style guide, glossary; start fill-missing / refresh-stale jobs, retry quarantined segments, and drain the outbox. See [Auto-translate](/auto-translate/).
+- **Publish catalog** — freezes the *entire* catalog (all namespaces × all languages) into a named version such as `production`. Creates a **PublicationManifest** (exact revision IDs + value snapshots) then materializes the CDN via an outbox job.
+- **Releases & history** — list publication manifests, *Restore to CDN* (rollback without editing the working copy), diff two manifests, per-key revision history + restore into the editor.
+- **CDN stats & audit** — download hits per version; who published when.
+- Cell badges: `stale` when source changed after a target was last set; origin (`ai`, `sync`, …).
+
+<Aside type="note" title="Working copy vs published">
+Edits land on the live working copy (conceptually version `latest`). Apps
+should pin `production` (or another tag) after Publish. That snapshot is
+reconstructible from its PublicationManifest. Rolling back a CDN tag does
+*not* rewrite editor strings — only the published catalog.
+</Aside>
+
+## API keys (Settings)
+
+- `sk_…` — legacy org secret: full scopes (read + write + publish). CLI, CI, server only.
+- `pub_…` — public, read-only API (CDN usually needs no key).
+- **Scoped credentials** — create extra `sk_…` keys with a subset of scopes: `read`, `source:write`, `translation:write`, `publish`, `mcp`. The full key is shown once at creation.
+- **Rotate** secret and/or public org keys from Dashboard → Settings (confirm dialog). Old values stop working immediately — update `LEXISYNC_API_KEY` in CLI/CI.
+
+```http
+POST /api/org/keys
+{ "action": "rotate", "which": "secret" | "public" | "both" }
+```
+
+Details: [API keys & scopes](/keys/).
+
+## Language switcher (platform UI)
+
+The LexiSync product UI itself can be localized. The switcher loads available
+languages from the published catalog CDN for the dogfood project — the same
+mechanism your apps use.

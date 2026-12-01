@@ -1,0 +1,126 @@
+---
+title: Get started
+description: Self-host LexiSync with Docker, create the first admin and project, then sync and publish a CDN version.
+---
+
+import { Steps, Aside } from '@astrojs/starlight/components';
+
+LexiSync is self-hosted only. This guide uses the prebuilt image
+`ghcr.io/sanderpost/lexisync` and an external Postgres database.
+
+<Aside type="note" title="Image tags">
+Official images are published on version tags (`v*`), for example
+`ghcr.io/sanderpost/lexisync:v1.0.0`. Pin a version tag in production. The
+compose file in the repo currently references `:latest` — override the image
+tag if you want a specific release.
+</Aside>
+
+## Prerequisites
+
+- Docker and Docker Compose
+- Postgres 14+ (any host: a VM, RDS, Neon, Cloud SQL, …)
+- A clone of [sanderpost/lexisync](https://github.com/sanderpost/lexisync) (for the compose file and env template), **or** the equivalent `docker run` flags below
+
+If the GitHub Container Registry package is still private, log in first:
+
+```bash
+docker login ghcr.io -u <your-github-username>
+# PAT scope: read:packages
+```
+
+## Quick start
+
+<Steps>
+
+1. **Configure**
+
+   ```bash
+   git clone https://github.com/sanderpost/lexisync.git
+   cd lexisync
+   cp .env.docker.example .env.docker
+   ```
+
+   Set at least:
+
+   | Variable | Notes |
+   | -------- | ----- |
+   | `DATABASE_URL` | Postgres connection string |
+   | `SESSION_SECRET` | Random string, **at least 32 characters** |
+   | `ENCRYPTION_KEY` | Random string used to encrypt stored secrets (falls back to `SESSION_SECRET` if unset — set it explicitly) |
+   | `NEXT_PUBLIC_APP_URL` | Public origin of the app, e.g. `http://localhost:3000` |
+   | `NEXT_PUBLIC_CDN_URL` | Public CDN origin (can be the same as the app on first run) |
+
+   See the [configuration reference](/self-hosting/configuration/) for the full list.
+
+2. **Start the container**
+
+   ```bash
+   docker compose --env-file .env.docker -f docker-compose.ghcr.yml up -d
+   curl -s http://localhost:3000/api/health
+   ```
+
+   The compose file mounts a volume at `/data` for local CDN files
+   (`CDN_STORAGE=fs`). Postgres stays external — you bring the URL.
+
+3. **Create the first platform admin**
+
+   Open the app URL in a browser. The first user becomes the platform admin.
+   After that, keep `ALLOW_PUBLIC_SIGNUP=false` (the compose default) and
+   create further local accounts from **Platform admin → Accounts**.
+
+4. **Create a project and API key**
+
+   Name an organization, create a project, and copy the project id plus a
+   secret key (`sk_…`). Scoped keys are covered in [API keys](/keys/).
+
+5. **Push source strings and publish**
+
+   Point the CLI at **your** instance (do not rely on package defaults):
+
+   ```bash
+   export LEXISYNC_API_URL=http://localhost:3000
+   export LEXISYNC_CDN_URL=http://localhost:3000
+   export LEXISYNC_API_KEY=sk_your_secret
+
+   npm install lexisync
+   # optional peers for React apps:
+   npm install lexisync-react i18next react-i18next
+
+   npx lexisync sync -p YOUR_PROJECT_ID -f ./locales/en.json -l en
+   npx lexisync publish -p YOUR_PROJECT_ID -v production
+   ```
+
+   Edit translations in **Dashboard → project → Translate & publish**, then
+   publish again. Apps should load the published version (for example
+   `production`), not the working copy (`latest`).
+
+</Steps>
+
+## Alternative: `docker run`
+
+```bash
+docker pull ghcr.io/sanderpost/lexisync:latest
+
+docker run --rm -p 3000:3000 \
+  -e DATABASE_URL="postgresql://user:pass@your-db:5432/lexisync?sslmode=require" \
+  -e SESSION_SECRET="$(openssl rand -hex 32)" \
+  -e ENCRYPTION_KEY="$(openssl rand -hex 32)" \
+  -e SELF_HOSTED=true -e LOCAL_AUTH=true \
+  -e NEXT_PUBLIC_APP_URL=http://localhost:3000 \
+  -e NEXT_PUBLIC_CDN_URL=http://localhost:3000 \
+  -v lexisync_data:/data \
+  ghcr.io/sanderpost/lexisync:latest
+```
+
+Prefer pinning a `vX.Y.Z` tag once a release exists.
+
+## TLS / custom domains
+
+For HTTPS and a `cdn.` hostname, use the optional Caddy profile. See
+[Reverse proxy](/self-hosting/reverse-proxy/).
+
+## Next
+
+- [Dashboard UI](/dashboard/) — catalog editor, releases, keys
+- [Publish workflow](/workflow/)
+- [CLI reference](/cli/)

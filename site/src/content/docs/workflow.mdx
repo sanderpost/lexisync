@@ -1,0 +1,31 @@
+---
+title: Publish workflow
+description: The end-to-end flow — push source, translate, publish, ship, rollback.
+---
+
+| Step | Where | What |
+| ---- | ----- | ---- |
+| 1. Keys | Dashboard / CLI | Create project; copy `projectId` + `sk_…` |
+| 2. Source | CLI `sync` / `saveMissing` | Push the reference language (often `en`) into the working copy |
+| 3. Translate | Dashboard editor / AI | Fill targets; revisions + stale flags |
+| 4. Publish | UI or `lexisync publish` | Manifest → outbox → CDN tag |
+| 5. Ship | App CDN client | `version: "production"` |
+| 6. Rollback (optional) | Releases tab | Restore CDN from an older manifest |
+
+```bash
+# 1) Source
+npx lexisync sync -p $PROJECT_ID -f ./locales/en/common.json -l en
+
+# 2) Optional: more languages
+npx lexisync sync -p $PROJECT_ID -f ./locales/nl/common.json -l nl
+
+# 3) After UI review…
+npx lexisync publish -p $PROJECT_ID -v production
+
+# 4) App loads (on your instance):
+# GET $LEXISYNC_API_URL/cdn/$PROJECT_ID/production/en/common
+```
+
+Point the CLI at your instance with `LEXISYNC_API_URL` / `--api-url`. See
+[Translation flow](/translation-flow/) for quality gates and the Get-to-CDN
+checklist.

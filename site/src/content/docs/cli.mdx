@@ -1,0 +1,172 @@
+---
+title: CLI reference
+description: Command-line interface for syncing, pulling, and publishing translations from CI or your laptop.
+---
+
+import { Aside } from '@astrojs/starlight/components';
+
+`npx lexisync` ships in the [`lexisync`](https://www.npmjs.com/package/lexisync)
+package. It talks to the API of **your** instance using a secret key.
+
+<Aside type="caution">
+Set `LEXISYNC_API_URL` (or `--api-url`) to your self-hosted origin. Current
+package defaults still point at `https://lexisync.app`.
+</Aside>
+
+```bash
+export LEXISYNC_API_URL=https://lexisync.example.com
+export LEXISYNC_API_KEY=sk_your_secret
+npx lexisync --help
+```
+
+Global flags (where supported): `--api-url`, `--api-key` / env `LEXISYNC_API_KEY`.
+Project id can come from `--project` / `-p`, `LEXISYNC_PROJECT_ID`, or
+`lexisync config`.
+
+## `init`
+
+Create a new organization and store API keys locally (or print setup hints).
+
+```bash
+npx lexisync init -n "My Org" --api-url https://lexisync.example.com
+```
+
+| Flag | Description |
+| ---- | ----------- |
+| `-n, --name <name>` | Organization name (default `My Org`) |
+| `-u, --api-url <url>` | LexiSync API base URL |
+
+## `auth` / `auth-token`
+
+Authenticate the CLI via browser OAuth and store the API key in
+`~/.lexisync/config.json`.
+
+```bash
+npx lexisync auth https://lexisync.example.com
+npx lexisync auth-token          # print the stored token (like gh auth token)
+```
+
+`auth` takes the instance base URL as a required argument.
+
+## `config`
+
+Manage `~/.lexisync/config.json`.
+
+```bash
+npx lexisync config <key> [value]   # omit value to read
+npx lexisync config set project-id <id>     # see --help; keys include project-id, reference-language, apiKey, …
+```
+
+The command is `lexisync config <key> [value]`.
+
+## `project`
+
+Create a new project under the current organization.
+
+```bash
+npx lexisync project -n "Marketing site" --reference-language en -l nl,de
+```
+
+| Flag | Description |
+| ---- | ----------- |
+| `-n, --name <name>` | Project name (required) |
+| `--reference-language <lng>` | Source / reference language |
+| `-s, --source-language <lng>` | Deprecated alias of `--reference-language` |
+| `-l, --languages <codes>` | Comma-separated extra languages to enable |
+
+## `sync`
+
+Upload a local JSON locale file to the working copy (`latest`).
+
+```bash
+npx lexisync sync \
+  -p $PROJECT_ID \
+  -f ./locales/en/common.json \
+  -l en
+```
+
+| Flag | Description |
+| ---- | ----------- |
+| `-f, --file <path>` | Path to local JSON file (default `./locales.json`) |
+| `-p, --project <id>` | Project ID |
+| `-l, --lang <code>` | Language code (default `en`) |
+
+The file is sent as the catalog payload for that language. Namespace handling
+follows the API (`/api/sync`).
+
+## `pull`
+
+Download a catalog namespace (working copy or a published version) to a file.
+
+```bash
+npx lexisync pull -p $PROJECT_ID -n common -l en -v production -o ./locales/en.json
+```
+
+| Flag | Description |
+| ---- | ----------- |
+| `-p, --project <id>` | Project ID |
+| `-n, --namespace <name>` | Namespace (default `common`) |
+| `-l, --lang <code>` | Language code (default `en`) |
+| `-v, --version <name>` | `latest` (default), `production`, or a specific tag |
+| `-o, --out <path>` | Output file (default `./locales.json`) |
+
+## `publish`
+
+Freeze the working copy into a named version (CDN-ready catalog).
+
+```bash
+npx lexisync publish -p $PROJECT_ID -v production
+```
+
+| Flag | Description |
+| ---- | ----------- |
+| `-p, --project <id>` | Project ID |
+| `-v, --version <name>` | Version name (default `production`) |
+
+## `versions`
+
+List published catalog versions for a project.
+
+```bash
+npx lexisync versions -p $PROJECT_ID
+```
+
+## `check`
+
+Run localization quality checks (CI-friendly; exits `1` if not ready).
+
+```bash
+npx lexisync check -e production --json
+```
+
+| Flag | Description |
+| ---- | ----------- |
+| `-e, --environment <env>` | `preview` (default) or `production` |
+| `-l, --language <codes>` | Comma-separated languages to check |
+| `--json` | Print the full JSON report |
+
+## `status`
+
+Readiness summary per language.
+
+```bash
+npx lexisync status -l nl --json
+```
+
+## `diff`
+
+Working copy changes since a published version.
+
+```bash
+npx lexisync diff --since production --json
+```
+
+## `review`
+
+Review-lite: approve, reject, or reopen a translation.
+
+```bash
+npx lexisync review approve --key nav.signIn --namespace common --lang nl
+```
+
+The first argument must be `approve`, `reject`, or `reopen`.

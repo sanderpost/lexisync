@@ -1,0 +1,70 @@
+---
+title: Auto-translate
+description: Translation memory, glossary, style guide, jobs, budgets, provenance, and auto-translate policies.
+---
+
+import { Aside } from '@astrojs/starlight/components';
+
+Automated language intelligence builds on [AI translate](/ai/): translation
+memory, glossary, style guide, jobs, optional budgets, provenance, and
+policies that enqueue work when source strings change.
+
+## Features
+
+- **Translation memory (TM)** — reuse previous translations when the source matches.
+- **Glossary / style guide** — steer provider output.
+- **Jobs** — fill missing keys or refresh stale ones in the background.
+- **Provenance** — every generated revision stores provider, model, source revision, TM match, confidence, and job ids.
+
+Open a project catalog → **Intelligence** tab (or `?tab=intelligence`).
+Configure policy, style, glossary, start fill-missing / refresh-stale jobs,
+cancel, retry quarantined items, and drain the outbox.
+
+## Policy (safe defaults)
+
+```json
+{
+  "enabled": false,
+  "onSourceWrite": "off",
+  "modes": { "fillMissing": true, "refreshStale": false },
+  "preferTranslationMemory": true,
+  "writeMode": "fill",
+  "maxKeysPerJob": 500
+}
+```
+
+Set `onSourceWrite` to `enqueue` so new source revisions automatically
+create a job.
+
+<Aside type="note">
+The policy value `enqueue_if_pro` is a leftover from the old hosted billing
+model and is going away. Use `enqueue` or `off`.
+</Aside>
+
+## API
+
+```http
+# Start a translate job (API key with translation:write)
+POST /api/v1/projects/{projectId}/jobs/translate
+{ "type": "fill_missing", "languages": ["nl", "de"] }
+
+# List / inspect
+GET  /api/v1/projects/{projectId}/jobs
+GET  /api/v1/projects/{projectId}/jobs/{jobId}
+
+# Cancel or retry quarantined items
+POST /api/v1/projects/{projectId}/jobs/{jobId}
+{ "action": "cancel" }
+```
+
+Job segments run through outbox type `translate.segment`. Dashboard
+**Drain outbox** advances pending work without a separate worker process.
+
+## Write path
+
+All values still go through `writeTranslationValue`. TM hits use
+`origin=memory`; provider hits use `origin=ai` with full provenance JSON on
+the revision.
+
+An optional monthly AI budget can be set with `AI_BUDGET_MONTHLY_CENTS`
+(unset = no cap). See [Configuration](/self-hosting/configuration/).

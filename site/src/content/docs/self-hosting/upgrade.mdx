@@ -1,0 +1,71 @@
+---
+title: Upgrading
+description: Update the LexiSync image, run schema changes, and back up Postgres plus the CDN volume.
+---
+
+import { Aside } from '@astrojs/starlight/components';
+
+## Backup first
+
+Take a backup **before** every upgrade.
+
+1. **Postgres** — use your usual tool, for example:
+
+   ```bash
+   pg_dump "$DATABASE_URL" --format=custom --file lexisync-$(date +%Y%m%d).dump
+   ```
+
+2. **CDN volume** — if you use `CDN_STORAGE=fs`, back up the Docker volume
+   (default name `lexisync_data`, directory `/data/cdn` in the container):
+
+   ```bash
+   docker run --rm -v lexisync_data:/data -v "$PWD":/backup alpine \
+     tar -czf /backup/lexisync-cdn-$(date +%Y%m%d).tgz -C /data .
+   ```
+
+3. **Blob storage** — if you use Vercel Blob, export or snapshot that store
+   separately.
+
+Restore Postgres with `pg_restore`, and the volume by extracting the tarball
+back into `/data`.
+
+## Pull a new image
+
+Pin a version tag in production:
+
+```bash
+# In compose, set the image explicitly:
+#   image: ghcr.io/sanderpost/lexisync:v1.0.0
+
+docker compose --env-file .env.docker -f docker-compose.ghcr.yml pull
+docker compose --env-file .env.docker -f docker-compose.ghcr.yml up -d
+curl -sS "$NEXT_PUBLIC_APP_URL/api/health"
+```
+
+Official images are published when a `v*` tag is pushed. Avoid relying on a
+`:latest` that tracks arbitrary `main` commits.
+
+## Schema changes
+
+<Aside type="danger" title="Current entrypoint can drop data">
+Today the image starts with `prisma db push --accept-data-loss` unless
+`SKIP_DB_PUSH=1`. That can **silently delete data** if the schema in the new
+image does not match the database. This is a known issue and will be replaced
+with `prisma migrate deploy` (failing loudly) as part of the open-source
+release work.
+</Aside>
+
+Until that change ships:
+
+- Prefer `SKIP_DB_PUSH=1` and apply schema changes yourself after a backup, or
+- Run the stock entrypoint only after you have a fresh dump you can restore,
+  and only when you trust the image.
+
+After `prisma migrate deploy` is in place, upgrades should be: backup → pull
+tag → recreate the container → let migrations run → confirm `/api/health`.
+
+## Rollback
+
+1. Stop the new container.
+2. Restore the Postgres dump (and CDN volume, if the new version wrote to it).
+3. Start the previous image tag.
