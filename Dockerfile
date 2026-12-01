@@ -36,6 +36,21 @@ ENV NEXT_TELEMETRY_DISABLED=1 \
     CDN_STORAGE=fs
 RUN mkdir -p public && npm run build:packages && npx prisma generate && npm run build
 
+# Self-contained Prisma CLI for `prisma migrate deploy` at container start. Installed on its
+# own (with its full dependency tree) instead of cherry-picking hoisted node_modules.
+FROM ${NODE_IMAGE} AS prisma-cli
+WORKDIR /opt/prisma-cli
+RUN apt-get update -y \
+  && apt-get install -y --no-install-recommends openssl ca-certificates \
+  && rm -rf /var/lib/apt/lists/*
+COPY package-lock.json /tmp/package-lock.json
+RUN PRISMA_VERSION=$(node -p "require('/tmp/package-lock.json').packages['node_modules/prisma'].version") \
+  && EFFECT_VERSION=$(node -p "require('/tmp/package-lock.json').packages['node_modules/effect'].version") \
+  && printf '{"name":"prisma-cli","private":true,"dependencies":{"prisma":"%s"},"overrides":{"effect":"%s"}}\n' \
+       "$PRISMA_VERSION" "$EFFECT_VERSION" > package.json \
+  && npm install --omit=dev --no-audit --no-fund \
+  && ./node_modules/.bin/prisma --version
+
 FROM ${NODE_IMAGE} AS runner
 
 ARG VERSION=dev
@@ -64,18 +79,18 @@ ENV NODE_ENV=production \
     HOSTNAME=0.0.0.0 \
     CDN_STORAGE=fs \
     CDN_DATA_DIR=/data/cdn \
-    LEXISYNC_VERSION=${VERSION}
+    LEXISYNC_VERSION=${VERSION} \
+    PRISMA_CLI=/opt/prisma-cli/node_modules/.bin/prisma
 
 # App files are root-owned and read-only for the runtime user; only /data and .next
 # (image/ISR cache) are writable.
 COPY --from=builder /app/public ./public
 COPY --from=builder /app/prisma ./prisma
 COPY --from=builder /app/package.json ./package.json
-COPY --from=builder /app/node_modules/.prisma ./node_modules/.prisma
-COPY --from=builder /app/node_modules/@prisma ./node_modules/@prisma
-COPY --from=builder /app/node_modules/prisma ./node_modules/prisma
-COPY --from=builder /app/node_modules/.bin ./node_modules/.bin
 COPY --from=builder /app/.next/standalone ./
+COPY --from=builder /app/node_modules/.prisma ./node_modules/.prisma
+COPY --from=builder /app/node_modules/@prisma/client ./node_modules/@prisma/client
+COPY --from=prisma-cli /opt/prisma-cli /opt/prisma-cli
 COPY --from=builder /app/.next/static ./.next/static
 COPY --chmod=755 docker/entrypoint.sh /entrypoint.sh
 COPY --chmod=755 docker/healthcheck.js /healthcheck.js
