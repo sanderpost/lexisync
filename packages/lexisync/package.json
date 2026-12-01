@@ -1,7 +1,7 @@
 {
   "name": "lexisync",
-  "version": "0.2.1",
-  "description": "CLI and i18next backend for LexiSync \u2014 sync locale files and load translations at runtime",
+  "version": "1.0.0",
+  "description": "CLI and i18next backend for self-hosted LexiSync — sync locale files and load translations at runtime",
   "license": "MIT",
   "author": "Sander Post",
   "repository": {
@@ -9,7 +9,7 @@
     "url": "git+https://github.com/sanderpost/lexisync.git",
     "directory": "packages/lexisync"
   },
-  "homepage": "https://lexisync.app/docs",
+  "homepage": "https://github.com/sanderpost/lexisync/tree/main/packages/lexisync#readme",
   "bugs": {
     "url": "https://github.com/sanderpost/lexisync/issues"
   },
@@ -20,7 +20,8 @@
     "translation",
     "tms",
     "cli",
-    "i18n"
+    "i18n",
+    "self-hosted"
   ],
   "type": "commonjs",
   "main": "lib/backend.js",
@@ -43,7 +44,7 @@
     "LICENSE"
   ],
   "engines": {
-    "node": ">=18"
+    "node": ">=20"
   },
   "scripts": {
     "prepublishOnly": "node -e \"require('./lib/backend'); require('./lib/client')\"",

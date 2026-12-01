@@ -21,8 +21,11 @@ export function blobLanguagesPath(projectId: string, version: string) {
 export function publicCdnBase(): string {
   const custom = (process.env.NEXT_PUBLIC_CDN_URL || process.env.CDN_URL || '').replace(/\/$/, '');
   if (custom) return custom;
-  // Production default: dedicated CDN host
-  return 'https://cdn.lexisync.app';
+  // Default: catalogs served by the app itself at /cdn (self-hosted)
+  const app = (process.env.NEXT_PUBLIC_APP_URL || process.env.APP_URL || 'http://localhost:3000')
+    .trim()
+    .replace(/\/$/, '');
+  return `${app}/cdn`;
 }
 
 export function appCdnSliceUrl(

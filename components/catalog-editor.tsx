@@ -1162,13 +1162,16 @@ export function CatalogEditor({ projectId }: { projectId: string }) {
                 ? `${window.location.origin}/cdn/${projectId}/${lastPublish.version}/en/${lastPublish.namespaces?.[0] || 'common'}`
                 : `/cdn/${projectId}/${lastPublish.version}/…`}
             </p>
-            <p>
-              <span className="text-slate-500">
-                {t('editor.customDomain', { defaultValue: 'Custom domain:' })}{' '}
-              </span>
-              https://cdn.lexisync.app/{projectId}/{lastPublish.version}/en/
-              {lastPublish.namespaces?.[0] || 'common'}.json
-            </p>
+            {process.env.NEXT_PUBLIC_CDN_URL && (
+              <p>
+                <span className="text-slate-500">
+                  {t('editor.customDomain', { defaultValue: 'Custom domain:' })}{' '}
+                </span>
+                {process.env.NEXT_PUBLIC_CDN_URL.replace(/\/$/, '')}/{projectId}/
+                {lastPublish.version}/en/
+                {lastPublish.namespaces?.[0] || 'common'}.json
+              </p>
+            )}
             {lastPublish.sampleUrls?.[0]?.hash && (
               <p>
                 <span className="text-slate-500">

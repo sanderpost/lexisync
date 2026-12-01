@@ -1,8 +1,11 @@
 # lexisync
 
-Official **CLI**, **i18next backend**, and HTTP client for [LexiSync](https://lexisync.app) — API-first, Locize-style translation management.
+Official **CLI**, **i18next backend**, and HTTP client for [LexiSync](https://github.com/sanderpost/lexisync) — open-source, self-hosted, Locize-style translation management.
 
-[Docs](https://lexisync.app/docs) · [API discovery](https://lexisync.app/api/v1) · [OpenAPI](https://lexisync.app/api/v1/openapi.json)
+[Self-hosting](https://github.com/sanderpost/lexisync/blob/main/docker/README.md) · API discovery: `{your-instance}/api/v1` · OpenAPI: `{your-instance}/api/v1/openapi.json`
+
+> **1.0 breaking change:** there is no hosted default any more. Pass `apiUrl` (or set
+> `LEXISYNC_API_URL` / `lexisync config api-url`) pointing at your own LexiSync instance.
 
 ## Install
 
@@ -16,22 +19,23 @@ npm install i18next
 npx lexisync --help
 ```
 
-Requires **Node.js ≥ 18**.
+Requires **Node.js ≥ 20**.
 
 ## Quick start
 
-1. Create an org + project at [lexisync.app](https://lexisync.app/onboarding/1)
+1. Run your own instance ([Docker guide](https://github.com/sanderpost/lexisync/blob/main/docker/README.md)) and create a project
 2. Copy **project id** and secret API key (`sk_…`)
 3. Sync source strings, translate, publish a version, load from CDN
 
 ```bash
-export LEXISYNC_API_KEY=sk_your_secret
+npx lexisync config api-url https://lexisync.example.com
+npx lexisync config api-key sk_your_secret
 npx lexisync sync -p YOUR_PROJECT_ID -f ./locales/en.json -l en
 npx lexisync publish -p YOUR_PROJECT_ID -v production
 npx lexisync pull -p YOUR_PROJECT_ID -n common -l en -v production -o ./locales/en.json
 ```
 
-Config is stored in `~/.lexisync/config.json`. Override API host with `LEXISYNC_API_URL` (default: `https://lexisync.app`). Override CDN with `LEXISYNC_CDN_URL` (default: `https://cdn.lexisync.app`).
+Config is stored in `~/.lexisync/config.json`. The server URL comes from `LEXISYNC_API_URL` or `lexisync config api-url` (**required — no default**). The CDN defaults to `{apiUrl}/cdn`; override with `LEXISYNC_CDN_URL` if you serve catalogs from a dedicated host.
 
 ## Locize-style workflow
 
@@ -44,16 +48,16 @@ Config is stored in `~/.lexisync/config.json`. Override API host with `LEXISYNC_
 | 5. Ship         | App loads `version: "production"` (live tag) or `latest` (dev)    |
 | 6. Rollback     | Dashboard **Releases** → Restore to CDN (working copy untouched)  |
 
-See full docs: https://lexisync.app/docs#revisions
+See the in-app docs on your instance (`/docs`).
 
 **CDN (no auth):**
 
 ```
-GET https://cdn.lexisync.app/{projectId}/{version}/{lng}/{namespace}.json
-GET https://cdn.lexisync.app/{projectId}/{version}/languages
+GET {apiUrl}/cdn/{projectId}/{version}/{lng}/{namespace}
+GET {apiUrl}/cdn/{projectId}/{version}/languages
 ```
 
-Also: `https://lexisync.app/cdn/{projectId}/{version}/{lng}/{namespace}`
+With a dedicated CDN host (`cdnUrl`): `{cdnUrl}/{projectId}/{version}/{lng}/{namespace}.json`
 
 ## CLI
 
@@ -80,8 +84,8 @@ await i18next.use(LexiSyncBackend).init({
   backend: {
     projectId: 'YOUR_PROJECT_ID',
     apiKey: process.env.LEXISYNC_API_KEY, // needed for saveMissing
-    apiUrl: 'https://lexisync.app', // optional — this is the default
-    // cdnUrl: 'https://cdn.lexisync.app', // optional — auto when apiUrl is lexisync.app
+    apiUrl: 'https://lexisync.example.com', // required — your LexiSync instance
+    // cdnUrl: 'https://cdn.lexisync.example.com', // optional — default `${apiUrl}/cdn`
     version: 'latest', // use "production" after publish
   },
   saveMissing: true, // only writes when version === "latest"
@@ -112,7 +116,7 @@ const {
   cdnUrl,
 } = require('lexisync/client');
 
-const apiUrl = 'https://lexisync.app';
+const apiUrl = 'https://lexisync.example.com'; // your instance
 const apiKey = process.env.LEXISYNC_API_KEY;
 
 await discoverApi({ apiUrl });
@@ -127,8 +131,8 @@ await downloadCatalog({
 });
 
 // Build a public CDN URL
-cdnUrl({ projectId: '…', version: 'production', language: 'en', namespace: 'common' });
-// → https://cdn.lexisync.app/…/production/en/common.json
+cdnUrl({ apiUrl, projectId: '…', version: 'production', language: 'en', namespace: 'common' });
+// → https://lexisync.example.com/cdn/…/production/en/common
 ```
 
 ## License

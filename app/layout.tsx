@@ -2,7 +2,7 @@ import type { Metadata } from 'next';
 import './globals.css';
 import { I18nInit } from '@/components/i18n-provider';
 
-const SITE = (process.env.NEXT_PUBLIC_APP_URL || 'https://lexisync.app').replace(/\/$/, '');
+const SITE = (process.env.NEXT_PUBLIC_APP_URL || 'http://localhost:3000').replace(/\/$/, '');
 
 export const metadata: Metadata = {
   metadataBase: new URL(SITE),

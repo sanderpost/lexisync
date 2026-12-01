@@ -1,8 +1,12 @@
 import Link from 'next/link';
 import { ReactNode } from 'react';
 
-const API_BASE = 'https://lexisync.app';
-const CDN_BASE = 'https://cdn.lexisync.app';
+// Examples use this instance's URL (self-hosted); placeholder when unset.
+const API_BASE = (process.env.NEXT_PUBLIC_APP_URL || 'https://lexisync.example.com').replace(
+  /\/$/,
+  '',
+);
+const CDN_BASE = (process.env.NEXT_PUBLIC_CDN_URL || `${API_BASE}/cdn`).replace(/\/$/, '');
 
 function Code({ children }: { children: string }) {
   return (
@@ -422,7 +426,7 @@ npx lexisync publish -p $PROJECT_ID -v production`}</Code>
         headers={['Variable', 'Required', 'Notes']}
         rows={[
           ['LEXISYNC_API_KEY', 'yes (writes)', 'sk_… secret — full or scoped credentials.'],
-          ['LEXISYNC_API_URL', 'no', 'Default https://lexisync.app'],
+          ['LEXISYNC_API_URL', 'yes', 'Base URL of your LexiSync instance (no default)'],
           ['LEXISYNC_PROJECT_ID', 'no', 'Avoid -p on every call'],
           ['LEXISYNC_VERSION', 'no', 'Default latest (working copy)'],
         ]}
@@ -481,7 +485,7 @@ await i18next
     backend: {
       projectId: process.env.LEXISYNC_PROJECT_ID!,
       version: 'production',
-      apiUrl: 'https://lexisync.app',
+      apiUrl: '${API_BASE}',
       apiKey: undefined, // CDN is public; only set for working-copy writes
     },
     fallbackLng: 'en',
@@ -509,7 +513,7 @@ export function ReactSection() {
 <LexiSyncProvider
   projectId={process.env.NEXT_PUBLIC_LEXISYNC_PROJECT_ID!}
   version="production"
-  apiUrl="https://lexisync.app"
+  apiUrl="${API_BASE}"
 >
   <App />
 </LexiSyncProvider>
@@ -555,9 +559,9 @@ export function CdnSection() {
         <Inline>/cdn/...</Inline>.
       </P>
       <Code>{`# Example
-https://cdn.lexisync.app/{projectId}/production/en/common.json
+https://cdn.example.com/{projectId}/production/en/common.json
 # is rewritten to
-https://lexisync.app/cdn/{projectId}/production/en/common`}</Code>
+${API_BASE}/cdn/{projectId}/production/en/common`}</Code>
       <H3>Cache behaviour</H3>
       <Ul>
         <li>Publish revalidates the floating tag immediately.</li>

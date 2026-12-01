@@ -96,6 +96,7 @@ ledger for operator budgets), `AiUsageLedger`, `WebhookSubscription` (outbound w
 
 ### Phase 5 — Verify
 - [ ] typecheck, format, tests + coverage thresholds, `next build`, Docker image build, `docker compose -f docker-compose.ghcr.yml up` smoke (login, create project, sync, publish, CDN read).
+  - Done in CI on every PR: typecheck, format, tests + coverage, `next build`, multi-arch image build, and an image smoke test (fresh Postgres → all migrations applied, `/api/health` db ok, idempotent restart). Still manual: login → project → sync → publish → CDN read.
 - **Accept:** all green; final grep from Phase 3 clean.
 
 Execute sequentially, one PR per phase (Phase 4 may ship with Phase 1–3 as one release).

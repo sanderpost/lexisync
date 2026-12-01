@@ -34,8 +34,10 @@ import LexiSyncBackend from 'lexisync';
 
 const NS = ['common', 'marketing', 'auth', 'dashboard'] as const;
 
-const DEFAULT_API_URL = 'https://lexisync.app';
-const DEFAULT_CDN_URL = 'https://cdn.lexisync.app';
+/** Self-hosted: default to this instance (the app serves catalogs at /cdn). */
+function currentOrigin(): string {
+  return typeof window !== 'undefined' ? window.location.origin : 'http://localhost:3000';
+}
 
 type LangOption = { code: string; name: string };
 
@@ -119,8 +121,8 @@ export function I18nInit({
   /** Auto-push missing keys (only effective with apiKey). */
   saveMissing?: boolean;
 }) {
-  const resolvedApiUrl = (apiUrl || DEFAULT_API_URL).replace(/\/$/, '');
-  const resolvedCdnUrl = (cdnUrl || DEFAULT_CDN_URL).replace(/\/$/, '');
+  const resolvedApiUrl = (apiUrl || currentOrigin()).replace(/\/$/, '');
+  const resolvedCdnUrl = (cdnUrl || `${resolvedApiUrl}/cdn`).replace(/\/$/, '');
   const resolvedVersion = version || 'production';
   const resolvedReferenceLng = (referenceLng || sourceLanguage || 'en').toLowerCase();
   const [lng, setLngState] = useState<string>(() => detectLng(SUPPORTED_LANGS.map((l) => l.code)));

@@ -1,0 +1,125 @@
+# Publish the npm packages (lexisync, lexisync-react, lexisync-mcp).
+#
+# Triggers:
+#   - tag push: lexisync-vX.Y.Z | lexisync-react-vX.Y.Z | lexisync-mcp-vX.Y.Z
+#     (the tag version must equal the package.json version)
+#   - workflow_dispatch: pick a package; dry-run by default
+#
+# Secret: NPM_TOKEN (granular npm token, publish rights on the three packages).
+# npm provenance (--provenance) is added automatically once the repository is public.
+
+name: Publish npm packages
+
+on:
+  push:
+    tags:
+      - 'lexisync-v*'
+      - 'lexisync-react-v*'
+      - 'lexisync-mcp-v*'
+  workflow_dispatch:
+    inputs:
+      package:
+        description: 'Package to publish'
+        type: choice
+        options: [lexisync, lexisync-react, lexisync-mcp]
+        required: true
+      dry_run:
+        description: 'Only test + pack (do not publish)'
+        type: boolean
+        default: true
+      tag:
+        description: 'npm dist-tag'
+        type: string
+        default: 'latest'
+
+concurrency:
+  group: publish-packages-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  publish:
+    name: npm publish
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: read
+      id-token: write # npm provenance
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v5
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v5
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+
+      - name: Resolve package
+        id: pkg
+        env:
+          INPUT_PACKAGE: ${{ inputs.package }}
+          REF_NAME: ${{ github.ref_name }}
+          EVENT: ${{ github.event_name }}
+        run: |
+          if [ "$EVENT" = "workflow_dispatch" ]; then
+            NAME="$INPUT_PACKAGE"
+          else
+            case "$REF_NAME" in
+              lexisync-react-v*) NAME=lexisync-react ;;
+              lexisync-mcp-v*)   NAME=lexisync-mcp ;;
+              lexisync-v*)       NAME=lexisync ;;
+              *) echo "::error::Unrecognised tag $REF_NAME"; exit 1 ;;
+            esac
+          fi
+          DIR="packages/$NAME"
+          VER=$(node -p "require('./$DIR/package.json').version")
+          if [ "$EVENT" = "push" ] && [ "$REF_NAME" != "$NAME-v$VER" ]; then
+            echo "::error::Tag $REF_NAME does not match $NAME@$VER"; exit 1
+          fi
+          echo "name=$NAME" >> "$GITHUB_OUTPUT"
+          echo "dir=$DIR" >> "$GITHUB_OUTPUT"
+          echo "version=$VER" >> "$GITHUB_OUTPUT"
+          echo "Publishing candidate: $NAME@$VER"
+
+      - name: Install
+        run: npm ci
+
+      - name: Test
+        run: |
+          case "${{ steps.pkg.outputs.name }}" in
+            lexisync)       npx vitest run packages/lexisync ;;
+            lexisync-react) npm run test -w lexisync-react ;;
+            lexisync-mcp)   npx tsc --noEmit -p packages/lexisync-mcp ;;
+          esac
+
+      - name: Build
+        if: steps.pkg.outputs.name != 'lexisync'
+        run: npm run build -w ${{ steps.pkg.outputs.name }}
+
+      - name: Pack (verify tarball)
+        working-directory: ${{ steps.pkg.outputs.dir }}
+        run: |
+          npm pack
+          tar -tzf ./*.tgz
+          if tar -tzf ./*.tgz | grep -E '(^|/)\.(npmrc|env)'; then
+            echo "::error::secret-looking file in tarball"; exit 1
+          fi
+
+      - name: Publish
+        if: github.event_name == 'push' || inputs.dry_run == false
+        working-directory: ${{ steps.pkg.outputs.dir }}
+        env:
+          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
+          NAME: ${{ steps.pkg.outputs.name }}
+          VER: ${{ steps.pkg.outputs.version }}
+          DIST_TAG: ${{ inputs.tag || 'latest' }}
+          PROVENANCE: ${{ github.event.repository.private == false && '--provenance' || '' }}
+        run: |
+          if [ -z "$NODE_AUTH_TOKEN" ]; then echo "::error::NPM_TOKEN is not set"; exit 1; fi
+          printf '%s\n' "//registry.npmjs.org/:_authToken=${NODE_AUTH_TOKEN}" > "$HOME/.npmrc"
+          chmod 600 "$HOME/.npmrc"
+          if curl -fsS "https://registry.npmjs.org/${NAME}/${VER}" >/dev/null 2>&1; then
+            echo "::notice::${NAME}@${VER} already published — skipping"; exit 0
+          fi
+          npm publish --access public --tag "$DIST_TAG" $PROVENANCE

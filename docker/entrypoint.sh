@@ -14,7 +14,7 @@ fi
 # Database migrations (prisma migrate deploy). Fails loudly — back up first.
 # SKIP_MIGRATIONS=1 (or legacy SKIP_DB_PUSH=1) skips this step.
 if [ "${SKIP_MIGRATIONS:-${SKIP_DB_PUSH:-0}}" != "1" ]; then
-  PRISMA=./node_modules/.bin/prisma
+  PRISMA="${PRISMA_CLI:-/opt/prisma-cli/node_modules/.bin/prisma}"
   if [ ! -x "$PRISMA" ]; then
     echo "[lexisync] ERROR: prisma binary missing — cannot migrate"
     exit 1

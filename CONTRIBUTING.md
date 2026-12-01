@@ -73,14 +73,14 @@ group, and `title` / `description`. Add the renderer to
 `components/docs/sections.tsx` and register it in `SECTION_RENDERERS`. The
 sitemap picks it up automatically.
 
-## Releasing a package
+## Releasing
 
-```bash
-npm run build:packages
-npm run test:react
-cd packages/lexisync && npm publish
-cd packages/lexisync-react && npm publish
-```
+**App / Docker image** — bump `version` in the root `package.json`, move the `[Unreleased]`
+entries in `CHANGELOG.md` under the new version, merge, then tag `vX.Y.Z` on `main`. The tag
+builds and pushes `ghcr.io/sanderpost/lexisync:X.Y.Z`, `X.Y` and `latest`.
 
-CI (`/.github/workflows/publish-lexisync.yml`) handles the npm publish
-flow for tagged releases.
+**npm packages** — versioned independently. Bump `packages/<name>/package.json`, merge, then
+tag `<name>-vX.Y.Z` (e.g. `lexisync-react-v1.0.1`).
+[`publish-packages.yml`](./.github/workflows/publish-packages.yml) tests, builds and publishes
+(with npm provenance once the repo is public). A manual dry run is available via
+*Actions → Publish npm packages → Run workflow*.

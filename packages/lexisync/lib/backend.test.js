@@ -50,7 +50,7 @@ describe('LexiSyncBackend', () => {
     fetch.mockResolvedValueOnce(jsonRes({ ok: 1 }));
     const b = new LexiSyncBackend(
       {},
-      { projectId: 'p', version: '', cdnUrl: 'https://cdn.lexisync.app' },
+      { projectId: 'p', version: '', cdnUrl: 'https://cdn.example.com' },
     );
     const cb = vi.fn();
     b.read('en', 'common', cb);
@@ -62,7 +62,7 @@ describe('LexiSyncBackend', () => {
     fetch.mockResolvedValueOnce(jsonRes({ a: '1' }));
     const b = new LexiSyncBackend(
       {},
-      { projectId: 'p', version: 'production', cdnUrl: 'https://cdn.lexisync.app' },
+      { projectId: 'p', version: 'production', cdnUrl: 'https://cdn.example.com' },
     );
     const cb = vi.fn();
     b.read('en', 'common', cb);

@@ -1,11 +1,11 @@
 import type { MetadataRoute } from 'next';
 import { DOC_SECTIONS } from '@/lib/docs';
 
-const SITE = (process.env.NEXT_PUBLIC_APP_URL || 'https://lexisync.app').replace(/\/$/, '');
+const SITE = (process.env.NEXT_PUBLIC_APP_URL || 'http://localhost:3000').replace(/\/$/, '');
 
 /**
  * Public URLs for search engines. Each docs topic is its own indexable URL.
- * https://lexisync.app/sitemap.xml
+ * {NEXT_PUBLIC_APP_URL}/sitemap.xml
  */
 export default function sitemap(): MetadataRoute.Sitemap {
   const now = new Date();

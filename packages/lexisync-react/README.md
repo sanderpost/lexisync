@@ -1,8 +1,12 @@
 # lexisync-react
 
-React bindings for [LexiSync](https://lexisync.app) — Locize-style workflow:
+React bindings for [LexiSync](https://github.com/sanderpost/lexisync) — open-source, self-hosted translation management.
 
-1. Create org + API keys in the dashboard
+> **1.0:** `apiUrl` is required — the URL of your own LexiSync instance. There is no hosted default.
+
+Locize-style workflow:
+
+1. Run LexiSync ([Docker guide](https://github.com/sanderpost/lexisync/blob/main/docker/README.md)); create a project + API keys
 2. Load **working copy** (`version: "latest"`) with optional `saveMissing`
 3. Translate in the dashboard
 4. **Publish** a version (`production`, `1.0.0`, …)
@@ -38,8 +42,8 @@ export function App() {
     <LexiSyncProvider
       projectId={import.meta.env.VITE_LEXISYNC_PROJECT_ID}
       apiKey={import.meta.env.VITE_LEXISYNC_API_KEY}
-      apiUrl="https://lexisync.app" // optional default
-      // cdnUrl="https://cdn.lexisync.app" // optional — auto for lexisync.app
+      apiUrl="https://lexisync.example.com" // required — your LexiSync instance
+      // cdnUrl="https://cdn.lexisync.example.com" // optional — default `${apiUrl}/cdn`
       version="latest" // or "production" after publish
       lng="en"
       ns="common"
@@ -54,7 +58,8 @@ export function App() {
 CDN URL shape after publish:
 
 ```
-https://cdn.lexisync.app/{projectId}/{version}/{lng}/{namespace}.json
+{apiUrl}/cdn/{projectId}/{version}/{lng}/{namespace}
+# or, with a dedicated CDN host: {cdnUrl}/{projectId}/{version}/{lng}/{namespace}.json
 ```
 
 ## Tests

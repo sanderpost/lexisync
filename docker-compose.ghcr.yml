@@ -1,16 +1,25 @@
-# Same stack as docker-compose.yml but pulls the prebuilt image from GHCR.
-# No Dockerfile build step.
+# LexiSync from the prebuilt GHCR image (no build step).
+#
+#   cp .env.docker.example .env.docker   # set SESSION_SECRET + POSTGRES_PASSWORD
+#   docker compose -f docker-compose.ghcr.yml --env-file .env.docker --profile postgres up -d
+#
+# Profiles: "postgres" = bundled Postgres 16 · "tls" = Caddy for apex + cdn.* with HTTPS.
+# Without the postgres profile, point DATABASE_URL at your own Postgres.
 services:
   app:
-    image: ghcr.io/sanderpost/lexisync:latest
+    image: ghcr.io/sanderpost/lexisync:${LEXISYNC_IMAGE_TAG:-latest}
     restart: unless-stopped
+    depends_on:
+      postgres:
+        condition: service_healthy
+        required: false # only when the "postgres" profile is enabled
     ports:
       - "${APP_PORT:-3000}:3000"
     environment:
       NODE_ENV: production
       PORT: 3000
       HOSTNAME: 0.0.0.0
-      DATABASE_URL: ${DATABASE_URL:?set DATABASE_URL to external Postgres}
+      DATABASE_URL: ${DATABASE_URL:?set DATABASE_URL (bundled or external Postgres)}
       POSTGRES_PRISMA_URL: ${POSTGRES_PRISMA_URL:-${DATABASE_URL}}
       POSTGRES_URL_NON_POOLING: ${POSTGRES_URL_NON_POOLING:-${DATABASE_URL}}
       SESSION_SECRET: ${SESSION_SECRET:?set SESSION_SECRET >= 32 chars}
@@ -19,7 +28,7 @@ services:
       LOCAL_AUTH: ${LOCAL_AUTH:-true}
       ALLOW_PUBLIC_SIGNUP: ${ALLOW_PUBLIC_SIGNUP:-false}
       NEXT_PUBLIC_APP_URL: ${NEXT_PUBLIC_APP_URL:-http://localhost:3000}
-      NEXT_PUBLIC_CDN_URL: ${NEXT_PUBLIC_CDN_URL:-http://localhost:3000}
+      NEXT_PUBLIC_CDN_URL: ${NEXT_PUBLIC_CDN_URL:-}
       INTERNAL_APP_URL: ${INTERNAL_APP_URL:-http://127.0.0.1:3000}
       CDN_STORAGE: fs
       CDN_DATA_DIR: /data/cdn
@@ -39,11 +48,27 @@ services:
     volumes:
       - lexisync_data:/data
     healthcheck:
-      test: ["CMD", "curl", "-fsS", "http://127.0.0.1:3000/api/health"]
+      test: ["CMD", "node", "/healthcheck.js"]
       interval: 30s
       timeout: 5s
       retries: 5
-      start_period: 45s
+      start_period: 60s
+
+  postgres:
+    profiles: ["postgres"]
+    image: postgres:16
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: lexisync
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD}
+      POSTGRES_DB: lexisync
+    volumes:
+      - lexisync_pg:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U lexisync"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
 
   caddy:
     profiles: ["tls"]
@@ -61,5 +86,6 @@ services:
 
 volumes:
   lexisync_data:
+  lexisync_pg:
   lexisync_caddy:
   lexisync_caddy_config:

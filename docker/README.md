@@ -1,75 +1,98 @@
-# LexiSync — single container self-host
+# LexiSync — Docker self-hosting
 
-One **app** image. Postgres is **external** (you bring the URL).
+One **app** container (`ghcr.io/sanderpost/lexisync`) plus Postgres — bundled via a compose
+profile, or any external Postgres 14+.
+
+## Quick start (prebuilt image)
 
 ```bash
+git clone https://github.com/sanderpost/lexisync.git && cd lexisync
 cp .env.docker.example .env.docker
-# set DATABASE_URL + SESSION_SECRET
+# edit .env.docker: SESSION_SECRET (openssl rand -hex 32) and POSTGRES_PASSWORD
+# (also in DATABASE_URL)
 
-docker compose --env-file .env.docker up -d --build
-curl -s http://localhost:3000/api/health
+docker compose -f docker-compose.ghcr.yml --env-file .env.docker --profile postgres up -d
+curl -s http://localhost:3000/api/health     # {"ok":true,"db":"ok",...}
 ```
 
-Open the app → **Create platform admin** (first user).  
+Open <http://localhost:3000> → **Create platform admin** (the first user).
 Later: **Platform admin → Accounts → Create local account**.
 
-LexiSync is free and has no plans: every feature is available. Usage limits are optional (`LIMIT_*`, unlimited by default).
+LexiSync is free and has no plans: every feature is available. Usage limits are optional
+(`LIMIT_*`, unlimited by default).
 
-## Env
+External Postgres instead: set `DATABASE_URL` to your database and leave out
+`--profile postgres`.
+
+Build from source instead of pulling: `docker compose --env-file .env.docker up -d --build`
+(`docker-compose.yml`, external Postgres).
+
+## Configuration
+
+[`.env.docker.example`](../.env.docker.example) is the complete, commented reference. The
+essentials:
 
 | Variable | Purpose |
 |----------|---------|
-| `DATABASE_URL` | External Postgres connection string |
-| `SESSION_SECRET` | Cookie encryption (≥32 chars) |
-| `LOCAL_AUTH` | Email/password login (default on when self-host) |
-| `ALLOW_PUBLIC_SIGNUP` | Open registration (default off) |
-| `LIMIT_*`, `AI_BUDGET_*` | Optional caps (see `.env.docker.example`); unlimited when unset |
-| `SKIP_MIGRATIONS` | `1` skips `prisma migrate deploy` on start (default runs it) |
-| `OPENAI_*` | BYOK; also editable in admin UI |
-| `NEXT_PUBLIC_APP_URL` / `NEXT_PUBLIC_CDN_URL` | Apex + cdn subdomain |
+| `DATABASE_URL` | Postgres connection string (required) |
+| `SESSION_SECRET` | Session signing, ≥ 32 chars (required) |
+| `ENCRYPTION_KEY` | Encrypts stored secrets (BYOK AI keys); defaults to `SESSION_SECRET` |
+| `NEXT_PUBLIC_APP_URL` | Public base URL of this instance |
+| `NEXT_PUBLIC_CDN_URL` | Optional dedicated CDN host; default `{NEXT_PUBLIC_APP_URL}/cdn` |
+| `LOCAL_AUTH` / `ALLOW_PUBLIC_SIGNUP` | Email/password login (on) / open registration (off) |
+| `GITHUB_*`, `GOOGLE_*`, `MICROSOFT_*` | Optional OAuth providers |
+| `OPENAI_*`, `AI_TRANSLATE_MODEL` | Bring-your-own-key AI translation (also editable in admin UI) |
+| `LIMIT_*`, `AI_BUDGET_*` | Optional caps; unlimited when unset |
+| `SKIP_MIGRATIONS` | `1` skips `prisma migrate deploy` on start |
+| `LEXISYNC_IMAGE_TAG` | Image tag for `docker-compose.ghcr.yml` (pin a version in production) |
 
-## Domains
+`NEXT_PUBLIC_*` values are read at **runtime** by the server; the image is not baked to a
+specific domain.
 
-- Apex → container `:3000`
-- `cdn.*` → same container (middleware host rewrite)
+## Domains & TLS
+
+- Apex → container `:3000`.
+- Optional `cdn.<domain>` → same container (host-based rewrite to `/cdn/...`).
 
 ```bash
-docker compose --env-file .env.docker --profile tls up -d
+# APP_DOMAIN + ACME_EMAIL in .env.docker, DNS for APP_DOMAIN and cdn.APP_DOMAIN → this host
+docker compose -f docker-compose.ghcr.yml --env-file .env.docker --profile postgres --profile tls up -d
 ```
 
-## Vercel
+## Image
 
-Not supported for new installs — LexiSync is self-host only (Docker).
+- Tags (published on release tags `v*` only): `X.Y.Z`, `X.Y`, `latest`, `sha-<commit>`.
+  Pin `X.Y.Z` in production.
+- `linux/amd64` and `linux/arm64`.
+- Runs as non-root user `nextjs` (uid 1001) under `tini`; application files are read-only
+  for that user. Writable: `/data` (volume — CDN files) and `.next` cache.
+- `HEALTHCHECK` calls `GET /api/health` (200 when the database is reachable).
+- OCI labels: source, license (MIT), version, revision.
 
-## Use the prebuilt image from GitHub Container Registry
-
-Release tags (`v*`) publish an image to GHCR:
+Plain `docker run`:
 
 ```bash
-docker login ghcr.io -u <your-github-username>
-# PAT: scope "read:packages" — included in gh CLI login if you have it
-
-docker pull ghcr.io/sanderpost/lexisync:latest
-
-# External Postgres via env
-docker run --rm -p 3000:3000 \
+docker run -d -p 3000:3000 \
   -e DATABASE_URL="postgresql://user:pass@your-db:5432/lexisync?sslmode=require" \
   -e SESSION_SECRET="$(openssl rand -hex 32)" \
-  -e SELF_HOSTED=true -e LOCAL_AUTH=true \
   -e NEXT_PUBLIC_APP_URL=http://localhost:3000 \
   -v lexisync_data:/data \
   ghcr.io/sanderpost/lexisync:latest
 ```
 
-Tags: `X.Y.Z` · `X.Y` · `latest` · `sha-<long>` (on `v*` tag push).
-
-Visibility: package inherits repo visibility (private). Share with collaborators by granting them `read:packages`.
-
-Or use the Compose file as-is — set `app: image: ghcr.io/sanderpost/lexisync:latest` to skip the build step.
-
 ## Upgrading
 
 The container runs `prisma migrate deploy` on start. **Back up your database first.**
-Databases created by older images (which used `prisma db push`) are baselined automatically
+
+```bash
+docker compose -f docker-compose.ghcr.yml --env-file .env.docker pull
+docker compose -f docker-compose.ghcr.yml --env-file .env.docker --profile postgres up -d
+```
+
+Databases created by pre-1.0 images (which used `prisma db push`) are baselined automatically
 on first start, after which the remaining migrations (incl. dropping the old billing columns)
 are applied.
+
+## Vercel
+
+Not supported — LexiSync is self-host only (Docker).

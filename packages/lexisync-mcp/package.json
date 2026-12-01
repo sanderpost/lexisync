@@ -1,21 +1,58 @@
 {
   "name": "lexisync-mcp",
-  "version": "0.1.0",
-  "description": "MCP server for LexiSync — stdio + HTTP/SSE transports, reusing platform lib/*",
+  "version": "1.0.0",
+  "description": "MCP server for LexiSync — tool definitions + stdio/HTTP transports; embed it with your own data context",
   "license": "MIT",
   "type": "module",
   "main": "./dist/index.js",
   "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js"
+    }
+  },
+  "files": [
+    "dist",
+    "README.md",
+    "LICENSE"
+  ],
   "scripts": {
-    "build": "tsc",
+    "build": "tsup src/index.ts --format esm --dts --clean",
     "typecheck": "tsc --noEmit",
-    "test": "cd ../.. && npx vitest run packages/lexisync-mcp"
+    "test": "cd ../.. && npx vitest run packages/lexisync-mcp",
+    "prepublishOnly": "npm run build"
   },
   "dependencies": {
     "@modelcontextprotocol/sdk": "^1.30.0",
     "zod": "^4.6.7"
   },
   "devDependencies": {
-    "typescript": "^5.8.3"
+    "typescript": "^5.8.3",
+    "tsup": "^8.3.6"
+  },
+  "author": "Sander Post",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/sanderpost/lexisync.git",
+    "directory": "packages/lexisync-mcp"
+  },
+  "homepage": "https://github.com/sanderpost/lexisync/tree/main/packages/lexisync-mcp#readme",
+  "bugs": {
+    "url": "https://github.com/sanderpost/lexisync/issues"
+  },
+  "keywords": [
+    "lexisync",
+    "mcp",
+    "model-context-protocol",
+    "i18n",
+    "translation",
+    "self-hosted"
+  ],
+  "engines": {
+    "node": ">=20"
+  },
+  "publishConfig": {
+    "access": "public"
   }
 }

@@ -1,125 +1,161 @@
 # LexiSync
 
-[![coverage](./badges/coverage.svg)](./coverage/index.html)
 [![CI](https://github.com/sanderpost/lexisync/actions/workflows/ci.yml/badge.svg)](https://github.com/sanderpost/lexisync/actions/workflows/ci.yml)
+[![coverage](./badges/coverage.svg)](./vitest.config.ts)
+[![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](./LICENSE)
 
-Developer-first translation management (Locize-style) — sync from your repo, edit in the
-dashboard, publish versioned CDN catalogs with reproducible manifests.
+**Open-source, self-hosted translation management for i18next apps.** Sync keys from your
+repo, translate in a web editor (optionally with your own AI key), and publish versioned JSON
+catalogs that your apps load from your own server.
 
-> **Live**: <https://lexisync.app> · **Docs**: <https://lexisync.app/docs> · **Status**: <https://lexisync.app/api/health>
-> **Packages**: [`lexisync`](https://www.npmjs.com/package/lexisync) ·
-> [`lexisync-react`](https://www.npmjs.com/package/lexisync-react)
+Free and MIT licensed — no subscriptions, plans or paywalls. You run it; your data stays with you.
+
+- **Docker image**: `ghcr.io/sanderpost/lexisync` · **npm**: [`lexisync`](https://www.npmjs.com/package/lexisync) (CLI + i18next backend) ·
+  [`lexisync-react`](https://www.npmjs.com/package/lexisync-react) · [`lexisync-mcp`](https://www.npmjs.com/package/lexisync-mcp)
+- **Docs**: [`docker/README.md`](./docker/README.md) (self-hosting) · [`docs/`](./docs) ·
+  API discovery at `/api/v1` and OpenAPI at `/api/v1/openapi.json` on your instance
+
+---
+
+## Self-host in 2 minutes
+
+Requirements: Docker with Compose v2.
+
+```bash
+git clone https://github.com/sanderpost/lexisync.git && cd lexisync
+cp .env.docker.example .env.docker
+# edit .env.docker: SESSION_SECRET (openssl rand -hex 32) and POSTGRES_PASSWORD (also in DATABASE_URL)
+
+docker compose -f docker-compose.ghcr.yml --env-file .env.docker --profile postgres up -d
+curl -s http://localhost:3000/api/health
+```
+
+Open <http://localhost:3000> and create the platform admin (first user). Then create a
+project, add languages and an API key in the dashboard.
+
+| Required env | |
+|---|---|
+| `DATABASE_URL` | Postgres 14+ (bundled with `--profile postgres`, or external) |
+| `SESSION_SECRET` | ≥ 32 random characters |
+| `NEXT_PUBLIC_APP_URL` | Public URL of your instance (default `http://localhost:3000`) |
+
+Everything else (OAuth, AI translation, limits, TLS via Caddy, dedicated CDN host) is optional —
+see [`.env.docker.example`](./.env.docker.example) and [`docker/README.md`](./docker/README.md).
+
+## Use it from your app
+
+```bash
+npm install lexisync i18next
+npx lexisync config api-url https://lexisync.example.com   # your instance — there is no default
+npx lexisync config api-key <sk_…>
+npx lexisync config project-id <projectId>
+npx lexisync sync -f ./locales/en.json -l en
+npx lexisync publish -v production
+```
+
+```js
+import i18next from 'i18next';
+import LexiSyncBackend from 'lexisync';
+
+await i18next.use(LexiSyncBackend).init({
+  backend: {
+    apiUrl: 'https://lexisync.example.com', // required
+    projectId: '<projectId>',
+    version: 'production',
+  },
+  fallbackLng: 'en',
+});
+```
+
+React: [`packages/lexisync-react`](./packages/lexisync-react) · CLI and backend:
+[`packages/lexisync`](./packages/lexisync) · MCP server for AI agents:
+[`packages/lexisync-mcp`](./packages/lexisync-mcp).
 
 ---
 
 ## What you get
 
-- **Working copy → publish → CDN** with one push (`lexisync publish -v production`).
+- **Working copy → publish → CDN** with one command (`lexisync publish -v production`).
 - **Reproducible history** — every write is a `TranslationRevision`, every publish is a
-  `PublicationManifest` (revision IDs + value snapshots). Roll back a CDN tag without
-  rewriting the editor.
-- **Versioned JSON over HTTPS** — `GET /cdn/{projectId}/{version}/{lng}/{ns}` from
-  edge-cached Blob storage. Long-cache immutable hash URLs for build-time pinning.
-- **Type-safe SDKs** — npm CLI + i18next backend + React Provider.
-- **Free & self-hosted** — MIT licensed, no plans or paywalls; optional operator limits (`LIMIT_*`).
-- **Audit log + outbox** — every privileged action recorded; CDN writes idempotent.
+  `PublicationManifest` (revision IDs + value snapshots). Roll back a published version without
+  touching the editor.
+- **Versioned JSON over HTTP** — `GET /cdn/{projectId}/{version}/{lng}/{ns}` served by your
+  instance (filesystem storage by default), plus long-cache immutable hash URLs.
+- **SDKs** — npm CLI, i18next backend, React provider, MCP server.
+- **AI translation (BYOK)** — any OpenAI-compatible endpoint; optional budgets.
+- **Audit log + outbox** — privileged actions recorded; CDN writes idempotent.
 
 ---
 
-## Monorepo layout
+## Develop
+
+```bash
+nvm use                # Node 24 (.nvmrc), npm 11
+npm ci
+cp .env.example .env.local   # DATABASE_URL, SESSION_SECRET, …
+npx prisma migrate deploy
+npm run dev            # http://localhost:3000
+```
+
+Example app: `cd examples/basic-app && npm run dev:web`.
+
+### Monorepo layout
 
 ```
 .
-├── app/                     Next.js 15 SaaS (App Router)
-│   ├── (marketing)          /, /docs
-│   ├── (auth)               /login
-│   ├── dashboard/           /dashboard, /projects/[id], /settings, /admin
-│   └── api/                 REST + v1 openapi.json
-├── components/              React UI primitives + docs sections
+├── app/                     Next.js app (App Router): dashboard, editor, admin, REST + /api/v1
+├── components/              React UI + in-app docs
 ├── lib/                     Server utilities: prisma, auth, revisions, publish, limits
 ├── prisma/                  Prisma schema + migrations
+├── docker/                  Entrypoint, healthcheck, Caddyfile, self-host guide
 ├── packages/
 │   ├── lexisync             npm CLI + i18next backend
-│   └── lexisync-react       React Provider + hooks (vitest, 100% coverage)
+│   ├── lexisync-react       React Provider + hooks
+│   └── lexisync-mcp         MCP server (tools + transports)
 └── examples/
-    └── basic-app            Node + Vite demo of the full sync → publish → CDN loop
+    └── basic-app            Node + Vite demo of the sync → publish → CDN loop
 ```
 
----
-
-## Docker (self-host)
-
-See [`docker/README.md`](./docker/README.md) — single app container + Postgres, optional `cdn.*` via Caddy. Vercel deploy unchanged.
-
-## Quick start (local)
-
-```bash
-# 1. Clone + install
-git clone https://github.com/sanderpost/lexisync.git
-cd lexisync
-npm install
-
-# 2. Configure
-cp .env.example .env.local
-# Fill DATABASE_URL, SESSION_SECRET, optional OAuth + AI keys.
-
-# 3. Database
-npx prisma migrate deploy
-
-# 4. Run
-npm run dev          # http://localhost:3000
-
-# 5. Try the example app
-cd examples/basic-app && npm install && npm run dev:web
-```
-
----
-
-## Scripts
+### Scripts
 
 | Command                                           | What it does                                      |
 | ------------------------------------------------- | ------------------------------------------------- |
 | `npm run dev`                                     | Next.js dev server                                |
 | `npm run build`                                   | Build packages, generate Prisma client, build app |
 | `npm run start`                                   | Production server                                 |
-| `npm run lint`                                    | `next lint`                                       |
-| `npm run format` / `format:check` / `format:diff` | Prettier                                          |
-| `npm run db:migrate` / `db:studio`                | Apply Prisma migrations / GUI                     |
-| `npm run test:react`                              | vitest in `packages/lexisync-react` (coverage)    |
-| `npm run build:packages`                          | Build all packages                                |
-| `npm run publish:lexisync`                        | Publish `lexisync` to npm                         |
+| `npm run format` / `format:check`                 | Prettier                                          |
+| `npm run db:migrate` / `db:migrate:dev` / `db:studio` | Apply / create Prisma migrations / GUI        |
+| `npm test` / `npm run test:coverage`              | Vitest (+ coverage)                               |
+| `npm run test:react`                              | Vitest in `packages/lexisync-react` (coverage)    |
+| `npm run build:packages`                          | Build `lexisync-react` and `lexisync-mcp`         |
 
----
-
-## Architecture
+### Architecture
 
 ```text
               ┌──────────────────────────────────────────────┐
               │                  Web app                     │
-              │  Next.js 15 · App Router · TypeScript strict │
+              │  Next.js · App Router · TypeScript strict    │
               └─────────────┬─────────────┬──────────────────┘
                             │             │
                 write path  │             │  read path
                             ▼             ▼
               ┌────────────────────┐   ┌─────────────────────┐
-              │  Postgres (Neon)   │   │  Vercel Blob CDN    │
-              │  revisions,        │   │  versioned JSON     │
-              │  manifests,        │   │  immutable hashes   │
-              │  outbox events     │   │                     │
+              │  Postgres          │   │  CDN storage        │
+              │  revisions,        │   │  (fs volume or      │
+              │  manifests,        │   │   Vercel Blob)      │
+              │  outbox events     │   │  versioned JSON     │
               └────────┬───────────┘   └────────▲────────────┘
                        │                        │
                        └─ outbox drains ────────┘
                           (publish, AI validate)
 ```
 
-Every meaningful write goes through `lib/revisions.ts → writeTranslationValue`, which:
-appends a `TranslationRevision` with origin + actor, marks other languages `stale`
-on source change, and dedupes `QualityIssue` rows.
-
-Publish builds a `PublicationManifest` (entries = revision IDs + value snapshots) inside
-the same transaction, enqueues `OutboxEvent('publish.artifacts')`, and the outbox drain
-uploads Blob slices + upserts `PublishedCatalog`. Retries are idempotent (content-hash
-URLs, same outbox key).
+Every meaningful write goes through `lib/revisions.ts → writeTranslationValue`, which
+appends a `TranslationRevision` with origin + actor, marks other languages `stale` on source
+change, and dedupes `QualityIssue` rows. Publish builds a `PublicationManifest` inside the same
+transaction, enqueues `OutboxEvent('publish.artifacts')`, and the outbox drain writes the
+catalog slices and upserts `PublishedCatalog`. Retries are idempotent (content-hash URLs, same
+outbox key).
 
 ---
 
@@ -136,22 +172,22 @@ node scripts/coverage-badge.mjs   # regenerate badges/coverage.svg
 
 | Area                 | Path                                                     |
 | -------------------- | -------------------------------------------------------- |
-| Platform helpers     | `lib/{utils,limits,docs,cdn-*,rate-limit}.ts`         |
+| Platform helpers     | `lib/{utils,limits,docs,cdn-*,rate-limit}.ts`            |
 | npm `lexisync`       | `packages/lexisync/lib/{backend,client,config-store}.js` |
 | npm `lexisync-react` | `packages/lexisync-react/src/{createI18n,index}.ts`      |
 
 Next.js route handlers / React shells are intentionally out of unit-coverage
-scope (they need DB/OAuth). CI fails if thresholds drop below 100%.
+scope (they need DB/OAuth). CI fails if coverage drops below the thresholds in
+`vitest.config.ts`.
 
 The coverage badge in this README is refreshed on every push to `main` by
 `.github/workflows/ci.yml`.
 
 ## Security & limits
 
-- Security policy: [`SECURITY.md`](./SECURITY.md).
-- Geo firewall: **EU + NA only** on Vercel.
-- Optional limits and abuse caps live in [`lib/limits.ts`](./lib/limits.ts) and
-  [`lib/write-limits.ts`](./lib/write-limits.ts).
+- Security policy and private vulnerability reporting: [`SECURITY.md`](./SECURITY.md).
+- Optional limits and abuse caps (`LIMIT_*`, `AI_BUDGET_*`) live in
+  [`lib/limits.ts`](./lib/limits.ts) and [`lib/write-limits.ts`](./lib/write-limits.ts).
 - CSP is in **report-only** mode today; flip to enforcing after triaging initial
   violations. Headers are defined in `next.config.ts`.
 
@@ -159,8 +195,10 @@ The coverage badge in this README is refreshed on every push to `main` by
 
 ## Contributing
 
-See [`CONTRIBUTING.md`](./CONTRIBUTING.md). For security issues, follow
-[`SECURITY.md`](./SECURITY.md). Code of conduct: [`CODE_OF_CONDUCT.md`](./CODE_OF_CONDUCT.md).
+Issues and pull requests are welcome — see [`CONTRIBUTING.md`](./CONTRIBUTING.md) and the
+[changelog](./CHANGELOG.md). Questions: GitHub Discussions. Security issues: follow
+[`SECURITY.md`](./SECURITY.md) (private reporting, not public issues). Code of conduct:
+[`CODE_OF_CONDUCT.md`](./CODE_OF_CONDUCT.md).
 
 ## License
 

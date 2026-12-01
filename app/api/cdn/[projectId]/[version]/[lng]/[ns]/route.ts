@@ -10,7 +10,7 @@ export const runtime = 'nodejs';
 /**
  * Legacy CDN path — kept for backward compatibility.
  * Prefer: /cdn/{projectId}/{version}/{lng}/{ns}  (Blob-backed, no DB on published hits)
- *   or    https://cdn.lexisync.app/{projectId}/{version}/{lng}/{ns}.json
+ *   or    {NEXT_PUBLIC_CDN_URL}/{projectId}/{version}/{lng}/{ns}.json
  *
  * Published versions: 308 → /cdn/...
  * latest: still served here from working copy (DB).
