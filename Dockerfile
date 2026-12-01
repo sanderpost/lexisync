@@ -1,7 +1,7 @@
 # syntax=docker/dockerfile:1.7
 # LexiSync — single app image (Next.js standalone). Pair with Postgres via compose.
 
-FROM node:22-bookworm-slim AS deps
+FROM node:24-bookworm-slim AS deps
 
 # OCI labels (visible on ghcr.io)
 ARG IMAGE_SOURCE="https://github.com/sanderpost/lexisync"
@@ -17,7 +17,7 @@ COPY packages ./packages
 COPY examples ./examples
 RUN npm ci --ignore-scripts
 
-FROM node:22-bookworm-slim AS builder
+FROM node:24-bookworm-slim AS builder
 WORKDIR /app
 RUN apt-get update -y && apt-get install -y openssl ca-certificates && rm -rf /var/lib/apt/lists/*
 COPY --from=deps /app/node_modules ./node_modules
@@ -36,7 +36,7 @@ ENV NEXT_TELEMETRY_DISABLED=1 \
     NEXT_PUBLIC_CDN_URL=http://cdn.localhost:3000
 RUN mkdir -p public && npm run build:packages && npx prisma generate && npm run build
 
-FROM node:22-bookworm-slim AS runner
+FROM node:24-bookworm-slim AS runner
 WORKDIR /app
 RUN apt-get update -y && apt-get install -y openssl ca-certificates curl && rm -rf /var/lib/apt/lists/* \
   && useradd -m -u 1001 nextjs

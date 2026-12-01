@@ -14,7 +14,7 @@ Scope for v1: dashboard, project detail, translation management view (editor), A
 - **Seed data:** a demo project ("UX Review Demo") with ~30 keys across 2 namespaces (`common`, `editor`) and 3 target languages (en source, de+fr targets). Seeded via `npm run seed:ux-review` (script: `scripts/seed-ux-review.mjs`, created by @infra). The script is idempotent — safe to re-run per release. It sets `DEMO_PROJECT_ID` and `DEMO_SEED_VERSION` env vars (output printed to stdout) so @reviewer can reference them. Seed data is provided via the DB, not a feature flag or code branch. Requires `DATABASE_URL` (preview DB or a dedicated Neon branch — see below).
 - **Database:** use a Neon database branch (`neon branches create ux-review-<release>`) so seed data doesn't pollute prod or dev. Set `DATABASE_URL` to the branch connection string in the Vercel preview env. Branch is deleted after the release pass completes.
 - **Auth:** two seeded accounts created by the seed script:
-  - `ux-review-owner@lexisync.test` (password: from `SEED_ADMIN_PASSWORD` env, default in `.env.local` only) — owner role on the demo project.
+  - `ux-review-owner@lexisync.test` (password: from the required `SEED_ADMIN_PASSWORD` env var, no default) — owner role on the demo project.
   - `ux-review-translator@lexisync.test` — translator role (role-gated UI checks).
   Both accounts are created with `LOCAL_AUTH=true` (email/password, no OAuth) so the pass works without external IdP. Credentials are printed by the seed script and stored in `docs/ux-baseline/<release>/credentials.md` (gitignored — never committed).
 - **Baseline storage:** screenshots + a11y tree captured to `docs/ux-baseline/<release>/` (persistent, committed to git, diffable across releases). Structure:

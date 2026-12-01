@@ -92,6 +92,6 @@
     "url": "https://github.com/sanderpost/lexisync/issues"
   },
   "engines": {
-    "node": ">=20.0.0"
+    "node": ">=22.0.0"
   }
 }
