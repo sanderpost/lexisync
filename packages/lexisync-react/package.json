@@ -37,9 +37,9 @@
   },
   "devDependencies": {
     "@testing-library/react": "^16.2.0",
-    "@types/react": "^19.0.0",
+    "@types/react": "^19.3.3",
     "@types/react-dom": "^19.0.0",
-    "@vitest/coverage-v8": "^5.0.0",
+    "@vitest/coverage-v8": "^5.1.2",
     "i18next": "^26.7.2",
     "jsdom": "^26.0.0",
     "react": "^19.0.0",
