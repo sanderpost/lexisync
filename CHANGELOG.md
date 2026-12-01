@@ -4,12 +4,12 @@ All notable changes to LexiSync are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/) and this project adheres
 to [Semantic Versioning](https://semver.org/).
 
-The app/Docker image is versioned by git tags `vX.Y.Z`; the npm packages (`lexisync`,
-`lexisync-react`, `lexisync-mcp`) are versioned independently (tags `<package>-vX.Y.Z`).
+The app/Docker image and the npm packages (`lexisync`, `lexisync-react`,
+`lexisync-mcp`) are released together from git tags `vX.Y.Z`.
 
 ## [Unreleased]
 
-## [1.0.0] - unreleased (date set when `v1.0.0` is tagged)
+## [1.0.0] - 2026-12-01
 
 First open-source release. LexiSync is now **free, MIT licensed and self-host only**:
 Docker image `ghcr.io/sanderpost/lexisync` + npm packages. The hosted service at
