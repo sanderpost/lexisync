@@ -87,14 +87,7 @@ if (await exists(distDir)) {
     let m;
     while ((m = hrefRe.exec(html))) {
       let href = m[1];
-      if (
-        href.startsWith('http://') ||
-        href.startsWith('https://') ||
-        href.startsWith('mailto:') ||
-        href.startsWith('data:') ||
-        href.startsWith('javascript:') ||
-        href.startsWith('#')
-      ) {
+      if (/^(?:https?:|mailto:|data:|javascript:|vbscript:|#)/i.test(href)) {
         continue;
       }
       const hash = href.indexOf('#');
@@ -109,9 +102,9 @@ if (await exists(distDir)) {
         target.endsWith('.html') ? target : `${target}.html`,
         path.join(target, 'index.html'),
       ];
-      const ok = await Promise.any(candidates.map((c) => exists(c).then((e) => (e ? c : Promise.reject())))).catch(
-        () => null,
-      );
+      const ok = await Promise.any(
+        candidates.map((c) => exists(c).then((e) => (e ? c : Promise.reject()))),
+      ).catch(() => null);
       if (!ok) {
         errors.push(`${rel(file, distDir)}: broken internal link ${m[1]}`);
       }

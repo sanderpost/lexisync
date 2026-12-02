@@ -1,6 +1,6 @@
 import { NextResponse } from 'next/server';
 import { waitUntil } from '@/lib/wait-until';
-import { blobHashPath } from '@/lib/cdn-paths';
+import { blobHashPath, internalAppOrigin, isSafeCdnSegment } from '@/lib/cdn-paths';
 
 export const runtime = 'edge';
 
@@ -39,6 +39,12 @@ export async function GET(
 
   let { projectId, hash, lng, ns } = await ctx.params;
   ns = ns.replace(/\.json$/i, '');
+  if (![projectId, hash, lng, ns].every(isSafeCdnSegment)) {
+    return NextResponse.json(
+      { error: 'Invalid path segment' },
+      { status: 400, headers: corsHeaders() },
+    );
+  }
   // version segment unused in path helper — hash path layout
   const path = blobHashPath(projectId, 'any', lng, ns, hash);
   const blobUrl = `${base}/${path}`;
@@ -51,7 +57,8 @@ export async function GET(
     return NextResponse.json({ error: 'Upstream error' }, { status: 502, headers: corsHeaders() });
   }
 
-  const origin = new URL(req.url).origin;
+  // Trusted origin from config — never the request Host (SSRF + hit-secret leak).
+  const origin = internalAppOrigin();
   const secret = process.env.CDN_HIT_SECRET || process.env.SESSION_SECRET || '';
   waitUntil(
     fetch(`${origin}/api/internal/cdn-hit`, {
