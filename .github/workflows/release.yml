@@ -236,18 +236,21 @@ jobs:
     timeout-minutes: 20
     permissions:
       contents: read
-      id-token: write # npm provenance
+      id-token: write # OIDC trusted publishing + provenance
     steps:
       - name: Checkout
         uses: actions/checkout@v5
 
       - name: Setup Node.js
-        uses: actions/setup-node@v5
+        # v7 does not inject a dummy NODE_AUTH_TOKEN when registry-url is set.
+        # registry-url is required so npm talks to registry.npmjs.org and starts
+        # the OIDC flow (without it, publish failed with ENEEDAUTH).
+        uses: actions/setup-node@v7
         with:
           node-version-file: .nvmrc
           cache: npm
-          # No registry-url / always-auth: setup-node@v5 would write a dummy
-          # NODE_AUTH_TOKEN into .npmrc and that can override OIDC publish.
+          registry-url: https://registry.npmjs.org
+          package-manager-cache: false
 
       - name: Install
         run: npm ci
@@ -264,6 +267,10 @@ jobs:
         run: |
           set -euo pipefail
           unset NODE_AUTH_TOKEN NPM_TOKEN || true
+          if [ -z "${ACTIONS_ID_TOKEN_REQUEST_URL:-}" ]; then
+            echo "::error::ACTIONS_ID_TOKEN_REQUEST_URL is empty; job needs id-token: write"
+            exit 1
+          fi
           NPM_VER=$(npm --version)
           echo "node $(node --version) npm $NPM_VER"
           if ! printf '%s\n' "$NPM_VER" | awk -F. '{
@@ -272,8 +279,6 @@ jobs:
             echo "::error::npm >= 11.5.1 is required for trusted publishing, got $NPM_VER"
             exit 1
           fi
-          # Prefer OIDC. A leftover .npmrc auth token would take precedence over it.
-          rm -f "$HOME/.npmrc"
           for NAME in lexisync lexisync-react lexisync-mcp; do
             VER=$(node -p "require('./packages/$NAME/package.json').version")
             if curl -fsS "https://registry.npmjs.org/${NAME}/${VER}" >/dev/null 2>&1; then
