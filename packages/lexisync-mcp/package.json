@@ -34,7 +34,7 @@
   "author": "Sander Post",
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/sanderpost/lexisync.git",
+    "url": "https://github.com/sanderpost/lexisync",
     "directory": "packages/lexisync-mcp"
   },
   "homepage": "https://github.com/sanderpost/lexisync/tree/main/packages/lexisync-mcp#readme",
