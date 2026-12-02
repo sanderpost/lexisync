@@ -39,7 +39,7 @@
     "@testing-library/react": "^16.2.0",
     "@types/react": "^19.0.0",
     "@types/react-dom": "^19.0.0",
-    "@vitest/coverage-v8": "^5.0.0",
+    "@vitest/coverage-v8": "^5.1.2",
     "i18next": "^26.7.2",
     "jsdom": "^26.0.0",
     "react": "^19.0.0",
@@ -47,7 +47,7 @@
     "react-i18next": "^15.4.1",
     "tsup": "^8.3.6",
     "typescript": "^5.7.2",
-    "vitest": "^5.0.0"
+    "vitest": "^5.1.2"
   },
   "author": "Sander Post",
   "repository": {
