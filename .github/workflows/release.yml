@@ -3,7 +3,9 @@
 # the repository is public.
 #
 # PRs and workflow_dispatch (dry-run) build and pack but do not publish.
-# Secret: NPM_TOKEN (granular npm token with publish rights on the three packages).
+# npm publish uses Trusted Publishing (OIDC). Do not set NODE_AUTH_TOKEN on the
+# publish step — a token in .npmrc can override OIDC and fail with 2FA/403.
+# Requires npm >= 11.5.1 (Node 24).
 
 name: Release
 
@@ -102,6 +104,8 @@ jobs:
 
   docker-build:
     name: Build and push image
+    # workflow_dispatch is for npm republish; image is only pushed on v* tags.
+    if: github.event_name != 'workflow_dispatch'
     runs-on: ubuntu-latest
     permissions:
       contents: read
@@ -242,8 +246,8 @@ jobs:
         with:
           node-version-file: .nvmrc
           cache: npm
-          registry-url: https://registry.npmjs.org
-          always-auth: true
+          # No registry-url / always-auth: setup-node@v5 would write a dummy
+          # NODE_AUTH_TOKEN into .npmrc and that can override OIDC publish.
 
       - name: Install
         run: npm ci
@@ -255,15 +259,21 @@ jobs:
 
       - name: Publish
         env:
-          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
           DIST_TAG: ${{ inputs.tag || 'latest' }}
           PROVENANCE: ${{ github.event.repository.private == false && '--provenance' || '' }}
         run: |
           set -euo pipefail
-          if [ -z "${NODE_AUTH_TOKEN:-}" ]; then
-            echo "::error::NPM_TOKEN is not set"
+          unset NODE_AUTH_TOKEN NPM_TOKEN || true
+          NPM_VER=$(npm --version)
+          echo "node $(node --version) npm $NPM_VER"
+          if ! printf '%s\n' "$NPM_VER" | awk -F. '{
+            exit !($1 > 11 || ($1 == 11 && $2 > 5) || ($1 == 11 && $2 == 5 && $3 >= 1))
+          }'; then
+            echo "::error::npm >= 11.5.1 is required for trusted publishing, got $NPM_VER"
             exit 1
           fi
+          # Prefer OIDC. A leftover .npmrc auth token would take precedence over it.
+          rm -f "$HOME/.npmrc"
           for NAME in lexisync lexisync-react lexisync-mcp; do
             VER=$(node -p "require('./packages/$NAME/package.json').version")
             if curl -fsS "https://registry.npmjs.org/${NAME}/${VER}" >/dev/null 2>&1; then
