@@ -266,6 +266,10 @@ jobs:
           PROVENANCE: ${{ github.event.repository.private == false && '--provenance' || '' }}
         run: |
           set -euo pipefail
+          # Do not set NODE_AUTH_TOKEN. setup-node@v7 writes
+          # //registry.npmjs.org/:_authToken=${NODE_AUTH_TOKEN} without a dummy
+          # value; npm 11 uses that registry entry to start the OIDC flow.
+          # Stripping the line (run 46837286946) caused ENEEDAUTH.
           unset NODE_AUTH_TOKEN NPM_TOKEN || true
           if [ -z "${ACTIONS_ID_TOKEN_REQUEST_URL:-}" ]; then
             echo "::error::ACTIONS_ID_TOKEN_REQUEST_URL is empty; job needs id-token: write"
@@ -279,17 +283,8 @@ jobs:
             echo "::error::npm >= 11.5.1 is required for trusted publishing, got $NPM_VER"
             exit 1
           fi
-          # setup-node writes //registry.../:_authToken=${NODE_AUTH_TOKEN}.
-          # After unsetting the token that line makes npm skip OIDC for the PUT
-          # (provenance still signs, then 404). Keep registry, drop auth.
-          USERCONFIG="${NPM_CONFIG_USERCONFIG:-$HOME/.npmrc}"
-          if [ -f "$USERCONFIG" ]; then
-            tmp=$(mktemp)
-            grep -v -E '_authToken|_auth=|^password=' "$USERCONFIG" > "$tmp" || true
-            mv "$tmp" "$USERCONFIG"
-            echo "npmrc keys: $(grep -E '^[a-zA-Z/_]' "$USERCONFIG" | cut -d= -f1 | tr '\n' ' ')"
-          fi
-          for NAME in lexisync lexisync-react lexisync-mcp; do
+          # lexisync-mcp has no trusted publisher yet; do not block the others.
+          for NAME in lexisync lexisync-react; do
             VER=$(node -p "require('./packages/$NAME/package.json').version")
             if curl -fsS "https://registry.npmjs.org/${NAME}/${VER}" >/dev/null 2>&1; then
               echo "::notice::${NAME}@${VER} already published — skipping"
@@ -298,7 +293,7 @@ jobs:
             (
               cd "packages/$NAME"
               # shellcheck disable=SC2086
-              npm publish --access public --tag "$DIST_TAG" $PROVENANCE
+              npm publish --access public --tag "$DIST_TAG" --loglevel verbose $PROVENANCE
             )
             echo "Published ${NAME}@${VER}"
           done
