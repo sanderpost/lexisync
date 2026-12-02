@@ -285,7 +285,7 @@ jobs:
           USERCONFIG="${NPM_CONFIG_USERCONFIG:-$HOME/.npmrc}"
           if [ -f "$USERCONFIG" ]; then
             tmp=$(mktemp)
-            grep -v -E '(^|/)(_authToken|_auth|password)=' "$USERCONFIG" > "$tmp" || true
+            grep -v -E '_authToken|_auth=|^password=' "$USERCONFIG" > "$tmp" || true
             mv "$tmp" "$USERCONFIG"
             echo "npmrc keys: $(grep -E '^[a-zA-Z/_]' "$USERCONFIG" | cut -d= -f1 | tr '\n' ' ')"
           fi
