@@ -12,6 +12,9 @@ updates:
     directory: /
     schedule:
       interval: monthly
+    groups:
+      github-actions:
+        update-types: ['minor', 'patch']
   - package-ecosystem: docker
     directory: /
     schedule:
