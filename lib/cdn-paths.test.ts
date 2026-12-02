@@ -6,6 +6,8 @@ import {
   publicCdnBase,
   appCdnSliceUrl,
   appCdnLanguagesUrl,
+  isSafeCdnSegment,
+  internalAppOrigin,
 } from './cdn-paths';
 
 describe('blob paths', () => {
@@ -61,5 +63,58 @@ describe('public URLs', () => {
     expect(appCdnLanguagesUrl('p1', 'production')).toBe(
       'https://cdn.example.com/p1/production/languages',
     );
+  });
+});
+
+describe('isSafeCdnSegment', () => {
+  it('accepts normal ids, tags, locales and namespaces', () => {
+    for (const v of [
+      'clx123abc',
+      'production',
+      '1.0.0',
+      'v2-rc.1',
+      'en',
+      'zh-Hans',
+      'pt_BR',
+      'common',
+      'my ns',
+    ]) {
+      expect(isSafeCdnSegment(v)).toBe(true);
+    }
+  });
+
+  it('rejects traversal and URL-structure characters', () => {
+    for (const v of [
+      '',
+      '.',
+      '..',
+      'a/b',
+      '..\\x',
+      'a?b',
+      'a#b',
+      'a%2Fb',
+      'a\nb',
+      'a\u0000b',
+      'x'.repeat(257),
+    ]) {
+      expect(isSafeCdnSegment(v)).toBe(false);
+    }
+  });
+});
+
+describe('internalAppOrigin', () => {
+  const prev = { ...process.env };
+  afterEach(() => {
+    process.env = { ...prev };
+  });
+
+  it('prefers INTERNAL_APP_URL, then NEXT_PUBLIC_APP_URL, then loopback', () => {
+    process.env.INTERNAL_APP_URL = 'http://internal:3000/';
+    process.env.NEXT_PUBLIC_APP_URL = 'https://app.example.com';
+    expect(internalAppOrigin()).toBe('http://internal:3000');
+    delete process.env.INTERNAL_APP_URL;
+    expect(internalAppOrigin()).toBe('https://app.example.com');
+    delete process.env.NEXT_PUBLIC_APP_URL;
+    expect(internalAppOrigin()).toBe('http://127.0.0.1:3000');
   });
 });

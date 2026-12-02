@@ -270,10 +270,10 @@ async function main() {
   console.log(`DEMO_SEED_VERSION=ux-review-${new Date().toISOString().slice(0, 10)}`);
   console.log(`OWNER_EMAIL=${OWNER_EMAIL}`);
   console.log(`TRANSLATOR_EMAIL=${TRANSLATOR_EMAIL}`);
-  console.log(`PASSWORD=${PASSWORD}`);
+  console.log('PASSWORD=<the SEED_ADMIN_PASSWORD you supplied>');
   console.log('═══════════════════════════════════════════════════');
   console.log(
-    '\nCredentials written to stdout only. Store in docs/ux-baseline/<release>/credentials.md (gitignored).',
+    '\nCredentials (except the password you supplied) written to stdout only. Store in docs/ux-baseline/<release>/credentials.md (gitignored).',
   );
 }
 

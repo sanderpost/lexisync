@@ -1,6 +1,6 @@
 import { NextResponse } from 'next/server';
 import { waitUntil } from '@/lib/wait-until';
-import { blobTagPath } from '@/lib/cdn-paths';
+import { blobTagPath, internalAppOrigin, isSafeCdnSegment } from '@/lib/cdn-paths';
 
 export const runtime = 'edge';
 
@@ -110,7 +110,15 @@ export async function GET(
   let { projectId, version, lng, ns } = await ctx.params;
   ns = ns.replace(/\.json$/i, '');
 
-  const origin = new URL(req.url).origin;
+  if (![projectId, version, lng, ns].every(isSafeCdnSegment)) {
+    return NextResponse.json(
+      { error: 'Invalid path segment' },
+      { status: 400, headers: corsHeaders() },
+    );
+  }
+
+  // Trusted origin from config — never the request Host (SSRF + hit-secret leak).
+  const origin = internalAppOrigin();
 
   // latest = working copy — fall through to Node API (needs DB)
   if (version === 'latest') {

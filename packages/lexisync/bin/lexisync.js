@@ -512,7 +512,11 @@ program
           const c = u.searchParams.get('code');
           const st = u.searchParams.get('state');
           if (err) {
-            res.end(`Auth error: ${err}`);
+            // Static text only: never reflect the query parameter into the response.
+            res.statusCode = 400;
+            res.setHeader('Content-Type', 'text/plain; charset=utf-8');
+            res.setHeader('X-Content-Type-Options', 'nosniff');
+            res.end('Authentication failed. Check your terminal for details.');
             server.close();
             reject(new Error(err));
             return;
@@ -522,6 +526,8 @@ program
             res.end('Invalid callback');
             return;
           }
+          res.setHeader('Content-Type', 'text/plain; charset=utf-8');
+          res.setHeader('X-Content-Type-Options', 'nosniff');
           res.end('Authentication successful. You can close this window.');
           server.close();
           resolve(c);

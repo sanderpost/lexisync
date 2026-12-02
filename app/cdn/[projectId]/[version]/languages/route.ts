@@ -1,4 +1,5 @@
 import { NextResponse } from 'next/server';
+import { blobLanguagesPath, internalAppOrigin, isSafeCdnSegment } from '@/lib/cdn-paths';
 
 export const runtime = 'edge';
 
@@ -26,11 +27,17 @@ export async function GET(
   ctx: { params: Promise<{ projectId: string; version: string }> },
 ) {
   const { projectId, version } = await ctx.params;
+  if (![projectId, version].every(isSafeCdnSegment)) {
+    return NextResponse.json(
+      { error: 'Invalid path segment' },
+      { status: 400, headers: corsHeaders() },
+    );
+  }
   const base = blobBase();
 
   if (version === 'latest') {
     // Fall back to legacy API for live languages
-    const origin = new URL(_req.url).origin;
+    const origin = internalAppOrigin();
     const res = await fetch(`${origin}/api/cdn/${encodeURIComponent(projectId)}/latest/languages`, {
       cache: 'no-store',
     });
@@ -51,7 +58,7 @@ export async function GET(
     );
   }
 
-  const blobUrl = `${base}/cdn/${projectId}/${version}/_languages.json`;
+  const blobUrl = `${base}/${blobLanguagesPath(projectId, version)}`;
   const res = await fetch(blobUrl, { cache: 'no-store' });
   if (res.status === 404) {
     return NextResponse.json(
