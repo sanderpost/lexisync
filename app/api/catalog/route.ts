@@ -407,6 +407,19 @@ export async function PATCH(req: Request) {
       return NextResponse.json({ error: 'contentStatus must be active or draft' }, { status: 400 });
     }
 
+    // Editor v2 (ED-8): optional optimistic-concurrency guard.
+    const baseRevisionId = body.baseRevisionId as unknown;
+    if (
+      baseRevisionId !== undefined &&
+      baseRevisionId !== null &&
+      (typeof baseRevisionId !== 'string' || !baseRevisionId)
+    ) {
+      return NextResponse.json(
+        { error: 'baseRevisionId must be a string or null' },
+        { status: 400 },
+      );
+    }
+
     const project = await prisma.project.findFirst({
       where: { id: projectId, organizationId },
     });
@@ -427,21 +440,37 @@ export async function PATCH(req: Request) {
     });
 
     const session = await getSession();
-    const { ensureKey, writeTranslationValue } = await import('@/lib/revisions');
+    const { ensureKey, writeTranslationValue, RevisionConflictError, currentRevisionState } =
+      await import('@/lib/revisions');
     const { keyId } = await ensureKey(projectId, namespace, identifier);
-    const result = await writeTranslationValue({
-      projectId,
-      keyId,
-      languageCode,
-      value: String(value),
-      origin: 'human',
-      referenceLng: project.referenceLng || 'en',
-      actor: {
-        userId: session.userId || null,
-        email: session.email || null,
-      },
-      ...(contentStatus ? { contentStatus } : {}),
-    });
+    const conflict = (current: Awaited<ReturnType<typeof currentRevisionState>>) =>
+      NextResponse.json({ error: 'conflict', current }, { status: 409 });
+    let result: Awaited<ReturnType<typeof writeTranslationValue>>;
+    try {
+      result = await writeTranslationValue({
+        projectId,
+        keyId,
+        languageCode,
+        value: String(value),
+        origin: 'human',
+        referenceLng: project.referenceLng || 'en',
+        actor: {
+          userId: session.userId || null,
+          email: session.email || null,
+        },
+        ...(contentStatus ? { contentStatus } : {}),
+        ...(baseRevisionId !== undefined
+          ? { baseRevisionId: baseRevisionId as string | null }
+          : {}),
+      });
+    } catch (e) {
+      if (e instanceof RevisionConflictError) return conflict(e.current);
+      // A guarded first write that lost the race on the unique (key, language).
+      if (baseRevisionId !== undefined && (e as { code?: string } | null)?.code === 'P2002') {
+        return conflict(await currentRevisionState(prisma, keyId, languageCode));
+      }
+      throw e;
+    }
 
     const translation = await prisma.translation.findUniqueOrThrow({
       where: { id: result.translationId },

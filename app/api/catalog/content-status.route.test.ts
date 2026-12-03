@@ -15,6 +15,8 @@ vi.mock('@/lib/auth', () => ({ requireOrgFromApiKey: async () => null }));
 vi.mock('@/lib/revisions', () => ({
   ensureKey: async () => ({ keyId: 'k1', namespaceId: 'ns1' }),
   writeTranslationValue: write,
+  RevisionConflictError: class extends Error {},
+  currentRevisionState: vi.fn(),
 }));
 
 const patch = (body: unknown) =>
