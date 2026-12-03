@@ -30,6 +30,7 @@ import {
   type GridItem,
 } from '@/lib/editor-v2/navigation';
 import { canApprove, liveChecks, splitTokens } from '@/lib/editor-v2/live-checks';
+import { mergeText, type SaveConflict } from '@/lib/editor-v2/undo-stack';
 import { findShortcut } from '@/lib/editor-v2/shortcuts';
 import { rowFlags, rowStatus, type RowStatus } from '@/lib/editor-v2/row-status';
 import { computeKeyRows, type KeyRow, type ViewSettings } from '@/lib/editor-v2/view-settings';
@@ -46,8 +47,11 @@ export type SaveStatus = 'active' | 'draft';
 export type SaveEntry = {
   value: string;
   status: SaveStatus;
-  state: 'pending' | 'saved' | 'failed';
+  state: 'pending' | 'saved' | 'failed' | 'conflict';
+  /** ED-8: the newer server value that blocked this save. */
+  conflict?: { theirs: string; author: string | null };
 };
+export type ConflictChoice = 'mine' | 'theirs' | 'merge';
 
 export const GRID_HEADER_HEIGHT = 32;
 const GROUP_HEIGHT = 32;
@@ -82,8 +86,17 @@ export type LanguageGridProps = {
   hasMore: boolean;
   loadingMore: boolean;
   onEndReached: () => void;
-  /** Resolves true when saved. */
-  onSave: (key: CatalogKey, lang: string, value: string, status: SaveStatus) => Promise<boolean>;
+  /** Resolves true when saved, a conflict when the server has a newer value (ED-8). */
+  onSave: (
+    key: CatalogKey,
+    lang: string,
+    value: string,
+    status: SaveStatus,
+  ) => Promise<boolean | SaveConflict>;
+  /** Cmd/Ctrl+Z (ED-8): undo the last saved change. */
+  onUndo?: () => void;
+  /** Bumped by the shell after an undo so the row drops its local value. */
+  undone?: { keyId: string; lang: string; n: number } | null;
   /** E: edit the focused key's description (Context panel). */
   onEditDescription?: (key: CatalogKey) => void;
   onActiveChange?: (key: CatalogKey | null, lang: string | null) => void;
@@ -224,6 +237,8 @@ export function LanguageGrid(props: LanguageGridProps) {
 
   const onGridKeyDown = (e: ReactKeyboardEvent<HTMLDivElement>) => {
     if (editing || (e.target as HTMLElement).tagName === 'TEXTAREA') return;
+    // Buttons in a conflict popover handle their own keys.
+    if ((e.target as HTMLElement).closest('[data-conflict]')) return;
     const sc = findShortcut(e, 'grid', { singleKeys: view.singleKeys, typing: false });
     if (!sc) {
       // Space toggles a group row as well (button semantics).
@@ -304,6 +319,10 @@ export function LanguageGrid(props: LanguageGridProps) {
         }
         break;
       }
+      case 'edit.undo':
+        e.preventDefault();
+        props.onUndo?.();
+        return;
       case 'review.approve':
       case 'review.reopen':
         if (!cellKey || focus?.type !== 'cell') return;
@@ -358,17 +377,24 @@ export function LanguageGrid(props: LanguageGridProps) {
     async (key: CatalogKey, lang: string, value: string, status: SaveStatus) => {
       const id = posId({ type: 'cell', keyId: key.id, lang });
       setSaves((m) => ({ ...m, [id]: { value, status, state: 'pending' } }));
-      let ok = false;
+      let result: boolean | SaveConflict = false;
       try {
-        ok = await onSave(key, lang, value, status);
+        result = await onSave(key, lang, value, status);
       } catch {
-        ok = false;
+        result = false;
       }
+      const next: SaveEntry =
+        typeof result === 'object'
+          ? {
+              value,
+              status,
+              state: 'conflict',
+              conflict: { theirs: result.theirs, author: result.author },
+            }
+          : { value, status, state: result ? 'saved' : 'failed' };
       // A newer edit of the same row wins.
       setSaves((m) =>
-        m[id]?.value !== value || m[id]?.status !== status
-          ? m
-          : { ...m, [id]: { value, status, state: ok ? 'saved' : 'failed' } },
+        m[id]?.value !== value || m[id]?.status !== status ? m : { ...m, [id]: next },
       );
     },
     [onSave],
@@ -388,11 +414,47 @@ export function LanguageGrid(props: LanguageGridProps) {
       // Enter (and blur) store an active value; Alt+Enter stores a draft.
       const status: SaveStatus = how === 'draft' ? 'draft' : 'active';
       const statusChange = how !== 'blur' && status !== current && !!base;
-      if (value === base && !statusChange && entry?.state !== 'failed') return;
+      const retry = entry?.state === 'failed' || entry?.state === 'conflict';
+      if (value === base && !statusChange && !retry) return;
       void persist(key, lang, value, value === base && how === 'blur' ? current : status);
     },
     [go, items, view.enter, saves, persist],
   );
+
+  // ED-8: resolve a save conflict on a row.
+  const resolveConflict = useCallback(
+    (key: CatalogKey, lang: string, choice: ConflictChoice) => {
+      const id = posId({ type: 'cell', keyId: key.id, lang });
+      const entry = saves[id];
+      if (!entry?.conflict) return;
+      if (choice === 'mine') {
+        void persist(key, lang, entry.value, entry.status);
+      } else if (choice === 'theirs') {
+        setSaves(({ [id]: _drop, ...rest }) => rest);
+        go({ type: 'cell', keyId: key.id, lang });
+      } else {
+        setSaves((m) => ({
+          ...m,
+          [id]: { ...entry, value: mergeText(entry.value, entry.conflict!.theirs) },
+        }));
+        setFocus({ type: 'cell', keyId: key.id, lang });
+        setEditing({ keyId: key.id, lang });
+      }
+    },
+    [saves, persist, go],
+  );
+
+  // After an undo the server value is the truth again.
+  const undone = props.undone;
+  useEffect(() => {
+    if (!undone) return;
+    const id = posId({ type: 'cell', keyId: undone.keyId, lang: undone.lang });
+    setSaves((m) => {
+      if (!(id in m)) return m;
+      const { [id]: _drop, ...rest } = m;
+      return rest;
+    });
+  }, [undone]);
 
   // Warm the editor chunk as soon as the grid is used.
   useEffect(() => {
@@ -475,6 +537,7 @@ export function LanguageGrid(props: LanguageGridProps) {
                   }}
                   saves={saves}
                   onFinish={(lang, value, how) => finishEdit(it.key, lang, value, how)}
+                  onResolve={(lang, choice) => resolveConflict(it.key, lang, choice)}
                 />
               )}
             </div>
@@ -549,6 +612,7 @@ type KeyBlockProps = {
   onFocusRow: (lang: string) => void;
   onStartEdit: (lang: string) => void;
   onFinish: (lang: string, value: string, how: FinishHow) => void;
+  onResolve: (lang: string, choice: ConflictChoice) => void;
 };
 
 const KeyBlock = memo(function KeyBlock(p: KeyBlockProps) {
@@ -603,6 +667,7 @@ const KeyBlock = memo(function KeyBlock(p: KeyBlockProps) {
             onFocusRow={p.onFocusRow}
             onStartEdit={p.onStartEdit}
             onFinish={p.onFinish}
+            onResolve={p.onResolve}
           />
         ))}
       </div>
@@ -622,6 +687,7 @@ function LanguageRow({
   onFocusRow,
   onStartEdit,
   onFinish,
+  onResolve,
 }: {
   row: KeyRow;
   keyData: CatalogKey;
@@ -634,6 +700,7 @@ function LanguageRow({
   onFocusRow: (lang: string) => void;
   onStartEdit: (lang: string) => void;
   onFinish: (lang: string, value: string, how: FinishHow) => void;
+  onResolve: (lang: string, choice: ConflictChoice) => void;
 }) {
   const isSource = row.kind === 'source';
   const [draft, setDraft] = useState<string | null>(null);
@@ -808,7 +875,46 @@ function LanguageRow({
           ))}
         </ul>
       )}
-      {save && (
+      {save?.state === 'conflict' && save.conflict && (
+        <div
+          data-conflict
+          role="group"
+          aria-label={NL.conflictLabel}
+          data-testid="conflict-popover"
+          className="mt-1 rounded border border-amber-300 bg-amber-50 p-2 text-[12px] text-amber-900"
+        >
+          <p role="alert">{NL.conflictTitle(save.conflict.author)}</p>
+          <p className="mt-1">
+            <span className="font-medium">{NL.conflictTheirs}:</span>{' '}
+            <span data-testid="conflict-their-value" className="whitespace-pre-wrap">
+              {save.conflict.theirs}
+            </span>
+          </p>
+          <div className="mt-1.5 flex gap-1.5">
+            {(
+              [
+                ['mine', NL.conflictMine],
+                ['theirs', NL.conflictTheirs],
+                ['merge', NL.conflictMerge],
+              ] as const
+            ).map(([choice, label]) => (
+              <button
+                key={choice}
+                type="button"
+                data-testid={`conflict-${choice}`}
+                className="rounded border border-amber-400 bg-white px-2 py-0.5 hover:bg-amber-100"
+                onClick={(e) => {
+                  e.stopPropagation();
+                  onResolve(row.lang, choice);
+                }}
+              >
+                {label}
+              </button>
+            ))}
+          </div>
+        </div>
+      )}
+      {save && save.state !== 'conflict' && (
         <p
           data-testid="save-indicator"
           role={failed ? 'alert' : undefined}

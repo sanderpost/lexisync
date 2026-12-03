@@ -61,7 +61,52 @@ export type WriteTranslationInput = {
    * Omitted means 'active', exactly as before.
    */
   contentStatus?: 'active' | 'draft';
+  /**
+   * Editor v2 (ED-8): the revision the client edited. When given and the
+   * head moved on (and the text differs), the write is refused with a
+   * RevisionConflictError. Omitted (CLI, API, jobs) keeps the old behaviour.
+   */
+  baseRevisionId?: string | null;
 };
+
+export type RevisionConflict = {
+  value: string;
+  revisionId: string | null;
+  authorEmail: string | null;
+  at: string | null;
+};
+
+/** The translation changed since the client's baseRevisionId (ED-8). */
+export class RevisionConflictError extends Error {
+  constructor(readonly current: RevisionConflict) {
+    super('revision_conflict');
+    this.name = 'RevisionConflictError';
+  }
+}
+
+/** Current head of one (key, language) for a 409 body. */
+export async function currentRevisionState(
+  tx: Tx,
+  keyId: string,
+  languageCode: string,
+): Promise<RevisionConflict> {
+  const t = await tx.translation.findUnique({
+    where: { keyId_languageCode: { keyId, languageCode } },
+    select: { value: true, currentRevisionId: true },
+  });
+  const rev = t?.currentRevisionId
+    ? await tx.translationRevision.findUnique({
+        where: { id: t.currentRevisionId },
+        select: { actorEmail: true, createdAt: true },
+      })
+    : null;
+  return {
+    value: t?.value ?? '',
+    revisionId: t?.currentRevisionId ?? null,
+    authorEmail: rev?.actorEmail ?? null,
+    at: rev?.createdAt ? rev.createdAt.toISOString() : null,
+  };
+}
 
 export type WriteTranslationResult = {
   translationId: string;
@@ -88,11 +133,23 @@ export async function writeTranslationValue(
     const hash = valueHash(value);
     const isSource = languageCode === input.referenceLng;
 
+    const guarded = input.baseRevisionId !== undefined;
+    if (guarded) {
+      // Lock the row so a concurrent guarded write waits and then sees our head.
+      await tx.$queryRaw`SELECT id FROM "Translation" WHERE "keyId" = ${input.keyId} AND "languageCode" = ${languageCode} FOR UPDATE`;
+    }
     const existing = await tx.translation.findUnique({
       where: {
         keyId_languageCode: { keyId: input.keyId, languageCode },
       },
     });
+    if (
+      guarded &&
+      (existing?.currentRevisionId ?? null) !== input.baseRevisionId &&
+      (existing?.value ?? '') !== value
+    ) {
+      throw new RevisionConflictError(await currentRevisionState(tx, input.keyId, languageCode));
+    }
 
     if (input.skipIfUnchanged !== false && existing && existing.value === value) {
       // Same text, other status (draft <-> active): flip the flag only, no revision.
