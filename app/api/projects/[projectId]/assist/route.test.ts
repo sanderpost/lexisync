@@ -12,6 +12,8 @@ const db: any = {
 const auth = vi.fn();
 vi.mock('@/lib/prisma', () => ({ default: db }));
 vi.mock('@/lib/dashboard-auth', () => ({ requireSessionProject: (id: string) => auth(id) }));
+const aiSettings = { enabled: true };
+vi.mock('@/lib/ai-settings', () => ({ getAiSettings: async () => aiSettings }));
 
 const { GET } = await import('./route');
 const { __resetFuzzyState } = await import('@/lib/assist-tm');
@@ -82,6 +84,7 @@ describe('GET /api/projects/:id/assist (ED-9)', () => {
     expect(res.status).toBe(200);
     const body = await res.json();
     expect(body.fuzzyAvailable).toBe(true);
+    expect(body.aiEnabled).toBe(true);
     expect(body.suggestions.map((s: any) => [s.n, s.label, s.text])).toEqual([
       [1, 'TM 100%', 'Bestand opslaan'],
       [2, 'TM 99%', 'Bestand opslaan (org)'],
@@ -131,10 +134,14 @@ describe('GET /api/projects/:id/assist (ED-9)', () => {
   it('source language and empty source: no TM lookup', async () => {
     const src = await (await call('keyId=k1&lng=en')).json();
     expect(src.suggestions).toEqual([]);
+    expect(src.aiEnabled).toBe(false);
     db.key.findFirst.mockResolvedValueOnce({ id: 'k1', translations: [] });
     const empty = await (await call('keyId=k1&lng=nl')).json();
     expect(empty.source).toBe('');
     expect(db.translationMemoryEntry.findMany).not.toHaveBeenCalled();
+    aiSettings.enabled = false;
+    expect((await (await call('keyId=k1&lng=nl')).json()).aiEnabled).toBe(false);
+    aiSettings.enabled = true;
   });
 
   it('auth, validation, missing key and errors', async () => {

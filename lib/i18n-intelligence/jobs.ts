@@ -909,7 +909,7 @@ async function applyProviderWrite(opts: {
   });
 }
 
-async function loadGlossary(projectId: string, targetLang: string): Promise<GlossaryTerm[]> {
+export async function loadGlossary(projectId: string, targetLang: string): Promise<GlossaryTerm[]> {
   const rows = await prisma.glossaryTerm.findMany({
     where: { projectId, enabled: true },
   });
