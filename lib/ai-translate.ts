@@ -19,25 +19,20 @@ export const AI_TRANSLATE_CHAR_BUDGET =
 /** Prefer gateway-friendly small model; override with AI_TRANSLATE_MODEL */
 export const AI_MODEL = process.env.AI_TRANSLATE_MODEL || 'openai/gpt-4.1-nano';
 
-/** Optional $ per 1M tokens for ledger estimates (nano-class defaults). */
-export const AI_INPUT_USD_PER_MTONKEN = Number(process.env.AI_INPUT_USD_PER_MTOK || 0.1);
-export const AI_OUTPUT_USD_PER_MTOKEN = Number(process.env.AI_OUTPUT_USD_PER_MTOK || 0.4);
-
 export function hashSource(text: string): string {
   return createHash('sha256').update(text, 'utf8').digest('hex').slice(0, 32);
 }
 
-async function getOpenAIClient() {
-  const { getAiApiKey, getAiPricing } = await import('@/lib/ai-pricing');
-  const pricing = await getAiPricing();
+async function getOpenAIClient(settings: { baseUrl: string }) {
+  const { getAiApiKey } = await import('@/lib/ai-settings');
   const apiKey = await getAiApiKey();
   if (!apiKey) {
     throw new Error(
-      'No OpenAI-compatible API key configured. Set one in Platform admin → AI pricing (BYOK), or set OPENAI_API_KEY / AI_GATEWAY_API_KEY.',
+      'No OpenAI-compatible API key configured. Set one in Platform admin → AI settings (BYOK), or set OPENAI_API_KEY / AI_GATEWAY_API_KEY.',
     );
   }
   const baseURL = (
-    pricing.baseUrl ||
+    settings.baseUrl ||
     process.env.OPENAI_BASE_URL ||
     process.env.AI_GATEWAY_BASE_URL ||
     'https://api.openai.com/v1'
@@ -67,8 +62,6 @@ export type TranslateItem = { key: string; source: string };
 export type AiUsage = {
   inputTokens: number;
   outputTokens: number;
-  /** Estimated cost in integer US cents (from token rates; not a billing invoice). */
-  costCents: number;
   model: string;
 };
 
@@ -102,32 +95,16 @@ function parseJsonObject(raw: string): Record<string, unknown> {
   return parsed as Record<string, unknown>;
 }
 
-export function estimateCostCents(
-  inputTokens: number,
-  outputTokens: number,
-  rates?: { inputUsdPerMTok: number; outputUsdPerMTok: number },
-): number {
-  const inputUsd = rates?.inputUsdPerMTok ?? AI_INPUT_USD_PER_MTONKEN;
-  const outputUsd = rates?.outputUsdPerMTok ?? AI_OUTPUT_USD_PER_MTOKEN;
-  const usd = (inputTokens / 1_000_000) * inputUsd + (outputTokens / 1_000_000) * outputUsd;
-  if (inputTokens <= 0 && outputTokens <= 0) return 0;
-  return Math.max(1, Math.ceil(usd * 100));
-}
-
 function usageFromCompletion(
   completion: {
     usage?: { prompt_tokens?: number; completion_tokens?: number } | null;
     model?: string;
   },
   fallbackModel: string,
-  rates?: { inputUsdPerMTok: number; outputUsdPerMTok: number },
 ): AiUsage {
-  const inputTokens = completion.usage?.prompt_tokens ?? 0;
-  const outputTokens = completion.usage?.completion_tokens ?? 0;
   return {
-    inputTokens,
-    outputTokens,
-    costCents: estimateCostCents(inputTokens, outputTokens, rates),
+    inputTokens: completion.usage?.prompt_tokens ?? 0,
+    outputTokens: completion.usage?.completion_tokens ?? 0,
     model: completion.model || fallbackModel,
   };
 }
@@ -166,13 +143,13 @@ async function gatewayChat(userPrompt: string): Promise<{
   content: string;
   usage: AiUsage;
 }> {
-  const { getAiPricing } = await import('@/lib/ai-pricing');
-  const pricing = await getAiPricing();
-  if (!pricing.enabled) {
+  const { getAiSettings } = await import('@/lib/ai-settings');
+  const settings = await getAiSettings();
+  if (!settings.enabled) {
     throw new Error('AI translate is disabled by platform admin');
   }
-  const model = pricing.model || AI_MODEL;
-  const client = await getOpenAIClient();
+  const model = settings.model || AI_MODEL;
+  const client = await getOpenAIClient(settings);
   let completion;
   try {
     completion = await client.chat.completions.create({
@@ -198,10 +175,7 @@ async function gatewayChat(userPrompt: string): Promise<{
   }
   return {
     content: completion.choices[0]?.message?.content || '{}',
-    usage: usageFromCompletion(completion, model, {
-      inputUsdPerMTok: pricing.inputUsdPerMTok,
-      outputUsdPerMTok: pricing.outputUsdPerMTok,
-    }),
+    usage: usageFromCompletion(completion, model),
   };
 }
 
@@ -219,7 +193,7 @@ export async function aiTranslateBatch(opts: {
   if (!items.length) {
     return {
       translations: {},
-      usage: { inputTokens: 0, outputTokens: 0, costCents: 0, model: AI_MODEL },
+      usage: { inputTokens: 0, outputTokens: 0, model: AI_MODEL },
     };
   }
 
@@ -262,7 +236,7 @@ export async function aiTranslateBatchMulti(opts: {
   if (!items.length || !langs.length) {
     return {
       translations: {},
-      usage: { inputTokens: 0, outputTokens: 0, costCents: 0, model: AI_MODEL },
+      usage: { inputTokens: 0, outputTokens: 0, model: AI_MODEL },
     };
   }
 

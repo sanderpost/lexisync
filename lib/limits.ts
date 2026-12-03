@@ -22,10 +22,6 @@ export interface Limits {
   cdnReadsPerHour: number;
   /** CDN reads per client IP per rolling hour (abuse guard). */
   cdnReadsPerIpPerHour: number;
-  /** Monthly AI spend cap in cents (org override wins). null = no cap. */
-  aiBudgetMonthlyCents: number | null;
-  /** Per-run AI spend cap in cents (org override wins). null = no cap. */
-  aiBudgetPerRunCents: number | null;
 }
 
 function intEnv(name: string, fallback: number): number {
@@ -33,11 +29,6 @@ function intEnv(name: string, fallback: number): number {
   if (raw === undefined || raw.trim() === '') return fallback;
   const n = Number(raw);
   return Number.isFinite(n) ? Math.trunc(n) : fallback;
-}
-
-function optionalIntEnv(name: string): number | null {
-  const n = intEnv(name, UNLIMITED);
-  return n < 0 ? null : n;
 }
 
 export function getLimits(): Limits {
@@ -51,8 +42,6 @@ export function getLimits(): Limits {
     maxSourceWords: intEnv('LIMIT_MAX_SOURCE_WORDS', UNLIMITED),
     cdnReadsPerHour: intEnv('LIMIT_CDN_READS_PER_HOUR', UNLIMITED),
     cdnReadsPerIpPerHour: intEnv('LIMIT_CDN_READS_PER_IP_PER_HOUR', 2_000),
-    aiBudgetMonthlyCents: optionalIntEnv('AI_BUDGET_MONTHLY_CENTS'),
-    aiBudgetPerRunCents: optionalIntEnv('AI_BUDGET_PER_RUN_CENTS'),
   };
 }
 

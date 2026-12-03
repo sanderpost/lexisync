@@ -31,7 +31,6 @@ export type TranslateResultItem = {
 export type TranslateUsage = {
   inputTokens?: number;
   outputTokens?: number;
-  costCents?: number;
 };
 
 export type TranslateResult = {

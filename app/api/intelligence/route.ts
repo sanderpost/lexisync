@@ -43,7 +43,6 @@ type JobListItem = {
   providerCallCount: number;
   failedCount: number;
   quarantinedCount: number;
-  costCentsActual: number;
   startedAt: string | null;
   finishedAt: string | null;
   createdAt: string;
@@ -62,7 +61,6 @@ function serializeJob(job: {
   providerCallCount: number;
   failedCount: number;
   quarantinedCount: number;
-  costCentsActual: number;
   startedAt: Date | null;
   finishedAt: Date | null;
   createdAt: Date;
@@ -80,7 +78,6 @@ function serializeJob(job: {
     providerCallCount: job.providerCallCount,
     failedCount: job.failedCount,
     quarantinedCount: job.quarantinedCount,
-    costCentsActual: job.costCentsActual,
     startedAt: job.startedAt ? job.startedAt.toISOString() : null,
     finishedAt: job.finishedAt ? job.finishedAt.toISOString() : null,
     createdAt: job.createdAt.toISOString(),
@@ -373,7 +370,6 @@ export async function GET(req: Request) {
           attempts: it.attempts,
           lastError: it.lastError,
           quarantineReason: it.quarantineReason,
-          costCents: it.costCents,
         })),
         statusCounts: visibleItems.reduce<Record<string, number>>((acc, it) => {
           acc[it.status] = (acc[it.status] || 0) + 1;

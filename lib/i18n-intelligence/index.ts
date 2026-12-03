@@ -10,7 +10,6 @@ export * from './style';
 export * from './glossary';
 export * from './tm';
 export * from './confidence';
-export * from './budget';
 export * from './context';
 export * from './provider';
 

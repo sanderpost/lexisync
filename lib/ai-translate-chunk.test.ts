@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { chunkTranslateItems, estimateCostCents } from './ai-translate';
+import { chunkTranslateItems } from './ai-translate';
 
 describe('chunkTranslateItems', () => {
   it('keeps small sets in one chunk', () => {
@@ -19,15 +19,5 @@ describe('chunkTranslateItems', () => {
     expect(chunks.length).toBe(3);
     expect(chunks[0]).toHaveLength(20);
     expect(chunks[2]).toHaveLength(10);
-  });
-});
-
-describe('estimateCostCents', () => {
-  it('returns 0 for empty usage', () => {
-    expect(estimateCostCents(0, 0)).toBe(0);
-  });
-
-  it('rounds up tiny non-zero usage', () => {
-    expect(estimateCostCents(1000, 1000)).toBeGreaterThanOrEqual(1);
   });
 });

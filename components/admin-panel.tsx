@@ -76,11 +76,9 @@ export function AdminPanel({
   const [error, setError] = useState(initialError || '');
   const [busy, setBusy] = useState<string | null>(null);
   const [tab, setTab] = useState<'stats' | 'users' | 'orgs' | 'audit' | 'ai'>('stats');
-  const [aiPricing, setAiPricing] = useState<{
+  const [aiSettings, setAiSettings] = useState<{
     model: string;
     baseUrl: string;
-    inputUsdPerMTok: number;
-    outputUsdPerMTok: number;
     maxKeysPerRequest: number;
     charBudgetPerRequest: number;
     enabled: boolean;
@@ -209,39 +207,39 @@ export function AdminPanel({
 
   const s = data.stats;
 
-  async function loadAiPricing() {
+  async function loadAiSettings() {
     setAiMsg('');
     try {
-      const res = await fetch('/api/admin/ai-pricing', { credentials: 'same-origin' });
+      const res = await fetch('/api/admin/ai-settings', { credentials: 'same-origin' });
       const body = await res.json().catch(() => ({}));
       if (!res.ok) throw new Error(body.error || `HTTP ${res.status}`);
-      setAiPricing(body.pricing);
+      setAiSettings(body.settings);
     } catch (e) {
-      setAiMsg(e instanceof Error ? e.message : 'Failed to load AI pricing');
+      setAiMsg(e instanceof Error ? e.message : 'Failed to load AI settings');
     }
   }
 
-  async function saveAiPricing() {
-    if (!aiPricing) return;
+  async function saveAiSettings() {
+    if (!aiSettings) return;
     setAiBusy(true);
     setAiMsg('');
     try {
-      const res = await fetch('/api/admin/ai-pricing', {
+      const res = await fetch('/api/admin/ai-settings', {
         method: 'PUT',
         credentials: 'same-origin',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
-          ...aiPricing,
+          ...aiSettings,
           ...(aiApiKeyDraft.trim() ? { apiKey: aiApiKeyDraft.trim() } : {}),
         }),
       });
       const body = await res.json().catch(() => ({}));
       if (!res.ok) throw new Error(body.error || `HTTP ${res.status}`);
-      setAiPricing(body.pricing);
+      setAiSettings(body.settings);
       setAiApiKeyDraft('');
       setAiMsg(
         t('admin.ai.saved', {
-          defaultValue: 'AI pricing saved — used for cost estimates and request gating.',
+          defaultValue: 'AI settings saved.',
         }),
       );
     } catch (e) {
@@ -312,7 +310,7 @@ export function AdminPanel({
             ['users', t('admin.tabs.accounts', { defaultValue: 'Accounts' })],
             ['orgs', t('admin.tabs.organizations', { defaultValue: 'Organizations' })],
             ['audit', t('admin.tabs.audit', { defaultValue: 'Audit log' })],
-            ['ai', t('admin.tabs.ai', { defaultValue: 'AI pricing' })],
+            ['ai', t('admin.tabs.ai', { defaultValue: 'AI settings' })],
           ] as const
         ).map(([id, label]) => (
           <button
@@ -320,7 +318,7 @@ export function AdminPanel({
             type="button"
             onClick={() => {
               setTab(id);
-              if (id === 'ai') void loadAiPricing();
+              if (id === 'ai') void loadAiSettings();
             }}
             className={`-mb-px shrink-0 px-3 py-2 text-sm font-medium border-b-2 sm:px-4 ${
               tab === id
@@ -618,16 +616,16 @@ export function AdminPanel({
         <div className="max-w-xl space-y-4 rounded-xl border border-slate-200 bg-white p-5">
           <div>
             <h2 className="text-base font-semibold text-slate-900">
-              {t('admin.ai.title', { defaultValue: 'AI Gateway pricing' })}
+              {t('admin.ai.title', { defaultValue: 'AI settings' })}
             </h2>
             <p className="mt-1 text-sm text-slate-500">
               {t('admin.ai.help', {
                 defaultValue:
-                  'Token rates depend on the underlying model. These prices drive cost estimates, usage ledger cents, and whether user translate requests are allowed under plan monthly AI budgets.',
+                  'Bring your own key for any OpenAI-compatible endpoint. AI translate runs when it is enabled here and stays within the per-request limits below.',
               })}
             </p>
           </div>
-          {aiPricing && (
+          {aiSettings && (
             <div className="space-y-3">
               <label className="block text-sm">
                 <span className="font-medium text-slate-700">
@@ -635,8 +633,8 @@ export function AdminPanel({
                 </span>
                 <input
                   className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 font-mono text-sm"
-                  value={aiPricing.model}
-                  onChange={(e) => setAiPricing({ ...aiPricing, model: e.target.value })}
+                  value={aiSettings.model}
+                  onChange={(e) => setAiSettings({ ...aiSettings, model: e.target.value })}
                   placeholder="gpt-4.1-nano"
                 />
               </label>
@@ -648,8 +646,8 @@ export function AdminPanel({
                 </span>
                 <input
                   className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 font-mono text-sm"
-                  value={aiPricing.baseUrl}
-                  onChange={(e) => setAiPricing({ ...aiPricing, baseUrl: e.target.value })}
+                  value={aiSettings.baseUrl}
+                  onChange={(e) => setAiSettings({ ...aiSettings, baseUrl: e.target.value })}
                   placeholder="https://api.openai.com/v1"
                 />
                 <span className="mt-1 block text-xs text-slate-400">
@@ -670,13 +668,13 @@ export function AdminPanel({
                   value={aiApiKeyDraft}
                   onChange={(e) => setAiApiKeyDraft(e.target.value)}
                   placeholder={
-                    aiPricing.apiKeyConfigured
-                      ? aiPricing.apiKeyMasked || '•••• stored — paste to replace'
+                    aiSettings.apiKeyConfigured
+                      ? aiSettings.apiKeyMasked || '•••• stored — paste to replace'
                       : 'sk-…'
                   }
                 />
                 <span className="mt-1 block text-xs text-slate-400">
-                  {aiPricing.apiKeyConfigured
+                  {aiSettings.apiKeyConfigured
                     ? t('admin.ai.apiKeyStored', {
                         defaultValue: 'A key is stored (encrypted). Leave blank to keep it.',
                       })
@@ -689,60 +687,30 @@ export function AdminPanel({
               <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                 <label className="block text-sm">
                   <span className="font-medium text-slate-700">
-                    {t('admin.ai.inputRate', { defaultValue: 'Input $ / 1M tokens' })}
-                  </span>
-                  <input
-                    type="number"
-                    step="0.001"
-                    min={0}
-                    className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 font-mono text-sm"
-                    value={aiPricing.inputUsdPerMTok}
-                    onChange={(e) =>
-                      setAiPricing({ ...aiPricing, inputUsdPerMTok: Number(e.target.value) })
-                    }
-                  />
-                </label>
-                <label className="block text-sm">
-                  <span className="font-medium text-slate-700">
-                    {t('admin.ai.outputRate', { defaultValue: 'Output $ / 1M tokens' })}
-                  </span>
-                  <input
-                    type="number"
-                    step="0.001"
-                    min={0}
-                    className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 font-mono text-sm"
-                    value={aiPricing.outputUsdPerMTok}
-                    onChange={(e) =>
-                      setAiPricing({ ...aiPricing, outputUsdPerMTok: Number(e.target.value) })
-                    }
-                  />
-                </label>
-                <label className="block text-sm">
-                  <span className="font-medium text-slate-700">
-                    {t('admin.ai.maxKeys', { defaultValue: 'Max keys / request' })}
+                    {t('admin.ai.maxKeys', { defaultValue: 'Max keys per request' })}
                   </span>
                   <input
                     type="number"
                     min={1}
                     className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 font-mono text-sm"
-                    value={aiPricing.maxKeysPerRequest}
+                    value={aiSettings.maxKeysPerRequest}
                     onChange={(e) =>
-                      setAiPricing({ ...aiPricing, maxKeysPerRequest: Number(e.target.value) })
+                      setAiSettings({ ...aiSettings, maxKeysPerRequest: Number(e.target.value) })
                     }
                   />
                 </label>
                 <label className="block text-sm">
                   <span className="font-medium text-slate-700">
-                    {t('admin.ai.charBudget', { defaultValue: 'Char budget / request' })}
+                    {t('admin.ai.charLimit', { defaultValue: 'Max characters per request' })}
                   </span>
                   <input
                     type="number"
                     min={1000}
                     className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 font-mono text-sm"
-                    value={aiPricing.charBudgetPerRequest}
+                    value={aiSettings.charBudgetPerRequest}
                     onChange={(e) =>
-                      setAiPricing({
-                        ...aiPricing,
+                      setAiSettings({
+                        ...aiSettings,
                         charBudgetPerRequest: Number(e.target.value),
                       })
                     }
@@ -752,8 +720,8 @@ export function AdminPanel({
               <label className="flex items-center gap-2 text-sm">
                 <input
                   type="checkbox"
-                  checked={aiPricing.enabled}
-                  onChange={(e) => setAiPricing({ ...aiPricing, enabled: e.target.checked })}
+                  checked={aiSettings.enabled}
+                  onChange={(e) => setAiSettings({ ...aiSettings, enabled: e.target.checked })}
                 />
                 <span>
                   {t('admin.ai.enabled', {
@@ -765,29 +733,23 @@ export function AdminPanel({
                 <button
                   type="button"
                   disabled={aiBusy}
-                  onClick={() => void saveAiPricing()}
+                  onClick={() => void saveAiSettings()}
                   className="rounded-lg bg-sky-600 px-4 py-2 text-sm font-semibold text-white hover:bg-sky-500 disabled:opacity-50"
                 >
                   {aiBusy
                     ? t('admin.ai.saving', { defaultValue: 'Saving…' })
-                    : t('admin.ai.save', { defaultValue: 'Save pricing' })}
+                    : t('admin.ai.save', { defaultValue: 'Save settings' })}
                 </button>
                 <button
                   type="button"
                   disabled={aiBusy}
-                  onClick={() => void loadAiPricing()}
+                  onClick={() => void loadAiSettings()}
                   className="rounded-lg border border-slate-200 px-4 py-2 text-sm text-slate-600"
                 >
                   {t('admin.ai.reload', { defaultValue: 'Reload' })}
                 </button>
               </div>
               {aiMsg && <p className="text-sm text-slate-600">{aiMsg}</p>}
-              <p className="text-xs text-slate-400">
-                {t('admin.ai.note', {
-                  defaultValue:
-                    'Rates feed ledger cents and monthly budget gating for user translate jobs. Match them to your Vercel AI Gateway / model card.',
-                })}
-              </p>
             </div>
           )}
         </div>

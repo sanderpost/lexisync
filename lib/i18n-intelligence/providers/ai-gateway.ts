@@ -1,22 +1,21 @@
 /**
- * AI Gateway provider — large JSON batches + platform token pricing for ledger.
+ * AI Gateway provider: large JSON batches, chunked by the platform per-request limits.
  */
 import { AI_MODEL, aiTranslateBatch, chunkTranslateItems, type AiUsage } from '@/lib/ai-translate';
-import { getAiPricing } from '@/lib/ai-pricing';
+import { getAiSettings } from '@/lib/ai-settings';
 import type { TranslateRequest, TranslateResult, TranslationProvider } from '../provider';
 import { isTransientError } from '../provider';
 
 export const AI_GATEWAY_PROVIDER_ID = 'ai-gateway' as const;
 
 function emptyUsage(model = AI_MODEL): AiUsage {
-  return { inputTokens: 0, outputTokens: 0, costCents: 0, model };
+  return { inputTokens: 0, outputTokens: 0, model };
 }
 
 function addUsage(a: AiUsage, b: AiUsage): AiUsage {
   return {
     inputTokens: a.inputTokens + b.inputTokens,
     outputTokens: a.outputTokens + b.outputTokens,
-    costCents: a.costCents + b.costCents,
     model: b.model || a.model,
   };
 }
@@ -29,21 +28,21 @@ export const AiGatewayProvider: TranslationProvider = {
       return { provider: this.id, model: AI_MODEL, items: [], usage: {} };
     }
 
-    const pricing = await getAiPricing();
-    if (!pricing.enabled) {
+    const settings = await getAiSettings();
+    if (!settings.enabled) {
       throw new Error('AI translate is disabled by platform admin');
     }
 
     const chunks = chunkTranslateItems(
       req.items.map((it) => ({ key: it.id, source: it.source })),
       {
-        maxKeys: pricing.maxKeysPerRequest,
-        charBudget: pricing.charBudgetPerRequest,
+        maxKeys: settings.maxKeysPerRequest,
+        charBudget: settings.charBudgetPerRequest,
       },
     );
 
     const translations: Record<string, string> = {};
-    let usage = emptyUsage(pricing.model);
+    let usage = emptyUsage(settings.model);
 
     for (const chunk of chunks) {
       const res = await aiTranslateBatch({
@@ -66,12 +65,11 @@ export const AiGatewayProvider: TranslationProvider = {
 
     return {
       provider: this.id,
-      model: usage.model || pricing.model || AI_MODEL,
+      model: usage.model || settings.model || AI_MODEL,
       items,
       usage: {
         inputTokens: usage.inputTokens,
         outputTokens: usage.outputTokens,
-        costCents: usage.costCents,
       },
     };
   },

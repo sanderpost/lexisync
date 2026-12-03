@@ -65,28 +65,23 @@ model Membership {
 }
 
 model Organization {
-  id                   String                   @id @default(cuid())
-  name                 String
-  slug                 String                   @unique
-  apiKey               String?                  @unique
-  publicApiKey         String?                  @unique
-  onboardingStep       Int                      @default(1)
-  onboardingComplete   Boolean                  @default(false)
-  // ── Phase 3 AI budget / concurrency ────────────────────────────────────
-  /// Monthly AI budget in cents. null = AI_BUDGET_MONTHLY_CENTS env (unset = no cap).
-  aiBudgetMonthlyCents Int?
-  /// Per-run AI budget in cents. null = AI_BUDGET_PER_RUN_CENTS env (unset = no cap).
-  aiBudgetPerRunCents  Int?
+  id                 String                   @id @default(cuid())
+  name               String
+  slug               String                   @unique
+  apiKey             String?                  @unique
+  publicApiKey       String?                  @unique
+  onboardingStep     Int                      @default(1)
+  onboardingComplete Boolean                  @default(false)
+  // ── Phase 3 AI concurrency ─────────────────────────────────────────────
   /// Maximum concurrent AI provider calls for this org.
-  aiConcurrency        Int                      @default(2)
-  createdAt            DateTime                 @default(now())
-  updatedAt            DateTime                 @updatedAt
-  projects             Project[]
-  memberships          Membership[]
-  apiCredentials       ApiCredential[]
-  translationMemory    TranslationMemoryEntry[]
-  aiUsage              AiUsageLedger[]
-  translateJobs        TranslateJob[]
+  aiConcurrency      Int                      @default(2)
+  createdAt          DateTime                 @default(now())
+  updatedAt          DateTime                 @updatedAt
+  projects           Project[]
+  memberships        Membership[]
+  apiCredentials     ApiCredential[]
+  translationMemory  TranslationMemoryEntry[]
+  translateJobs      TranslateJob[]
 
   @@map("Organization")
 }
@@ -551,38 +546,34 @@ model TranslationMemoryEntry {
 
 /// TranslateJob (Phase 3) — a batch translation run.
 model TranslateJob {
-  id                 String             @id @default(cuid())
-  projectId          String
-  project            Project            @relation(fields: [projectId], references: [id], onDelete: Cascade)
-  organizationId     String
-  organization       Organization       @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  id                String             @id @default(cuid())
+  projectId         String
+  project           Project            @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  organizationId    String
+  organization      Organization       @relation(fields: [organizationId], references: [id], onDelete: Cascade)
   /// auto | bulk | refresh_stale | fill_missing | suggest
-  type               String
+  type              String
   /// queued | running | completed | failed | cancelled | partial
-  status             String             @default("queued")
+  status            String             @default("queued")
   /// source_write | sync | api | dashboard | schedule
-  trigger            String             @default("dashboard")
+  trigger           String             @default("dashboard")
   /// Snapshot of autoTranslateConfig at job start.
-  policySnapshot     Json?
-  targetLanguages    String[]           @default([])
-  itemCount          Int                @default(0)
-  doneCount          Int                @default(0)
-  tmHitCount         Int                @default(0)
-  providerCallCount  Int                @default(0)
-  failedCount        Int                @default(0)
-  quarantinedCount   Int                @default(0)
-  costCentsEstimated Int                @default(0)
-  costCentsActual    Int                @default(0)
-  budgetRunCents     Int?
-  error              String?            @db.Text
-  startedAt          DateTime?
-  finishedAt         DateTime?
+  policySnapshot    Json?
+  targetLanguages   String[]           @default([])
+  itemCount         Int                @default(0)
+  doneCount         Int                @default(0)
+  tmHitCount        Int                @default(0)
+  providerCallCount Int                @default(0)
+  failedCount       Int                @default(0)
+  quarantinedCount  Int                @default(0)
+  error             String?            @db.Text
+  startedAt         DateTime?
+  finishedAt        DateTime?
   /// Idempotency key — collisions collapse to the same job.
-  idempotencyKey     String             @unique
-  createdAt          DateTime           @default(now())
-  updatedAt          DateTime           @updatedAt
-  items              TranslateJobItem[]
-  usage              AiUsageLedger[]
+  idempotencyKey    String             @unique
+  createdAt         DateTime           @default(now())
+  updatedAt         DateTime           @updatedAt
+  items             TranslateJobItem[]
 
   @@index([projectId, status, createdAt])
   @@index([organizationId, status, createdAt])
@@ -608,38 +599,12 @@ model TranslateJobItem {
   lastError        String?      @db.Text
   quarantineReason String?      @db.Text
   provenance       Json?
-  costCents        Int          @default(0)
   createdAt        DateTime     @default(now())
   updatedAt        DateTime     @updatedAt
 
   @@unique([jobId, keyId, languageCode])
   @@index([status])
   @@index([keyId, languageCode])
-}
-
-/// AiUsageLedger (Phase 3) — per-call AI cost trace.
-model AiUsageLedger {
-  id             String        @id @default(cuid())
-  organizationId String
-  organization   Organization  @relation(fields: [organizationId], references: [id], onDelete: Cascade)
-  projectId      String?
-  jobId          String?
-  job            TranslateJob? @relation(fields: [jobId], references: [id], onDelete: SetNull)
-  jobItemId      String?
-  provider       String
-  model          String?
-  inputTokens    Int?
-  outputTokens   Int?
-  /// Generic unit count (segments, characters). Provider-specific.
-  units          Int?
-  costCents      Int           @default(0)
-  /// translate | suggest | …
-  kind           String        @default("translate")
-  createdAt      DateTime      @default(now())
-
-  @@index([organizationId, createdAt])
-  @@index([projectId, createdAt])
-  @@index([jobId])
 }
 
 /// Platform-wide key/value config (singleton rows by key).
