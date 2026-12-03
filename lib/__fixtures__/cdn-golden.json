@@ -1,0 +1,22 @@
+{
+  "published": {
+    "cdn/p1/production/_languages.json": "{\"projectId\":\"p1\",\"version\":\"production\",\"referenceLng\":\"en\",\"languages\":[{\"code\":\"en\",\"name\":\"English\",\"isSource\":true},{\"code\":\"nl\",\"name\":\"Nederlands\",\"isSource\":false},{\"code\":\"de\",\"name\":\"Deutsch\",\"isSource\":false}],\"publishedAt\":\"<publishedAt>\",\"manifestId\":\"m1\"}",
+    "cdn/p1/immutable/485ef041922d27ca8efc500f/nl/errors.json": "{\"not_found\":\"Niet gevonden\"}",
+    "cdn/p1/immutable/7030f726cf7dcdf42641e301/en/errors.json": "{\"not_found\":\"Not found\"}",
+    "cdn/p1/immutable/869a51496a797cb5bb79e206/nl/common.json": "{\"welcome.title\":\"Welkom, {{name}}!\",\"cart.items_one\":\"{{count}} artikel\",\"cart.items_other\":\"{{count}} artikelen\",\"emoji.thumbs\":\"\"}",
+    "cdn/p1/immutable/c7ca14a79fff091b26543e36/de/common.json": "{\"welcome.title\":\"Willkommen, {{name}}!\",\"html.bold\":\"Sie haben <b>neue</b> Nachrichten\"}",
+    "cdn/p1/immutable/fc13c0c76f4cee5c3fdef59c/en/common.json": "{\"welcome.title\":\"Welcome, {{name}}!\",\"cart.items_one\":\"{{count}} item\",\"cart.items_other\":\"{{count}} items\",\"emoji.thumbs\":\"Nice 👍🏽 café\",\"html.bold\":\"You have <b>new</b> messages\\nand \\\"quotes\\\" \\\\ slashes\"}",
+    "cdn/p1/production/de/common.json": "{\"welcome.title\":\"Willkommen, {{name}}!\",\"html.bold\":\"Sie haben <b>neue</b> Nachrichten\"}",
+    "cdn/p1/production/en/common.json": "{\"welcome.title\":\"Welcome, {{name}}!\",\"cart.items_one\":\"{{count}} item\",\"cart.items_other\":\"{{count}} items\",\"emoji.thumbs\":\"Nice 👍🏽 café\",\"html.bold\":\"You have <b>new</b> messages\\nand \\\"quotes\\\" \\\\ slashes\"}",
+    "cdn/p1/production/en/errors.json": "{\"not_found\":\"Not found\"}",
+    "cdn/p1/production/nl/common.json": "{\"welcome.title\":\"Welkom, {{name}}!\",\"cart.items_one\":\"{{count}} artikel\",\"cart.items_other\":\"{{count}} artikelen\",\"emoji.thumbs\":\"\"}",
+    "cdn/p1/production/nl/errors.json": "{\"not_found\":\"Niet gevonden\"}"
+  },
+  "working": {
+    "en/common": "{\"welcome.title\":\"Welcome, {{name}}!\",\"cart.items_one\":\"{{count}} item\",\"cart.items_other\":\"{{count}} items\",\"emoji.thumbs\":\"Nice 👍🏽 café\",\"html.bold\":\"You have <b>new</b> messages\\nand \\\"quotes\\\" \\\\ slashes\"}",
+    "nl/common": "{\"welcome.title\":\"Welkom, {{name}}!\",\"cart.items_one\":\"{{count}} artikel\",\"cart.items_other\":\"{{count}} artikelen\",\"emoji.thumbs\":\"\"}",
+    "de/common": "{\"welcome.title\":\"Willkommen, {{name}}!\",\"html.bold\":\"Sie haben <b>neue</b> Nachrichten\"}",
+    "en/errors": "{\"not_found\":\"Not found\"}",
+    "nl/errors": "{\"not_found\":\"Niet gevonden\"}"
+  }
+}

@@ -23,6 +23,7 @@ export default defineConfig({
     include: [
       'lib/**/*.test.ts',
       'components/**/*.test.tsx',
+      'components/**/*.test.ts',
       'packages/lexisync/**/*.test.js',
       'packages/lexisync/**/*.test.ts',
       'packages/lexisync-react/src/**/*.test.ts',

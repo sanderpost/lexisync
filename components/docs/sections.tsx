@@ -187,8 +187,8 @@ export function DashboardSection() {
           publish.
         </li>
         <li>
-          <strong>AI translate</strong> (Pro) — fills only missing/empty targets (or keys where
-          source changed after a prior AI run). 60s cooldown bar between runs. Origin tagged{' '}
+          <strong>AI translate</strong> — runs as an Intelligence job and fills only missing/empty
+          targets (or keys where source changed after a prior AI run). Origin tagged{' '}
           <Inline>ai</Inline>.
         </li>
         <li>
@@ -675,16 +675,17 @@ export function AiSection() {
         <li>
           Each saved value stamps <Inline>aiSourceHash</Inline> + <Inline>origin=ai</Inline>.
         </li>
-        <li>60-second cooldown between runs per (project, language).</li>
       </Ul>
       <H3>API</H3>
-      <Code>{`POST /api/ai/translate
+      <Code>{`POST /api/v1/projects/:projectId/jobs/translate
+Authorization: Bearer <api key>
 Content-Type: application/json
-{ "projectId": "…", "languageCode": "de" }`}</Code>
+{ "type": "fill_missing", "targetLanguages": ["de"] }`}</Code>
       <P>
-        Response includes <Inline>translated</Inline>, <Inline>remainingDirty</Inline>, and the next{' '}
-        <Inline>cooldownUntil</Inline>. Set <Inline>AI_GATEWAY_API_KEY</Inline> in your environment
-        to enable the AI translate feature.
+        Returns the <Inline>jobId</Inline> and <Inline>itemCount</Inline>; poll{' '}
+        <Inline>GET /api/v1/projects/:projectId/jobs/:jobId</Inline> for progress. Configure the
+        provider (model, base URL, API key) under Platform admin → AI settings, or set{' '}
+        <Inline>OPENAI_API_KEY</Inline> / <Inline>AI_GATEWAY_API_KEY</Inline> in your environment.
       </P>
     </>
   );
@@ -701,7 +702,7 @@ export function ErrorsSection() {
         ['403', 'Plan limit, missing API scope, public key on write'],
         ['404', 'Unknown project, manifest, or endpoint'],
         ['409', 'Conflict — duplicate key on idempotency-key'],
-        ['429', 'CDN rate, monthly quota, or AI cooldown'],
+        ['429', 'CDN rate or monthly quota'],
         ['500', 'Server error — retry with backoff'],
         ['502/503', 'Gateway / upstream — retry with backoff'],
       ]}
