@@ -71,7 +71,9 @@ const CATALOG = {
 
 let patches: any[] = [];
 let posts: any[] = [];
+let aiPosts: any[] = [];
 beforeEach(() => {
+  aiPosts = [];
   patches = [];
   posts = [];
   window.localStorage.clear();
@@ -82,6 +84,20 @@ beforeEach(() => {
       if (init?.method === 'PATCH') {
         patches.push(JSON.parse(String(init.body)));
         return new Response('{}', { status: 200 });
+      }
+      if (init?.method === 'POST' && String(url).endsWith('/assist/ai')) {
+        aiPosts.push(JSON.parse(String(init.body)));
+        return new Response(
+          JSON.stringify({
+            suggestion: {
+              kind: 'ai',
+              text: 'AI tekst',
+              score: 0,
+              label: 'AI',
+              pick: { kind: 'ai', model: 'm' },
+            },
+          }),
+        );
       }
       if (init?.method === 'POST') {
         posts.push(JSON.parse(String(init.body)));
@@ -95,6 +111,7 @@ beforeEach(() => {
             lng,
             source: '',
             fuzzyAvailable: true,
+            aiEnabled: true,
             glossary: [],
             suggestions: [
               {
@@ -345,6 +362,36 @@ const SCENARIOS: Record<ShortcutId, () => Promise<void>> = {
       value: 'Bijna',
       assist: { kind: 'tm', entryId: 'e2', match: 'fuzzy', score: 80, text: 'Bijna' },
     });
+  },
+  'assist.ai': async () => {
+    await mount();
+    at(row('k3', 'nl'));
+    await act(() => new Promise((r) => setTimeout(r, 200)));
+    key('a');
+    await waitFor(() =>
+      expect(screen.getByTestId('editor-statusbar').textContent).toContain(
+        'AI-voorstel staat in Assist als 3 (Alt+3).',
+      ),
+    );
+    expect(aiPosts).toEqual([{ keyId: 'k3', lng: 'nl' }]);
+    expect(patches).toHaveLength(0);
+    key('3', { altKey: true, code: 'Digit3' });
+    const view = await cmView();
+    expect(view.state.doc.toString()).toBe('AI tekst');
+    await cmKey('Enter');
+    await waitFor(() => expect(patches).toHaveLength(1));
+    expect(patches[0].assist).toEqual({ kind: 'ai', model: 'm', text: 'AI tekst' });
+  },
+  'assist.aiEdit': async () => {
+    await mount();
+    at(row('k3', 'nl'));
+    await act(() => new Promise((r) => setTimeout(r, 200)));
+    key('Enter');
+    await cmView();
+    await cmKey('g', { metaKey: true });
+    await waitFor(() => expect(aiPosts).toEqual([{ keyId: 'k3', lng: 'nl' }]));
+    await cmKey('3', { altKey: true, code: 'Digit3' });
+    expect((await cmView()).state.doc.toString()).toBe('AI tekst');
   },
   'edit.undo': async () => {
     await mount();

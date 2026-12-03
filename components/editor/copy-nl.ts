@@ -71,6 +71,18 @@ export const NL = {
   shortcutHint: '?: alle sneltoetsen · Ctrl/Cmd+B zijbalk · Ctrl/Cmd+. paneel',
   loading: 'Catalogus laden…',
   assistLoading: 'Voorstellen laden…',
+  aiRequest: 'AI-voorstel (A)',
+  aiLoading: 'AI-voorstel ophalen…',
+  aiReady: (n: number | null) =>
+    n === null
+      ? 'AI-voorstel staat in Assist.'
+      : `AI-voorstel staat in Assist als ${n} (Alt+${n}).`,
+  aiError: {
+    disabled: 'AI staat uit in de platforminstellingen.',
+    rate_limited: 'Te veel AI-verzoeken. Probeer het over een minuut opnieuw.',
+    failed: 'AI-voorstel ophalen mislukt.',
+  } as Record<'disabled' | 'rate_limited' | 'failed', string>,
+  aiUnavailable: 'AI is hier niet beschikbaar.',
   loadFailed: 'Catalogus laden mislukt',
   loadMore: 'Meer laden…',
   noKeys: 'Geen keys gevonden.',

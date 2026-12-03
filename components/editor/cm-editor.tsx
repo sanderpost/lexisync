@@ -14,6 +14,7 @@ import {
 } from '@codemirror/view';
 import { useEffect, useRef } from 'react';
 import { sourcePlaceholder, tokenRegExp } from '@/lib/editor-v2/live-checks';
+import { isAiCombo } from '@/lib/editor-v2/shortcuts';
 
 export type FinishHow = 'enter' | 'draft' | 'blur' | 'cancel';
 
@@ -26,6 +27,8 @@ export type CellEditorProps = {
   onFinish: (value: string, how: FinishHow) => void;
   /** Alt+1..9 (ED-9): accept Assist suggestion n. */
   onAssist?: (n: number) => void;
+  /** ED-10: Mod+G asks for an AI suggestion. */
+  onAi?: () => void;
   /** An accepted suggestion to apply to the open editor (bump `n` to re-apply). */
   command?: EditorCommand | null;
 };
@@ -113,12 +116,13 @@ export default function CmEditor({
   onChange,
   onFinish,
   onAssist,
+  onAi,
   command,
 }: CellEditorProps) {
   const host = useRef<HTMLDivElement>(null);
   const viewRef = useRef<EditorView | null>(null);
-  const cb = useRef({ onChange, onFinish, source, onAssist });
-  cb.current = { onChange, onFinish, source, onAssist };
+  const cb = useRef({ onChange, onFinish, source, onAssist, onAi });
+  cb.current = { onChange, onFinish, source, onAssist, onAi };
 
   useEffect(() => {
     let done = false;
@@ -162,6 +166,11 @@ export default function CmEditor({
                 ) {
                   e.preventDefault();
                   cb.current.onAssist(Number(m[1]));
+                  return true;
+                }
+                if (isAiCombo(e) && cb.current.onAi) {
+                  e.preventDefault();
+                  cb.current.onAi();
                   return true;
                 }
                 return false;

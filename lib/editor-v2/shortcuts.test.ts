@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 import { describe, expect, it } from 'vitest';
 import {
+  isAiCombo,
   RESERVED,
   SHORTCUTS,
   findShortcut,
@@ -140,5 +141,32 @@ describe('shortcut registry', () => {
     expect(isTypingTarget(div)).toBe(false);
     expect(isTypingTarget(inner)).toBe(true);
     expect(isTypingTarget(null)).toBe(false);
+  });
+});
+
+describe('isAiCombo (ED-10)', () => {
+  const k = (
+    o: Partial<{
+      key: string;
+      metaKey: boolean;
+      ctrlKey: boolean;
+      altKey: boolean;
+      shiftKey: boolean;
+    }>,
+  ) => ({
+    key: 'g',
+    metaKey: false,
+    ctrlKey: false,
+    altKey: false,
+    shiftKey: false,
+    ...o,
+  });
+  it('Cmd/Ctrl+G only', () => {
+    expect(isAiCombo(k({ metaKey: true }))).toBe(true);
+    expect(isAiCombo(k({ ctrlKey: true, key: 'G' }))).toBe(true);
+    expect(isAiCombo(k({}))).toBe(false);
+    expect(isAiCombo(k({ metaKey: true, shiftKey: true }))).toBe(false);
+    expect(isAiCombo(k({ metaKey: true, altKey: true }))).toBe(false);
+    expect(isAiCombo(k({ metaKey: true, key: 'h' }))).toBe(false);
   });
 });

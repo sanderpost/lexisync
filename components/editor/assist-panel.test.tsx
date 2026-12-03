@@ -101,10 +101,14 @@ const ASSIST = (keyId: string) => ({
 });
 
 let assistCalls = 0;
+let aiEnabled = false;
+let aiReplies: (number | 'throw')[] = [];
 let assistStatus = 200;
 let patches: any[] = [];
 beforeEach(() => {
   assistCalls = 0;
+  aiEnabled = false;
+  aiReplies = [];
   assistStatus = 200;
   patches = [];
   window.localStorage.clear();
@@ -115,10 +119,29 @@ beforeEach(() => {
         patches.push(JSON.parse(String(init.body)));
         return new Response(JSON.stringify({ currentRevisionId: 'r2', changed: true }));
       }
+      if (String(url).endsWith('/assist/ai')) {
+        const r = aiReplies.shift() ?? 200;
+        if (r === 'throw') throw new Error('offline');
+        return new Response(
+          JSON.stringify({
+            suggestion: {
+              kind: 'ai',
+              text: 'Opslaan',
+              score: 0,
+              label: 'AI (met fout)',
+              findings: [{ severity: 'error', message: 'Plaatshouders wijken af' }],
+              pick: { kind: 'ai', model: 'm' },
+            },
+          }),
+          { status: r },
+        );
+      }
       if (String(url).includes('/assist?')) {
         assistCalls++;
         const keyId = new URL(String(url), 'http://x').searchParams.get('keyId')!;
-        return new Response(JSON.stringify(ASSIST(keyId)), { status: assistStatus });
+        return new Response(JSON.stringify({ ...ASSIST(keyId), aiEnabled }), {
+          status: assistStatus,
+        });
       }
       if (String(url).startsWith('/api/catalog/status')) return new Response('{}');
       return new Response(JSON.stringify(CATALOG));
@@ -195,6 +218,51 @@ describe('ED-9 Assist panel in the editor', () => {
     await mount();
     act(() => row('k2', 'nl').focus());
     await screen.findByText('Voorstellen laden mislukt.');
+  });
+});
+
+describe('ED-10 AI suggestion in Assist', () => {
+  it('hidden when AI is off; A then says it is unavailable', async () => {
+    await mount();
+    act(() => row('k1', 'nl').focus());
+    await screen.findByTestId('assist-panel');
+    expect(screen.queryByTestId('assist-ai')).toBeNull();
+    fireEvent.keyDown(row('k1', 'nl'), { key: 'a' });
+    expect(screen.getByTestId('editor-statusbar').textContent).toContain(
+      'AI is hier niet beschikbaar.',
+    );
+  });
+
+  it('button asks once per click, shows errors and the suggestion with its findings', async () => {
+    aiEnabled = true;
+    aiReplies = [403, 429, 500, 'throw', 200];
+    await mount();
+    act(() => row('k1', 'nl').focus());
+    const btn = await screen.findByTestId('assist-ai');
+    const expectError = async (t: string) => {
+      fireEvent.click(screen.getByTestId('assist-ai'));
+      await waitFor(() => expect(screen.getByTestId('assist-ai-error').textContent).toBe(t));
+    };
+    await expectError('AI staat uit in de platforminstellingen.');
+    await expectError('Te veel AI-verzoeken. Probeer het over een minuut opnieuw.');
+    await expectError('AI-voorstel ophalen mislukt.');
+    await expectError('AI-voorstel ophalen mislukt.');
+    fireEvent.click(btn);
+    await waitFor(() =>
+      expect(screen.getAllByTestId('assist-suggestion').map((b) => b.dataset.kind)).toEqual([
+        'tm',
+        'ai',
+        'glossary',
+      ]),
+    );
+    expect(screen.getByText('✗ Plaatshouders wijken af')).toBeTruthy();
+    expect(screen.getByTestId('editor-statusbar').textContent).toContain(
+      'AI-voorstel staat in Assist als 2 (Alt+2).',
+    );
+    // The AI text equals the current value: accepting it still opens the editor, nothing saved.
+    fireEvent.click(screen.getAllByTestId('assist-suggestion')[1]);
+    expect((await cmView()).state.doc.toString()).toBe('Opslaan');
+    expect(patches).toEqual([]);
   });
 });
 

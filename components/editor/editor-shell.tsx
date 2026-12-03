@@ -40,7 +40,8 @@ import {
   type SaveStatus,
 } from './language-grid';
 import { AssistPanel } from './assist-panel';
-import { useAssist } from './use-assist';
+import { useAiSuggestion, useAssist } from './use-assist';
+import { withAiSuggestion } from '@/lib/editor-v2/ai-assist';
 import type { Suggestion } from '@/lib/editor-v2/assist';
 import { ShortcutHelp, isMacPlatform } from './shortcut-help';
 import { PaneSplitter } from './pane-splitter';
@@ -263,6 +264,33 @@ function EditorWorkspace({ projectId, userId }: { projectId: string; userId?: st
   const assistLang = active?.lang && active.lang !== refLang ? active.lang : null;
   const assist = useAssist(projectId, assistLang ? (active?.keyId ?? null) : null, assistLang);
   const [assistCmd, setAssistCmd] = useState<AssistCommand | null>(null);
+  // ED-10: single-key AI suggestion, merged into the Assist list.
+  const aiCell = useAiSuggestion(
+    projectId,
+    assistLang ? (active?.keyId ?? null) : null,
+    assistLang,
+  );
+  const suggestions = useMemo(
+    () => (assist.data ? withAiSuggestion(assist.data.suggestions, aiCell.suggestion) : []),
+    [assist.data, aiCell.suggestion],
+  );
+  const aiRequest = aiCell.request;
+  const aiEnabled = !!assist.data?.aiEnabled;
+  const requestAi = useCallback(async () => {
+    if (!aiEnabled) {
+      setMessage(NL.aiUnavailable);
+      return;
+    }
+    setPanelTab('assist');
+    setMessage(NL.aiLoading);
+    const r = await aiRequest();
+    if (typeof r === 'string') {
+      setMessage(NL.aiError[r]);
+      return;
+    }
+    const merged = withAiSuggestion(assist.data!.suggestions, r);
+    setMessage(NL.aiReady(merged.find((s) => s.kind === 'ai')!.n));
+  }, [aiEnabled, aiRequest, assist.data]);
   const acceptSuggestion = useCallback(
     (s: Suggestion) => {
       if (!active?.lang) return;
@@ -280,14 +308,14 @@ function EditorWorkspace({ projectId, userId }: { projectId: string; userId?: st
   );
   const onAssistKey = useCallback(
     (n: number) => {
-      const s = assist.data?.suggestions.find((x) => x.n === n);
+      const s = suggestions.find((x) => x.n === n);
       if (!s) {
         setMessage(NL.assistNoSuggestion(n));
         return;
       }
       acceptSuggestion(s);
     },
-    [assist.data, acceptSuggestion],
+    [suggestions, acceptSuggestion],
   );
   const namespaceCounts = useMemo(
     () => Object.fromEntries(catalog.namespaceSummary.map((n) => [n.name, n.keyCount])),
@@ -672,6 +700,7 @@ function EditorWorkspace({ projectId, userId }: { projectId: string; userId?: st
               onReview={reviewCell}
               onUndo={() => void undoLast()}
               onAssistKey={onAssistKey}
+              onAiRequest={() => void requestAi()}
               assistCmd={assistCmd}
               undone={undone}
             />
@@ -701,11 +730,16 @@ function EditorWorkspace({ projectId, userId }: { projectId: string; userId?: st
                 onTabChange={setPanelTab}
                 assist={
                   <AssistPanel
-                    data={assist.data}
+                    data={assist.data ? { ...assist.data, suggestions } : null}
                     loading={assist.loading}
                     error={assist.error}
                     isSource={!!active && active.lang === refLang}
                     onAccept={acceptSuggestion}
+                    ai={{
+                      loading: aiCell.loading,
+                      error: aiCell.error,
+                      onRequest: () => void requestAi(),
+                    }}
                   />
                 }
                 context={

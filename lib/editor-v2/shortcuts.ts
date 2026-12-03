@@ -35,6 +35,8 @@ export type ShortcutId =
   | 'meta.description'
   | 'edit.undo'
   | 'assist.accept'
+  | 'assist.ai'
+  | 'assist.aiEdit'
   | 'review.approve'
   | 'review.reopen'
   | 'view.toggleSidebar'
@@ -196,6 +198,20 @@ export const SHORTCUTS: ShortcutDef[] = [
     mode: 'grid',
     group: 'Bewerken',
     label: 'Assist-voorstel n overnemen (ook tijdens bewerken; nog niet opgeslagen)',
+  },
+  {
+    id: 'assist.ai',
+    keys: ['A'],
+    mode: 'grid',
+    group: 'Bewerken',
+    label: 'AI-voorstel vragen voor deze vertaling (wordt niet opgeslagen)',
+  },
+  {
+    id: 'assist.aiEdit',
+    keys: ['Mod+G'],
+    mode: 'edit',
+    group: 'Bewerken',
+    label: 'AI-voorstel vragen tijdens bewerken',
   },
   {
     id: 'edit.undo',
@@ -405,4 +421,15 @@ export function isTypingTarget(el: unknown): boolean {
   if (typeof HTMLElement === 'undefined' || !(el instanceof HTMLElement)) return false;
   if (el.isContentEditable || el.closest('[contenteditable="true"]')) return true;
   return ['INPUT', 'TEXTAREA', 'SELECT'].includes(el.tagName);
+}
+
+/** ED-10: Mod+G (Cmd or Ctrl) without Shift/Alt, checked inside the editors. */
+export function isAiCombo(e: {
+  key: string;
+  metaKey: boolean;
+  ctrlKey: boolean;
+  altKey: boolean;
+  shiftKey: boolean;
+}): boolean {
+  return e.key.toLowerCase() === 'g' && (e.metaKey || e.ctrlKey) && !e.altKey && !e.shiftKey;
 }
