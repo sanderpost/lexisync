@@ -3,7 +3,6 @@
 import Link from 'next/link';
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { CatalogEditor } from '@/components/catalog-editor';
-import { EditorGrid, type EditorSection } from '@/components/editor/editor-grid';
 import { PANE_LIMITS } from '@/lib/editor-v2/layout';
 import { resolveLanguages, sourcePlusOne } from '@/lib/editor-v2/view-settings';
 import { NL } from './copy-nl';
@@ -11,8 +10,10 @@ import { EditorRightPanel } from './editor-right-panel';
 import { EditorSidebar } from './editor-sidebar';
 import { EditorStatusBar, type SaveState } from './editor-statusbar';
 import { EditorTopBar, type LegacyView } from './editor-topbar';
+import { KeyContextPanel } from './key-context-panel';
+import { LanguageGrid } from './language-grid';
 import { PaneSplitter } from './pane-splitter';
-import { useCatalog, type CatalogQuery } from './use-catalog';
+import { useCatalog, type CatalogKey, type CatalogQuery } from './use-catalog';
 import { usePaneLayout } from './use-pane-layout';
 import { useViewSettings } from './use-view-settings';
 import { PresetLanguagePicker, ViewSettingsPopover } from './view-settings-popover';
@@ -123,7 +124,7 @@ function EditorWorkspace({ projectId, userId }: { projectId: string; userId?: st
         .map((l) => ({ code: l.code, name: l.name || l.code })),
     [catalog.languages, refLang],
   );
-  const { visible: visibleTargets } = useMemo(
+  const { visible: visibleTargets, hidden: hiddenTargets } = useMemo(
     () =>
       resolveLanguages(
         view,
@@ -131,10 +132,6 @@ function EditorWorkspace({ projectId, userId }: { projectId: string; userId?: st
         catalog.languages.map((l) => l.code),
       ),
     [view, refLang, catalog.languages],
-  );
-  const langCodes = useMemo(
-    () => [...(view.showSource ? [refLang] : []), ...visibleTargets],
-    [view.showSource, refLang, visibleTargets],
   );
 
   const applyPreset = useCallback(
@@ -172,39 +169,39 @@ function EditorWorkspace({ projectId, userId }: { projectId: string; userId?: st
     return () => window.removeEventListener('keydown', onKey);
   }, [toggleSidebar, togglePanel, view.singleKeys, targetLangs, applyPreset]);
 
-  const sections = useMemo<EditorSection[]>(() => {
-    const byNs = new Map<string, EditorSection>();
-    for (const k of catalog.keys) {
-      let s = byNs.get(k.namespace);
-      if (!s) {
-        s = { name: k.namespace, rows: [] };
-        byNs.set(k.namespace, s);
-      }
-      s.rows.push({
-        id: k.id,
-        identifier: k.identifier,
-        namespace: k.namespace,
-        translations: k.translations,
-        meta: k.meta,
-      });
-    }
-    return [...byNs.values()].sort((a, b) => a.name.localeCompare(b.name));
-  }, [catalog.keys]);
+  const [active, setActive] = useState<{ keyId: string; lang: string | null } | null>(null);
+  const onActiveChange = useCallback((key: CatalogKey | null, lang: string | null) => {
+    setActive(key ? { keyId: key.id, lang } : null);
+  }, []);
+  const activeKey = active ? catalog.keys.find((k) => k.id === active.keyId) : undefined;
+  const namespaceCounts = useMemo(
+    () => Object.fromEntries(catalog.namespaceSummary.map((n) => [n.name, n.keyCount])),
+    [catalog.namespaceSummary],
+  );
+  const { loadMore } = catalog;
+  const onEndReached = useCallback(() => void loadMore(), [loadMore]);
 
-  async function saveCell(namespace: string, identifier: string, lang: string, value: string) {
-    const key = catalog.keys.find((k) => k.namespace === namespace && k.identifier === identifier);
+  async function saveCell(key: CatalogKey, lang: string, value: string): Promise<boolean> {
     setPendingSaves((n) => n + 1);
     try {
       const res = await fetch('/api/catalog', {
         method: 'PATCH',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ projectId, namespace, identifier, languageCode: lang, value }),
+        body: JSON.stringify({
+          projectId,
+          namespace: key.namespace,
+          identifier: key.identifier,
+          languageCode: lang,
+          value,
+        }),
       });
       if (!res.ok) throw new Error(`HTTP ${res.status}`);
       setLastSaveFailed(false);
-      if (key) catalog.patchCell(key.id, lang, value);
+      catalog.patchCell(key.id, lang, value);
+      return true;
     } catch {
       setLastSaveFailed(true);
+      return false;
     } finally {
       setPendingSaves((n) => n - 1);
     }
@@ -335,21 +332,23 @@ function EditorWorkspace({ projectId, userId }: { projectId: string; userId?: st
             <p role="status" className="p-4 text-sm text-slate-500">
               {NL.loading}
             </p>
-          ) : sections.length === 0 ? (
+          ) : catalog.keys.length === 0 ? (
             <p className="p-4 text-sm text-slate-500">{NL.noKeys}</p>
           ) : (
-            <EditorGrid
-              fill
-              {...(view.group ? { sections } : { rows: sections.flatMap((sec) => sec.rows) })}
-              visibleLangs={langCodes}
-              refLang={refLang}
-              density={view.density}
+            <LanguageGrid
+              keys={catalog.keys}
+              source={refLang}
+              visible={visibleTargets}
+              hidden={hiddenTargets}
+              view={view}
+              keyColumnWidth={layout.keyColumnWidth}
+              onKeyColumnWidth={(w) => update({ keyColumnWidth: w })}
+              namespaceCounts={namespaceCounts}
               hasMore={!!catalog.page?.nextCursor}
               loadingMore={catalog.loadingMore}
-              onEndReached={() => void catalog.loadMore()}
-              onSaveCell={(identifier, lang, value, ns) =>
-                void saveCell(ns ?? '', identifier, lang, value)
-              }
+              onEndReached={onEndReached}
+              onSave={saveCell}
+              onActiveChange={onActiveChange}
             />
           )}
         </section>
@@ -372,7 +371,19 @@ function EditorWorkspace({ projectId, userId }: { projectId: string; userId?: st
               className="shrink-0 overflow-y-auto border-l border-lx-line bg-white"
               style={{ width: layout.panelWidth }}
             >
-              <EditorRightPanel />
+              <EditorRightPanel
+                context={
+                  activeKey ? (
+                    <KeyContextPanel
+                      projectId={projectId}
+                      keyData={activeKey}
+                      source={refLang}
+                      lang={active?.lang ?? null}
+                      onSaved={catalog.patchKey}
+                    />
+                  ) : undefined
+                }
+              />
             </aside>
           </>
         )}

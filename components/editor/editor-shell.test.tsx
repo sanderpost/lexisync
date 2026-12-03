@@ -85,7 +85,7 @@ afterEach(() => {
 
 async function mount() {
   const utils = render(<EditorShell projectId="p1" userId="u1" />);
-  await screen.findByTestId('editor-grid');
+  await screen.findByTestId('language-grid');
   return utils;
 }
 
@@ -205,9 +205,8 @@ describe('EditorShell (ED-1)', () => {
 
   it('saves a cell via PATCH and reports save state', async () => {
     await mount();
-    const nl = screen
-      .getAllByTestId('editor-cell')
-      .find((c) => c.getAttribute('data-lang') === 'nl')!;
+    const nl = screen.getAllByTestId('lang-row').find((c) => c.getAttribute('data-lang') === 'nl')!;
+    fireEvent.doubleClick(nl);
     const ta = nl.querySelector('textarea')!;
     fireEvent.change(ta, { target: { value: 'Hoi' } });
     fireEvent.blur(ta);
@@ -232,10 +231,11 @@ describe('EditorShell (ED-1)', () => {
       return new Response(JSON.stringify(CATALOG), { status: 200 });
     });
     await mount();
-    const ta = screen
-      .getAllByTestId('editor-cell')
-      .find((c) => c.getAttribute('data-lang') === 'nl')!
-      .querySelector('textarea')!;
+    const row = screen
+      .getAllByTestId('lang-row')
+      .find((c) => c.getAttribute('data-lang') === 'nl')!;
+    fireEvent.doubleClick(row);
+    const ta = row.querySelector('textarea')!;
     fireEvent.change(ta, { target: { value: 'X' } });
     fireEvent.blur(ta);
     await waitFor(() =>
@@ -299,5 +299,56 @@ describe('EditorShell (ED-1)', () => {
     expect(panel.getByRole('tab', { selected: true }).textContent).toBe('Reacties');
     fireEvent.keyDown(panel.getByRole('tablist'), { key: 'Enter' });
     expect(panel.getByRole('tab', { selected: true }).textContent).toBe('Reacties');
+  });
+
+  it('ED-2: the grid replaces the column grid; focusing a row fills the Context tab', async () => {
+    (fetch as any).mockImplementation(async (url: string, init?: RequestInit) => {
+      calls.push({ url, init });
+      if (url === '/api/catalog/key') {
+        return new Response(
+          JSON.stringify({
+            id: 'k1',
+            description: 'Shown on login',
+            maxLength: 20,
+            tags: ['auth'],
+          }),
+          { status: 200 },
+        );
+      }
+      return new Response(JSON.stringify(CATALOG), { status: 200 });
+    });
+    await mount();
+    expect(screen.getAllByRole('columnheader').map((h) => h.textContent)).toEqual([
+      'Key',
+      'Vertalingen',
+    ]);
+    expect(screen.queryByTestId('key-context')).toBeNull();
+    const nl = screen.getAllByTestId('lang-row').find((r) => r.dataset.lang === 'nl')!;
+    act(() => nl.focus());
+    const ctx = await screen.findByTestId('key-context');
+    expect(ctx.textContent).toContain('hello');
+    fireEvent.change(screen.getByTestId('ctx-description'), {
+      target: { value: 'Shown on login' },
+    });
+    await act(async () => {
+      fireEvent.click(screen.getByTestId('ctx-save'));
+    });
+    await waitFor(() =>
+      expect(screen.getByTestId('key-meta').textContent).toContain('Shown on login'),
+    );
+    expect(screen.getByTestId('key-meta').textContent).toContain('max 20');
+    // Key column width persists with the pane layout.
+    fireEvent.keyDown(screen.getByTestId('splitter-key-column'), { key: 'ArrowLeft' });
+    expect(window.localStorage.getItem('lexisync.editorV2.layout:u1')).toContain(
+      '"keyColumnWidth":264',
+    );
+  });
+
+  it('ED-2: shows the empty state when the project has no keys', async () => {
+    (fetch as any).mockImplementation(
+      async () => new Response(JSON.stringify({ ...CATALOG, namespaces: [] }), { status: 200 }),
+    );
+    render(<EditorShell projectId="p1" userId="u1" />);
+    expect(await screen.findByText('Geen keys gevonden.')).toBeTruthy();
   });
 });

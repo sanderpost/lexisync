@@ -1,0 +1,641 @@
+'use client';
+
+import { useVirtualizer } from '@tanstack/react-virtual';
+import {
+  memo,
+  useCallback,
+  useEffect,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+  type KeyboardEvent as ReactKeyboardEvent,
+} from 'react';
+import { PANE_LIMITS } from '@/lib/editor-v2/layout';
+import {
+  buildGridItems,
+  enterTarget,
+  focusStops,
+  itemIndexForPos,
+  moveFocus,
+  posId,
+  samePos,
+  shouldPage,
+  type FocusPos,
+  type GridItem,
+} from '@/lib/editor-v2/navigation';
+import { rowFlags, rowStatus, type RowStatus } from '@/lib/editor-v2/row-status';
+import { computeKeyRows, type KeyRow, type ViewSettings } from '@/lib/editor-v2/view-settings';
+import { NL } from './copy-nl';
+import { PaneSplitter } from './pane-splitter';
+import type { CatalogKey } from './use-catalog';
+
+export const GRID_HEADER_HEIGHT = 32;
+const GROUP_HEIGHT = 32;
+
+const STRIP: Record<RowStatus, string> = {
+  untranslated: 'border-l-rose-400',
+  draft: 'border-l-amber-400',
+  needs_review: 'border-l-sky-400',
+  reviewed: 'border-l-emerald-500',
+};
+const DOT: Record<RowStatus, string> = {
+  untranslated: 'bg-rose-400',
+  draft: 'bg-amber-400',
+  needs_review: 'bg-sky-400',
+  reviewed: 'bg-emerald-500',
+};
+
+/** A value long enough to (probably) clamp gets the fade. */
+function likelyOverflows(v: string) {
+  return v.length > 180 || v.split('\n').length > 3;
+}
+
+export type LanguageGridProps = {
+  keys: CatalogKey[];
+  source: string;
+  visible: string[];
+  hidden: string[];
+  view: ViewSettings;
+  keyColumnWidth: number;
+  onKeyColumnWidth: (w: number) => void;
+  namespaceCounts?: Record<string, number>;
+  hasMore: boolean;
+  loadingMore: boolean;
+  onEndReached: () => void;
+  /** Resolves true when saved. */
+  onSave: (key: CatalogKey, lang: string, value: string) => Promise<boolean>;
+  onActiveChange?: (key: CatalogKey | null, lang: string | null) => void;
+};
+
+/**
+ * Editor v2 grid (ED-2): two columns (Key | Vertalingen). Each key is one
+ * variable-height block with a sub-row per visible language, source first.
+ * Key blocks (and namespace group rows) are virtualised and measured;
+ * focus is a real DOM focus that roves over language rows.
+ *
+ * Editing here is a plain auto-growing textarea; ED-4 swaps in CodeMirror.
+ */
+export function LanguageGrid(props: LanguageGridProps) {
+  const { keys, source, visible, hidden, view, hasMore, loadingMore, onEndReached } = props;
+  const scrollRef = useRef<HTMLDivElement>(null);
+  const [focus, setFocus] = useState<FocusPos | null>(null);
+  const [editing, setEditing] = useState<{ keyId: string; lang: string } | null>(null);
+  const [collapsed, setCollapsed] = useState<ReadonlySet<string>>(() => new Set());
+  const wantFocus = useRef(false);
+
+  const activeKeyId = focus?.type === 'cell' ? focus.keyId : null;
+  const activeLang = focus?.type === 'cell' ? focus.lang : null;
+
+  const items = useMemo(
+    () =>
+      buildGridItems(keys, {
+        group: view.group,
+        collapsed,
+        counts: props.namespaceCounts,
+        rowsFor: (k) =>
+          computeKeyRows({
+            source,
+            visible,
+            hidden,
+            view,
+            translations: k.translations,
+            focused: k.id === activeKeyId,
+            activeLang,
+          }),
+      }),
+    [
+      keys,
+      view,
+      collapsed,
+      props.namespaceCounts,
+      source,
+      visible,
+      hidden,
+      activeKeyId,
+      activeLang,
+    ],
+  );
+
+  const rowHeight = view.density === 'comfortable' ? 64 : 48;
+  const virtualizer = useVirtualizer({
+    count: items.length,
+    getScrollElement: () => scrollRef.current,
+    estimateSize: (i) => {
+      const it = items[i];
+      return !it || it.type === 'group' ? GROUP_HEIGHT : Math.max(1, it.rows.length) * rowHeight;
+    },
+    getItemKey: (i) => {
+      const it = items[i];
+      return it.type === 'group' ? `g:${it.name}` : `k:${it.key.id}`;
+    },
+    overscan: 6,
+    scrollPaddingStart: GRID_HEADER_HEIGHT,
+  });
+  const virtualItems = virtualizer.getVirtualItems();
+
+  // Cursor paging before the end is reached.
+  const lastIndex = virtualItems.length ? virtualItems[virtualItems.length - 1].index : -1;
+  useEffect(() => {
+    if (
+      shouldPage({
+        lastRenderedIndex: lastIndex,
+        count: items.length,
+        hasMore,
+        loading: loadingMore,
+      })
+    ) {
+      onEndReached();
+    }
+  }, [lastIndex, items.length, hasMore, loadingMore, onEndReached]);
+
+  // Report the active key (Context panel).
+  const onActiveChange = props.onActiveChange;
+  const activeKey = useMemo(
+    () => keys.find((k) => k.id === activeKeyId) ?? null,
+    [keys, activeKeyId],
+  );
+  useEffect(() => {
+    onActiveChange?.(activeKey, activeLang);
+  }, [activeKey, activeLang, onActiveChange]);
+
+  // Real DOM focus: scroll the item into view, then focus the row once rendered.
+  useLayoutEffect(() => {
+    if (!wantFocus.current || !focus || editing) return;
+    const idx = itemIndexForPos(items, focus);
+    if (idx < 0) return;
+    const el = scrollRef.current?.querySelector<HTMLElement>(`[data-row-id="${posId(focus)}"]`);
+    if (el) {
+      wantFocus.current = false;
+      if (document.activeElement !== el) el.focus();
+      el.scrollIntoView?.({ block: 'nearest' });
+    } else {
+      virtualizer.scrollToIndex(idx, { align: 'auto' });
+    }
+  });
+
+  const go = useCallback((pos: FocusPos | null) => {
+    if (!pos) return;
+    wantFocus.current = true;
+    setFocus(pos);
+  }, []);
+
+  const toggleGroup = useCallback((name: string, open?: boolean) => {
+    setCollapsed((prev) => {
+      const next = new Set(prev);
+      const shouldOpen = open ?? next.has(name);
+      if (shouldOpen) next.delete(name);
+      else next.add(name);
+      return next;
+    });
+  }, []);
+
+  const onGridKeyDown = (e: ReactKeyboardEvent<HTMLDivElement>) => {
+    if (editing || (e.target as HTMLElement).tagName === 'TEXTAREA') return;
+    const mod = e.metaKey || e.ctrlKey;
+    let next: FocusPos | null = null;
+    if (e.key === 'ArrowDown') next = moveFocus(items, focus, 1);
+    else if (e.key === 'ArrowUp') next = moveFocus(items, focus, -1);
+    else if (e.key === 'PageDown') next = moveFocus(items, focus, 10);
+    else if (e.key === 'PageUp') next = moveFocus(items, focus, -10);
+    else if (e.key === 'Home' && mod) next = moveFocus(items, focus, 'first');
+    else if (e.key === 'End' && mod) next = moveFocus(items, focus, 'last');
+    else if (focus?.type === 'group' && (e.key === 'ArrowLeft' || e.key === 'ArrowRight')) {
+      e.preventDefault();
+      toggleGroup(focus.name, e.key === 'ArrowRight');
+      return;
+    } else if (focus?.type === 'group' && (e.key === 'Enter' || e.key === ' ')) {
+      e.preventDefault();
+      toggleGroup(focus.name);
+      return;
+    } else if (focus?.type === 'cell' && (e.key === 'Enter' || e.key === 'F2') && !mod) {
+      e.preventDefault();
+      setEditing({ keyId: focus.keyId, lang: focus.lang });
+      return;
+    } else return;
+    e.preventDefault();
+    go(next);
+  };
+
+  const finishEdit = useCallback(
+    async (key: CatalogKey, lang: string, value: string, how: 'enter' | 'blur' | 'cancel') => {
+      setEditing(null);
+      const here: FocusPos = { type: 'cell', keyId: key.id, lang };
+      if (how !== 'blur')
+        go(how === 'enter' ? (enterTarget(items, here, view.enter) ?? here) : here);
+      if (how === 'cancel' || value === (key.translations[lang] ?? '')) return;
+      await props.onSave(key, lang, value);
+    },
+    [go, items, view.enter, props],
+  );
+
+  const stops = useMemo(() => focusStops(items), [items]);
+  const tabStop = focus && stops.some((s) => samePos(s, focus)) ? focus : (stops[0] ?? null);
+
+  return (
+    <div
+      ref={scrollRef}
+      role="grid"
+      aria-label={NL.gridLabel}
+      aria-colcount={2}
+      aria-rowcount={items.length + 1}
+      data-testid="language-grid"
+      data-scroll-region="grid"
+      onKeyDown={onGridKeyDown}
+      className="relative min-h-0 flex-1 overflow-auto text-sm"
+    >
+      <div
+        role="row"
+        aria-rowindex={1}
+        className="sticky top-0 z-20 grid border-b border-lx-line bg-slate-50 text-xs font-medium text-slate-600"
+        style={{ gridTemplateColumns: `${props.keyColumnWidth}px 1fr`, height: GRID_HEADER_HEIGHT }}
+      >
+        <div role="columnheader" className="sticky left-0 flex items-center bg-slate-50 px-3">
+          <span className="flex-1">{NL.colKey}</span>
+        </div>
+        <div role="columnheader" className="relative flex items-center px-3">
+          <div className="absolute inset-y-0 left-0 -translate-x-1/2">
+            <PaneSplitter
+              label={NL.resizeKeyColumn}
+              value={props.keyColumnWidth}
+              limits={PANE_LIMITS.keyColumn}
+              onChange={props.onKeyColumnWidth}
+              testId="splitter-key-column"
+            />
+          </div>
+          {NL.colTranslations}
+        </div>
+      </div>
+      <div className="relative w-full" style={{ height: virtualizer.getTotalSize() }}>
+        {virtualItems.map((vi) => {
+          const it = items[vi.index];
+          if (!it) return null;
+          return (
+            <div
+              key={vi.key}
+              data-index={vi.index}
+              ref={virtualizer.measureElement}
+              className="absolute left-0 top-0 w-full"
+              style={{ transform: `translateY(${vi.start}px)` }}
+            >
+              {it.type === 'group' ? (
+                <GroupRow
+                  item={it}
+                  rowIndex={vi.index + 2}
+                  tabbable={samePos(tabStop, { type: 'group', name: it.name })}
+                  onFocusRow={() => setFocus({ type: 'group', name: it.name })}
+                  onToggle={() => toggleGroup(it.name)}
+                />
+              ) : (
+                <KeyBlock
+                  item={it}
+                  rowIndex={vi.index + 2}
+                  source={source}
+                  view={view}
+                  keyColumnWidth={props.keyColumnWidth}
+                  focusLang={activeKeyId === it.key.id ? activeLang : null}
+                  tabLang={
+                    tabStop?.type === 'cell' && tabStop.keyId === it.key.id ? tabStop.lang : null
+                  }
+                  editingLang={editing?.keyId === it.key.id ? editing.lang : null}
+                  onFocusRow={(lang) => setFocus({ type: 'cell', keyId: it.key.id, lang })}
+                  onStartEdit={(lang) => {
+                    setFocus({ type: 'cell', keyId: it.key.id, lang });
+                    setEditing({ keyId: it.key.id, lang });
+                  }}
+                  onFinish={(lang, value, how) => void finishEdit(it.key, lang, value, how)}
+                />
+              )}
+            </div>
+          );
+        })}
+      </div>
+      {loadingMore && (
+        <p role="status" className="px-3 py-2 text-xs text-slate-500">
+          {NL.loadMore}
+        </p>
+      )}
+    </div>
+  );
+}
+
+function GroupRow({
+  item,
+  rowIndex,
+  tabbable,
+  onFocusRow,
+  onToggle,
+}: {
+  item: Extract<GridItem, { type: 'group' }>;
+  rowIndex: number;
+  tabbable: boolean;
+  onFocusRow: () => void;
+  onToggle: () => void;
+}) {
+  return (
+    <div
+      role="row"
+      aria-rowindex={rowIndex}
+      aria-expanded={!item.collapsed}
+      tabIndex={tabbable ? 0 : -1}
+      data-row-id={posId({ type: 'group', name: item.name })}
+      data-testid="namespace-group"
+      data-namespace={item.name}
+      onFocus={onFocusRow}
+      className="flex items-center gap-2 border-b border-lx-line bg-slate-100 px-2 text-xs font-medium text-slate-700 outline-none focus:ring-2 focus:ring-inset focus:ring-sky-500"
+      style={{ height: GROUP_HEIGHT }}
+    >
+      <button
+        type="button"
+        tabIndex={-1}
+        aria-label={item.name}
+        onClick={onToggle}
+        className="w-4 text-slate-500"
+      >
+        {item.collapsed ? '▸' : '▾'}
+      </button>
+      <span role="gridcell" className="font-mono">
+        {item.name}
+      </span>
+      <span className="text-slate-500">{NL.groupKeys(item.count)}</span>
+    </div>
+  );
+}
+
+type KeyBlockProps = {
+  item: Extract<GridItem<CatalogKey>, { type: 'key' }>;
+  rowIndex: number;
+  source: string;
+  view: ViewSettings;
+  keyColumnWidth: number;
+  focusLang: string | null;
+  tabLang: string | null;
+  editingLang: string | null;
+  onFocusRow: (lang: string) => void;
+  onStartEdit: (lang: string) => void;
+  onFinish: (lang: string, value: string, how: 'enter' | 'blur' | 'cancel') => void;
+};
+
+const KeyBlock = memo(function KeyBlock(p: KeyBlockProps) {
+  const { key, rows } = p.item;
+  const showMeta =
+    p.view.meta && (!!key.description || !!key.maxLength || (key.tags?.length ?? 0) > 0);
+  return (
+    <div
+      role="row"
+      aria-rowindex={p.rowIndex}
+      data-testid="key-block"
+      data-key-id={key.id}
+      className="grid border-b border-slate-200"
+      style={{ gridTemplateColumns: `${p.keyColumnWidth}px 1fr` }}
+    >
+      <div role="rowheader" className="sticky left-0 z-10 border-r border-slate-200 bg-white">
+        <div className="sticky px-3 py-1.5" style={{ top: GRID_HEADER_HEIGHT }}>
+          <div className="break-all font-mono text-xs text-slate-800" data-testid="key-identifier">
+            {key.identifier}
+          </div>
+          {showMeta && (
+            <div data-testid="key-meta" className="mt-1 space-y-1 text-[11px] text-slate-500">
+              {key.description && <p className="line-clamp-2">{key.description}</p>}
+              <div className="flex flex-wrap gap-1">
+                {key.maxLength ? (
+                  <span className="rounded bg-slate-100 px-1">
+                    {NL.maxLengthShort(key.maxLength)}
+                  </span>
+                ) : null}
+                {(key.tags || []).map((t) => (
+                  <span key={t} className="rounded bg-sky-50 px-1 text-sky-700">
+                    {t}
+                  </span>
+                ))}
+              </div>
+            </div>
+          )}
+        </div>
+      </div>
+      <div role="gridcell" className="min-w-0">
+        {rows.map((r) => (
+          <LanguageRow
+            key={r.lang}
+            row={r}
+            keyData={key}
+            source={p.source}
+            view={p.view}
+            focused={p.focusLang === r.lang}
+            tabbable={p.tabLang === r.lang}
+            editing={p.editingLang === r.lang}
+            onFocusRow={p.onFocusRow}
+            onStartEdit={p.onStartEdit}
+            onFinish={p.onFinish}
+          />
+        ))}
+      </div>
+    </div>
+  );
+});
+
+function LanguageRow({
+  row,
+  keyData,
+  source,
+  view,
+  focused,
+  tabbable,
+  editing,
+  onFocusRow,
+  onStartEdit,
+  onFinish,
+}: {
+  row: KeyRow;
+  keyData: CatalogKey;
+  source: string;
+  view: ViewSettings;
+  focused: boolean;
+  tabbable: boolean;
+  editing: boolean;
+  onFocusRow: (lang: string) => void;
+  onStartEdit: (lang: string) => void;
+  onFinish: (lang: string, value: string, how: 'enter' | 'blur' | 'cancel') => void;
+}) {
+  const isSource = row.kind === 'source';
+  const value = keyData.translations[row.lang] ?? '';
+  const meta = keyData.meta[row.lang];
+  const status = rowStatus(value, meta, isSource);
+  const flags = rowFlags({
+    value,
+    source: keyData.translations[source],
+    meta,
+    isSource,
+    maxLength: keyData.maxLength,
+  });
+  const clamped = view.clamp && !focused && !editing;
+  const pad = view.density === 'comfortable' ? 'py-2' : 'py-1';
+  return (
+    <div
+      tabIndex={tabbable ? 0 : -1}
+      data-testid="lang-row"
+      data-row-id={posId({ type: 'cell', keyId: keyData.id, lang: row.lang })}
+      data-lang={row.lang}
+      data-kind={row.kind}
+      data-status={status}
+      data-clamped={clamped ? 'true' : 'false'}
+      aria-label={`${keyData.identifier} · ${row.lang}${isSource ? ` (${NL.sourceLabel})` : ''}`}
+      aria-selected={focused}
+      onFocus={(e) => {
+        if (e.target === e.currentTarget) onFocusRow(row.lang);
+      }}
+      onDoubleClick={() => onStartEdit(row.lang)}
+      className={`border-l-[3px] ${STRIP[status]} px-3 ${pad} outline-none focus:ring-2 focus:ring-inset focus:ring-sky-500 ${
+        isSource ? 'bg-slate-50' : 'bg-white'
+      } ${row.kind === 'outside' ? 'opacity-75' : ''} border-b border-b-slate-100 last:border-b-0`}
+    >
+      {view.chrome && (
+        <div
+          className="mb-0.5 flex items-center gap-2 text-[11px] text-slate-500"
+          data-testid="row-chrome"
+        >
+          <span className="font-mono font-medium text-slate-700">{row.lang}</span>
+          <span
+            className={`inline-block h-2 w-2 rounded-full ${DOT[status]}`}
+            title={NL.status[status]}
+            aria-label={NL.status[status]}
+            role="img"
+          />
+          {isSource && (
+            <span className="rounded bg-slate-200 px-1 text-slate-600">{NL.sourceLabel}</span>
+          )}
+          {row.kind === 'outside' && <span className="italic">{NL.outsideLabel}</span>}
+          <span
+            data-testid="char-count"
+            className={
+              flags.lengthState === 'over'
+                ? 'text-rose-600'
+                : flags.lengthState === 'warn'
+                  ? 'text-amber-600'
+                  : ''
+            }
+          >
+            {keyData.maxLength ? `${flags.length} / ${keyData.maxLength}` : flags.length}
+          </span>
+          {flags.placeholdersOk !== null && (
+            <span
+              data-testid="placeholder-check"
+              role="img"
+              aria-label={flags.placeholdersOk ? NL.placeholdersOk : NL.placeholdersBad}
+              title={flags.placeholdersOk ? NL.placeholdersOk : NL.placeholdersBad}
+              className={flags.placeholdersOk ? 'text-emerald-600' : 'text-rose-600'}
+            >
+              {flags.placeholdersOk ? '{✓}' : '{✗}'}
+            </span>
+          )}
+          {flags.stale && (
+            <span
+              role="img"
+              data-testid="flag-stale"
+              aria-label={NL.flagStale}
+              title={NL.flagStale}
+            >
+              ↻
+            </span>
+          )}
+          {flags.issue && (
+            <span
+              role="img"
+              data-testid="flag-issue"
+              aria-label={NL.flagIssue}
+              title={NL.flagIssue}
+              className="text-rose-600"
+            >
+              ⚠
+            </span>
+          )}
+          {flags.lengthState === 'over' && (
+            <span
+              role="img"
+              data-testid="flag-over-length"
+              aria-label={NL.flagOverLength}
+              title={NL.flagOverLength}
+              className="text-rose-600"
+            >
+              ⤢
+            </span>
+          )}
+        </div>
+      )}
+      {editing ? (
+        <RowEditor
+          initial={value}
+          label={`${keyData.identifier} · ${row.lang}`}
+          onFinish={(v, how) => onFinish(row.lang, v, how)}
+        />
+      ) : value ? (
+        <div className="relative">
+          <p
+            data-testid="row-value"
+            className={`whitespace-pre-wrap break-words ${isSource ? 'text-slate-600' : 'text-slate-900'} ${
+              clamped ? 'line-clamp-3' : ''
+            }`}
+          >
+            {value}
+          </p>
+          {clamped && likelyOverflows(value) && (
+            <div className="pointer-events-none absolute inset-x-0 bottom-0 h-4 bg-gradient-to-t from-white" />
+          )}
+        </div>
+      ) : (
+        <p data-testid="row-placeholder" className="italic text-slate-400">
+          {isSource ? NL.emptySource : NL.emptyTarget}
+        </p>
+      )}
+    </div>
+  );
+}
+
+/** Interim editor (ED-2): auto-growing textarea. ED-4 replaces it with CodeMirror. */
+function RowEditor({
+  initial,
+  label,
+  onFinish,
+}: {
+  initial: string;
+  label: string;
+  onFinish: (value: string, how: 'enter' | 'blur' | 'cancel') => void;
+}) {
+  const [value, setValue] = useState(initial);
+  const done = useRef(false);
+  const ref = useRef<HTMLTextAreaElement>(null);
+  useEffect(() => {
+    const el = ref.current!;
+    el.focus();
+    el.setSelectionRange(el.value.length, el.value.length);
+  }, []);
+  const finish = (how: 'enter' | 'blur' | 'cancel') => {
+    if (done.current) return;
+    done.current = true;
+    onFinish(value, how);
+  };
+  const lines = Math.min(12, Math.max(1, value.split('\n').length));
+  return (
+    <textarea
+      ref={ref}
+      aria-label={label}
+      title={NL.editHint}
+      data-testid="row-editor"
+      rows={lines}
+      value={value}
+      onChange={(e) => setValue(e.target.value)}
+      onKeyDown={(e) => {
+        e.stopPropagation();
+        if (e.key === 'Enter' && !e.shiftKey && !e.altKey) {
+          e.preventDefault();
+          finish('enter');
+        } else if (e.key === 'Escape') {
+          e.preventDefault();
+          finish('cancel');
+        }
+      }}
+      onBlur={() => finish('blur')}
+      className="w-full resize-none rounded border border-sky-400 bg-white px-1.5 py-1 text-sm outline-none"
+    />
+  );
+}

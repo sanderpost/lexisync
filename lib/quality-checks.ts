@@ -21,7 +21,8 @@ const PLACEHOLDER_RE =
 
 const HTML_TAG_RE = /<\/?([a-zA-Z][a-zA-Z0-9]*)\b[^>]*>/g;
 
-function placeholders(s: string): string[] {
+/** Placeholder tokens in a string, in order (shared with the Editor v2 row chrome). */
+export function placeholders(s: string): string[] {
   return [...s.matchAll(PLACEHOLDER_RE)].map((m) => m[0].replace(/\s+/g, ''));
 }
 
