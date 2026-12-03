@@ -25,7 +25,10 @@ vi.mock('@tanstack/react-virtual', () => ({
   }),
 }));
 
+import { cmType, polyfillLayout } from './cm-test-helpers';
 import { EditorShell } from './editor-shell';
+
+polyfillLayout();
 
 // jsdom has no PointerEvent; a MouseEvent subclass carries clientX + pointerId.
 if (typeof window.PointerEvent === 'undefined') {
@@ -207,9 +210,10 @@ describe('EditorShell (ED-1)', () => {
     await mount();
     const nl = screen.getAllByTestId('lang-row').find((c) => c.getAttribute('data-lang') === 'nl')!;
     fireEvent.doubleClick(nl);
-    const ta = nl.querySelector('textarea')!;
-    fireEvent.change(ta, { target: { value: 'Hoi' } });
-    fireEvent.blur(ta);
+    const view = await cmType('Hoi');
+    await act(async () => {
+      fireEvent.blur(view.contentDOM);
+    });
     await waitFor(() => expect(calls.some((c) => c.init?.method === 'PATCH')).toBe(true));
     const patch = calls.find((c) => c.init?.method === 'PATCH')!;
     expect(JSON.parse(String(patch.init!.body))).toMatchObject({
@@ -235,9 +239,10 @@ describe('EditorShell (ED-1)', () => {
       .getAllByTestId('lang-row')
       .find((c) => c.getAttribute('data-lang') === 'nl')!;
     fireEvent.doubleClick(row);
-    const ta = row.querySelector('textarea')!;
-    fireEvent.change(ta, { target: { value: 'X' } });
-    fireEvent.blur(ta);
+    const view = await cmType('X');
+    await act(async () => {
+      fireEvent.blur(view.contentDOM);
+    });
     await waitFor(() =>
       expect(screen.getByTestId('save-state').getAttribute('data-state')).toBe('failed'),
     );

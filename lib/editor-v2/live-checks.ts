@@ -39,10 +39,10 @@ export function liveChecks(opts: {
 }): LiveFinding[] {
   const { value, isSource } = opts;
   const source = opts.source ?? '';
+  // Empty values never reach the pair checks, so 'empty_value' cannot occur below.
   if (!value.trim()) return [];
   const out: LiveFinding[] = [];
   for (const f of checkTranslationPair(source, value, { isSourceLanguage: isSource })) {
-    if (f.code === 'empty_value') continue;
     const severity = f.severity === 'error' ? 'error' : 'warning';
     if (f.code === 'placeholder_mismatch') {
       const meta = f.meta as { missing: string[]; extra: string[] };
