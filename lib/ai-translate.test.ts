@@ -24,7 +24,7 @@ vi.mock('openai', () => ({
   },
 }));
 
-import { aiTranslateBatch } from './ai-translate';
+import { aiTranslateBatch, aiTranslateSingle } from './ai-translate';
 
 const items = [{ key: 'hello', source: 'Hello' }];
 
@@ -63,5 +63,30 @@ describe('aiTranslateBatch', () => {
     await expect(aiTranslateBatch({ items, sourceLang: 'en', targetLang: 'nl' })).rejects.toThrow(
       /AI settings \(BYOK\)/,
     );
+  });
+
+  it('sends per-key context (description, max length) when present', async () => {
+    getAiApiKey.mockResolvedValue('sk-byok');
+    await aiTranslateBatch({
+      items: [{ key: 'hello', source: 'Hello', context: 'key: hello\nmax length: 5 characters' }],
+      sourceLang: 'en',
+      targetLang: 'nl',
+    });
+    const user = create.mock.calls[0][0].messages[1].content as string;
+    expect(user).toContain('Context per key');
+    expect(user).toContain('max length: 5 characters');
+    create.mockClear();
+    await aiTranslateBatch({ items, sourceLang: 'en', targetLang: 'nl' });
+    expect(create.mock.calls[0][0].messages[1].content).not.toContain('Context per key');
+  });
+});
+
+describe('aiTranslateSingle (ED-10)', () => {
+  it('appends system extras to the system prompt', async () => {
+    getAiApiKey.mockResolvedValue('sk-byok');
+    await aiTranslateSingle({ userPrompt: 'U', systemExtras: 'GLOSSARY' });
+    const [sys, user] = create.mock.calls[0][0].messages;
+    expect(sys.content).toMatch(/GLOSSARY$/);
+    expect(user.content).toBe('U');
   });
 });

@@ -32,6 +32,9 @@ export function buildTranslateSystemExtras(input: SystemExtrasInput): string {
 export type ItemContextInput = {
   identifier: string;
   namespace?: string | null;
+  /** ED-7: developer description and max length of the key. */
+  description?: string | null;
+  maxLength?: number | null;
   neighbors?: {
     before?: string | null;
     after?: string | null;
@@ -41,6 +44,8 @@ export type ItemContextInput = {
 export function buildItemContext(input: ItemContextInput): string {
   const parts: string[] = [`key: ${input.identifier}`];
   if (input.namespace) parts.push(`namespace: ${input.namespace}`);
+  if (input.description) parts.push(`description: ${input.description}`);
+  if (input.maxLength) parts.push(`max length: ${input.maxLength} characters`);
   if (input.neighbors?.before) parts.push(`previous key text: ${input.neighbors.before}`);
   if (input.neighbors?.after) parts.push(`next key text: ${input.neighbors.after}`);
   return parts.join('\n');

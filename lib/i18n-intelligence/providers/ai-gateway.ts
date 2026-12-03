@@ -34,7 +34,7 @@ export const AiGatewayProvider: TranslationProvider = {
     }
 
     const chunks = chunkTranslateItems(
-      req.items.map((it) => ({ key: it.id, source: it.source })),
+      req.items.map((it) => ({ key: it.id, source: it.source, context: it.context })),
       {
         maxKeys: settings.maxKeysPerRequest,
         charBudget: settings.charBudgetPerRequest,

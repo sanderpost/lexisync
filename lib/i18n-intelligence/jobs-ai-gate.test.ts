@@ -90,6 +90,7 @@ beforeEach(() => {
       groupBy: () => [{ status: 'written', _count: { _all: 1 } }],
     },
     glossaryTerm: { findMany: () => [] },
+    key: { findMany: () => [] },
   });
 });
 

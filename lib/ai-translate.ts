@@ -57,7 +57,20 @@ Output rules:
 - Follow the exact output shape requested in the user message.
 - Values are the translated strings only.`;
 
-export type TranslateItem = { key: string; source: string };
+export type TranslateItem = {
+  key: string;
+  source: string;
+  /** Optional per-key context (key, namespace, description, max length). */
+  context?: string;
+};
+
+/** Context block for the user prompt; only keys that carry context. */
+function contextBlock(items: TranslateItem[]): string | null {
+  const ctx: Record<string, string> = {};
+  for (const it of items) if (it.context) ctx[it.key] = it.context;
+  if (!Object.keys(ctx).length) return null;
+  return `Context per key (do not translate; respect max length):\n${JSON.stringify(ctx)}`;
+}
 
 export type AiUsage = {
   inputTokens: number;
@@ -124,7 +137,11 @@ export function chunkTranslateItems(
   let curChars = 2; // {}
 
   for (const it of items) {
-    const pieceChars = JSON.stringify(it.key).length + JSON.stringify(it.source).length + 2; // : ,
+    const pieceChars =
+      JSON.stringify(it.key).length +
+      JSON.stringify(it.source).length +
+      2 + // : ,
+      (it.context ? JSON.stringify(it.context).length + JSON.stringify(it.key).length + 2 : 0);
     const overflow =
       cur.length > 0 && (cur.length >= maxKeys || curChars + pieceChars > charBudget);
     if (overflow) {
@@ -210,6 +227,7 @@ export async function aiTranslateBatch(opts: {
     `Source language (BCP-47): ${sourceLang}`,
     `Target language (BCP-47): ${targetLang}`,
     productContext ? `Product context: ${productContext}` : null,
+    contextBlock(items),
     'Translate each value. Return ONLY a JSON object with the same keys (no markdown).',
     JSON.stringify(payload),
   ]
