@@ -9,6 +9,17 @@ The app/Docker image and the npm packages (`lexisync`, `lexisync-react`,
 
 ## [Unreleased]
 
+### Removed
+- AI pricing and budget remnants: token $/1M rates, cost estimates, the `AiUsageLedger`
+  table, org monthly/per-run AI budgets and job cost fields (`costCentsActual`,
+  `costCentsEstimated`, `budgetRunCents`) in the jobs API, the `AI_BUDGET_*` and
+  `AI_*_USD_PER_MTOK` env vars, and `POST /api/internal/ai-cost-probe`. Migration
+  `20261203000000_remove_ai_pricing` drops the columns/table. AI translate (BYOK or env key)
+  is now gated only by the platform toggle and per-request limits.
+
+### Changed
+- Platform admin tab "AI pricing" is now "AI settings" (`/api/admin/ai-settings`).
+
 ## [1.0.0] - 2026-12-01
 
 First open-source release. LexiSync is now **free, MIT licensed and self-host only**:

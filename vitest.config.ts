@@ -48,7 +48,6 @@ export default defineConfig({
         'lib/i18n-intelligence/glossary.ts',
         'lib/i18n-intelligence/tm.ts',
         'lib/i18n-intelligence/confidence.ts',
-        'lib/i18n-intelligence/budget.ts',
         'lib/i18n-intelligence/context.ts',
         'lib/i18n-intelligence/provider.ts',
         'lib/i18n-intelligence/index.ts',

@@ -52,7 +52,6 @@ type Job = {
   providerCallCount: number;
   failedCount: number;
   quarantinedCount: number;
-  costCentsActual: number;
   startedAt: string | null;
   finishedAt: string | null;
   createdAt: string;
@@ -1145,9 +1144,6 @@ export function ProjectIntelligencePanel({
                       {t('intel.col.progress', { defaultValue: 'Progress' })}
                     </th>
                     <th className="pb-2 font-medium">
-                      {t('intel.col.cost', { defaultValue: 'Cost¢' })}
-                    </th>
-                    <th className="pb-2 font-medium">
                       {t('intel.col.actions', { defaultValue: 'Actions' })}
                     </th>
                   </tr>
@@ -1195,7 +1191,6 @@ export function ProjectIntelligencePanel({
                             </div>
                           )}
                         </td>
-                        <td className="py-2 text-xs">{j.costCentsActual}</td>
                         <td className="py-2">
                           <div className="flex flex-wrap gap-1">
                             <button

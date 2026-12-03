@@ -1,12 +1,12 @@
 ---
 title: Auto-translate
-description: Translation memory, glossary, style guide, jobs, budgets, provenance, and auto-translate policies.
+description: Translation memory, glossary, style guide, jobs, provenance, and auto-translate policies.
 ---
 
 import { Aside } from '@astrojs/starlight/components';
 
 Automated language intelligence builds on [AI translate](/ai/): translation
-memory, glossary, style guide, jobs, optional budgets, provenance, and
+memory, glossary, style guide, jobs, provenance, and
 policies that enqueue work when source strings change.
 
 ## Features
@@ -66,5 +66,6 @@ All values still go through `writeTranslationValue`. TM hits use
 `origin=memory`; provider hits use `origin=ai` with full provenance JSON on
 the revision.
 
-An optional monthly AI budget can be set with `AI_BUDGET_MONTHLY_CENTS`
-(unset = no cap). See [Configuration](/self-hosting/configuration/).
+AI translate runs only when it is enabled in Platform admin → AI settings, and
+each provider request stays within the per-request key and character limits
+set there. See [Configuration](/self-hosting/configuration/).

@@ -93,6 +93,3 @@ export type JobItemStatus =
   | 'failed'
   | 'quarantined'
   | 'skipped';
-
-/** AiUsageLedger.kind values. */
-export type UsageKind = 'translate' | 'suggest' | string;

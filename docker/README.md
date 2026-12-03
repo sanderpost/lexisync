@@ -42,7 +42,7 @@ essentials:
 | `LOCAL_AUTH` / `ALLOW_PUBLIC_SIGNUP` | Email/password login (on) / open registration (off) |
 | `GITHUB_*`, `GOOGLE_*`, `MICROSOFT_*` | Optional OAuth providers |
 | `OPENAI_*`, `AI_TRANSLATE_MODEL` | Bring-your-own-key AI translation (also editable in admin UI) |
-| `LIMIT_*`, `AI_BUDGET_*` | Optional caps; unlimited when unset |
+| `LIMIT_*` | Optional caps; unlimited when unset |
 | `SKIP_MIGRATIONS` | `1` skips `prisma migrate deploy` on start |
 | `LEXISYNC_IMAGE_TAG` | Image tag for `docker-compose.ghcr.yml` (pin a version in production) |
 

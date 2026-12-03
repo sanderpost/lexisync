@@ -22,7 +22,6 @@ import prisma from '@/lib/prisma';
 import { hashSource } from '@/lib/ai-translate';
 import { writeTranslationValue } from '@/lib/revisions';
 import { enqueueOutbox } from '@/lib/outbox';
-import { getLimits } from '@/lib/limits';
 import {
   DEFAULT_AUTO_TRANSLATE_CONFIG,
   parseAutoTranslateConfig,
@@ -34,8 +33,7 @@ import { filterGlossaryForLang } from './glossary';
 import { buildTranslateSystemExtras } from './context';
 import { lookupTm, bumpTmHitCount, upsertTmFromApproved } from './tm-store';
 import { getProvider } from './providers/registry';
-import { canSpend, estimateBatchCostCents } from './budget';
-import { getAiPricing, estimateBatchCostCentsWithPricing } from '@/lib/ai-pricing';
+import { getAiSettings } from '@/lib/ai-settings';
 import type { AutoTranslateConfig, StyleGuide, GlossaryTerm, ProviderId } from './types';
 import type { Prisma } from '@prisma/client';
 
@@ -162,8 +160,8 @@ export async function createTranslateJob(
   input: CreateTranslateJobInput,
 ): Promise<CreateTranslateJobResult> {
   // Gate on the platform kill-switch.
-  const platformPricing = await getAiPricing();
-  if (!platformPricing.enabled) {
+  const aiSettings = await getAiSettings();
+  if (!aiSettings.enabled) {
     throw new Error('ai_disabled_by_platform_admin');
   }
 
@@ -236,13 +234,6 @@ export async function createTranslateJob(
     project.referenceLng,
   );
 
-  // Determine per-run budget cap: org override > AI_BUDGET_PER_RUN_CENTS > null (no cap).
-  const org = await prisma.organization.findUniqueOrThrow({
-    where: { id: input.organizationId },
-    select: { aiBudgetPerRunCents: true },
-  });
-  const budgetRunCents = org.aiBudgetPerRunCents ?? getLimits().aiBudgetPerRunCents;
-
   // Load active keys + current translations + source value, then ask the
   // pure selector which (key × lang) pairs actually need work.
   const keysRaw = await prisma.key.findMany({
@@ -300,7 +291,6 @@ export async function createTranslateJob(
       status: 'queued',
       policySnapshot: policy as unknown as Prisma.InputJsonValue,
       targetLanguages,
-      budgetRunCents,
       itemCount: candidates.length,
       idempotencyKey: input.idempotencyKey,
     },
@@ -368,7 +358,7 @@ export type ProcessSegmentResult = {
  * 1. TM exact → write with origin `memory`, confidence high.
  * 2. TM normalized → write with origin `memory`, confidence medium.
  * 3. Else collect for a provider batch.
- * 4. After batch: write origin `ai` + ledger row.
+ * 4. After batch: write origin `ai`.
  *
  * Always writes via `writeTranslationValue` so revisions/provenance
  * land correctly. Quarantines items when the provider raises a
@@ -440,13 +430,6 @@ export async function processTranslateSegment(
   // Items that survived TM go to the provider batch.
   const providerBatch: typeof items = [];
 
-  // Budget state. `runCostCents` is the sum of provider-call costs in
-  // this run; we re-check before every batch.
-  let runCostCents = 0;
-  const monthlyUsedCents = await sumOrgMonthlyAiCents(job.organizationId);
-  const monthlyCap = await getMonthlyCap(job.organizationId);
-  const runCap = job.budgetRunCents ?? null;
-
   // 1 + 2. Try TM first for each item.
   for (const it of items) {
     try {
@@ -485,116 +468,84 @@ export async function processTranslateSegment(
   }
 
   // 3 + 4. Provider batch — large JSON calls (nano + ~128k context).
-  // Hard-stop only on actual monthly ledger spend; never on inflated pre-estimates.
+  // Only the platform toggle and per-request limits (enforced by the
+  // provider) gate AI translate.
   if (providerBatch.length > 0) {
-    const pricing = await getAiPricing();
-    const est = estimateBatchCostCentsWithPricing(providerBatch.length, pricing);
-    const monthlyBlock = await checkBudget({
-      monthlyUsedCents,
-      runUsedCents: 0,
-      monthlyCap,
-      runCap: null,
-      nextCostCents: Math.max(est, 1),
-    });
-    if (!monthlyBlock.ok) {
-      await prisma.translateJob.update({
-        where: { id: job.id },
-        data: { error: monthlyBlock.reason },
-      });
-    } else {
-      try {
-        const groupByLang = new Map<string, typeof items>();
-        for (const it of providerBatch) {
-          const arr = groupByLang.get(it.languageCode) || [];
-          arr.push(it);
-          groupByLang.set(it.languageCode, arr);
-        }
-        for (const [targetLang, group] of groupByLang) {
-          const provider = getProvider(policy.provider as ProviderId);
-          const glossaryTerms = await loadGlossary(projectId, targetLang);
-          const systemExtras = buildTranslateSystemExtras({
-            styleGuide,
-            glossaryTerms,
-          });
-          const res = await provider.translate({
-            items: group.map((it) => ({ id: it.id, source: it.sourceText })),
-            sourceLang: referenceLng,
-            targetLang,
-            systemExtras: systemExtras || undefined,
-            metadata: { jobId: job.id },
-          });
-          providerCalls += 1;
-          const batchCost = res.usage?.costCents ?? estimateBatchCostCents(group.length);
-          runCostCents += batchCost;
-          // Write each result via writeTranslationValue.
-          const byId = new Map(res.items.map((r) => [r.id, r]));
-          for (const it of group) {
-            const r = byId.get(it.id);
-            if (!r) {
-              await prisma.translateJobItem.update({
-                where: { id: it.id },
-                data: {
-                  status: 'failed',
-                  attempts: { increment: 1 },
-                  lastError: 'provider_returned_no_result',
-                },
-              });
-              failed += 1;
-              continue;
-            }
-            await applyProviderWrite({
-              item: it,
-              projectId,
-              referenceLng,
-              jobId: job.id,
-              providerId: provider.id,
-              model: res.model,
-              resultText: r.text,
-              confidence: r.confidence,
-              styleGuideHash: styleGuideHash(styleGuide),
-              glossaryTermIds: glossaryTerms.map((g) => g.id),
-              costCents: res.usage?.costCents ?? estimateBatchCostCents(1),
-              providerSourceHash: hashSource(it.sourceText),
-            });
-            written += 1;
-          }
-          await prisma.aiUsageLedger.create({
-            data: {
-              organizationId: job.organizationId,
-              projectId,
-              jobId: job.id,
-              provider: provider.id,
-              model: res.model || undefined,
-              units: group.length,
-              inputTokens: res.usage?.inputTokens ?? undefined,
-              outputTokens: res.usage?.outputTokens ?? undefined,
-              costCents: batchCost,
-              kind: 'translate',
-            },
-          });
-        }
-      } catch (e) {
-        const transient = await isProviderErrorTransient(policy.provider as ProviderId, e);
-        const msg = e instanceof Error ? e.message : String(e);
-        for (const it of providerBatch) {
-          const attempts = it.attempts + 1;
-          if (transient && attempts < 3) {
-            await prisma.translateJobItem.update({
-              where: { id: it.id },
-              data: { attempts, lastError: msg },
-            });
-          } else {
+    try {
+      const groupByLang = new Map<string, typeof items>();
+      for (const it of providerBatch) {
+        const arr = groupByLang.get(it.languageCode) || [];
+        arr.push(it);
+        groupByLang.set(it.languageCode, arr);
+      }
+      for (const [targetLang, group] of groupByLang) {
+        const provider = getProvider(policy.provider as ProviderId);
+        const glossaryTerms = await loadGlossary(projectId, targetLang);
+        const systemExtras = buildTranslateSystemExtras({
+          styleGuide,
+          glossaryTerms,
+        });
+        const res = await provider.translate({
+          items: group.map((it) => ({ id: it.id, source: it.sourceText })),
+          sourceLang: referenceLng,
+          targetLang,
+          systemExtras: systemExtras || undefined,
+          metadata: { jobId: job.id },
+        });
+        providerCalls += 1;
+        // Write each result via writeTranslationValue.
+        const byId = new Map(res.items.map((r) => [r.id, r]));
+        for (const it of group) {
+          const r = byId.get(it.id);
+          if (!r) {
             await prisma.translateJobItem.update({
               where: { id: it.id },
               data: {
-                status: 'quarantined',
-                attempts,
-                lastError: msg,
-                quarantineReason: transient ? 'retry_exhausted' : 'provider_error',
+                status: 'failed',
+                attempts: { increment: 1 },
+                lastError: 'provider_returned_no_result',
               },
             });
-            quarantined += 1;
+            failed += 1;
+            continue;
           }
+          await applyProviderWrite({
+            item: it,
+            projectId,
+            referenceLng,
+            jobId: job.id,
+            providerId: provider.id,
+            model: res.model,
+            resultText: r.text,
+            confidence: r.confidence,
+            styleGuideHash: styleGuideHash(styleGuide),
+            glossaryTermIds: glossaryTerms.map((g) => g.id),
+            providerSourceHash: hashSource(it.sourceText),
+          });
+          written += 1;
+        }
+      }
+    } catch (e) {
+      const transient = await isProviderErrorTransient(policy.provider as ProviderId, e);
+      const msg = e instanceof Error ? e.message : String(e);
+      for (const it of providerBatch) {
+        const attempts = it.attempts + 1;
+        if (transient && attempts < 3) {
+          await prisma.translateJobItem.update({
+            where: { id: it.id },
+            data: { attempts, lastError: msg },
+          });
+        } else {
+          await prisma.translateJobItem.update({
+            where: { id: it.id },
+            data: {
+              status: 'quarantined',
+              attempts,
+              lastError: msg,
+              quarantineReason: transient ? 'retry_exhausted' : 'provider_error',
+            },
+          });
+          quarantined += 1;
         }
       }
     }
@@ -638,7 +589,6 @@ export async function processTranslateSegment(
       providerCallCount: { increment: providerCalls },
       failedCount,
       quarantinedCount,
-      costCentsActual: { increment: runCostCents },
       status: jobStatus,
       finishedAt:
         jobStatus === 'completed' || jobStatus === 'partial' || jobStatus === 'failed'
@@ -920,7 +870,6 @@ async function applyProviderWrite(opts: {
   confidence: 'high' | 'medium' | 'low';
   styleGuideHash: string;
   glossaryTermIds: string[];
-  costCents: number;
   providerSourceHash: string;
 }): Promise<void> {
   await writeTranslationValue({
@@ -951,7 +900,6 @@ async function applyProviderWrite(opts: {
       confidence: opts.confidence,
       provider: opts.providerId,
       model: opts.model,
-      costCents: opts.costCents,
       provenance: {
         provider: opts.providerId,
         model: opts.model,
@@ -986,33 +934,6 @@ async function isProviderErrorTransient(providerId: ProviderId, err: unknown): P
   } catch {
     return false;
   }
-}
-
-async function sumOrgMonthlyAiCents(organizationId: string): Promise<number> {
-  const monthStart = new Date(Date.UTC(new Date().getUTCFullYear(), new Date().getUTCMonth(), 1));
-  const rows = await prisma.aiUsageLedger.aggregate({
-    where: { organizationId, createdAt: { gte: monthStart } },
-    _sum: { costCents: true },
-  });
-  return rows._sum.costCents ?? 0;
-}
-
-async function getMonthlyCap(organizationId: string): Promise<number | null> {
-  const org = await prisma.organization.findUniqueOrThrow({
-    where: { id: organizationId },
-    select: { aiBudgetMonthlyCents: true },
-  });
-  return org.aiBudgetMonthlyCents ?? getLimits().aiBudgetMonthlyCents;
-}
-
-async function checkBudget(input: {
-  monthlyUsedCents: number;
-  runUsedCents: number;
-  monthlyCap: number | null;
-  runCap: number | null;
-  nextCostCents: number;
-}) {
-  return canSpend(input);
 }
 
 function mergePolicy(

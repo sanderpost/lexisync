@@ -713,7 +713,7 @@ export function AutoTranslateSection() {
   return (
     <>
       <P>
-        Phase 3 turns source changes into a cost-controlled translation pipeline. Defaults stay{' '}
+        Phase 3 turns source changes into a controlled translation pipeline. Defaults stay{' '}
         <Inline>off</Inline> until you enable auto-translate on a project.
       </P>
       <H3>What you get</H3>
@@ -732,11 +732,6 @@ export function AutoTranslateSection() {
         <li>
           <strong>Jobs</strong> — durable segments via the outbox (retry + quarantine, no manual DB
           repair).
-        </li>
-        <li>
-          <strong>Budgets</strong> — per-run and monthly org caps; when org fields are null the
-          <Inline>AI_BUDGET_PER_RUN_CENTS</Inline> / <Inline>AI_BUDGET_MONTHLY_CENTS</Inline> env
-          defaults apply (unset = no cap).
         </li>
         <li>
           <strong>Provenance</strong> — every generated revision stores provider, model, source

@@ -142,7 +142,7 @@ export const DOC_SECTIONS: DocSection[] = [
     group: 'ops',
     title: 'Automated language intelligence',
     description:
-      'Translation memory, glossary, style guide, jobs, budgets, provenance, and auto-translate policies.',
+      'Translation memory, glossary, style guide, jobs, provenance, and auto-translate policies.',
   },
   {
     slug: 'errors',

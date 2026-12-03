@@ -30,11 +30,6 @@ vi.mock('react-i18next', () => ({
   }),
 }));
 
-const pricingState = { enabled: false };
-vi.mock('@/lib/features', () => ({
-  usePricingEnabled: () => pricingState.enabled,
-}));
-
 vi.mock('@/components/i18n-provider', () => ({
   LanguageSwitcher: () => <button type="button">LanguageSwitcher</button>,
 }));
@@ -43,7 +38,6 @@ import { DashboardShell } from './dashboard-shell';
 
 afterEach(() => {
   cleanup();
-  pricingState.enabled = false;
 });
 
 beforeEach(() => {
@@ -98,7 +92,7 @@ describe('DashboardShell', () => {
   it('mobile bottom nav contains first nav items + More', () => {
     render(<DashboardShell orgName="Acme">{null}</DashboardShell>);
     const nav = screen.getByTestId('mobile-bottom-nav');
-    // default pricing disabled, not admin: Projects, API keys, Docs => 3 links + More
+    // not admin: Projects, API keys, Docs => 3 links + More
     const links = nav.querySelectorAll('a');
     expect(links.length).toBe(3);
     expect(nav.textContent).toContain('More');
