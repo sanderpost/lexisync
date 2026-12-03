@@ -2,6 +2,12 @@ import prisma from '@/lib/prisma';
 import { authenticateRequest, apiOk, apiError, corsPreflight, requireProject } from '@/lib/api';
 import { checkWriteBudget } from '@/lib/write-limits';
 import { writeTranslationValue } from '@/lib/revisions';
+import {
+  hasKeyMetadata,
+  keyMetadataOut,
+  parseKeyMetadata,
+  type KeyMetadata,
+} from '@/lib/key-metadata';
 
 export const runtime = 'nodejs';
 
@@ -87,6 +93,7 @@ export async function GET(req: Request, ctx: Ctx) {
     keys: keys.map((k) => ({
       identifier: k.identifier,
       namespace: k.namespace.name,
+      ...keyMetadataOut(k),
       translations: Object.fromEntries(k.translations.map((t) => [t.languageCode, t.value])),
       updatedAt: k.updatedAt.toISOString(),
     })),
@@ -102,7 +109,18 @@ export async function POST(req: Request, ctx: Ctx) {
 
   let body: {
     namespace?: string;
-    keys?: Array<string | { identifier: string; value?: string; languageCode?: string }>;
+    keys?: Array<
+      | string
+      | {
+          identifier: string;
+          value?: string;
+          languageCode?: string;
+          // Optional key metadata (Editor v2 ED-7).
+          description?: string | null;
+          maxLength?: number | null;
+          tags?: string[] | null;
+        }
+    >;
   };
   try {
     body = await req.json();
@@ -113,6 +131,18 @@ export async function POST(req: Request, ctx: Ctx) {
   const namespace = body.namespace?.trim() || 'common';
   if (!Array.isArray(body.keys) || body.keys.length === 0) {
     return apiError('validation_error', 'keys must be a non-empty array of strings or objects');
+  }
+
+  const metaByIdentifier = new Map<string, KeyMetadata>();
+  for (const item of body.keys) {
+    if (typeof item !== 'object' || item === null || !item.identifier?.trim()) continue;
+    const meta = parseKeyMetadata({
+      description: item.description,
+      maxLength: item.maxLength,
+      tags: item.tags,
+    });
+    if (!meta.ok) return apiError('validation_error', `${item.identifier}: ${meta.error}`);
+    if (hasKeyMetadata(meta.value)) metaByIdentifier.set(item.identifier.trim(), meta.value);
   }
 
   const ns = await ensureNamespace(projectId, namespace);
@@ -164,13 +194,17 @@ export async function POST(req: Request, ctx: Ctx) {
 
   for (const item of normalized) {
     const existingKey = existingSet.has(item.identifier);
-    const key =
+    const meta = metaByIdentifier.get(item.identifier);
+    let key =
       (await prisma.key.findUnique({
         where: { namespaceId_identifier: { namespaceId: ns.id, identifier: item.identifier } },
       })) ||
       (await prisma.key.create({
-        data: { namespaceId: ns.id, identifier: item.identifier },
+        data: { namespaceId: ns.id, identifier: item.identifier, ...meta },
       }));
+    if (existingKey && meta) {
+      key = await prisma.key.update({ where: { id: key.id }, data: meta });
+    }
     if (existingKey) updated += 1;
     else {
       created += 1;

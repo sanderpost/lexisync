@@ -3,6 +3,7 @@ import type { Prisma } from '@prisma/client';
 import prisma from '@/lib/prisma';
 import { getSession } from '@/lib/session';
 import { requireOrgFromApiKey } from '@/lib/auth';
+import { keyMetadataOut, parseKeyMetadata } from '@/lib/key-metadata';
 
 /**
  * Catalog editor: list keys + translations for a project (working copy).
@@ -241,6 +242,9 @@ export async function GET(req: Request) {
       select: {
         id: true,
         identifier: true,
+        description: true,
+        maxLength: true,
+        tags: true,
         namespace: { select: { name: true } },
         // Only fetch translations if we have a language filter (status===all
         // falls through to an empty select so we don't repaint every cell
@@ -300,6 +304,8 @@ export async function GET(req: Request) {
       keys: keys.map((k) => ({
         id: k.id,
         identifier: k.identifier,
+        // Editor v2 key metadata (ED-7) — editor-only, never on the CDN.
+        ...keyMetadataOut(k),
         translations: Object.fromEntries(k.translations.map((t) => [t.languageCode, t.value])),
         meta: Object.fromEntries(
           k.translations.map((t) => [
@@ -428,6 +434,12 @@ export async function POST(req: Request) {
       if (!organizationId) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
       const project = await prisma.project.findFirst({ where: { id: projectId, organizationId } });
       if (!project) return NextResponse.json({ error: 'Not found' }, { status: 404 });
+      const meta = parseKeyMetadata({
+        description: body.description,
+        maxLength: body.maxLength,
+        tags: body.tags,
+      });
+      if (!meta.ok) return NextResponse.json({ error: meta.error }, { status: 400 });
       const namespaceName = (body.namespace as string | undefined)?.trim() || 'common';
       let ns = await prisma.namespace.findUnique({
         where: { projectId_name: { projectId, name: namespaceName } },
@@ -437,7 +449,15 @@ export async function POST(req: Request) {
         where: { namespaceId_identifier: { namespaceId: ns.id, identifier } },
       });
       if (existingKey) return NextResponse.json({ error: 'Duplicate key' }, { status: 409 });
-      const key = await prisma.key.create({ data: { identifier, namespaceId: ns.id } });
+      const key = await prisma.key.create({
+        data: {
+          identifier,
+          namespaceId: ns.id,
+          ...(meta.value.description !== undefined ? { description: meta.value.description } : {}),
+          ...(meta.value.maxLength !== undefined ? { maxLength: meta.value.maxLength } : {}),
+          ...(meta.value.tags !== undefined ? { tags: meta.value.tags } : {}),
+        },
+      });
       const translations = body.translations as Record<string, string> | undefined;
       if (translations) {
         for (const [code, value] of Object.entries(translations)) {
@@ -450,7 +470,12 @@ export async function POST(req: Request) {
         }
       }
       return NextResponse.json(
-        { id: key.id, identifier: key.identifier, namespace: namespaceName },
+        {
+          id: key.id,
+          identifier: key.identifier,
+          namespace: namespaceName,
+          ...keyMetadataOut(key),
+        },
         { status: 201 },
       );
     }
