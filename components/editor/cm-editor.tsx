@@ -24,7 +24,26 @@ export type CellEditorProps = {
   source?: string;
   onChange: (value: string) => void;
   onFinish: (value: string, how: FinishHow) => void;
+  /** Alt+1..9 (ED-9): accept Assist suggestion n. */
+  onAssist?: (n: number) => void;
+  /** An accepted suggestion to apply to the open editor (bump `n` to re-apply). */
+  command?: EditorCommand | null;
 };
+
+export type EditorCommand = { mode: 'replace' | 'insert'; text: string; n: number };
+
+/** Apply a replace/insert command to an open editor. */
+export function applyCommand(view: EditorView, cmd: EditorCommand) {
+  if (cmd.mode === 'replace') {
+    view.dispatch({
+      changes: { from: 0, to: view.state.doc.length, insert: cmd.text },
+      selection: EditorSelection.cursor(cmd.text.length),
+    });
+  } else {
+    view.dispatch(view.state.replaceSelection(cmd.text));
+  }
+  view.focus();
+}
 
 class ChipWidget extends WidgetType {
   constructor(readonly text: string) {
@@ -87,10 +106,19 @@ export function insertSourcePlaceholder(view: EditorView, source: string | undef
  * language row only. Enter saves, Shift+Enter inserts a newline, Escape
  * cancels; blur saves.
  */
-export default function CmEditor({ initial, label, source, onChange, onFinish }: CellEditorProps) {
+export default function CmEditor({
+  initial,
+  label,
+  source,
+  onChange,
+  onFinish,
+  onAssist,
+  command,
+}: CellEditorProps) {
   const host = useRef<HTMLDivElement>(null);
-  const cb = useRef({ onChange, onFinish, source });
-  cb.current = { onChange, onFinish, source };
+  const viewRef = useRef<EditorView | null>(null);
+  const cb = useRef({ onChange, onFinish, source, onAssist });
+  cb.current = { onChange, onFinish, source, onAssist };
 
   useEffect(() => {
     let done = false;
@@ -124,6 +152,18 @@ export default function CmEditor({ initial, label, source, onChange, onFinish }:
                   insertSourcePlaceholder(v, cb.current.source, Number(m[1]));
                   return true;
                 }
+                if (
+                  m &&
+                  e.altKey &&
+                  !e.shiftKey &&
+                  !e.metaKey &&
+                  !e.ctrlKey &&
+                  cb.current.onAssist
+                ) {
+                  e.preventDefault();
+                  cb.current.onAssist(Number(m[1]));
+                  return true;
+                }
                 return false;
               },
               blur: (_e, v) => {
@@ -146,13 +186,23 @@ export default function CmEditor({ initial, label, source, onChange, onFinish }:
     });
     view.dom.dataset.testid = 'cm-editor';
     view.focus();
+    viewRef.current = view;
     return () => {
       done = true;
+      viewRef.current = null;
       view.destroy();
     };
     // The editor owns its document after mount.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
+
+  // Apply each new command once (the mount applied none: `initial` has it).
+  const applied = useRef(command?.n ?? 0);
+  useEffect(() => {
+    if (!command || command.n === applied.current || !viewRef.current) return;
+    applied.current = command.n;
+    applyCommand(viewRef.current, command);
+  }, [command]);
 
   return (
     <div

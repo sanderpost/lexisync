@@ -292,7 +292,7 @@ describe('EditorShell (ED-1)', () => {
     await mount();
     const panel = within(screen.getByTestId('editor-v2-panel'));
     fireEvent.click(panel.getByRole('tab', { name: 'Assist' }));
-    expect(panel.getByRole('tabpanel').textContent).toContain('fase 2');
+    expect(panel.getByRole('tabpanel').textContent).toContain('Focus een vertaling');
     act(() => {
       fireEvent.keyDown(panel.getByRole('tablist'), { key: 'ArrowRight' });
     });

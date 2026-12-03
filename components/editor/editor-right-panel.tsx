@@ -12,10 +12,12 @@ export function EditorRightPanel({
   tab: controlledTab,
   onTabChange,
   context,
+  assist,
 }: {
   tab?: PanelTab;
   onTabChange?: (t: PanelTab) => void;
   context?: ReactNode;
+  assist?: ReactNode;
 }) {
   const [localTab, setLocalTab] = useState<PanelTab>('context');
   const tab = controlledTab ?? localTab;
@@ -25,7 +27,7 @@ export function EditorRightPanel({
   };
   const body: Record<PanelTab, ReactNode> = {
     context: context ?? <p className="text-slate-500">{NL.panelEmpty}</p>,
-    assist: <p className="text-slate-500">{NL.assistLater}</p>,
+    assist: assist ?? <p className="text-slate-500">{NL.assistLater}</p>,
     history: <p className="text-slate-500">{NL.historyLater}</p>,
     comments: <p className="text-slate-500">{NL.commentsLater}</p>,
   };

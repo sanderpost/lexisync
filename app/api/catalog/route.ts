@@ -4,6 +4,7 @@ import prisma from '@/lib/prisma';
 import { getSession } from '@/lib/session';
 import { requireOrgFromApiKey } from '@/lib/auth';
 import { keyMetadataOut, parseKeyMetadata } from '@/lib/key-metadata';
+import { assistProvenance, parseAssistPick } from '@/lib/editor-v2/assist';
 import {
   flagKeyWhere,
   isOverLength,
@@ -420,6 +421,15 @@ export async function PATCH(req: Request) {
       );
     }
 
+    // Editor v2 (ED-9+): the save started from an Assist suggestion.
+    let assist: ReturnType<typeof assistProvenance> | null = null;
+    if (body.assist !== undefined && body.assist !== null) {
+      const pick = parseAssistPick(body.assist);
+      if (!pick) return NextResponse.json({ error: 'Invalid assist' }, { status: 400 });
+      const suggested = (body.assist as { text?: unknown }).text;
+      assist = assistProvenance(pick, typeof suggested !== 'string' || suggested !== String(value));
+    }
+
     const project = await prisma.project.findFirst({
       where: { id: projectId, organizationId },
     });
@@ -452,7 +462,8 @@ export async function PATCH(req: Request) {
         keyId,
         languageCode,
         value: String(value),
-        origin: 'human',
+        origin: assist?.origin ?? 'human',
+        ...(assist ? { provenance: assist.provenance } : {}),
         referenceLng: project.referenceLng || 'en',
         actor: {
           userId: session.userId || null,

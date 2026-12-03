@@ -34,6 +34,7 @@ export type ShortcutId =
   | 'edit.insertPlaceholder'
   | 'meta.description'
   | 'edit.undo'
+  | 'assist.accept'
   | 'review.approve'
   | 'review.reopen'
   | 'view.toggleSidebar'
@@ -188,6 +189,13 @@ export const SHORTCUTS: ShortcutDef[] = [
     group: 'Bewerken',
     label: 'Omschrijving van de key bewerken',
     palette: true,
+  },
+  {
+    id: 'assist.accept',
+    keys: ['Alt+Digit1-9'],
+    mode: 'grid',
+    group: 'Bewerken',
+    label: 'Assist-voorstel n overnemen (ook tijdens bewerken; nog niet opgeslagen)',
   },
   {
     id: 'edit.undo',

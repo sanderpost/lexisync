@@ -87,6 +87,39 @@ beforeEach(() => {
         posts.push(JSON.parse(String(init.body)));
         return new Response('{}', { status: 200 });
       }
+      if (String(url).includes('/assist?')) {
+        const lng = new URL(String(url), 'http://x').searchParams.get('lng');
+        return new Response(
+          JSON.stringify({
+            keyId: 'k',
+            lng,
+            source: '',
+            fuzzyAvailable: true,
+            glossary: [],
+            suggestions: [
+              {
+                n: 1,
+                kind: 'tm',
+                text: 'TM tekst',
+                score: 100,
+                label: 'TM 100%',
+                pick: { kind: 'tm', entryId: 'e1', match: 'exact', score: 100 },
+              },
+              {
+                n: 2,
+                kind: 'tm',
+                text: 'Bijna',
+                score: 80,
+                label: 'TM 80%',
+                pick: { kind: 'tm', entryId: 'e2', match: 'fuzzy', score: 80 },
+              },
+            ],
+          }).replace(
+            '"keyId":"k"',
+            `"keyId":"${new URL(String(url), 'http://x').searchParams.get('keyId')}"`,
+          ),
+        );
+      }
       return new Response(JSON.stringify(CATALOG), { status: 200 });
     }),
   );
@@ -291,6 +324,27 @@ const SCENARIOS: Record<ShortcutId, () => Promise<void>> = {
     at(row('k3', 'nl'));
     key('N', { shiftKey: true });
     expect(active()).toBe(row('k1', 'nl'));
+  },
+  'assist.accept': async () => {
+    await mount();
+    at(row('k3', 'nl'));
+    await act(() => new Promise((r) => setTimeout(r, 200)));
+    // Grid mode: opens the editor with suggestion 1; not saved yet.
+    key('1', { altKey: true, code: 'Digit1' });
+    const view = await cmView();
+    expect(view.state.doc.toString()).toBe('TM tekst');
+    expect(patches).toHaveLength(0);
+    // Edit mode: Alt+2 replaces the text; Alt+9 has no suggestion.
+    await cmKey('2', { altKey: true, code: 'Digit2' });
+    expect(view.state.doc.toString()).toBe('Bijna');
+    await cmKey('9', { altKey: true, code: 'Digit9' });
+    expect(screen.getByTestId('editor-statusbar').textContent).toContain('Geen voorstel 9.');
+    await cmKey('Enter');
+    await waitFor(() => expect(patches).toHaveLength(1));
+    expect(patches[0]).toMatchObject({
+      value: 'Bijna',
+      assist: { kind: 'tm', entryId: 'e2', match: 'fuzzy', score: 80, text: 'Bijna' },
+    });
   },
   'edit.undo': async () => {
     await mount();
