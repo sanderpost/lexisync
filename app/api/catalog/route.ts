@@ -4,6 +4,14 @@ import prisma from '@/lib/prisma';
 import { getSession } from '@/lib/session';
 import { requireOrgFromApiKey } from '@/lib/auth';
 import { keyMetadataOut, parseKeyMetadata } from '@/lib/key-metadata';
+import {
+  flagKeyWhere,
+  isOverLength,
+  parseEditorStatus,
+  parseFlags,
+  statusKeyWhere,
+  type EditorStatus,
+} from '@/lib/editor-v2/status-filter';
 
 /**
  * Catalog editor: list keys + translations for a project (working copy).
@@ -35,7 +43,7 @@ async function resolveOrgId(req: Request) {
   return session.organizationId || null;
 }
 
-type StatusFilter = 'all' | 'empty' | 'stale' | 'unapproved';
+type StatusFilter = 'all' | 'empty' | 'stale' | 'unapproved' | EditorStatus;
 
 function parseLimit(raw: string | null): number {
   const n = Number(raw);
@@ -45,7 +53,8 @@ function parseLimit(raw: string | null): number {
 
 function parseStatus(raw: string | null): StatusFilter {
   if (raw === 'empty' || raw === 'stale' || raw === 'unapproved') return raw;
-  return 'all';
+  // Editor v2 (ED-6) statuses.
+  return parseEditorStatus(raw) ?? 'all';
 }
 
 /**
@@ -103,6 +112,19 @@ function staleTranslationWhere(languageCode: string) {
   } satisfies Prisma.TranslationWhereInput;
 }
 
+/** Keys with a maxLength whose value for `lang` is longer (ED-6 over_length). */
+async function overLengthKeyIds(projectId: string, lang: string): Promise<string[]> {
+  const rows = await prisma.key.findMany({
+    where: { namespace: { projectId }, maxLength: { not: null } },
+    select: {
+      id: true,
+      maxLength: true,
+      translations: { where: { languageCode: lang }, select: { value: true } },
+    },
+  });
+  return rows.filter((k) => isOverLength(k.translations[0]?.value, k.maxLength)).map((k) => k.id);
+}
+
 export async function GET(req: Request) {
   try {
     const organizationId = await resolveOrgId(req);
@@ -122,10 +144,13 @@ export async function GET(req: Request) {
     const language = searchParams.get('language')?.trim() || '';
     const limit = parseLimit(searchParams.get('limit'));
     const cursor = searchParams.get('cursor')?.trim() || '';
+    // Editor v2 (ED-6): flags (AND) and all languages' values on filtered pages.
+    const flags = parseFlags(searchParams.get('flags'));
+    const allLanguages = searchParams.get('include') === 'all';
 
     // Coarse-grained filters (empty / stale / unapproved) require a language
     // — the helper doesn't have a meaningful per-key answer without one.
-    if (status !== 'all' && !language) {
+    if ((status !== 'all' || flags.length > 0) && !language) {
       return NextResponse.json(
         { error: `status=${status} requires a language parameter` },
         { status: 400 },
@@ -228,6 +253,15 @@ export async function GET(req: Request) {
       }
       // 'all' leaves translations out — we still let the editor fetch the
       // translations it needs per page below.
+      const and: Prisma.KeyWhereInput[] = [];
+      const editorStatus = parseEditorStatus(status);
+      if (editorStatus) and.push(statusKeyWhere(editorStatus, language, referenceLng));
+      for (const flag of flags) {
+        let ids: string[] = [];
+        if (flag === 'over_length') ids = await overLengthKeyIds(projectId, language);
+        and.push(flagKeyWhere(flag, language, ids));
+      }
+      if (and.length) keyWhere.AND = and;
     }
 
     const total = await prisma.key.count({ where: keyWhere });
@@ -249,7 +283,7 @@ export async function GET(req: Request) {
         // Only fetch translations if we have a language filter (status===all
         // falls through to an empty select so we don't repaint every cell
         // when the editor is just browsing the key list).
-        ...(language
+        ...(language && !allLanguages
           ? {
               translations: {
                 where: { languageCode: language },
