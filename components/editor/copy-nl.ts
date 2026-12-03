@@ -95,6 +95,8 @@ export const NL = {
   placeholdersBad: 'Plaatshouders wijken af van de bron',
   maxLengthShort: (n: number) => `max ${n}`,
   groupKeys: (n: number) => `${n} ${n === 1 ? 'key' : 'keys'}`,
+  rowSaved: 'Opgeslagen',
+  rowSaveFailed: 'Opslaan mislukt. Je tekst staat er nog; druk op Enter om opnieuw te proberen.',
   editHint: 'Enter slaat op · Shift+Enter nieuwe regel · Esc annuleert',
   ctxKey: 'Key',
   ctxNamespace: 'Namespace',

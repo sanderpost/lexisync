@@ -2,7 +2,9 @@
 
 import { useVirtualizer } from '@tanstack/react-virtual';
 import {
+  lazy,
   memo,
+  Suspense,
   useCallback,
   useEffect,
   useLayoutEffect,
@@ -24,11 +26,19 @@ import {
   type FocusPos,
   type GridItem,
 } from '@/lib/editor-v2/navigation';
+import { liveChecks, splitTokens } from '@/lib/editor-v2/live-checks';
 import { rowFlags, rowStatus, type RowStatus } from '@/lib/editor-v2/row-status';
 import { computeKeyRows, type KeyRow, type ViewSettings } from '@/lib/editor-v2/view-settings';
 import { NL } from './copy-nl';
 import { PaneSplitter } from './pane-splitter';
+import type { CellEditorProps, FinishHow } from './cm-editor';
 import type { CatalogKey } from './use-catalog';
+
+// CodeMirror is loaded lazily, and only ever mounted for the active row.
+const loadCm = () => import('./cm-editor');
+const CmEditor = lazy(loadCm);
+
+export type SaveEntry = { value: string; state: 'pending' | 'saved' | 'failed' };
 
 export const GRID_HEADER_HEIGHT = 32;
 const GROUP_HEIGHT = 32;
@@ -82,6 +92,8 @@ export function LanguageGrid(props: LanguageGridProps) {
   const [focus, setFocus] = useState<FocusPos | null>(null);
   const [editing, setEditing] = useState<{ keyId: string; lang: string } | null>(null);
   const [collapsed, setCollapsed] = useState<ReadonlySet<string>>(() => new Set());
+  // Per-row, non-blocking save state (ED-4): other rows stay editable meanwhile.
+  const [saves, setSaves] = useState<Record<string, SaveEntry>>({});
   const wantFocus = useRef(false);
 
   const activeKeyId = focus?.type === 'cell' ? focus.keyId : null;
@@ -210,24 +222,57 @@ export function LanguageGrid(props: LanguageGridProps) {
       return;
     } else if (focus?.type === 'cell' && (e.key === 'Enter' || e.key === 'F2') && !mod) {
       e.preventDefault();
-      setEditing({ keyId: focus.keyId, lang: focus.lang });
+      const failed = saves[posId(focus)];
+      const key = keys.find((k) => k.id === focus.keyId);
+      if (e.key === 'Enter' && failed?.state === 'failed' && key) {
+        void persist(key, focus.lang, failed.value); // retry
+      } else {
+        setEditing({ keyId: focus.keyId, lang: focus.lang });
+      }
       return;
     } else return;
     e.preventDefault();
     go(next);
   };
 
+  const onSave = props.onSave;
+  const persist = useCallback(
+    async (key: CatalogKey, lang: string, value: string) => {
+      const id = posId({ type: 'cell', keyId: key.id, lang });
+      setSaves((m) => ({ ...m, [id]: { value, state: 'pending' } }));
+      let ok = false;
+      try {
+        ok = await onSave(key, lang, value);
+      } catch {
+        ok = false;
+      }
+      // A newer edit of the same row wins.
+      setSaves((m) =>
+        m[id]?.value !== value ? m : { ...m, [id]: { value, state: ok ? 'saved' : 'failed' } },
+      );
+    },
+    [onSave],
+  );
+
   const finishEdit = useCallback(
-    async (key: CatalogKey, lang: string, value: string, how: 'enter' | 'blur' | 'cancel') => {
+    (key: CatalogKey, lang: string, value: string, how: FinishHow) => {
       setEditing(null);
       const here: FocusPos = { type: 'cell', keyId: key.id, lang };
       if (how !== 'blur')
         go(how === 'enter' ? (enterTarget(items, here, view.enter) ?? here) : here);
-      if (how === 'cancel' || value === (key.translations[lang] ?? '')) return;
-      await props.onSave(key, lang, value);
+      if (how === 'cancel') return;
+      const entry = saves[posId(here)];
+      const base = entry?.value ?? key.translations[lang] ?? '';
+      if (value === base && entry?.state !== 'failed') return;
+      void persist(key, lang, value);
     },
-    [go, items, view.enter, props],
+    [go, items, view.enter, saves, persist],
   );
+
+  // Warm the editor chunk as soon as the grid is used.
+  useEffect(() => {
+    if (focus) void loadCm();
+  }, [focus]);
 
   const stops = useMemo(() => focusStops(items), [items]);
   const tabStop = focus && stops.some((s) => samePos(s, focus)) ? focus : (stops[0] ?? null);
@@ -303,7 +348,8 @@ export function LanguageGrid(props: LanguageGridProps) {
                     setFocus({ type: 'cell', keyId: it.key.id, lang });
                     setEditing({ keyId: it.key.id, lang });
                   }}
-                  onFinish={(lang, value, how) => void finishEdit(it.key, lang, value, how)}
+                  saves={saves}
+                  onFinish={(lang, value, how) => finishEdit(it.key, lang, value, how)}
                 />
               )}
             </div>
@@ -371,9 +417,10 @@ type KeyBlockProps = {
   focusLang: string | null;
   tabLang: string | null;
   editingLang: string | null;
+  saves: Record<string, SaveEntry>;
   onFocusRow: (lang: string) => void;
   onStartEdit: (lang: string) => void;
-  onFinish: (lang: string, value: string, how: 'enter' | 'blur' | 'cancel') => void;
+  onFinish: (lang: string, value: string, how: FinishHow) => void;
 };
 
 const KeyBlock = memo(function KeyBlock(p: KeyBlockProps) {
@@ -424,6 +471,7 @@ const KeyBlock = memo(function KeyBlock(p: KeyBlockProps) {
             focused={p.focusLang === r.lang}
             tabbable={p.tabLang === r.lang}
             editing={p.editingLang === r.lang}
+            save={p.saves[posId({ type: 'cell', keyId: key.id, lang: r.lang })]}
             onFocusRow={p.onFocusRow}
             onStartEdit={p.onStartEdit}
             onFinish={p.onFinish}
@@ -442,6 +490,7 @@ function LanguageRow({
   focused,
   tabbable,
   editing,
+  save,
   onFocusRow,
   onStartEdit,
   onFinish,
@@ -453,21 +502,33 @@ function LanguageRow({
   focused: boolean;
   tabbable: boolean;
   editing: boolean;
+  save?: SaveEntry;
   onFocusRow: (lang: string) => void;
   onStartEdit: (lang: string) => void;
-  onFinish: (lang: string, value: string, how: 'enter' | 'blur' | 'cancel') => void;
+  onFinish: (lang: string, value: string, how: FinishHow) => void;
 }) {
   const isSource = row.kind === 'source';
-  const value = keyData.translations[row.lang] ?? '';
+  const [draft, setDraft] = useState<string | null>(null);
+  useEffect(() => {
+    if (!editing) setDraft(null);
+  }, [editing]);
+  const stored = save?.value ?? keyData.translations[row.lang] ?? '';
+  const value = editing && draft !== null ? draft : stored;
+  const sourceText = keyData.translations[source];
   const meta = keyData.meta[row.lang];
   const status = rowStatus(value, meta, isSource);
   const flags = rowFlags({
     value,
-    source: keyData.translations[source],
+    source: sourceText,
     meta,
     isSource,
     maxLength: keyData.maxLength,
   });
+  const findings =
+    focused || editing
+      ? liveChecks({ source: sourceText, value, isSource, maxLength: keyData.maxLength })
+      : [];
+  const failed = save?.state === 'failed';
   const clamped = view.clamp && !focused && !editing;
   const pad = view.density === 'comfortable' ? 'py-2' : 'py-1';
   return (
@@ -479,14 +540,15 @@ function LanguageRow({
       data-kind={row.kind}
       data-status={status}
       data-clamped={clamped ? 'true' : 'false'}
+      data-save={save?.state ?? 'idle'}
       aria-label={`${keyData.identifier} · ${row.lang}${isSource ? ` (${NL.sourceLabel})` : ''}`}
       aria-selected={focused}
       onFocus={(e) => {
         if (e.target === e.currentTarget) onFocusRow(row.lang);
       }}
       onDoubleClick={() => onStartEdit(row.lang)}
-      className={`border-l-[3px] ${STRIP[status]} px-3 ${pad} outline-none focus:ring-2 focus:ring-inset focus:ring-sky-500 ${
-        isSource ? 'bg-slate-50' : 'bg-white'
+      className={`border-l-[3px] ${failed ? 'border-l-rose-600' : STRIP[status]} px-3 ${pad} outline-none focus:ring-2 focus:ring-inset focus:ring-sky-500 ${
+        failed ? 'bg-rose-50' : isSource ? 'bg-slate-50' : 'bg-white'
       } ${row.kind === 'outside' ? 'opacity-75' : ''} border-b border-b-slate-100 last:border-b-0`}
     >
       {view.chrome && (
@@ -563,9 +625,11 @@ function LanguageRow({
         </div>
       )}
       {editing ? (
-        <RowEditor
+        <CellEditor
           initial={value}
           label={`${keyData.identifier} · ${row.lang}`}
+          source={sourceText}
+          onChange={setDraft}
           onFinish={(v, how) => onFinish(row.lang, v, how)}
         />
       ) : value ? (
@@ -576,7 +640,19 @@ function LanguageRow({
               clamped ? 'line-clamp-3' : ''
             }`}
           >
-            {value}
+            {splitTokens(value).map((part, i) =>
+              part.token ? (
+                <span
+                  key={i}
+                  data-testid="value-chip"
+                  className="mx-px rounded border border-violet-200 bg-violet-50 px-1 font-mono text-[12px] text-violet-800"
+                >
+                  {part.text}
+                </span>
+              ) : (
+                part.text
+              ),
+            )}
           </p>
           {clamped && likelyOverflows(value) && (
             <div className="pointer-events-none absolute inset-x-0 bottom-0 h-4 bg-gradient-to-t from-white" />
@@ -587,20 +663,57 @@ function LanguageRow({
           {isSource ? NL.emptySource : NL.emptyTarget}
         </p>
       )}
+      {findings.length > 0 && (
+        <ul data-testid="row-findings" className="mt-1 space-y-0.5 text-[11px]">
+          {findings.map((f) => (
+            <li
+              key={f.code}
+              data-code={f.code}
+              data-severity={f.severity}
+              className={f.severity === 'error' ? 'text-rose-700' : 'text-amber-700'}
+            >
+              {f.severity === 'error' ? '✗ ' : '! '}
+              {f.message}
+            </li>
+          ))}
+        </ul>
+      )}
+      {save && (
+        <p
+          data-testid="save-indicator"
+          role={failed ? 'alert' : undefined}
+          className={`mt-0.5 text-[11px] ${failed ? 'text-rose-700' : 'text-slate-500'}`}
+        >
+          {save.state === 'pending'
+            ? NL.saving
+            : save.state === 'saved'
+              ? NL.rowSaved
+              : NL.rowSaveFailed}
+        </p>
+      )}
     </div>
   );
 }
 
-/** Interim editor (ED-2): auto-growing textarea. ED-4 replaces it with CodeMirror. */
-function RowEditor({
-  initial,
-  label,
-  onFinish,
-}: {
-  initial: string;
-  label: string;
-  onFinish: (value: string, how: 'enter' | 'blur' | 'cancel') => void;
-}) {
+/**
+ * The active row's editor: CodeMirror (lazy chunk), with a plain textarea
+ * while the chunk loads so typing never waits on the network.
+ */
+function CellEditor(props: CellEditorProps) {
+  const latest = useRef(props.initial);
+  const onChange = (v: string) => {
+    latest.current = v;
+    props.onChange(v);
+  };
+  return (
+    <Suspense fallback={<TextareaEditor {...props} onChange={onChange} />}>
+      <CmEditor {...props} initial={latest.current} onChange={onChange} />
+    </Suspense>
+  );
+}
+
+/** Fallback editor while CodeMirror loads: auto-growing textarea, same keys. */
+function TextareaEditor({ initial, label, onChange, onFinish }: CellEditorProps) {
   const [value, setValue] = useState(initial);
   const done = useRef(false);
   const ref = useRef<HTMLTextAreaElement>(null);
@@ -609,7 +722,14 @@ function RowEditor({
     el.focus();
     el.setSelectionRange(el.value.length, el.value.length);
   }, []);
-  const finish = (how: 'enter' | 'blur' | 'cancel') => {
+  // Swapped out for CodeMirror: never treat the unmount as a blur-save.
+  useLayoutEffect(
+    () => () => {
+      done.current = true;
+    },
+    [],
+  );
+  const finish = (how: FinishHow) => {
     if (done.current) return;
     done.current = true;
     onFinish(value, how);
@@ -623,7 +743,10 @@ function RowEditor({
       data-testid="row-editor"
       rows={lines}
       value={value}
-      onChange={(e) => setValue(e.target.value)}
+      onChange={(e) => {
+        setValue(e.target.value);
+        onChange(e.target.value);
+      }}
       onKeyDown={(e) => {
         e.stopPropagation();
         if (e.key === 'Enter' && !e.shiftKey && !e.altKey) {
