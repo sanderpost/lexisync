@@ -1,0 +1,163 @@
+'use client';
+
+import { defaultKeymap, history, historyKeymap, insertNewline } from '@codemirror/commands';
+import { EditorSelection, EditorState, Prec } from '@codemirror/state';
+import {
+  Decoration,
+  EditorView,
+  MatchDecorator,
+  ViewPlugin,
+  WidgetType,
+  keymap,
+  type DecorationSet,
+  type ViewUpdate,
+} from '@codemirror/view';
+import { useEffect, useRef } from 'react';
+import { sourcePlaceholder, tokenRegExp } from '@/lib/editor-v2/live-checks';
+
+export type FinishHow = 'enter' | 'blur' | 'cancel';
+
+export type CellEditorProps = {
+  initial: string;
+  label: string;
+  /** Source text, for Alt+Shift+1..9 placeholder insertion. */
+  source?: string;
+  onChange: (value: string) => void;
+  onFinish: (value: string, how: FinishHow) => void;
+};
+
+class ChipWidget extends WidgetType {
+  constructor(readonly text: string) {
+    super();
+  }
+  eq(other: ChipWidget) {
+    return other.text === this.text;
+  }
+  toDOM() {
+    const el = document.createElement('span');
+    el.className =
+      'lx-chip mx-px rounded border border-violet-300 bg-violet-50 px-1 font-mono text-[12px] text-violet-800';
+    el.dataset.testid = 'placeholder-chip';
+    el.textContent = this.text;
+    return el;
+  }
+}
+
+const chipMatcher = new MatchDecorator({
+  regexp: tokenRegExp(),
+  decoration: (m) => Decoration.replace({ widget: new ChipWidget(m[0]) }),
+});
+
+/** Placeholders and HTML tags render as atomic chips (one cursor step, one delete). */
+export const placeholderChips = ViewPlugin.fromClass(
+  class {
+    decorations: DecorationSet;
+    constructor(view: EditorView) {
+      this.decorations = chipMatcher.createDeco(view);
+    }
+    update(u: ViewUpdate) {
+      this.decorations = chipMatcher.updateDeco(u, this.decorations);
+    }
+  },
+  {
+    decorations: (v) => v.decorations,
+    provide: (plugin) =>
+      EditorView.atomicRanges.of((view) => view.plugin(plugin)?.decorations ?? Decoration.none),
+  },
+);
+
+const theme = EditorView.theme({
+  '&': { fontSize: '14px', backgroundColor: 'white' },
+  '&.cm-focused': { outline: 'none' },
+  '.cm-content': { padding: '4px 6px', lineHeight: '1.5', fontFamily: 'inherit' },
+  // Auto-grow up to 12 lines, then scroll.
+  '.cm-scroller': { maxHeight: 'calc(12 * 1.5em + 8px)', overflow: 'auto', fontFamily: 'inherit' },
+});
+
+/** Insert source placeholder n at the selection (Alt+Shift+n). */
+export function insertSourcePlaceholder(view: EditorView, source: string | undefined, n: number) {
+  const token = sourcePlaceholder(source, n);
+  if (!token) return false;
+  view.dispatch(view.state.replaceSelection(token));
+  return true;
+}
+
+/**
+ * The cell editor (ED-4): CodeMirror 6, loaded lazily for the active
+ * language row only. Enter saves, Shift+Enter inserts a newline, Escape
+ * cancels; blur saves.
+ */
+export default function CmEditor({ initial, label, source, onChange, onFinish }: CellEditorProps) {
+  const host = useRef<HTMLDivElement>(null);
+  const cb = useRef({ onChange, onFinish, source });
+  cb.current = { onChange, onFinish, source };
+
+  useEffect(() => {
+    let done = false;
+    const finish = (view: EditorView, how: FinishHow) => {
+      if (done) return true;
+      done = true;
+      cb.current.onFinish(view.state.doc.toString(), how);
+      return true;
+    };
+    const view = new EditorView({
+      parent: host.current!,
+      state: EditorState.create({
+        doc: initial,
+        selection: EditorSelection.cursor(initial.length),
+        extensions: [
+          Prec.highest(
+            keymap.of([
+              { key: 'Enter', run: (v) => finish(v, 'enter') },
+              { key: 'Shift-Enter', run: insertNewline },
+              { key: 'Escape', run: (v) => finish(v, 'cancel') },
+            ]),
+          ),
+          Prec.highest(
+            EditorView.domEventHandlers({
+              keydown: (e, v) => {
+                e.stopPropagation();
+                const m = /^Digit([1-9])$/.exec(e.code);
+                if (m && e.altKey && e.shiftKey && !e.metaKey && !e.ctrlKey) {
+                  e.preventDefault();
+                  insertSourcePlaceholder(v, cb.current.source, Number(m[1]));
+                  return true;
+                }
+                return false;
+              },
+              blur: (_e, v) => {
+                finish(v, 'blur');
+                return false;
+              },
+            }),
+          ),
+          history(),
+          keymap.of([...defaultKeymap, ...historyKeymap]),
+          EditorView.lineWrapping,
+          placeholderChips,
+          theme,
+          EditorView.contentAttributes.of({ 'aria-label': label, 'aria-multiline': 'true' }),
+          EditorView.updateListener.of((u) => {
+            if (u.docChanged) cb.current.onChange(u.state.doc.toString());
+          }),
+        ],
+      }),
+    });
+    view.dom.dataset.testid = 'cm-editor';
+    view.focus();
+    return () => {
+      done = true;
+      view.destroy();
+    };
+    // The editor owns its document after mount.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  return (
+    <div
+      ref={host}
+      data-testid="row-editor"
+      className="rounded border border-sky-400 focus-within:ring-1 focus-within:ring-sky-400"
+    />
+  );
+}

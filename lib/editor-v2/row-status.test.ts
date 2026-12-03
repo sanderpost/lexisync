@@ -85,3 +85,12 @@ describe('rowFlags', () => {
     expect(rowFlags({ value: 'Hi {', source: '', meta: {}, isSource: true }).issue).toBe(true);
   });
 });
+
+describe('graphemeLength (ED-4)', () => {
+  it('counts emoji sequences and combining characters as one', () => {
+    expect(graphemeLength('👨‍👩‍👧‍👦')).toBe(1);
+    expect(graphemeLength('🇳🇱')).toBe(1);
+    expect(graphemeLength('e\u0301')).toBe(1);
+    expect(graphemeLength('Ḁ̈x')).toBe(2);
+  });
+});

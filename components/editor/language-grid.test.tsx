@@ -41,7 +41,10 @@ vi.mock('@tanstack/react-virtual', async () => {
   };
 });
 
+import { cmKey, cmType, cmView, polyfillLayout } from './cm-test-helpers';
 import { LanguageGrid, type LanguageGridProps } from './language-grid';
+
+polyfillLayout();
 
 const LONG = 'x'.repeat(400);
 
@@ -294,33 +297,32 @@ describe('LanguageGrid (ED-2)', () => {
     expect(screen.getByRole('status').textContent).toBe('Meer laden…');
   });
 
-  it('Enter edits; Enter saves and moves to the same language in the next key', async () => {
+  it('Enter edits in CodeMirror; Enter saves and moves to the same language in the next key', async () => {
     const { onSave } = setup();
     act(() => row('k1', 'nl').focus());
+    expect(screen.queryByTestId('cm-editor')).toBeNull();
     press('Enter');
-    const ta = screen.getByTestId('row-editor') as HTMLTextAreaElement;
-    expect(document.activeElement).toBe(ta);
-    fireEvent.change(ta, { target: { value: 'Hoi {{name}}' } });
-    fireEvent.keyDown(ta, { key: 'Enter', shiftKey: true }); // newline, not a save
-    expect(screen.getByTestId('row-editor')).toBeTruthy();
-    await act(async () => {
-      fireEvent.keyDown(ta, { key: 'Enter' });
-    });
+    const view = await cmType('Hoi {{name}}');
+    expect(document.querySelectorAll('[data-testid="cm-editor"]')).toHaveLength(1);
+    expect(view.hasFocus || document.activeElement === view.contentDOM).toBe(true);
+    await cmKey('Enter', { shiftKey: true }); // newline, not a save
+    expect(view.state.doc.toString()).toBe('Hoi {{name}}\n');
+    await cmType('Hoi {{name}}');
+    await cmKey('Enter');
     expect(onSave).toHaveBeenCalledWith(
       expect.objectContaining({ id: 'k1' }),
       'nl',
       'Hoi {{name}}',
     );
     expect(document.activeElement).toBe(row('k2', 'nl'));
+    expect(screen.queryByTestId('cm-editor')).toBeNull();
   });
 
   it('with Enter set to next row, focus goes to the next language row', async () => {
     setup({ view: { enter: 'nextRow' } });
     act(() => row('k1', 'nl').focus());
     press('F2');
-    await act(async () => {
-      fireEvent.keyDown(screen.getByTestId('row-editor'), { key: 'Enter' });
-    });
+    await cmKey('Enter');
     expect(document.activeElement).toBe(row('k1', 'de'));
   });
 
@@ -328,32 +330,173 @@ describe('LanguageGrid (ED-2)', () => {
     const { onSave } = setup();
     act(() => row('k3', 'de').focus());
     press('Enter');
-    fireEvent.change(screen.getByTestId('row-editor'), { target: { value: 'changed' } });
-    fireEvent.keyDown(screen.getByTestId('row-editor'), { key: 'Escape' });
-    expect(screen.queryByTestId('row-editor')).toBeNull();
+    await cmType('changed');
+    await cmKey('Escape');
+    expect(screen.queryByTestId('cm-editor')).toBeNull();
     expect(document.activeElement).toBe(row('k3', 'de'));
+    expect(row('k3', 'de').textContent).toContain('Hoppla');
     press('Enter');
-    await act(async () => {
-      fireEvent.keyDown(screen.getByTestId('row-editor'), { key: 'Enter' });
-    });
+    await cmKey('Enter');
     expect(onSave).not.toHaveBeenCalled();
     expect(document.activeElement).toBe(row('k3', 'de'));
     // Keys typed in the editor do not reach grid navigation.
     press('Enter');
-    fireEvent.keyDown(screen.getByTestId('row-editor'), { key: 'ArrowUp' });
-    expect(screen.getByTestId('row-editor')).toBeTruthy();
+    await cmKey('ArrowUp');
+    expect(screen.getByTestId('cm-editor')).toBeTruthy();
   });
 
   it('double click edits and blur saves without moving focus', async () => {
     const { onSave } = setup();
     fireEvent.doubleClick(row('k2', 'en'));
-    const ta = screen.getByTestId('row-editor');
-    fireEvent.change(ta, { target: { value: 'Written' } });
+    const view = await cmType('Written');
     await act(async () => {
-      fireEvent.blur(ta);
+      fireEvent.blur(view.contentDOM);
     });
     expect(onSave).toHaveBeenCalledWith(expect.objectContaining({ id: 'k2' }), 'en', 'Written');
-    expect(screen.queryByTestId('row-editor')).toBeNull();
+    expect(screen.queryByTestId('cm-editor')).toBeNull();
+  });
+
+  it('ED-4: placeholders render as chips; Alt+Shift+n inserts source placeholder n', async () => {
+    setup();
+    expect(within(row('k1', 'en')).getByTestId('value-chip').textContent).toBe('{{name}}');
+    act(() => row('k1', 'de').focus());
+    press('Enter');
+    const view = await cmType('Hallo ');
+    await cmKey('!', { altKey: true, shiftKey: true, code: 'Digit1' });
+    expect(view.state.doc.toString()).toBe('Hallo {{name}}');
+    await cmKey('@', { altKey: true, shiftKey: true, code: 'Digit2' }); // no 2nd placeholder
+    expect(view.state.doc.toString()).toBe('Hallo {{name}}');
+    expect(
+      screen.getByTestId('cm-editor').querySelector('[data-testid="placeholder-chip"]'),
+    ).toBeTruthy();
+  });
+
+  it('ED-4: a target missing {{count}} shows an inline error and the issue icon; saving still works', async () => {
+    cleanup();
+    const onSave = vi.fn(async () => true);
+    render(
+      <LanguageGrid
+        keys={[key('c', 'ns', { en: 'You have {{count}} items', nl: '' })]}
+        source="en"
+        visible={['nl']}
+        hidden={[]}
+        view={DEFAULT_VIEW}
+        keyColumnWidth={200}
+        onKeyColumnWidth={() => {}}
+        hasMore={false}
+        loadingMore={false}
+        onEndReached={() => {}}
+        onSave={onSave}
+      />,
+    );
+    act(() => row('c', 'nl').focus());
+    press('Enter');
+    await cmType('Je hebt items');
+    const err = within(row('c', 'nl'))
+      .getByTestId('row-findings')
+      .querySelector('[data-code="placeholder_mismatch"]')!;
+    expect(err.getAttribute('data-severity')).toBe('error');
+    expect(err.textContent).toContain('{{count}}');
+    expect(within(row('c', 'nl')).getByTestId('flag-issue')).toBeTruthy();
+    await cmKey('Enter');
+    expect(onSave).toHaveBeenCalledWith(expect.anything(), 'nl', 'Je hebt items');
+  });
+
+  it('ED-4: the counter reads 42 / 60 and turns danger at 61', async () => {
+    cleanup();
+    render(
+      <LanguageGrid
+        keys={[key('m', 'ns', { en: 'src', nl: '' }, { maxLength: 60 })]}
+        source="en"
+        visible={['nl']}
+        hidden={[]}
+        view={DEFAULT_VIEW}
+        keyColumnWidth={200}
+        onKeyColumnWidth={() => {}}
+        hasMore={false}
+        loadingMore={false}
+        onEndReached={() => {}}
+        onSave={async () => true}
+      />,
+    );
+    act(() => row('m', 'nl').focus());
+    press('Enter');
+    await cmType('a'.repeat(42));
+    const count = () => within(row('m', 'nl')).getByTestId('char-count');
+    expect(count().textContent).toBe('42 / 60');
+    expect(count().className).not.toContain('rose');
+    await cmType('a'.repeat(61));
+    expect(count().textContent).toBe('61 / 60');
+    expect(count().className).toContain('text-rose-600');
+    expect(within(row('m', 'nl')).getByTestId('flag-over-length')).toBeTruthy();
+  });
+
+  it('ED-4: the next row is editable while the previous one is still saving', async () => {
+    let release!: (ok: boolean) => void;
+    const slow = vi.fn(
+      () =>
+        new Promise<boolean>((r) => {
+          release = r;
+        }),
+    );
+    setup({ onSave: slow });
+    act(() => row('k1', 'nl').focus());
+    press('Enter');
+    await cmType('Hoi {{name}}');
+    await cmKey('Enter');
+    expect(row('k1', 'nl').dataset.save).toBe('pending');
+    expect(row('k1', 'nl').textContent).toContain('Hoi');
+    // Focus moved on to k2/nl; it opens and accepts typing right away.
+    press('Enter');
+    const view = await cmType('Lang');
+    expect(view.state.doc.toString()).toBe('Lang');
+    await act(async () => release(true));
+    expect(row('k1', 'nl').dataset.save).toBe('saved');
+    expect(within(row('k1', 'nl')).getByTestId('save-indicator').textContent).toBe('Opgeslagen');
+  });
+
+  it('ED-4: a failed save keeps the text, marks the row and retries with Enter', async () => {
+    const onSave = vi.fn(async () => false);
+    setup({ onSave });
+    act(() => row('k3', 'nl').focus());
+    press('Enter');
+    await cmType('Oeps!');
+    await cmKey('Escape'); // cancel keeps the old value
+    press('Enter');
+    await cmType('Oeps!!');
+    await act(async () => {
+      fireEvent.blur((await cmView()).contentDOM);
+    });
+    const r = row('k3', 'nl');
+    expect(r.dataset.save).toBe('failed');
+    expect(r.className).toContain('border-l-rose-600');
+    expect(r.textContent).toContain('Oeps!!');
+    expect(within(r).getByRole('alert').textContent).toContain('druk op Enter');
+    onSave.mockImplementation(async () => true);
+    act(() => r.focus());
+    await act(async () => {
+      press('Enter');
+    });
+    expect(onSave).toHaveBeenLastCalledWith(expect.objectContaining({ id: 'k3' }), 'nl', 'Oeps!!');
+    expect(row('k3', 'nl').dataset.save).toBe('saved');
+  });
+
+  it('ED-4: a thrown save counts as failed; re-editing a failed row with unchanged text retries', async () => {
+    const onSave = vi.fn(async () => {
+      throw new Error('net');
+    });
+    setup({ onSave: onSave as any });
+    act(() => row('k3', 'nl').focus());
+    press('Enter');
+    await cmType('X');
+    await cmKey('Enter');
+    expect(row('k3', 'nl').dataset.save).toBe('failed');
+    act(() => row('k3', 'nl').focus());
+    press('F2');
+    const view = await cmView();
+    expect(view.state.doc.toString()).toBe('X');
+    await cmKey('Enter');
+    expect(onSave).toHaveBeenCalledTimes(2);
   });
 
   it('flat list without grouping; collapse shows only the active language on other keys', () => {
