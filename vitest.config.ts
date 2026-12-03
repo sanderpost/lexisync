@@ -22,6 +22,7 @@ export default defineConfig({
     environment: 'node',
     include: [
       'lib/**/*.test.ts',
+      'app/**/*.test.ts',
       'components/**/*.test.tsx',
       'components/**/*.test.ts',
       'packages/lexisync/**/*.test.js',
@@ -54,6 +55,7 @@ export default defineConfig({
         'lib/i18n-intelligence/index.ts',
         // Editor v2 pure logic (layout, view settings, navigation, checks…).
         'lib/editor-v2/**/*.ts',
+        'lib/key-metadata.ts',
         'packages/lexisync/lib/**/*.js',
         'packages/lexisync-react/src/createI18n.ts',
         'packages/lexisync-react/src/index.ts',

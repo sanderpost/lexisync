@@ -53,4 +53,21 @@ Related quality / CI helpers used by the CLI:
 | `POST` | `/api/history` | Restore a translation revision |
 | `POST` | `/api/sync` | CLI `sync` upload |
 
+## Key metadata
+
+Keys can carry optional translator context: `description` (max 1,000
+characters), `maxLength` (positive integer, counted in graphemes) and `tags`
+(up to 20 labels). The editor shows them next to the key. They are never part
+of the CDN payload.
+
+- `POST /api/v1/projects/{id}/keys` accepts them per key object:
+  `{ "namespace": "common", "keys": [{ "identifier": "welcome.title", "description": "Greeting on home", "maxLength": 60, "tags": ["nav"] }] }`
+- `GET /api/v1/projects/{id}/keys` returns them on every key.
+- `POST /api/sync` accepts an optional
+  `keyMeta: { "<namespace>": { "<identifier>": { "description": "…", "maxLength": 60, "tags": ["nav"] } } }`,
+  applied to keys that exist after the sync.
+
+Invalid values (for example a description over 1,000 characters or a negative
+`maxLength`) return `400`.
+
 Status codes: [Errors](/errors/).
