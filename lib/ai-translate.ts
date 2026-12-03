@@ -139,7 +139,10 @@ export function chunkTranslateItems(
   return chunks;
 }
 
-async function gatewayChat(userPrompt: string): Promise<{
+async function gatewayChat(
+  userPrompt: string,
+  systemExtras?: string,
+): Promise<{
   content: string;
   usage: AiUsage;
 }> {
@@ -156,7 +159,10 @@ async function gatewayChat(userPrompt: string): Promise<{
       model,
       temperature: 0.2,
       messages: [
-        { role: 'system', content: SYSTEM_PROMPT },
+        {
+          role: 'system',
+          content: systemExtras ? `${SYSTEM_PROMPT}\n\n${systemExtras}` : SYSTEM_PROMPT,
+        },
         { role: 'user', content: userPrompt },
       ],
     });
@@ -280,4 +286,16 @@ export async function aiTranslateBatchMap(
 ): Promise<Record<string, string>> {
   const r = await aiTranslateBatch(opts);
   return r.translations;
+}
+
+/**
+ * Editor v2 (ED-10): one key × one language with a prepared user prompt
+ * (see lib/editor-v2/ai-assist). Uses the platform AI settings (BYOK key,
+ * model, base URL, enabled toggle) exactly like the batch path.
+ */
+export async function aiTranslateSingle(opts: {
+  userPrompt: string;
+  systemExtras?: string;
+}): Promise<{ content: string; usage: AiUsage }> {
+  return gatewayChat(opts.userPrompt, opts.systemExtras);
 }

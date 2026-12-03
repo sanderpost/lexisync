@@ -3,6 +3,7 @@ export const runtime = 'nodejs';
 import { NextResponse } from 'next/server';
 import prisma from '@/lib/prisma';
 import { requireSessionProject } from '@/lib/dashboard-auth';
+import { getAiSettings } from '@/lib/ai-settings';
 import { tmSuggestions } from '@/lib/assist-tm';
 import { numberSuggestions, tmScore, wordDiff, type Suggestion } from '@/lib/editor-v2/assist';
 import { glossaryHits, termsForLanguage } from '@/lib/editor-v2/glossary';
@@ -95,6 +96,8 @@ export async function GET(req: Request, ctx: { params: Promise<{ projectId: stri
       suggestions: numberSuggestions(list),
       glossary: hits,
       fuzzyAvailable,
+      // ED-10: the AI action is hidden when the platform toggle is off.
+      aiEnabled: lng !== ref && (await getAiSettings()).enabled,
       ms: Date.now() - started,
     });
   } catch {

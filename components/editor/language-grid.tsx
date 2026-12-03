@@ -33,7 +33,7 @@ import { canApprove, liveChecks, splitTokens } from '@/lib/editor-v2/live-checks
 import { mergeText, type SaveConflict } from '@/lib/editor-v2/undo-stack';
 import type { AssistPick } from '@/lib/editor-v2/assist';
 import type { EditorCommand } from './cm-editor';
-import { findShortcut } from '@/lib/editor-v2/shortcuts';
+import { findShortcut, isAiCombo } from '@/lib/editor-v2/shortcuts';
 import { rowFlags, rowStatus, type RowStatus } from '@/lib/editor-v2/row-status';
 import { computeKeyRows, type KeyRow, type ViewSettings } from '@/lib/editor-v2/view-settings';
 import { NL } from './copy-nl';
@@ -109,6 +109,8 @@ export type LanguageGridProps = {
   ) => Promise<boolean | SaveConflict>;
   /** Alt+1..9 (ED-9): accept Assist suggestion n for the focused row. */
   onAssistKey?: (n: number) => void;
+  /** ED-10: A (grid) / Mod+G (editing) asks for an AI suggestion for the focused cell. */
+  onAiRequest?: () => void;
   /** An accepted suggestion for one cell: opens (or updates) its editor. */
   assistCmd?: AssistCommand | null;
   /** Cmd/Ctrl+Z (ED-8): undo the last saved change. */
@@ -347,6 +349,10 @@ export function LanguageGrid(props: LanguageGridProps) {
         }
         break;
       }
+      case 'assist.ai':
+        e.preventDefault();
+        props.onAiRequest?.();
+        return;
       case 'assist.accept': {
         const m = /^Digit([1-9])$/.exec(e.code ?? '');
         e.preventDefault();
@@ -609,6 +615,7 @@ export function LanguageGrid(props: LanguageGridProps) {
                           initial: editing.initial,
                           command: editorCmd,
                           onAssist: props.onAssistKey,
+                          onAi: props.onAiRequest,
                         }
                       : undefined
                   }
@@ -703,6 +710,7 @@ type EditorExtras = {
   initial?: string;
   command: EditorCommand | null;
   onAssist?: (n: number) => void;
+  onAi?: () => void;
 };
 
 const KeyBlock = memo(function KeyBlock(p: KeyBlockProps) {
@@ -922,6 +930,7 @@ function LanguageRow({
           onChange={setDraft}
           onFinish={(v, how) => onFinish(row.lang, v, how)}
           onAssist={editor?.onAssist}
+          onAi={editor?.onAi}
           command={editor?.command}
         />
       ) : value ? (
@@ -1050,6 +1059,7 @@ function TextareaEditor({
   onChange,
   onFinish,
   onAssist,
+  onAi,
   command,
 }: CellEditorProps) {
   const [value, setValue] = useState(initial);
@@ -1103,6 +1113,9 @@ function TextareaEditor({
         if (digit && e.altKey && !e.shiftKey && !e.metaKey && !e.ctrlKey && onAssist) {
           e.preventDefault();
           onAssist(Number(digit[1]));
+        } else if (isAiCombo(e) && onAi) {
+          e.preventDefault();
+          onAi();
         } else if (e.key === 'Enter' && e.altKey && !e.shiftKey) {
           e.preventDefault();
           finish('draft');

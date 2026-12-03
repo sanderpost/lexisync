@@ -2,7 +2,7 @@
 
 import type { Suggestion } from '@/lib/editor-v2/assist';
 import { NL } from './copy-nl';
-import type { AssistData } from './use-assist';
+import type { AiError, AssistData } from './use-assist';
 
 /** Assist tab (ED-9): numbered suggestions; Alt+n or a click takes one over. */
 export function AssistPanel({
@@ -11,12 +11,15 @@ export function AssistPanel({
   error,
   isSource,
   onAccept,
+  ai,
 }: {
   data: AssistData | null;
   loading: boolean;
   error: boolean;
   isSource: boolean;
   onAccept: (s: Suggestion) => void;
+  /** ED-10: AI action; hidden when the platform toggle is off. */
+  ai?: { loading: boolean; error: AiError | null; onRequest: () => void };
 }) {
   if (isSource) return <p className="text-slate-500">{NL.assistSource}</p>;
   if (error) return <p className="text-rose-600">{NL.assistFailed}</p>;
@@ -24,6 +27,24 @@ export function AssistPanel({
   const { suggestions, glossary } = data;
   return (
     <div data-testid="assist-panel" className="space-y-3">
+      {data.aiEnabled && ai && (
+        <div className="flex items-center gap-2">
+          <button
+            type="button"
+            data-testid="assist-ai"
+            disabled={ai.loading}
+            onClick={ai.onRequest}
+            className="rounded border border-lx-line px-2 py-1 text-[12px] hover:border-lx-accent disabled:opacity-60"
+          >
+            {ai.loading ? NL.aiLoading : NL.aiRequest}
+          </button>
+          {ai.error && (
+            <span data-testid="assist-ai-error" className="text-[11px] text-rose-700">
+              {NL.aiError[ai.error]}
+            </span>
+          )}
+        </div>
+      )}
       {suggestions.length === 0 ? (
         <p className="text-slate-500">{NL.assistNone}</p>
       ) : (

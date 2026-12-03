@@ -24,6 +24,8 @@ exports[`ShortcutHelp > lists exactly the registry entries (snapshot) 1`] = `
   "Plaatshouder n uit de bron invoegen | bewerken | Alt+Shift+1…9",
   "Omschrijving van de key bewerken | raster | E",
   "Assist-voorstel n overnemen (ook tijdens bewerken; nog niet opgeslagen) | raster | Alt+1…9",
+  "AI-voorstel vragen voor deze vertaling (wordt niet opgeslagen) | raster | A",
+  "AI-voorstel vragen tijdens bewerken | bewerken | Ctrl+G",
   "Laatste opgeslagen wijziging ongedaan maken | raster | Ctrl+Z",
   "Goedkeuren (niet bij fouten) | raster | R",
   "Opnieuw openen voor review | raster | U",
