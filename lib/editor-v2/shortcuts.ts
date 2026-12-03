@@ -1,0 +1,359 @@
+/**
+ * Editor v2 shortcut registry (ED-3). One list drives the grid, the cell
+ * editor, the global handler, the command palette and the help overlay.
+ *
+ * Combo syntax: modifiers joined with "+", then the key, e.g. "Mod+B",
+ * "Alt+ArrowDown", "Alt+Shift+Digit1-9", "?". "Mod" is Cmd on macOS and
+ * Ctrl elsewhere (both are accepted). A combo without Mod/Alt is a
+ * single-key shortcut: it can be switched off (WCAG 2.1.4) and never fires
+ * while typing.
+ */
+
+export type ShortcutMode = 'grid' | 'edit' | 'global';
+
+export type ShortcutId =
+  | 'nav.down'
+  | 'nav.up'
+  | 'nav.sameLangNext'
+  | 'nav.sameLangPrev'
+  | 'nav.nextKey'
+  | 'nav.prevKey'
+  | 'nav.pageDown'
+  | 'nav.pageUp'
+  | 'nav.first'
+  | 'nav.last'
+  | 'group.collapse'
+  | 'group.expand'
+  | 'edit.start'
+  | 'edit.save'
+  | 'edit.saveDraft'
+  | 'edit.newline'
+  | 'edit.cancel'
+  | 'edit.insertPlaceholder'
+  | 'meta.description'
+  | 'view.toggleSidebar'
+  | 'view.togglePanel'
+  | 'view.settings'
+  | 'view.presetSourcePlusOne'
+  | 'search.focus'
+  | 'help.open'
+  | 'palette.open';
+
+export type ShortcutDef = {
+  id: ShortcutId;
+  keys: string[];
+  mode: ShortcutMode;
+  group: 'Navigatie' | 'Bewerken' | 'Weergave' | 'Algemeen';
+  label: string;
+  /** Listed as a command in the Cmd/Ctrl+K palette. */
+  palette?: boolean;
+  /** Handled by a component outside the registry dispatch (documented only). */
+  external?: boolean;
+};
+
+export const SHORTCUTS: ShortcutDef[] = [
+  // Navigation (grid mode)
+  {
+    id: 'nav.down',
+    keys: ['ArrowDown'],
+    mode: 'grid',
+    group: 'Navigatie',
+    label: 'Volgende taalrij',
+  },
+  { id: 'nav.up', keys: ['ArrowUp'], mode: 'grid', group: 'Navigatie', label: 'Vorige taalrij' },
+  {
+    id: 'nav.sameLangNext',
+    keys: ['Alt+ArrowDown'],
+    mode: 'grid',
+    group: 'Navigatie',
+    label: 'Zelfde taal, volgende key',
+  },
+  {
+    id: 'nav.sameLangPrev',
+    keys: ['Alt+ArrowUp'],
+    mode: 'grid',
+    group: 'Navigatie',
+    label: 'Zelfde taal, vorige key',
+  },
+  {
+    id: 'nav.nextKey',
+    keys: ['Mod+ArrowDown', ']'],
+    mode: 'grid',
+    group: 'Navigatie',
+    label: 'Volgende key',
+  },
+  {
+    id: 'nav.prevKey',
+    keys: ['Mod+ArrowUp', '['],
+    mode: 'grid',
+    group: 'Navigatie',
+    label: 'Vorige key',
+  },
+  {
+    id: 'nav.pageDown',
+    keys: ['PageDown'],
+    mode: 'grid',
+    group: 'Navigatie',
+    label: '10 rijen omlaag',
+  },
+  {
+    id: 'nav.pageUp',
+    keys: ['PageUp'],
+    mode: 'grid',
+    group: 'Navigatie',
+    label: '10 rijen omhoog',
+  },
+  { id: 'nav.first', keys: ['Mod+Home'], mode: 'grid', group: 'Navigatie', label: 'Eerste rij' },
+  {
+    id: 'nav.last',
+    keys: ['Mod+End'],
+    mode: 'grid',
+    group: 'Navigatie',
+    label: 'Laatste geladen rij',
+  },
+  {
+    id: 'group.collapse',
+    keys: ['ArrowLeft'],
+    mode: 'grid',
+    group: 'Navigatie',
+    label: 'Namespace inklappen (op een groepsrij)',
+  },
+  {
+    id: 'group.expand',
+    keys: ['ArrowRight'],
+    mode: 'grid',
+    group: 'Navigatie',
+    label: 'Namespace uitklappen (op een groepsrij)',
+  },
+  // Editing
+  {
+    id: 'edit.start',
+    keys: ['Enter', 'F2'],
+    mode: 'grid',
+    group: 'Bewerken',
+    label: 'Rij bewerken',
+  },
+  {
+    id: 'edit.save',
+    keys: ['Enter'],
+    mode: 'edit',
+    group: 'Bewerken',
+    label: 'Opslaan en verder (zie Weergave)',
+  },
+  {
+    id: 'edit.saveDraft',
+    keys: ['Alt+Enter'],
+    mode: 'edit',
+    group: 'Bewerken',
+    label: 'Opslaan als concept',
+  },
+  {
+    id: 'edit.newline',
+    keys: ['Shift+Enter'],
+    mode: 'edit',
+    group: 'Bewerken',
+    label: 'Nieuwe regel',
+  },
+  { id: 'edit.cancel', keys: ['Escape'], mode: 'edit', group: 'Bewerken', label: 'Annuleren' },
+  {
+    id: 'edit.insertPlaceholder',
+    keys: ['Alt+Shift+Digit1-9'],
+    mode: 'edit',
+    group: 'Bewerken',
+    label: 'Plaatshouder n uit de bron invoegen',
+  },
+  {
+    id: 'meta.description',
+    keys: ['E'],
+    mode: 'grid',
+    group: 'Bewerken',
+    label: 'Omschrijving van de key bewerken',
+    palette: true,
+  },
+  // View (global)
+  {
+    id: 'view.toggleSidebar',
+    keys: ['Mod+B'],
+    mode: 'global',
+    group: 'Weergave',
+    label: 'Zijbalk tonen of verbergen',
+    palette: true,
+  },
+  {
+    id: 'view.togglePanel',
+    keys: ['Mod+.'],
+    mode: 'global',
+    group: 'Weergave',
+    label: 'Rechterpaneel tonen of verbergen',
+    palette: true,
+  },
+  {
+    id: 'view.settings',
+    keys: ['Mod+,'],
+    mode: 'global',
+    group: 'Weergave',
+    label: 'Weergave-instellingen',
+    palette: true,
+  },
+  {
+    id: 'view.presetSourcePlusOne',
+    keys: ['1'],
+    mode: 'global',
+    group: 'Weergave',
+    label: 'Alleen bron + een doeltaal',
+    palette: true,
+  },
+  // General
+  {
+    id: 'search.focus',
+    keys: ['/'],
+    mode: 'global',
+    group: 'Algemeen',
+    label: 'Zoeken',
+    palette: true,
+  },
+  {
+    id: 'help.open',
+    keys: ['?'],
+    mode: 'global',
+    group: 'Algemeen',
+    label: 'Alle sneltoetsen',
+    palette: true,
+  },
+  {
+    id: 'palette.open',
+    keys: ['Mod+K'],
+    mode: 'global',
+    group: 'Algemeen',
+    label: 'Opdrachtenpalet',
+    external: true,
+  },
+];
+
+/** Browser-reserved combos the editor must never take (spec ED-3). */
+export const RESERVED = [
+  'Mod+T',
+  'Mod+W',
+  'Mod+N',
+  'Tab',
+  'Shift+Tab',
+  ...Array.from({ length: 9 }, (_, i) => `Mod+${i + 1}`),
+  'Mod+L',
+  'Mod+R',
+];
+
+export type Combo = { mod: boolean; alt: boolean; shift: boolean; key: string };
+
+export function parseCombo(combo: string): Combo {
+  // "Mod++" is not used; a trailing "+" key would be ambiguous.
+  const parts = combo.split('+');
+  const key = parts.pop()!;
+  return {
+    mod: parts.includes('Mod'),
+    alt: parts.includes('Alt'),
+    shift: parts.includes('Shift'),
+    key,
+  };
+}
+
+export function isSingleKey(combo: string): boolean {
+  const c = parseCombo(combo);
+  return !c.mod && !c.alt && c.key.length === 1;
+}
+
+function normalize(combo: string): string {
+  const c = parseCombo(combo);
+  return [c.mod && 'Mod', c.alt && 'Alt', c.shift && 'Shift', c.key.toUpperCase()]
+    .filter(Boolean)
+    .join('+');
+}
+
+/** Combos in the registry that collide with a browser-reserved one. */
+export function reservedViolations(defs: ShortcutDef[] = SHORTCUTS): string[] {
+  const deny = new Set(RESERVED.map(normalize));
+  return defs.flatMap((d) =>
+    d.keys.filter((k) => deny.has(normalize(k))).map((k) => `${d.id}: ${k}`),
+  );
+}
+
+export type KeyEventLike = {
+  key: string;
+  code?: string;
+  metaKey: boolean;
+  ctrlKey: boolean;
+  altKey: boolean;
+  shiftKey: boolean;
+};
+
+export function matchCombo(e: KeyEventLike, combo: string): boolean {
+  const c = parseCombo(combo);
+  const mod = e.metaKey || e.ctrlKey;
+  if (mod !== c.mod || e.altKey !== c.alt) return false;
+  if (c.key === 'Digit1-9') return !!e.shiftKey === c.shift && /^Digit[1-9]$/.test(e.code ?? '');
+  // Printable single characters: Shift is implied by the character ("?", "[").
+  if (c.key.length === 1) {
+    if (c.shift && !e.shiftKey) return false;
+    return e.key.toLowerCase() === c.key.toLowerCase();
+  }
+  return e.shiftKey === c.shift && e.key === c.key;
+}
+
+/**
+ * The shortcut an event triggers in a mode, or null. Single-key shortcuts
+ * are skipped when switched off or while typing.
+ */
+export function findShortcut(
+  e: KeyEventLike,
+  mode: ShortcutMode,
+  opts: { singleKeys: boolean; typing: boolean },
+  defs: ShortcutDef[] = SHORTCUTS,
+): ShortcutDef | null {
+  for (const d of defs) {
+    if (d.mode !== mode || d.external) continue;
+    for (const k of d.keys) {
+      if (isSingleKey(k) && (!opts.singleKeys || opts.typing)) continue;
+      if (matchCombo(e, k)) return d;
+    }
+  }
+  return null;
+}
+
+/** Human-readable combo for the help overlay and the palette. */
+export function formatCombo(combo: string, mac: boolean): string {
+  const c = parseCombo(combo);
+  const names: Record<string, string> = {
+    ArrowDown: '↓',
+    ArrowUp: '↑',
+    ArrowLeft: '←',
+    ArrowRight: '→',
+    Escape: 'Esc',
+    'Digit1-9': '1…9',
+  };
+  const key = names[c.key] ?? c.key;
+  const mods = [
+    c.mod && (mac ? '⌘' : 'Ctrl'),
+    c.alt && (mac ? '⌥' : 'Alt'),
+    c.shift && (mac ? '⇧' : 'Shift'),
+  ].filter(Boolean) as string[];
+  return mac ? [...mods, key].join('') : [...mods, key].join('+');
+}
+
+/** Help overlay search: label, group, id or a key name. */
+export function searchShortcuts(query: string, defs: ShortcutDef[] = SHORTCUTS): ShortcutDef[] {
+  const q = query.trim().toLowerCase();
+  if (!q) return defs;
+  return defs.filter(
+    (d) =>
+      d.label.toLowerCase().includes(q) ||
+      d.group.toLowerCase().includes(q) ||
+      d.id.toLowerCase().includes(q) ||
+      d.keys.some((k) => k.toLowerCase().includes(q)),
+  );
+}
+
+/** Inputs, textareas, selects and contenteditable (CodeMirror) count as typing. */
+export function isTypingTarget(el: unknown): boolean {
+  if (typeof HTMLElement === 'undefined' || !(el instanceof HTMLElement)) return false;
+  if (el.isContentEditable || el.closest('[contenteditable="true"]')) return true;
+  return ['INPUT', 'TEXTAREA', 'SELECT'].includes(el.tagName);
+}

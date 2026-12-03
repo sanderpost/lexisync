@@ -6,6 +6,8 @@ import {
   itemIndexForPos,
   moveFocus,
   posId,
+  adjacentKey,
+  sameLangInKey,
   samePos,
   shouldPage,
   type GridItem,
@@ -126,5 +128,42 @@ describe('shouldPage', () => {
     expect(shouldPage({ ...base, lastRenderedIndex: 99, hasMore: false })).toBe(false);
     expect(shouldPage({ ...base, lastRenderedIndex: 99, loading: true })).toBe(false);
     expect(shouldPage({ ...base, lastRenderedIndex: -1, count: 0 })).toBe(false);
+  });
+});
+
+describe('sameLangInKey / adjacentKey (ED-3)', () => {
+  // a: en nl | b: en | c: en nl  (grouped: #app b, #web a c)
+  const items = buildGridItems(
+    [
+      { id: 'a', namespace: 'x' },
+      { id: 'b', namespace: 'x' },
+      { id: 'c', namespace: 'y' },
+    ],
+    {
+      group: true,
+      collapsed: new Set(),
+      rowsFor: (k) => (k.id === 'b' ? rows(['en']) : rows(['en', 'nl', 'de'])),
+    },
+  ) as GridItem[];
+  const at = (keyId: string, lang: string) => ({ type: 'cell', keyId, lang }) as const;
+
+  it('lands on the same language, skipping languages and group rows in between', () => {
+    expect(sameLangInKey(items, at('b', 'en'), 1)).toEqual({ pos: at('c', 'en'), fallback: false });
+    expect(sameLangInKey(items, at('c', 'de'), -1)).toEqual({ pos: at('b', 'en'), fallback: true });
+    expect(sameLangInKey(items, at('a', 'de'), 1)).toEqual({ pos: at('b', 'en'), fallback: true });
+    expect(sameLangInKey(items, at('c', 'nl'), 1)).toBeNull();
+    expect(sameLangInKey(items, { type: 'group', name: 'x' }, 1)).toBeNull();
+    expect(sameLangInKey(items, null, 1)).toBeNull();
+    expect(sameLangInKey(items, at('zz', 'nl'), 1)).toBeNull();
+  });
+
+  it('moves key by key, keeping the language when shown', () => {
+    expect(adjacentKey(items, at('a', 'nl'), 1)).toEqual(at('b', 'en'));
+    expect(adjacentKey(items, at('a', 'en'), 1)).toEqual(at('b', 'en'));
+    expect(adjacentKey(items, at('c', 'de'), -1)).toEqual(at('b', 'en'));
+    expect(adjacentKey(items, at('b', 'en'), -1)).toEqual(at('a', 'en'));
+    expect(adjacentKey(items, { type: 'group', name: 'y' }, 1)).toEqual(at('c', 'en'));
+    expect(adjacentKey(items, at('c', 'en'), 1)).toBeNull();
+    expect(adjacentKey(items, null, 1)).toBeNull();
   });
 });
