@@ -367,6 +367,11 @@ export async function PATCH(req: Request) {
     if (!projectId || !namespace || !identifier || !languageCode || value === undefined) {
       return NextResponse.json({ error: 'Missing fields' }, { status: 400 });
     }
+    // Editor v2 (ED-3): optional draft status; absent keeps the old behaviour.
+    const contentStatus = body.contentStatus as unknown;
+    if (contentStatus !== undefined && contentStatus !== 'active' && contentStatus !== 'draft') {
+      return NextResponse.json({ error: 'contentStatus must be active or draft' }, { status: 400 });
+    }
 
     const project = await prisma.project.findFirst({
       where: { id: projectId, organizationId },
@@ -401,6 +406,7 @@ export async function PATCH(req: Request) {
         userId: session.userId || null,
         email: session.email || null,
       },
+      ...(contentStatus ? { contentStatus } : {}),
     });
 
     const translation = await prisma.translation.findUniqueOrThrow({

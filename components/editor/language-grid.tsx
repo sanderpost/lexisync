@@ -15,6 +15,8 @@ import {
 } from 'react';
 import { PANE_LIMITS } from '@/lib/editor-v2/layout';
 import {
+  adjacentKey,
+  sameLangInKey,
   buildGridItems,
   enterTarget,
   focusStops,
@@ -27,6 +29,7 @@ import {
   type GridItem,
 } from '@/lib/editor-v2/navigation';
 import { liveChecks, splitTokens } from '@/lib/editor-v2/live-checks';
+import { findShortcut } from '@/lib/editor-v2/shortcuts';
 import { rowFlags, rowStatus, type RowStatus } from '@/lib/editor-v2/row-status';
 import { computeKeyRows, type KeyRow, type ViewSettings } from '@/lib/editor-v2/view-settings';
 import { NL } from './copy-nl';
@@ -38,7 +41,12 @@ import type { CatalogKey } from './use-catalog';
 const loadCm = () => import('./cm-editor');
 const CmEditor = lazy(loadCm);
 
-export type SaveEntry = { value: string; state: 'pending' | 'saved' | 'failed' };
+export type SaveStatus = 'active' | 'draft';
+export type SaveEntry = {
+  value: string;
+  status: SaveStatus;
+  state: 'pending' | 'saved' | 'failed';
+};
 
 export const GRID_HEADER_HEIGHT = 32;
 const GROUP_HEIGHT = 32;
@@ -74,7 +82,9 @@ export type LanguageGridProps = {
   loadingMore: boolean;
   onEndReached: () => void;
   /** Resolves true when saved. */
-  onSave: (key: CatalogKey, lang: string, value: string) => Promise<boolean>;
+  onSave: (key: CatalogKey, lang: string, value: string, status: SaveStatus) => Promise<boolean>;
+  /** E: edit the focused key's description (Context panel). */
+  onEditDescription?: (key: CatalogKey) => void;
   onActiveChange?: (key: CatalogKey | null, lang: string | null) => void;
 };
 
@@ -202,53 +212,104 @@ export function LanguageGrid(props: LanguageGridProps) {
     });
   }, []);
 
+  const [announcement, setAnnouncement] = useState('');
+
   const onGridKeyDown = (e: ReactKeyboardEvent<HTMLDivElement>) => {
     if (editing || (e.target as HTMLElement).tagName === 'TEXTAREA') return;
-    const mod = e.metaKey || e.ctrlKey;
-    let next: FocusPos | null = null;
-    if (e.key === 'ArrowDown') next = moveFocus(items, focus, 1);
-    else if (e.key === 'ArrowUp') next = moveFocus(items, focus, -1);
-    else if (e.key === 'PageDown') next = moveFocus(items, focus, 10);
-    else if (e.key === 'PageUp') next = moveFocus(items, focus, -10);
-    else if (e.key === 'Home' && mod) next = moveFocus(items, focus, 'first');
-    else if (e.key === 'End' && mod) next = moveFocus(items, focus, 'last');
-    else if (focus?.type === 'group' && (e.key === 'ArrowLeft' || e.key === 'ArrowRight')) {
-      e.preventDefault();
-      toggleGroup(focus.name, e.key === 'ArrowRight');
-      return;
-    } else if (focus?.type === 'group' && (e.key === 'Enter' || e.key === ' ')) {
-      e.preventDefault();
-      toggleGroup(focus.name);
-      return;
-    } else if (focus?.type === 'cell' && (e.key === 'Enter' || e.key === 'F2') && !mod) {
-      e.preventDefault();
-      const failed = saves[posId(focus)];
-      const key = keys.find((k) => k.id === focus.keyId);
-      if (e.key === 'Enter' && failed?.state === 'failed' && key) {
-        void persist(key, focus.lang, failed.value); // retry
-      } else {
-        setEditing({ keyId: focus.keyId, lang: focus.lang });
+    const sc = findShortcut(e, 'grid', { singleKeys: view.singleKeys, typing: false });
+    if (!sc) {
+      // Space toggles a group row as well (button semantics).
+      if (e.key === ' ' && focus?.type === 'group') {
+        e.preventDefault();
+        toggleGroup(focus.name);
       }
       return;
-    } else return;
+    }
+    const cellKey = focus?.type === 'cell' ? keys.find((k) => k.id === focus.keyId) : undefined;
+    let next: FocusPos | null = null;
+    switch (sc.id) {
+      case 'nav.down':
+        next = moveFocus(items, focus, 1);
+        break;
+      case 'nav.up':
+        next = moveFocus(items, focus, -1);
+        break;
+      case 'nav.pageDown':
+        next = moveFocus(items, focus, 10);
+        break;
+      case 'nav.pageUp':
+        next = moveFocus(items, focus, -10);
+        break;
+      case 'nav.first':
+        next = moveFocus(items, focus, 'first');
+        break;
+      case 'nav.last':
+        next = moveFocus(items, focus, 'last');
+        break;
+      case 'nav.sameLangNext':
+      case 'nav.sameLangPrev': {
+        const r = sameLangInKey(items, focus, sc.id === 'nav.sameLangNext' ? 1 : -1);
+        if (r?.fallback && focus?.type === 'cell' && r.pos.type === 'cell') {
+          setAnnouncement(NL.langNotInKey(focus.lang, r.pos.lang));
+        }
+        next = r?.pos ?? null;
+        break;
+      }
+      case 'nav.nextKey':
+      case 'nav.prevKey':
+        next = adjacentKey(items, focus, sc.id === 'nav.nextKey' ? 1 : -1);
+        break;
+      case 'group.collapse':
+      case 'group.expand':
+        if (focus?.type !== 'group') return;
+        e.preventDefault();
+        toggleGroup(focus.name, sc.id === 'group.expand');
+        return;
+      case 'edit.start':
+        e.preventDefault();
+        if (focus?.type === 'group') {
+          if (e.key === 'Enter') toggleGroup(focus.name);
+          return;
+        }
+        if (!focus || !cellKey) return;
+        {
+          const failed = saves[posId(focus)];
+          if (e.key === 'Enter' && failed?.state === 'failed') {
+            void persist(cellKey, focus.lang, failed.value, failed.status); // retry
+          } else {
+            setEditing({ keyId: focus.keyId, lang: focus.lang });
+          }
+        }
+        return;
+      case 'meta.description':
+        if (!cellKey) return;
+        e.preventDefault();
+        props.onEditDescription?.(cellKey);
+        return;
+      /* c8 ignore next 2 -- every grid-mode shortcut is handled above */
+      default:
+        return;
+    }
     e.preventDefault();
     go(next);
   };
 
   const onSave = props.onSave;
   const persist = useCallback(
-    async (key: CatalogKey, lang: string, value: string) => {
+    async (key: CatalogKey, lang: string, value: string, status: SaveStatus) => {
       const id = posId({ type: 'cell', keyId: key.id, lang });
-      setSaves((m) => ({ ...m, [id]: { value, state: 'pending' } }));
+      setSaves((m) => ({ ...m, [id]: { value, status, state: 'pending' } }));
       let ok = false;
       try {
-        ok = await onSave(key, lang, value);
+        ok = await onSave(key, lang, value, status);
       } catch {
         ok = false;
       }
       // A newer edit of the same row wins.
       setSaves((m) =>
-        m[id]?.value !== value ? m : { ...m, [id]: { value, state: ok ? 'saved' : 'failed' } },
+        m[id]?.value !== value || m[id]?.status !== status
+          ? m
+          : { ...m, [id]: { value, status, state: ok ? 'saved' : 'failed' } },
       );
     },
     [onSave],
@@ -258,13 +319,18 @@ export function LanguageGrid(props: LanguageGridProps) {
     (key: CatalogKey, lang: string, value: string, how: FinishHow) => {
       setEditing(null);
       const here: FocusPos = { type: 'cell', keyId: key.id, lang };
-      if (how !== 'blur')
-        go(how === 'enter' ? (enterTarget(items, here, view.enter) ?? here) : here);
+      const moves = how === 'enter' || how === 'draft';
+      if (how !== 'blur') go(moves ? (enterTarget(items, here, view.enter) ?? here) : here);
       if (how === 'cancel') return;
       const entry = saves[posId(here)];
       const base = entry?.value ?? key.translations[lang] ?? '';
-      if (value === base && entry?.state !== 'failed') return;
-      void persist(key, lang, value);
+      const current: SaveStatus =
+        entry?.status ?? (key.meta[lang]?.contentStatus === 'draft' ? 'draft' : 'active');
+      // Enter (and blur) store an active value; Alt+Enter stores a draft.
+      const status: SaveStatus = how === 'draft' ? 'draft' : 'active';
+      const statusChange = how !== 'blur' && status !== current && !!base;
+      if (value === base && !statusChange && entry?.state !== 'failed') return;
+      void persist(key, lang, value, value === base && how === 'blur' ? current : status);
     },
     [go, items, view.enter, saves, persist],
   );
@@ -361,6 +427,9 @@ export function LanguageGrid(props: LanguageGridProps) {
           {NL.loadMore}
         </p>
       )}
+      <div aria-live="polite" data-testid="grid-announcer" className="sr-only">
+        {announcement}
+      </div>
     </div>
   );
 }
@@ -515,7 +584,9 @@ function LanguageRow({
   const stored = save?.value ?? keyData.translations[row.lang] ?? '';
   const value = editing && draft !== null ? draft : stored;
   const sourceText = keyData.translations[source];
-  const meta = keyData.meta[row.lang];
+  const meta = save
+    ? { ...keyData.meta[row.lang], contentStatus: save.status }
+    : keyData.meta[row.lang];
   const status = rowStatus(value, meta, isSource);
   const flags = rowFlags({
     value,
@@ -749,7 +820,10 @@ function TextareaEditor({ initial, label, onChange, onFinish }: CellEditorProps)
       }}
       onKeyDown={(e) => {
         e.stopPropagation();
-        if (e.key === 'Enter' && !e.shiftKey && !e.altKey) {
+        if (e.key === 'Enter' && e.altKey && !e.shiftKey) {
+          e.preventDefault();
+          finish('draft');
+        } else if (e.key === 'Enter' && !e.shiftKey) {
           e.preventDefault();
           finish('enter');
         } else if (e.key === 'Escape') {

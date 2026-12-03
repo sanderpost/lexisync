@@ -56,6 +56,11 @@ export type WriteTranslationInput = {
    * to keep schema churn minimal — the head revision pointer is enough.
    */
   provenance?: Prisma.InputJsonValue | Record<string, unknown>;
+  /**
+   * Editor v2 (ED-3): 'draft' marks a work-in-progress value (Alt+Enter).
+   * Omitted means 'active', exactly as before.
+   */
+  contentStatus?: 'active' | 'draft';
 };
 
 export type WriteTranslationResult = {
@@ -90,6 +95,13 @@ export async function writeTranslationValue(
     });
 
     if (input.skipIfUnchanged !== false && existing && existing.value === value) {
+      // Same text, other status (draft <-> active): flip the flag only, no revision.
+      if (input.contentStatus && existing.contentStatus !== input.contentStatus) {
+        await tx.translation.update({
+          where: { id: existing.id },
+          data: { contentStatus: input.contentStatus },
+        });
+      }
       return {
         translationId: existing.id,
         revisionId: existing.currentRevisionId,
@@ -180,7 +192,7 @@ export async function writeTranslationValue(
           value,
           isReference: isSource,
           origin: input.origin,
-          contentStatus: 'active',
+          contentStatus: input.contentStatus ?? 'active',
           reviewStatus: 'unreviewed',
           stale: false,
           aiSourceHash: input.aiSourceHash ?? null,
@@ -213,7 +225,7 @@ export async function writeTranslationValue(
         value,
         isReference: isSource,
         origin: input.origin,
-        contentStatus: 'active',
+        contentStatus: input.contentStatus ?? 'active',
         reviewStatus: input.origin === 'ai' ? 'unreviewed' : existing?.reviewStatus || 'unreviewed',
         stale: false,
         currentRevisionId: tr.id,

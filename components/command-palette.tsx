@@ -4,6 +4,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { Command, Search } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
+import { usePaletteActions } from '@/components/palette-registry';
 
 type Action = {
   id: string;
@@ -18,8 +19,10 @@ export function CommandPalette() {
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState('');
   const inputRef = useRef<HTMLInputElement>(null);
+  // Commands registered by the current page (e.g. Editor v2, ED-3).
+  const extra = usePaletteActions();
 
-  const actions: Action[] = useMemo(
+  const baseActions: Action[] = useMemo(
     () => [
       {
         id: 'projects',
@@ -39,6 +42,7 @@ export function CommandPalette() {
     ],
     [router, t],
   );
+  const actions = useMemo(() => [...baseActions, ...extra], [baseActions, extra]);
 
   const filtered = useMemo(() => {
     const q = query.trim().toLowerCase();
@@ -122,8 +126,9 @@ export function CommandPalette() {
                 <button
                   type="button"
                   onClick={() => {
-                    a.run();
+                    // Close first so a command can move focus (e.g. to the editor search).
                     close();
+                    a.run();
                   }}
                   className="flex w-full items-center px-3 py-2 text-left text-sm text-slate-700 hover:bg-slate-50"
                 >
