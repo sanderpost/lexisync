@@ -186,29 +186,12 @@ export function CatalogEditor({ projectId }: { projectId: string }) {
   const [addKeyOpen, setAddKeyOpen] = useState(false);
   const [addKeyName, setAddKeyName] = useState('');
   const [addKeyNamespace, setAddKeyNamespace] = useState('');
-  const [addKeyDescription, setAddKeyDescription] = useState('');
   const [addKeyBusy, setAddKeyBusy] = useState(false);
   const [addKeyError, setAddKeyError] = useState('');
   const [addLangOpen, setAddLangOpen] = useState(false);
   const [columnsOpen, setColumnsOpen] = useState(false);
   const [columnSearch, setColumnSearch] = useState('');
   const [selectedLangs, setSelectedLangs] = useState<string[]>([]);
-  const [aiTarget, setAiTarget] = useState('');
-  const [aiStatus, setAiStatus] = useState<{
-    enabled: boolean;
-    dirty: number;
-    cooldownMs: number;
-  } | null>(null);
-  const [aiBusy, setAiBusy] = useState(false);
-  const [cooldownLeft, setCooldownLeft] = useState(0);
-  const [aiAllBusy, setAiAllBusy] = useState(false);
-  const [aiAllProgress, setAiAllProgress] = useState<{
-    done: number;
-    total: number;
-    current: string | null;
-    translated: number;
-    errors: string[];
-  } | null>(null);
   const [lastPublish, setLastPublish] = useState<{
     version?: string;
     slices?: number;
@@ -387,10 +370,6 @@ export function CatalogEditor({ projectId }: { projectId: string }) {
   // callbacks through refs so closures never capture stale first-render state
   // (the original bug). `useEffect(..., [])` is forbidden — refs are the
   // idiomatic replacement.
-  const runAiTranslateRef = useRef<((languageCode?: string) => Promise<void>) | undefined>(
-    undefined,
-  );
-  runAiTranslateRef.current = runAiTranslate;
   const publishRef = useRef<(() => Promise<void>) | undefined>(undefined);
   publishRef.current = publish;
   const loadRef =
@@ -426,10 +405,11 @@ export function CatalogEditor({ projectId }: { projectId: string }) {
       if (lang) {
         setVisibleLangs((prev) => (prev.includes(lang) ? prev : [...prev, lang]));
       }
-      if (detail?.intent === 'translate') {
-        setTab('editor');
-        await runAiTranslateRef.current?.(lang);
-      } else if (detail?.intent === 'refresh_stale') {
+      if (detail?.intent === 'translate' || detail?.intent === 'refresh_stale') {
+        // AI translation runs as an Intelligence job (the per-request AI
+        // translate route was removed in 0479a06): translate fills missing
+        // targets, refresh_stale re-translates changed sources.
+        const jobType = detail.intent === 'translate' ? 'fill_missing' : 'refresh_stale';
         try {
           const res = await fetch('/api/intelligence', {
             method: 'POST',
@@ -437,7 +417,7 @@ export function CatalogEditor({ projectId }: { projectId: string }) {
             body: JSON.stringify({
               projectId,
               action: 'start_job',
-              jobType: 'refresh_stale',
+              jobType,
               targetLanguages: lang ? [lang] : undefined,
             }),
           });
@@ -453,16 +433,23 @@ export function CatalogEditor({ projectId }: { projectId: string }) {
           // the refresh even when they navigate away from the project page.
           if (body.jobId) registerOwnedJob(body.jobId);
           setMsg(
-            t('editor.bannerRefreshOk', {
-              defaultValue:
-                'Refresh stale started for {{lang}} ({{n}} item(s)). Track it in the Intelligence tab.',
-              lang: lang || '—',
-              n: body.itemCount ?? 0,
-            }),
+            jobType === 'fill_missing'
+              ? t('editor.bannerTranslateOk', {
+                  defaultValue:
+                    'AI translate started for {{lang}} ({{n}} item(s)). Track it in the Intelligence tab.',
+                  lang: lang || '—',
+                  n: body.itemCount ?? 0,
+                })
+              : t('editor.bannerRefreshOk', {
+                  defaultValue:
+                    'Refresh stale started for {{lang}} ({{n}} item(s)). Track it in the Intelligence tab.',
+                  lang: lang || '—',
+                  n: body.itemCount ?? 0,
+                }),
           );
           setTab('intelligence');
         } catch (e) {
-          setError(e instanceof Error ? e.message : 'Refresh-stale failed to start');
+          setError(e instanceof Error ? e.message : 'Intelligence job failed to start');
         }
       } else if (detail?.intent === 'review') {
         setTab('editor');
@@ -667,50 +654,6 @@ export function CatalogEditor({ projectId }: { projectId: string }) {
     return { filled, total, percent: total ? Math.round((filled / total) * 100) : 0 };
   }, [catalog, refLang]);
 
-  // Default AI target = first non-source visible language
-  useEffect(() => {
-    if (!catalog) return;
-    if (aiTarget && catalog.languages.some((l) => l.code === aiTarget)) return;
-    const pick =
-      catalog.languages.find((l) => l.code !== refLang)?.code || catalog.languages[0]?.code || '';
-    setAiTarget(pick === refLang ? '' : pick);
-  }, [catalog, refLang, aiTarget]);
-
-  const refreshAiStatus = useCallback(async () => {
-    if (!aiTarget || aiTarget === refLang) {
-      setAiStatus(null);
-      return;
-    }
-    const res = await fetch(
-      `/api/ai/translate?projectId=${encodeURIComponent(projectId)}&language=${encodeURIComponent(aiTarget)}`,
-    );
-    if (!res.ok) return;
-    const data = await res.json();
-    setAiStatus({
-      enabled: !!data.enabled,
-      dirty: data.dirty ?? 0,
-      cooldownMs: data.cooldownMs ?? 0,
-    });
-    setCooldownLeft(data.cooldownMs ?? 0);
-  }, [projectId, aiTarget, refLang]);
-
-  useEffect(() => {
-    void refreshAiStatus();
-  }, [refreshAiStatus]);
-
-  // Tick cooldown bar
-  useEffect(() => {
-    if (cooldownLeft <= 0) return;
-    const t = window.setInterval(() => {
-      setCooldownLeft((ms) => {
-        const next = Math.max(0, ms - 250);
-        if (next === 0) void refreshAiStatus();
-        return next;
-      });
-    }, 250);
-    return () => window.clearInterval(t);
-  }, [cooldownLeft > 0, refreshAiStatus]);
-
   async function saveCell(
     namespace: string,
     identifier: string,
@@ -849,181 +792,6 @@ export function CatalogEditor({ projectId }: { projectId: string }) {
       setBusy(false);
     }
   }
-
-  /**
-   * Translate dirty keys for a single target language. The optional
-   * `languageCode` overrides the toolbar `aiTarget` dropdown so listeners
-   * (banner CustomEvents) can drive this with a known language instead of
-   * racing React's async setState.
-   */
-  async function runAiTranslate(languageCode?: string) {
-    const target = languageCode ?? aiTarget;
-    if (!target || aiBusy) return;
-    if (languageCode) setAiTarget(languageCode);
-    setAiBusy(true);
-    setMsg('');
-    try {
-      let jobId: string | null = null;
-      let totalTranslated = 0;
-      let remaining = 0;
-      let guard = 0;
-      // Drain full dirty set: server runs ~55s of segments per call; we continue.
-      while (guard < 40) {
-        guard += 1;
-        const res: Response = await fetch('/api/ai/translate', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({
-            projectId,
-            languageCode: target,
-            ...(jobId ? { jobId } : {}),
-          }),
-        });
-        const body = (await res.json().catch(() => ({}))) as {
-          error?: string;
-          cooldownMs?: number;
-          translated?: number;
-          remainingDirty?: number;
-          jobId?: string;
-          complete?: boolean;
-          debug?: unknown;
-        };
-        if (!res.ok) {
-          if (body.cooldownMs) setCooldownLeft(body.cooldownMs);
-          throw new Error(body.error || `HTTP ${res.status}`);
-        }
-        totalTranslated += Number(body.translated) || 0;
-        if (body.debug && (Number(body.translated) || 0) === 0) {
-          console.warn('[ai/translate debug]', body.debug);
-        }
-        remaining = Number(body.remainingDirty) || 0;
-        jobId = (body.jobId as string) || jobId;
-        setAiStatus((s) => (s ? { ...s, dirty: remaining, cooldownMs: body.cooldownMs || 0 } : s));
-        setMsg(
-          t('editor.aiProgress', {
-            defaultValue: 'AI progress → {{lng}}: {{n}} written, {{left}} left…',
-            lng: target,
-            n: totalTranslated,
-            left: remaining,
-          }),
-        );
-        if (body.complete || remaining <= 0) {
-          setCooldownLeft(body.cooldownMs || 60_000);
-          setMsg(
-            t('editor.aiDone', {
-              defaultValue: 'AI translated {{n}} key(s) → {{lng}} (full catalog)',
-              n: totalTranslated,
-              lng: target,
-            }),
-          );
-          break;
-        }
-        await new Promise((r) => setTimeout(r, 400));
-      }
-      if (remaining > 0) {
-        const dbg =
-          totalTranslated === 0
-            ? ' — check browser console [ai/translate debug] or Jobs panel'
-            : '';
-        setMsg(
-          t('editor.aiPartial', {
-            defaultValue:
-              'AI translated {{n}} key(s) → {{lng}} · {{left}} still need translation (click again){{dbg}}',
-            n: totalTranslated,
-            lng: target,
-            left: remaining,
-            dbg,
-          }),
-        );
-      }
-      await load();
-    } catch (e) {
-      setMsg(e instanceof Error ? e.message : 'AI translate failed');
-    } finally {
-      setAiBusy(false);
-      void refreshAiStatus();
-    }
-  }
-
-  /**
-   * Translate dirty keys for every non-source language in this project.
-   * Runs sequentially because each language is rate-limited; we respect
-   * the cooldown between calls and surface a per-language error if any.
-   */
-  async function runAiTranslateAll() {
-    if (!catalog) return;
-    const targets = catalog.languages
-      .filter((l) => isRealLangCode(l.code) && l.code !== refLang)
-      .map((l) => l.code);
-    if (targets.length === 0) return;
-    setAiAllBusy(true);
-    setError('');
-    setAiAllProgress({
-      done: 0,
-      total: targets.length,
-      current: targets[0],
-      translated: 0,
-      errors: [],
-    });
-    let translated = 0;
-    const errors: string[] = [];
-    for (let i = 0; i < targets.length; i++) {
-      const lng = targets[i];
-      setAiAllProgress({ done: i, total: targets.length, current: lng, translated, errors });
-      try {
-        const res = await fetch('/api/ai/translate', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ projectId, languageCode: lng }),
-        });
-        const body = await res.json().catch(() => ({}));
-        if (!res.ok) {
-          errors.push(`${lng}: ${body.error || `HTTP ${res.status}`}`);
-          // Honour cooldown even on failure — wait or break if explicitly throttled.
-          if (res.status === 429 && typeof body.cooldownMs === 'number' && body.cooldownMs > 0) {
-            await new Promise((r) => setTimeout(r, Math.min(body.cooldownMs, 60_000)));
-          }
-          continue;
-        }
-        translated += Number(body.translated) || 0;
-      } catch (e) {
-        errors.push(`${lng}: ${e instanceof Error ? e.message : 'unknown error'}`);
-      }
-      // Small spacing between requests so we don't trip the gateway.
-      if (i < targets.length - 1) {
-        await new Promise((r) => setTimeout(r, 600));
-      }
-    }
-    setAiAllProgress({
-      done: targets.length,
-      total: targets.length,
-      current: null,
-      translated,
-      errors,
-    });
-    setMsg(
-      t('editor.aiAllDone', {
-        defaultValue: 'AI translated {{n}} key(s) across {{langs}} languages ({{err}} errors)',
-        n: translated,
-        langs: targets.length,
-        err: errors.length,
-      }),
-    );
-    setAiAllBusy(false);
-    await load();
-  }
-
-  const cooldownTotal = 60_000;
-  const cooldownPct =
-    cooldownLeft > 0 ? Math.min(100, Math.round((cooldownLeft / cooldownTotal) * 100)) : 0;
-  const aiCanRun =
-    !!aiStatus?.enabled &&
-    !!aiTarget &&
-    aiTarget !== refLang &&
-    (aiStatus.dirty || 0) > 0 &&
-    cooldownLeft <= 0 &&
-    !aiBusy &&
-    !busy;
 
   function toggleLangColumn(code: string) {
     setVisibleLangs((prev) => {
@@ -1783,14 +1551,6 @@ export function CatalogEditor({ projectId }: { projectId: string }) {
                     onChange={(e) => setAddKeyNamespace(e.target.value)}
                   />
                 )}
-                <textarea
-                  data-testid="add-key-description"
-                  value={addKeyDescription}
-                  onChange={(e) => setAddKeyDescription(e.target.value)}
-                  placeholder="What this key is for"
-                  maxLength={280}
-                  className="mb-3 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
-                />
                 {addKeyError && (
                   <p
                     data-testid="add-key-error"
