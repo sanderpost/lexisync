@@ -198,10 +198,15 @@ export async function GET() {
         },
         post: {
           summary: 'Create keys (bulk)',
+          description:
+            'Key objects may include optional metadata: description (<= 1000 chars), maxLength (positive integer) and tags (<= 20 strings). Metadata is never published to the CDN.',
           parameters: [
             { name: 'projectId', in: 'path', required: true, schema: { type: 'string' } },
           ],
-          responses: { '201': { description: 'Created' } },
+          responses: {
+            '201': { description: 'Created' },
+            '400': { description: 'Invalid key metadata' },
+          },
         },
         delete: {
           summary: 'Delete key',

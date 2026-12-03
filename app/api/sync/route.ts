@@ -1,7 +1,7 @@
 import { NextResponse } from 'next/server';
 import prisma from '@/lib/prisma';
 import { requireOrgFromApiKey } from '@/lib/auth';
-import { applySyncBatch, flattenLocaleJson } from '@/lib/sync';
+import { applySyncBatch, applySyncKeyMeta, flattenLocaleJson, parseSyncKeyMeta } from '@/lib/sync';
 import { utf8Bytes } from '@/lib/limits';
 
 export async function POST(req: Request) {
@@ -36,10 +36,22 @@ export async function POST(req: Request) {
       return NextResponse.json({ error: 'Missing scope: translation:write' }, { status: 403 });
     }
 
+    // Optional key metadata (Editor v2 ED-7):
+    //   keyMeta: { "<namespace>": { "<identifier>": { description?, maxLength?, tags? } } }
+    const keyMeta = parseSyncKeyMeta(body.keyMeta);
+    if ('error' in keyMeta) {
+      return NextResponse.json({ error: keyMeta.error }, { status: 400 });
+    }
+
     const entries = flattenLocaleJson(payload, languageCode);
 
     const result = await applySyncBatch(projectId, entries, { origin: 'sync' });
-    return NextResponse.json({ ok: true, ...result });
+    const metaUpdated = await applySyncKeyMeta(projectId, keyMeta.entries);
+    return NextResponse.json({
+      ok: true,
+      ...result,
+      ...(keyMeta.entries.length ? { metaUpdated } : {}),
+    });
   } catch (e) {
     console.error(e);
     return NextResponse.json({ error: 'Sync failed' }, { status: 500 });

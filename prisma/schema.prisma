@@ -155,6 +155,12 @@ model Namespace {
 model Key {
   id                   String                @id @default(cuid())
   identifier           String
+  /// Editor v2 (ED-7): translator context. Never published to the CDN.
+  description          String?               @db.Text
+  /// Editor v2 (ED-7): max characters (graphemes) per translation.
+  maxLength            Int?
+  /// Editor v2 (ED-7): free-form labels for filtering.
+  tags                 String[]              @default([])
   namespaceId          String
   namespace            Namespace             @relation(fields: [namespaceId], references: [id], onDelete: Cascade)
   translations         Translation[]

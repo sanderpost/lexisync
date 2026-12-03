@@ -1,4 +1,5 @@
 import prisma from '@/lib/prisma';
+import { hasKeyMetadata, parseKeyMetadata, type KeyMetadata } from '@/lib/key-metadata';
 import {
   ensureKey,
   writeTranslationValue,
@@ -108,4 +109,40 @@ export function flattenLocaleJson(
   }
 
   return out;
+}
+
+export type SyncKeyMeta = { namespace: string; identifier: string; meta: KeyMetadata };
+
+/**
+ * Parse the optional `keyMeta` sync field (Editor v2 ED-7):
+ *   { "<namespace>": { "<identifier>": { description?, maxLength?, tags? } } }
+ */
+export function parseSyncKeyMeta(raw: unknown): { entries: SyncKeyMeta[] } | { error: string } {
+  if (raw === undefined || raw === null) return { entries: [] };
+  if (typeof raw !== 'object' || Array.isArray(raw)) return { error: 'keyMeta must be an object' };
+  const entries: SyncKeyMeta[] = [];
+  for (const [namespace, keys] of Object.entries(raw as Record<string, unknown>)) {
+    if (!keys || typeof keys !== 'object' || Array.isArray(keys)) {
+      return { error: `keyMeta.${namespace} must be an object` };
+    }
+    for (const [identifier, metaRaw] of Object.entries(keys as Record<string, unknown>)) {
+      const parsed = parseKeyMetadata(metaRaw);
+      if (!parsed.ok) return { error: `keyMeta.${namespace}.${identifier}: ${parsed.error}` };
+      if (hasKeyMetadata(parsed.value)) entries.push({ namespace, identifier, meta: parsed.value });
+    }
+  }
+  return { entries };
+}
+
+/** Apply parsed sync key metadata to existing keys; unknown keys are skipped. */
+export async function applySyncKeyMeta(projectId: string, entries: SyncKeyMeta[]) {
+  let updated = 0;
+  for (const e of entries) {
+    const res = await prisma.key.updateMany({
+      where: { identifier: e.identifier, namespace: { projectId, name: e.namespace } },
+      data: e.meta,
+    });
+    updated += res.count;
+  }
+  return updated;
 }

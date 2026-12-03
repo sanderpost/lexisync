@@ -193,6 +193,7 @@ export function CatalogEditor({
   // Density toggle (Slice 2, UX spec): comfortable (default) vs compact.
   const [addKeyOpen, setAddKeyOpen] = useState(false);
   const [addKeyName, setAddKeyName] = useState('');
+  const [addKeyDescription, setAddKeyDescription] = useState('');
   const [addKeyNamespace, setAddKeyNamespace] = useState('');
   const [addKeyBusy, setAddKeyBusy] = useState(false);
   const [addKeyError, setAddKeyError] = useState('');
@@ -1559,6 +1560,14 @@ export function CatalogEditor({
                     onChange={(e) => setAddKeyNamespace(e.target.value)}
                   />
                 )}
+                <textarea
+                  data-testid="add-key-description"
+                  value={addKeyDescription}
+                  onChange={(e) => setAddKeyDescription(e.target.value)}
+                  placeholder="What this key is for (shown to translators)"
+                  maxLength={1000}
+                  className="mb-3 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
+                />
                 {addKeyError && (
                   <p
                     data-testid="add-key-error"
@@ -1600,12 +1609,16 @@ export function CatalogEditor({
                             projectId,
                             identifier: addKeyName.trim(),
                             namespace: ns,
+                            ...(addKeyDescription.trim()
+                              ? { description: addKeyDescription.trim() }
+                              : {}),
                           }),
                         });
                         const data = await res.json();
                         if (!res.ok) throw new Error(data.error || 'Failed to add key');
                         setAddKeyOpen(false);
                         setAddKeyName('');
+                        setAddKeyDescription('');
                         await load();
                       } catch (e) {
                         setAddKeyError(e instanceof Error ? e.message : 'Failed to add key');
