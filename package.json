@@ -51,7 +51,7 @@
     "@codemirror/state": "^6.7.6",
     "@codemirror/view": "^6.44.2",
     "@modelcontextprotocol/sdk": "^1.30.0",
-    "@prisma/client": "^6.9.0",
+    "@prisma/client": "^7.10.1",
     "@tanstack/react-virtual": "^3.14.25",
     "@vercel/blob": "^2.4.0",
     "@vercel/functions": "^3.7.5",
