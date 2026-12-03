@@ -22,6 +22,8 @@ export type ShortcutId =
   | 'nav.pageUp'
   | 'nav.first'
   | 'nav.last'
+  | 'nav.nextAttention'
+  | 'nav.prevAttention'
   | 'group.collapse'
   | 'group.expand'
   | 'edit.start'
@@ -31,6 +33,8 @@ export type ShortcutId =
   | 'edit.cancel'
   | 'edit.insertPlaceholder'
   | 'meta.description'
+  | 'review.approve'
+  | 'review.reopen'
   | 'view.toggleSidebar'
   | 'view.togglePanel'
   | 'view.settings'
@@ -112,6 +116,20 @@ export const SHORTCUTS: ShortcutDef[] = [
     label: 'Laatste geladen rij',
   },
   {
+    id: 'nav.nextAttention',
+    keys: ['N'],
+    mode: 'grid',
+    group: 'Navigatie',
+    label: 'Volgende die aandacht nodig heeft (actieve taal)',
+  },
+  {
+    id: 'nav.prevAttention',
+    keys: ['P', 'Shift+N'],
+    mode: 'grid',
+    group: 'Navigatie',
+    label: 'Vorige die aandacht nodig heeft (actieve taal)',
+  },
+  {
     id: 'group.collapse',
     keys: ['ArrowLeft'],
     mode: 'grid',
@@ -169,6 +187,20 @@ export const SHORTCUTS: ShortcutDef[] = [
     group: 'Bewerken',
     label: 'Omschrijving van de key bewerken',
     palette: true,
+  },
+  {
+    id: 'review.approve',
+    keys: ['R'],
+    mode: 'grid',
+    group: 'Bewerken',
+    label: 'Goedkeuren (niet bij fouten)',
+  },
+  {
+    id: 'review.reopen',
+    keys: ['U'],
+    mode: 'grid',
+    group: 'Bewerken',
+    label: 'Opnieuw openen voor review',
   },
   // View (global)
   {
@@ -290,9 +322,10 @@ export function matchCombo(e: KeyEventLike, combo: string): boolean {
   const mod = e.metaKey || e.ctrlKey;
   if (mod !== c.mod || e.altKey !== c.alt) return false;
   if (c.key === 'Digit1-9') return !!e.shiftKey === c.shift && /^Digit[1-9]$/.test(e.code ?? '');
-  // Printable single characters: Shift is implied by the character ("?", "[").
+  // Letters: Shift must match ("N" vs "Shift+N"). Other printable characters
+  // imply Shift themselves ("?", "[").
   if (c.key.length === 1) {
-    if (c.shift && !e.shiftKey) return false;
+    if (/^[a-z]$/i.test(c.key) ? !!e.shiftKey !== c.shift : c.shift && !e.shiftKey) return false;
     return e.key.toLowerCase() === c.key.toLowerCase();
   }
   return e.shiftKey === c.shift && e.key === c.key;

@@ -13,6 +13,13 @@ import {
   type ShortcutId,
 } from '@/lib/editor-v2/shortcuts';
 import { registerPaletteActions } from '@/components/palette-registry';
+import {
+  hasFilters,
+  percent,
+  readFilters,
+  writeFilters,
+  type EditorFilters,
+} from '@/lib/editor-v2/filter-url';
 import { NL } from './copy-nl';
 import { EditorRightPanel, type PanelTab } from './editor-right-panel';
 import { EditorSidebar } from './editor-sidebar';
@@ -24,6 +31,7 @@ import { ShortcutHelp, isMacPlatform } from './shortcut-help';
 import { PaneSplitter } from './pane-splitter';
 import { useCatalog, type CatalogKey, type CatalogQuery } from './use-catalog';
 import { usePaneLayout } from './use-pane-layout';
+import { useStatusCounts } from './use-status-counts';
 import { useViewSettings } from './use-view-settings';
 import { PresetLanguagePicker, ViewSettingsPopover } from './view-settings-popover';
 
@@ -86,7 +94,30 @@ function EditorWorkspace({ projectId, userId }: { projectId: string; userId?: st
     return () => window.clearTimeout(id);
   }, [searchInput]);
 
-  const catalog = useCatalog(projectId, query);
+  // ED-6 filters, persisted in the URL next to the view settings.
+  const [filters, setFilters] = useState<EditorFilters>(() =>
+    readFilters(typeof window === 'undefined' ? '' : window.location.search),
+  );
+  useEffect(() => {
+    const url = new URL(window.location.href);
+    const next = writeFilters(url.search, filters);
+    if (next !== url.search) {
+      url.search = next;
+      window.history.replaceState(window.history.state, '', url.toString());
+    }
+  }, [filters]);
+  const flagKey = filters.flags.join(',');
+  const catalogQuery = useMemo<CatalogQuery>(() => {
+    if ((!filters.status && !flagKey) || !filters.lang) return query;
+    return {
+      ...query,
+      status: filters.status ?? 'all',
+      language: filters.lang,
+      flags: flagKey ? flagKey.split(',') : [],
+    };
+  }, [query, filters.status, filters.lang, flagKey]);
+
+  const catalog = useCatalog(projectId, catalogQuery);
   const [pendingSaves, setPendingSaves] = useState(0);
   const [lastSaveFailed, setLastSaveFailed] = useState(false);
   const [message, setMessage] = useState('');
@@ -130,6 +161,20 @@ function EditorWorkspace({ projectId, userId }: { projectId: string; userId?: st
       ),
     [view, refLang, catalog.languages],
   );
+
+  const allLangs = useMemo(() => catalog.languages.map((l) => l.code), [catalog.languages]);
+  const filterLang =
+    filters.lang && allLangs.includes(filters.lang)
+      ? filters.lang
+      : (visibleTargets[0] ?? (catalog.project ? refLang : ''));
+  // A hand-written URL with filters but no flang: apply once languages are known.
+  useEffect(() => {
+    if (hasFilters(filters) && !filters.lang && filterLang) {
+      setFilters((f) => ({ ...f, lang: filterLang }));
+    }
+  }, [filters, filterLang]);
+  const [countsTick, setCountsTick] = useState(0);
+  const counts = useStatusCounts(projectId, filterLang, query.namespace, countsTick);
 
   const applyPreset = useCallback(
     (code: string) => {
@@ -228,6 +273,7 @@ function EditorWorkspace({ projectId, userId }: { projectId: string; userId?: st
       if (!res.ok) throw new Error(`HTTP ${res.status}`);
       setLastSaveFailed(false);
       catalog.patchCell(key.id, lang, value, { contentStatus: status });
+      setCountsTick((n) => n + 1);
       return true;
     } catch {
       setLastSaveFailed(true);
@@ -235,6 +281,38 @@ function EditorWorkspace({ projectId, userId }: { projectId: string; userId?: st
     } finally {
       setPendingSaves((n) => n - 1);
     }
+  }
+
+  /** R / U (ED-6): approve the current value (clears stale) or reopen. */
+  async function reviewCell(
+    key: CatalogKey,
+    lang: string,
+    action: 'approve' | 'reopen',
+    value: string,
+  ): Promise<boolean> {
+    const res = await fetch('/api/quality', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        projectId,
+        op: 'review',
+        action: action === 'approve' ? 'edit_and_approve' : 'reopen',
+        keyId: key.id,
+        languageCode: lang,
+        ...(action === 'approve' ? { value } : {}),
+      }),
+    });
+    if (!res.ok) return false;
+    catalog.patchCell(
+      key.id,
+      lang,
+      value,
+      action === 'approve'
+        ? { reviewStatus: 'approved', stale: false }
+        : { reviewStatus: 'unreviewed' },
+    );
+    setCountsTick((n) => n + 1);
+    return true;
   }
 
   async function publish() {
@@ -305,14 +383,44 @@ function EditorWorkspace({ projectId, userId }: { projectId: string; userId?: st
             )}
           </div>
         }
-        chips={visibleTargets.map((c) => (
-          <span
-            key={c}
-            className="rounded border border-lx-line px-1.5 py-0.5 font-mono text-[11px] text-slate-600"
-          >
-            {c}
-          </span>
-        ))}
+        chips={visibleTargets.map((c) => {
+          const p = counts?.progress[c];
+          const t = p ? percent(p.translated, counts!.totalKeys) : null;
+          const r = p ? percent(p.reviewed, counts!.totalKeys) : null;
+          return (
+            <span
+              key={c}
+              data-testid={`progress-chip-${c}`}
+              title={t === null ? c : NL.progressChip(c, t, r!)}
+              className="inline-flex items-center gap-1 rounded border border-lx-line px-1.5 py-0.5 font-mono text-[11px] text-slate-600"
+            >
+              {c}
+              {t !== null && (
+                <>
+                  <button
+                    type="button"
+                    aria-label={NL.progressTranslated(c)}
+                    data-testid={`progress-translated-${c}`}
+                    className="tabular-nums hover:text-lx-accent"
+                    onClick={() => setFilters({ status: 'untranslated', flags: [], lang: c })}
+                  >
+                    {t}%
+                  </button>
+                  <span aria-hidden>·</span>
+                  <button
+                    type="button"
+                    aria-label={NL.progressReviewed(c)}
+                    data-testid={`progress-reviewed-${c}`}
+                    className="tabular-nums text-emerald-700 hover:text-lx-accent"
+                    onClick={() => setFilters({ status: 'needs_review', flags: [], lang: c })}
+                  >
+                    {r}%
+                  </button>
+                </>
+              )}
+            </span>
+          );
+        })}
         onPublish={() => void publish()}
         publishing={publishing}
         sidebarCollapsed={layout.sidebarCollapsed}
@@ -335,6 +443,11 @@ function EditorWorkspace({ projectId, userId }: { projectId: string; userId?: st
                 namespaces={catalog.namespaceSummary}
                 namespace={query.namespace}
                 onNamespaceChange={(ns) => setQuery((q) => ({ ...q, namespace: ns }))}
+                filters={filters}
+                filterLang={filterLang}
+                languages={allLangs}
+                counts={counts}
+                onFiltersChange={setFilters}
               />
             </aside>
             <PaneSplitter
@@ -380,6 +493,7 @@ function EditorWorkspace({ projectId, userId }: { projectId: string; userId?: st
               onSave={saveCell}
               onActiveChange={onActiveChange}
               onEditDescription={editDescription}
+              onReview={reviewCell}
             />
           )}
         </section>

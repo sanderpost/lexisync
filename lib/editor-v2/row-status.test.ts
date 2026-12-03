@@ -10,6 +10,7 @@ describe('rowStatus', () => {
     expect(rowStatus('x', { reviewStatus: 'approved' }, false)).toBe('reviewed');
     expect(rowStatus('x', { reviewStatus: 'pending' }, false)).toBe('needs_review');
     expect(rowStatus('x', undefined, false)).toBe('needs_review');
+    expect(rowStatus('x', { reviewStatus: 'approved', stale: true }, false)).toBe('needs_review');
   });
 });
 

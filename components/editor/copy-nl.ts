@@ -114,4 +114,31 @@ export const NL = {
   ctxSave: 'Metadata opslaan',
   ctxSaved: 'Metadata opgeslagen',
   ctxSaveFailed: 'Metadata opslaan mislukt',
+  // ED-6 status workflow, filters and progress
+  filterStatus: 'Status',
+  filterStatusLang: 'Taal voor status en signalen',
+  filterAllStatuses: 'Alle statussen',
+  filterFlags: 'Signalen',
+  filterClear: 'Filters wissen',
+  flags: {
+    stale: 'Verouderd',
+    issues: 'Heeft problemen',
+    over_length: 'Te lang',
+    ai: 'Door AI vertaald',
+  },
+  progressChip: (lang: string, translated: number, reviewed: number) =>
+    `${lang}: ${translated}% vertaald, ${reviewed}% gereviewd`,
+  progressTranslated: (lang: string) => `Toon niet vertaalde keys in ${lang}`,
+  progressReviewed: (lang: string) => `Toon te reviewen keys in ${lang}`,
+  noAttention: (lang: string, more: boolean) =>
+    more
+      ? `Niets meer dat aandacht nodig heeft in ${lang} tussen de geladen keys; scroll om meer te laden.`
+      : `Niets meer dat aandacht nodig heeft in ${lang}.`,
+  approveBlocked: (why: string) => `Niet goedgekeurd: ${why}`,
+  approveEmpty: 'Niet goedgekeurd: er is nog geen vertaling.',
+  approveDraft: 'Niet goedgekeurd: dit is een concept. Sla eerst op met Enter.',
+  approveSource: 'De brontaal hoeft niet gereviewd te worden.',
+  approved: 'Goedgekeurd',
+  reopened: 'Opnieuw geopend voor review',
+  reviewFailed: 'Review mislukt',
 } as const;

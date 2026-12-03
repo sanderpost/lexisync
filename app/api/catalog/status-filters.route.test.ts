@@ -1,0 +1,305 @@
+/**
+ * ED-6: sidebar counts, server-side filters and qualityStatusSummaryFast
+ * agree on the same data. A small in-memory Prisma evaluates the where
+ * clauses the routes build.
+ */
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+
+type Row = Record<string, any>;
+const data = {
+  namespaces: [] as Row[],
+  keys: [] as Row[],
+  translations: [] as Row[],
+  issues: [] as Row[],
+  languages: [] as Row[],
+};
+
+function matchValue(v: any, cond: any): boolean {
+  if (cond !== null && typeof cond === 'object' && !Array.isArray(cond)) {
+    if ('not' in cond) return cond.not === null ? v !== null && v !== undefined : v !== cond.not;
+    if ('in' in cond) return cond.in.includes(v);
+    if ('contains' in cond) return String(v).includes(cond.contains);
+    throw new Error(`op ${JSON.stringify(cond)}`);
+  }
+  return v === cond;
+}
+function matchTranslation(t: Row, w: any): boolean {
+  return Object.entries(w).every(([k, c]) => {
+    if (k === 'AND') return (c as any[]).every((x) => matchTranslation(t, x));
+    if (k === 'OR') return (c as any[]).some((x) => matchTranslation(t, x));
+    if (k === 'key')
+      return matchKey(
+        data.keys.find((x) => x.id === t.keyId)!,
+        c,
+      );
+    return matchValue(t[k], c);
+  });
+}
+function matchKey(key: Row, w: any): boolean {
+  return Object.entries(w ?? {}).every(([k, c]: [string, any]) => {
+    if (k === 'AND') return (c as any[]).every((x) => matchKey(key, x));
+    if (k === 'OR') return (c as any[]).some((x) => matchKey(key, x));
+    if (k === 'namespace') {
+      const ns = data.namespaces.find((n) => n.id === key.namespaceId)!;
+      return Object.entries(c).every(([f, v]) => matchValue(ns[f], v));
+    }
+    const rel =
+      k === 'translations' ? data.translations : k === 'qualityIssues' ? data.issues : null;
+    if (rel) {
+      const mine = rel.filter((r) => r.keyId === key.id);
+      if (c.some) return mine.some((r) => matchTranslation(r, c.some));
+      if (c.none) return !mine.some((r) => matchTranslation(r, c.none));
+      throw new Error('rel op');
+    }
+    return matchValue(key[k], c);
+  });
+}
+const keysWhere = (w: any) => data.keys.filter((k) => matchKey(k, w));
+
+const db = {
+  project: {
+    findFirst: vi.fn(async () => ({
+      id: 'p1',
+      name: 'P',
+      referenceLng: 'en',
+      languages: data.languages,
+      namespaces: data.namespaces,
+    })),
+    findUniqueOrThrow: vi.fn(async () => ({ id: 'p1', referenceLng: 'en' })),
+  },
+  projectLanguage: {
+    findMany: vi.fn(async () => data.languages),
+    upsert: vi.fn(),
+  },
+  key: {
+    count: vi.fn(async ({ where }: any) => keysWhere(where).length),
+    groupBy: vi.fn(async () =>
+      data.namespaces.map((n) => ({
+        namespaceId: n.id,
+        _count: { _all: data.keys.filter((k) => k.namespaceId === n.id).length },
+      })),
+    ),
+    findMany: vi.fn(async ({ where, cursor, skip, take, select }: any) => {
+      let rows = keysWhere(where).sort((a, b) =>
+        a.identifier === b.identifier
+          ? a.id.localeCompare(b.id)
+          : a.identifier.localeCompare(b.identifier),
+      );
+      if (cursor) rows = rows.slice(rows.findIndex((r) => r.id === cursor.id) + (skip ?? 0));
+      if (take) rows = rows.slice(0, take);
+      return rows.map((k) => {
+        const tw = select?.translations?.where ?? {};
+        return {
+          ...k,
+          tags: k.tags ?? [],
+          namespace: { name: data.namespaces.find((n) => n.id === k.namespaceId)!.name },
+          translations: data.translations.filter(
+            (t) => t.keyId === k.id && matchTranslation(t, tw),
+          ),
+        };
+      });
+    }),
+  },
+  translation: {
+    findMany: vi.fn(async ({ where }: any) =>
+      data.translations
+        .filter((t) => matchTranslation(t, where))
+        .map((t) => ({ ...t, key: { id: t.keyId, identifier: t.keyId } })),
+    ),
+  },
+};
+
+vi.mock('@/lib/prisma', () => ({ default: db }));
+vi.mock('@/lib/session', () => ({ getSession: async () => ({ organizationId: 'o1' }) }));
+vi.mock('@/lib/auth', () => ({ requireOrgFromApiKey: async () => null }));
+
+function seed() {
+  data.namespaces = [
+    { id: 'n1', name: 'common', projectId: 'p1' },
+    { id: 'n2', name: 'errors', projectId: 'p1' },
+  ];
+  data.languages = ['en', 'nl', 'de'].map((code) => ({
+    code,
+    name: code,
+    isSource: code === 'en',
+  }));
+  data.keys = Array.from({ length: 12 }, (_, i) => ({
+    id: `k${String(i).padStart(2, '0')}`,
+    identifier: `key.${String(i).padStart(2, '0')}`,
+    namespaceId: i % 3 === 0 ? 'n2' : 'n1',
+    maxLength: i % 4 === 0 ? 5 : null,
+    description: null,
+  }));
+  const t = (keyId: string, languageCode: string, value: string, extra: Row = {}) =>
+    data.translations.push({
+      keyId,
+      languageCode,
+      value,
+      stale: false,
+      reviewStatus: 'unreviewed',
+      origin: 'human',
+      contentStatus: 'active',
+      currentRevisionId: null,
+      basedOnSourceRevisionId: null,
+      approvedRevisionId: null,
+      ...extra,
+    });
+  data.translations = [];
+  data.keys.forEach((k, i) => {
+    t(k.id, 'en', i === 11 ? '' : `Source ${i}`, { origin: 'sync' });
+    if (i % 5 === 4) return; // no nl row
+    const nlExtra: Row =
+      i % 6 === 0
+        ? { reviewStatus: 'approved' }
+        : i % 6 === 1
+          ? { contentStatus: 'draft' }
+          : i % 6 === 2
+            ? { reviewStatus: 'approved', stale: true }
+            : i % 6 === 3
+              ? { origin: 'ai' }
+              : i % 6 === 5
+                ? { origin: 'reference' }
+                : {};
+    t(k.id, 'nl', i === 7 ? '' : `Waarde ${i} lang genoeg`, nlExtra);
+    if (i % 2 === 0)
+      t(k.id, 'de', `Wert ${i}`, i === 2 ? { stale: true } : { reviewStatus: 'rejected' });
+  });
+  data.issues = [
+    { keyId: 'k03', languageCode: 'nl', status: 'open', code: 'placeholder_mismatch' },
+    { keyId: 'k05', languageCode: 'nl', status: 'resolved', code: 'placeholder_mismatch' },
+    { keyId: 'k08', languageCode: 'nl', status: 'open', code: 'stale_target' },
+  ];
+}
+
+const get = (path: string) => new Request(`http://x${path}`);
+
+beforeEach(() => {
+  vi.clearAllMocks();
+  seed();
+});
+
+async function counts(language: string) {
+  const { GET } = await import('./status/route');
+  const res = await GET(get(`/api/catalog/status?projectId=p1&language=${language}`));
+  expect(res.status).toBe(200);
+  return res.json();
+}
+
+async function filteredIds(
+  query: string,
+): Promise<{ ids: string[]; total: number; langs: Set<string> }> {
+  const { GET } = await import('./route');
+  const ids: string[] = [];
+  const langs = new Set<string>();
+  let cursor = '';
+  let total = 0;
+  for (let i = 0; i < 20; i++) {
+    const res = await GET(
+      get(
+        `/api/catalog?projectId=p1&limit=2&include=all&${query}${cursor ? `&cursor=${cursor}` : ''}`,
+      ),
+    );
+    const body = await res.json();
+    expect(res.status).toBe(200);
+    total = body.page.total;
+    for (const ns of body.namespaces)
+      for (const k of ns.keys) {
+        ids.push(k.id);
+        Object.keys(k.translations).forEach((l) => langs.add(l));
+      }
+    if (!body.page.nextCursor) break;
+    cursor = body.page.nextCursor;
+  }
+  return { ids, total, langs };
+}
+
+describe('ED-6 status counts and filters', () => {
+  it('sidebar counts match qualityStatusSummaryFast for the same project', async () => {
+    const { qualityStatusSummaryFast } = await import('@/lib/quality');
+    const summary = await qualityStatusSummaryFast('p1');
+    for (const lang of ['en', 'nl', 'de']) {
+      const c = await counts(lang);
+      const s = summary.languages.find((l) => l.language === lang)!;
+      expect(c.totalKeys).toBe(12);
+      // Untranslated = keys without a filled value (missing rows + empty rows).
+      expect(c.statuses.untranslated).toBe(c.totalKeys - s.filled);
+      expect(c.flags.stale).toBe(s.stale);
+      // The four statuses partition the keys.
+      const sum = Object.values(c.statuses as Record<string, number>).reduce((a, b) => a + b, 0);
+      expect(sum).toBe(c.totalKeys);
+      // Unapproved (summary) = needs review minus stale-but-approved, plus empty/draft unapproved rows.
+      const rows = data.translations.filter((t) => t.languageCode === lang);
+      const unapprovedFilledActive = rows.filter(
+        (t) =>
+          t.value &&
+          t.contentStatus !== 'draft' &&
+          t.reviewStatus !== 'approved' &&
+          t.origin !== 'reference',
+      ).length;
+      const staleApproved = rows.filter(
+        (t) =>
+          t.value &&
+          t.contentStatus !== 'draft' &&
+          t.stale &&
+          (t.reviewStatus === 'approved' || t.origin === 'reference'),
+      ).length;
+      if (lang !== 'en') {
+        expect(c.statuses.needs_review).toBe(unapprovedFilledActive + staleApproved);
+        expect(s.unapproved).toBeGreaterThanOrEqual(unapprovedFilledActive);
+      }
+      expect(c.progress[lang]).toEqual({
+        translated: s.filled,
+        reviewed: c.statuses.reviewed,
+      });
+    }
+  });
+
+  it('known numbers for nl', async () => {
+    const c = await counts('nl');
+    expect(c.statuses).toEqual({ untranslated: 3, draft: 1, needs_review: 4, reviewed: 4 });
+    expect(c.flags).toEqual({ stale: 2, issues: 1, over_length: 2, ai: 1 });
+  });
+
+  it('every status and flag filter returns exactly its count, across cursor pages, with all languages', async () => {
+    const c = await counts('nl');
+    for (const s of ['untranslated', 'draft', 'needs_review', 'reviewed']) {
+      const r = await filteredIds(`status=${s}&language=nl`);
+      expect(r.ids.length).toBe(c.statuses[s]);
+      expect(r.total).toBe(c.statuses[s]);
+      expect(new Set(r.ids).size).toBe(r.ids.length);
+    }
+    for (const f of ['stale', 'issues', 'over_length', 'ai']) {
+      const r = await filteredIds(`flags=${f}&language=nl`);
+      expect(r.ids.length).toBe(c.flags[f]);
+    }
+    const all = await filteredIds('status=needs_review&language=nl');
+    expect([...all.langs].sort()).toEqual(['de', 'en', 'nl']);
+  });
+
+  it('filters combine with AND', async () => {
+    const both = await filteredIds('status=needs_review&flags=ai&language=nl');
+    const ai = await filteredIds('flags=ai&language=nl');
+    const nr = await filteredIds('status=needs_review&language=nl');
+    expect(both.ids).toEqual(ai.ids.filter((id) => nr.ids.includes(id)));
+    expect(both.ids.length).toBeGreaterThan(0);
+  });
+
+  it('flags need a language; counts need projectId and language; unknown projects 404', async () => {
+    const { GET } = await import('./route');
+    expect((await GET(get('/api/catalog?projectId=p1&flags=stale'))).status).toBe(400);
+    const s = await import('./status/route');
+    expect((await s.GET(get('/api/catalog/status?projectId=p1'))).status).toBe(400);
+    db.project.findFirst.mockResolvedValueOnce(null as any);
+    expect((await s.GET(get('/api/catalog/status?projectId=p1&language=nl'))).status).toBe(404);
+    db.project.findFirst.mockRejectedValueOnce(new Error('db'));
+    expect((await s.GET(get('/api/catalog/status?projectId=p1&language=nl'))).status).toBe(500);
+  });
+
+  it('namespace scoping and the source language', async () => {
+    const { GET } = await import('./status/route');
+    const res = await GET(get('/api/catalog/status?projectId=p1&language=en&namespace=errors'));
+    const body = await res.json();
+    expect(body.totalKeys).toBe(4);
+    expect(body.statuses.needs_review).toBe(0);
+  });
+});

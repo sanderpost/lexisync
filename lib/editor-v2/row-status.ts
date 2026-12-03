@@ -3,24 +3,24 @@
  * ED-6 builds its filters on the same derivation.
  */
 import { checkTranslationPair, placeholders } from '@/lib/quality-checks';
+import { classifyRow, type EditorStatus } from './status-filter';
 
-export type RowStatus = 'untranslated' | 'draft' | 'needs_review' | 'reviewed';
+export type RowStatus = EditorStatus;
 
 export type RowMeta = {
   stale?: boolean;
+  origin?: string;
   reviewStatus?: string;
   contentStatus?: string;
 };
 
+/** Same derivation as the server filters (lib/editor-v2/status-filter.ts). */
 export function rowStatus(
   value: string | undefined,
   meta: RowMeta | undefined,
   isSource: boolean,
 ): RowStatus {
-  if (!value || !value.trim()) return 'untranslated';
-  if (meta?.contentStatus === 'draft') return 'draft';
-  if (isSource || meta?.reviewStatus === 'approved') return 'reviewed';
-  return 'needs_review';
+  return classifyRow({ ...meta, value }, isSource);
 }
 
 /** User-perceived characters (grapheme clusters), so emoji and accents count once. */

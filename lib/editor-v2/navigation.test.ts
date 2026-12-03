@@ -7,6 +7,7 @@ import {
   moveFocus,
   posId,
   adjacentKey,
+  attentionKey,
   sameLangInKey,
   samePos,
   shouldPage,
@@ -165,5 +166,35 @@ describe('sameLangInKey / adjacentKey (ED-3)', () => {
     expect(adjacentKey(items, { type: 'group', name: 'y' }, 1)).toEqual(at('c', 'en'));
     expect(adjacentKey(items, at('c', 'en'), 1)).toBeNull();
     expect(adjacentKey(items, null, 1)).toBeNull();
+  });
+});
+
+describe('attentionKey (ED-6)', () => {
+  const items = buildGridItems([...keys, { id: 'd', namespace: 'web' }], {
+    group: true,
+    collapsed: new Set(),
+    rowsFor,
+  });
+  const needs = (k: { id: string }) => k.id !== 'c';
+  it('finds the next/previous key needing work in the same language', () => {
+    expect(attentionKey(items, { type: 'cell', keyId: 'a', lang: 'nl' }, 1, needs)).toEqual({
+      type: 'cell',
+      keyId: 'd',
+      lang: 'nl',
+    });
+    expect(attentionKey(items, { type: 'cell', keyId: 'd', lang: 'nl' }, -1, needs)).toEqual({
+      type: 'cell',
+      keyId: 'a',
+      lang: 'nl',
+    });
+    // b has no nl row; the source language works too.
+    expect(attentionKey(items, { type: 'cell', keyId: 'b', lang: 'en' }, 1, needs)).toMatchObject({
+      keyId: 'a',
+    });
+  });
+  it('null without a cell focus or when nothing needs work', () => {
+    expect(attentionKey(items, null, 1, needs)).toBeNull();
+    expect(attentionKey(items, { type: 'group', name: 'web' }, 1, needs)).toBeNull();
+    expect(attentionKey(items, { type: 'cell', keyId: 'd', lang: 'nl' }, 1, needs)).toBeNull();
   });
 });

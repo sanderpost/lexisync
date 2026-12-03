@@ -47,7 +47,12 @@ const CATALOG = {
       name: 'a',
       keys: [
         { id: 'k1', identifier: 'one', translations: { en: 'One {{n}}', nl: 'Een', de: 'Eins' } },
-        { id: 'k2', identifier: 'two', translations: { en: 'Two', nl: 'Twee' } },
+        {
+          id: 'k2',
+          identifier: 'two',
+          translations: { en: 'Two', nl: 'Twee' },
+          meta: { nl: { reviewStatus: 'approved' } },
+        },
       ],
     },
     {
@@ -65,8 +70,10 @@ const CATALOG = {
 };
 
 let patches: any[] = [];
+let posts: any[] = [];
 beforeEach(() => {
   patches = [];
+  posts = [];
   window.localStorage.clear();
   window.history.replaceState(null, '', '/projects/p1');
   vi.stubGlobal(
@@ -74,6 +81,10 @@ beforeEach(() => {
     vi.fn(async (url: string, init?: RequestInit) => {
       if (init?.method === 'PATCH') {
         patches.push(JSON.parse(String(init.body)));
+        return new Response('{}', { status: 200 });
+      }
+      if (init?.method === 'POST') {
+        posts.push(JSON.parse(String(init.body)));
         return new Response('{}', { status: 200 });
       }
       return new Response(JSON.stringify(CATALOG), { status: 200 });
@@ -102,6 +113,7 @@ const at = (el: HTMLElement) => act(() => el.focus());
 const key = (k: string, init: Record<string, unknown> = {}) =>
   fireEvent.keyDown(document.activeElement ?? document.body, { key: k, ...init });
 const active = () => document.activeElement as HTMLElement;
+const announced = () => screen.getByTestId('grid-announcer').textContent;
 
 const SCENARIOS: Record<ShortcutId, () => Promise<void>> = {
   'nav.down': async () => {
@@ -258,6 +270,63 @@ const SCENARIOS: Record<ShortcutId, () => Promise<void>> = {
     await cmType('Een ');
     const view = await cmKey('!', { altKey: true, shiftKey: true, code: 'Digit1' });
     expect(view.state.doc.toString()).toBe('Een {{n}}');
+  },
+  'nav.nextAttention': async () => {
+    await mount();
+    at(row('k1', 'nl'));
+    key('n'); // k2 nl is reviewed: skipped
+    expect(active()).toBe(row('k3', 'nl'));
+    key('n');
+    expect(active()).toBe(row('k3', 'nl'));
+    expect(announced()).toContain('Niets meer dat aandacht nodig heeft in nl');
+    at(group('a'));
+    key('n');
+    expect(active()).toBe(group('a'));
+  },
+  'nav.prevAttention': async () => {
+    await mount();
+    at(row('k3', 'nl'));
+    key('p');
+    expect(active()).toBe(row('k1', 'nl'));
+    at(row('k3', 'nl'));
+    key('N', { shiftKey: true });
+    expect(active()).toBe(row('k1', 'nl'));
+  },
+  'review.approve': async () => {
+    await mount();
+    // k1 nl drops the {{n}} placeholder: an error blocks approving.
+    at(row('k1', 'nl'));
+    key('r');
+    await waitFor(() => expect(announced()).toContain('Niet goedgekeurd'));
+    expect(posts).toEqual([]);
+    at(row('k1', 'en'));
+    key('r');
+    await waitFor(() => expect(announced()).toBe('De brontaal hoeft niet gereviewd te worden.'));
+    at(row('k3', 'nl'));
+    key('r');
+    await waitFor(() => expect(announced()).toBe('Goedgekeurd'));
+    expect(posts).toEqual([
+      {
+        projectId: 'p1',
+        op: 'review',
+        action: 'edit_and_approve',
+        keyId: 'k3',
+        languageCode: 'nl',
+        value: 'Drie',
+      },
+    ]);
+    // Now reviewed: N from k1 finds nothing after it.
+    at(row('k1', 'nl'));
+    key('n');
+    expect(announced()).toContain('Niets meer');
+  },
+  'review.reopen': async () => {
+    await mount();
+    at(row('k2', 'nl'));
+    key('u');
+    await waitFor(() => expect(announced()).toBe('Opnieuw geopend voor review'));
+    expect(posts[0]).toMatchObject({ action: 'reopen', keyId: 'k2', languageCode: 'nl' });
+    expect(posts[0].value).toBeUndefined();
   },
   'meta.description': async () => {
     await mount();

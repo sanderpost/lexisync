@@ -180,3 +180,23 @@ export function adjacentKey(
   }
   return null;
 }
+
+/**
+ * N / P (ED-6): the next/previous key that shows the focused language and
+ * needs attention there. Only loaded keys are searched; null when none.
+ */
+export function attentionKey<K extends GridKey>(
+  items: GridItem<K>[],
+  pos: FocusPos | null,
+  delta: 1 | -1,
+  needsWork: (key: K, lang: string) => boolean,
+): FocusPos | null {
+  if (!pos || pos.type !== 'cell') return null;
+  const at = itemIndexForPos(items, pos);
+  for (let i = at + delta; i >= 0 && i < items.length; i += delta) {
+    const it = items[i];
+    if (it.type !== 'key' || !it.rows.some((r) => r.lang === pos.lang)) continue;
+    if (needsWork(it.key, pos.lang)) return { type: 'cell', keyId: it.key.id, lang: pos.lang };
+  }
+  return null;
+}
