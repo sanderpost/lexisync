@@ -33,6 +33,7 @@ export type ShortcutId =
   | 'edit.cancel'
   | 'edit.insertPlaceholder'
   | 'meta.description'
+  | 'edit.undo'
   | 'review.approve'
   | 'review.reopen'
   | 'view.toggleSidebar'
@@ -187,6 +188,13 @@ export const SHORTCUTS: ShortcutDef[] = [
     group: 'Bewerken',
     label: 'Omschrijving van de key bewerken',
     palette: true,
+  },
+  {
+    id: 'edit.undo',
+    keys: ['Mod+Z'],
+    mode: 'grid',
+    group: 'Bewerken',
+    label: 'Laatste opgeslagen wijziging ongedaan maken',
   },
   {
     id: 'review.approve',

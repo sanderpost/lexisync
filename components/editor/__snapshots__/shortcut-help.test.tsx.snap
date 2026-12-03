@@ -23,6 +23,7 @@ exports[`ShortcutHelp > lists exactly the registry entries (snapshot) 1`] = `
   "Annuleren | bewerken | Esc",
   "Plaatshouder n uit de bron invoegen | bewerken | Alt+Shift+1…9",
   "Omschrijving van de key bewerken | raster | E",
+  "Laatste opgeslagen wijziging ongedaan maken | raster | Ctrl+Z",
   "Goedkeuren (niet bij fouten) | raster | R",
   "Opnieuw openen voor review | raster | U",
   "Zijbalk tonen of verbergen | overal | Ctrl+B",

@@ -14,6 +14,13 @@ import {
 } from '@/lib/editor-v2/shortcuts';
 import { registerPaletteActions } from '@/components/palette-registry';
 import {
+  parseConflict,
+  popUndo,
+  pushUndo,
+  type SaveConflict,
+  type UndoEntry,
+} from '@/lib/editor-v2/undo-stack';
+import {
   hasFilters,
   percent,
   readFilters,
@@ -250,38 +257,165 @@ function EditorWorkspace({ projectId, userId }: { projectId: string; userId?: st
   const { loadMore } = catalog;
   const onEndReached = useCallback(() => void loadMore(), [loadMore]);
 
+  // ED-8: last known head per cell (saves to one cell run one after another,
+  // each based on the revision the previous one created).
+  const cells = useRef(
+    new Map<string, { value: string; status: SaveStatus; rev: string | null }>(),
+  );
+  const queue = useRef(new Map<string, Promise<unknown>>());
+  const [undoStack, setUndoStack] = useState<UndoEntry[]>([]);
+  const [toast, setToast] = useState<{ text: string; undo: boolean; n: number } | null>(null);
+  const [undone, setUndone] = useState<{ keyId: string; lang: string; n: number } | null>(null);
+  useEffect(() => {
+    if (!toast) return;
+    const t = window.setTimeout(() => setToast(null), 8000);
+    return () => window.clearTimeout(t);
+  }, [toast]);
+  const showToast = (text: string, undo = false) =>
+    setToast((prev) => ({ text, undo, n: (prev?.n ?? 0) + 1 }));
+
+  type WriteResult =
+    | {
+        ok: true;
+        changed: boolean;
+        rev: string | null;
+        before: { value: string; status: SaveStatus };
+      }
+    | { ok: false; conflict?: SaveConflict };
+
+  function writeCell(
+    key: { id: string; namespace: string; identifier: string },
+    lang: string,
+    value: string,
+    status: SaveStatus,
+    known: { value: string; status: SaveStatus; rev: string | null },
+    base?: string | null,
+  ): Promise<WriteResult> {
+    const id = `${key.id}:${lang}`;
+    const run = async (): Promise<WriteResult> => {
+      const head = cells.current.get(id) ?? known;
+      setPendingSaves((n) => n + 1);
+      try {
+        const res = await fetch('/api/catalog', {
+          method: 'PATCH',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            projectId,
+            namespace: key.namespace,
+            identifier: key.identifier,
+            languageCode: lang,
+            value,
+            contentStatus: status,
+            baseRevisionId: base !== undefined ? base : head.rev,
+          }),
+        });
+        const body = (await res.json().catch(() => ({}))) as {
+          currentRevisionId?: string | null;
+          changed?: boolean;
+        };
+        if (res.status === 409) {
+          const c = parseConflict(body);
+          if (c) {
+            cells.current.set(id, { value: c.value, status: head.status, rev: c.revisionId });
+            catalog.patchCell(key.id, lang, c.value, { currentRevisionId: c.revisionId });
+            setLastSaveFailed(false);
+            return {
+              ok: false,
+              conflict: { conflict: true, theirs: c.value, author: c.authorEmail },
+            };
+          }
+        }
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        const rev = body.currentRevisionId ?? head.rev;
+        cells.current.set(id, { value, status, rev });
+        setLastSaveFailed(false);
+        catalog.patchCell(key.id, lang, value, { contentStatus: status, currentRevisionId: rev });
+        setCountsTick((n) => n + 1);
+        return { ok: true, changed: body.changed !== false, rev, before: head };
+      } catch {
+        setLastSaveFailed(true);
+        return { ok: false };
+      } finally {
+        setPendingSaves((n) => n - 1);
+      }
+    };
+    const p: Promise<WriteResult> = (queue.current.get(id) ?? Promise.resolve())
+      .then(run)
+      .finally(() => {
+        // Idle again: the patched catalog row is the source of truth.
+        if (queue.current.get(id) === p) {
+          queue.current.delete(id);
+          cells.current.delete(id);
+        }
+      });
+    queue.current.set(id, p);
+    return p;
+  }
+
   async function saveCell(
     key: CatalogKey,
     lang: string,
     value: string,
     status: SaveStatus = 'active',
-  ): Promise<boolean> {
-    setPendingSaves((n) => n + 1);
-    try {
-      const res = await fetch('/api/catalog', {
-        method: 'PATCH',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          projectId,
+  ): Promise<boolean | SaveConflict> {
+    const known = {
+      value: key.translations[lang] ?? '',
+      status: (key.meta[lang]?.contentStatus === 'draft' ? 'draft' : 'active') as SaveStatus,
+      rev: key.meta[lang]?.currentRevisionId ?? null,
+    };
+    const r = await writeCell(key, lang, value, status, known);
+    if (!r.ok) return r.conflict ?? false;
+    if (r.changed && r.before.value !== value) {
+      setUndoStack((s) =>
+        pushUndo(s, {
+          keyId: key.id,
+          lang,
           namespace: key.namespace,
           identifier: key.identifier,
-          languageCode: lang,
-          value,
-          contentStatus: status,
+          previous: r.before.value,
+          previousStatus: r.before.status,
+          revisionId: r.rev,
         }),
-      });
-      if (!res.ok) throw new Error(`HTTP ${res.status}`);
-      setLastSaveFailed(false);
-      catalog.patchCell(key.id, lang, value, { contentStatus: status });
-      setCountsTick((n) => n + 1);
-      return true;
-    } catch {
-      setLastSaveFailed(true);
-      return false;
-    } finally {
-      setPendingSaves((n) => n - 1);
+      );
+      showToast(NL.savedToast, true);
     }
+    return true;
   }
+
+  const undoRef = useRef<UndoEntry[]>([]);
+  undoRef.current = undoStack;
+  async function undoLast() {
+    const popped = popUndo(undoRef.current);
+    if (!popped) return showToast(NL.undoEmpty);
+    const { entry, rest } = popped;
+    undoRef.current = rest;
+    setUndoStack(rest);
+    const r = await writeCell(
+      { id: entry.keyId, namespace: entry.namespace, identifier: entry.identifier },
+      entry.lang,
+      entry.previous,
+      entry.previousStatus,
+      { value: '', status: 'active', rev: entry.revisionId },
+      entry.revisionId,
+    );
+    setUndone((u) => ({ keyId: entry.keyId, lang: entry.lang, n: (u?.n ?? 0) + 1 }));
+    if (r.ok) return showToast(NL.undone);
+    if (r.conflict) return showToast(NL.undoConflict);
+    // Keep it for another try.
+    setUndoStack((s) => pushUndo(s, entry));
+    showToast(NL.undoFailed);
+  }
+
+  // Leaving with saves in flight asks first.
+  useEffect(() => {
+    if (pendingSaves === 0) return;
+    const onBeforeUnload = (e: BeforeUnloadEvent) => {
+      e.preventDefault();
+      e.returnValue = '';
+    };
+    window.addEventListener('beforeunload', onBeforeUnload);
+    return () => window.removeEventListener('beforeunload', onBeforeUnload);
+  }, [pendingSaves]);
 
   /** R / U (ED-6): approve the current value (clears stale) or reopen. */
   async function reviewCell(
@@ -494,6 +628,8 @@ function EditorWorkspace({ projectId, userId }: { projectId: string; userId?: st
               onActiveChange={onActiveChange}
               onEditDescription={editDescription}
               onReview={reviewCell}
+              onUndo={() => void undoLast()}
+              undone={undone}
             />
           )}
         </section>
@@ -536,6 +672,28 @@ function EditorWorkspace({ projectId, userId }: { projectId: string; userId?: st
           </>
         )}
       </div>
+      {toast && (
+        <div
+          role="status"
+          data-testid="editor-toast"
+          className="fixed bottom-10 left-1/2 z-50 flex -translate-x-1/2 items-center gap-3 rounded bg-slate-900 px-3 py-2 text-sm text-white shadow-lg"
+        >
+          <span>{toast.text}</span>
+          {toast.undo && (
+            <button
+              type="button"
+              data-testid="toast-undo"
+              className="font-medium text-sky-300 hover:underline"
+              onClick={() => {
+                setToast(null);
+                void undoLast();
+              }}
+            >
+              {NL.undo}
+            </button>
+          )}
+        </div>
+      )}
       {helpOpen && <ShortcutHelp singleKeys={view.singleKeys} onClose={() => setHelpOpen(false)} />}
       <EditorStatusBar
         saveState={saveState}

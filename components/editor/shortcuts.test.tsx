@@ -292,6 +292,29 @@ const SCENARIOS: Record<ShortcutId, () => Promise<void>> = {
     key('N', { shiftKey: true });
     expect(active()).toBe(row('k1', 'nl'));
   },
+  'edit.undo': async () => {
+    await mount();
+    at(row('k1', 'nl'));
+    key('z', { ctrlKey: true });
+    await waitFor(() =>
+      expect(screen.getByTestId('editor-toast').textContent).toBe('Niets om ongedaan te maken'),
+    );
+    key('Enter');
+    await cmType('Een!');
+    await cmKey('Enter');
+    await waitFor(() => expect(patches).toHaveLength(1));
+    await waitFor(() => expect(screen.getByTestId('toast-undo')).toBeTruthy());
+    at(row('k1', 'nl'));
+    key('z', { metaKey: true });
+    await waitFor(() => expect(patches).toHaveLength(2));
+    expect(patches[1]).toMatchObject({ identifier: 'one', languageCode: 'nl', value: 'Een' });
+    await waitFor(() =>
+      expect(screen.getByTestId('editor-toast').textContent).toBe('Wijziging ongedaan gemaakt'),
+    );
+    await waitFor(() =>
+      expect(within(row('k1', 'nl')).getByTestId('row-value').textContent).toBe('Een'),
+    );
+  },
   'review.approve': async () => {
     await mount();
     // k1 nl drops the {{n}} placeholder: an error blocks approving.

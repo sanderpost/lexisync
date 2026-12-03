@@ -141,4 +141,17 @@ export const NL = {
   approved: 'Goedgekeurd',
   reopened: 'Opnieuw geopend voor review',
   reviewFailed: 'Review mislukt',
+  // ED-8 conflicts and undo
+  conflictTitle: (author: string | null) =>
+    `${author ?? 'Iemand anders'} heeft deze vertaling intussen gewijzigd. Er is niets overschreven.`,
+  conflictTheirs: 'Hun versie',
+  conflictMine: 'Mijn versie',
+  conflictMerge: 'Samenvoegen',
+  conflictLabel: 'Conflict bij opslaan',
+  savedToast: 'Wijziging opgeslagen',
+  undo: 'Ongedaan maken',
+  undone: 'Wijziging ongedaan gemaakt',
+  undoEmpty: 'Niets om ongedaan te maken',
+  undoConflict: 'Ongedaan maken kon niet: iemand anders heeft dit intussen gewijzigd.',
+  undoFailed: 'Ongedaan maken mislukt',
 } as const;
