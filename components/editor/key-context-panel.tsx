@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { NL } from './copy-nl';
 import type { CatalogKey, KeyMetaPatch } from './use-catalog';
 
@@ -15,13 +15,20 @@ export function KeyContextPanel({
   source,
   lang,
   onSaved,
+  focusDescription = 0,
 }: {
   projectId: string;
   keyData: CatalogKey;
   source: string;
   lang: string | null;
   onSaved: (keyId: string, patch: KeyMetaPatch) => void;
+  /** Bumped by the E shortcut: focus the description field. */
+  focusDescription?: number;
 }) {
+  const descRef = useRef<HTMLTextAreaElement>(null);
+  useEffect(() => {
+    if (focusDescription) descRef.current?.focus();
+  }, [focusDescription]);
   const [description, setDescription] = useState(keyData.description ?? '');
   const [maxLength, setMaxLength] = useState(keyData.maxLength ? String(keyData.maxLength) : '');
   const [tags, setTags] = useState((keyData.tags || []).join(', '));
@@ -95,6 +102,7 @@ export function KeyContextPanel({
         <label className="block text-xs text-slate-600">
           {NL.ctxDescription}
           <textarea
+            ref={descRef}
             data-testid="ctx-description"
             value={description}
             onChange={(e) => setDescription(e.target.value)}

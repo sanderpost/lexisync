@@ -5,13 +5,22 @@ import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } fr
 import { CatalogEditor } from '@/components/catalog-editor';
 import { PANE_LIMITS } from '@/lib/editor-v2/layout';
 import { resolveLanguages, sourcePlusOne } from '@/lib/editor-v2/view-settings';
+import {
+  SHORTCUTS,
+  findShortcut,
+  formatCombo,
+  isTypingTarget,
+  type ShortcutId,
+} from '@/lib/editor-v2/shortcuts';
+import { registerPaletteActions } from '@/components/palette-registry';
 import { NL } from './copy-nl';
-import { EditorRightPanel } from './editor-right-panel';
+import { EditorRightPanel, type PanelTab } from './editor-right-panel';
 import { EditorSidebar } from './editor-sidebar';
 import { EditorStatusBar, type SaveState } from './editor-statusbar';
 import { EditorTopBar, type LegacyView } from './editor-topbar';
 import { KeyContextPanel } from './key-context-panel';
-import { LanguageGrid } from './language-grid';
+import { LanguageGrid, type SaveStatus } from './language-grid';
+import { ShortcutHelp, isMacPlatform } from './shortcut-help';
 import { PaneSplitter } from './pane-splitter';
 import { useCatalog, type CatalogKey, type CatalogQuery } from './use-catalog';
 import { usePaneLayout } from './use-pane-layout';
@@ -24,18 +33,6 @@ function readLegacyView(): LegacyView | null {
   if (typeof window === 'undefined') return null;
   const v = new URLSearchParams(window.location.search).get('view');
   return LEGACY_VIEWS.includes(v as LegacyView) ? (v as LegacyView) : null;
-}
-
-/** Inputs, textareas, selects and contenteditable (CodeMirror) swallow single keys. */
-function isEditable(el: EventTarget | null): boolean {
-  if (!(el instanceof HTMLElement)) return false;
-  if (el.isContentEditable) return true;
-  return ['INPUT', 'TEXTAREA', 'SELECT'].includes(el.tagName);
-}
-
-/** True for Cmd on macOS, Ctrl elsewhere (both accepted). */
-function mod(e: KeyboardEvent) {
-  return (e.metaKey || e.ctrlKey) && !e.altKey;
 }
 
 /**
@@ -142,32 +139,59 @@ function EditorWorkspace({ projectId, userId }: { projectId: string; userId?: st
     [setView],
   );
 
+  const [helpOpen, setHelpOpen] = useState(false);
+  const [panelTab, setPanelTab] = useState<PanelTab>('context');
+  const [describeTick, setDescribeTick] = useState(0);
+  const editDescription = useCallback(() => {
+    update({ panelCollapsed: false });
+    setPanelTab('context');
+    setDescribeTick((n) => n + 1);
+  }, [update]);
+
+  // One dispatcher for global shortcuts and palette commands (ED-3).
+  const runCommand = useCallback(
+    (id: ShortcutId) => {
+      if (id === 'view.toggleSidebar') toggleSidebar();
+      else if (id === 'view.togglePanel') togglePanel();
+      else if (id === 'view.settings') setPopover((p) => (p === 'view' ? null : 'view'));
+      else if (id === 'view.presetSourcePlusOne') {
+        if (targetLangs.length === 1) applyPreset(targetLangs[0].code);
+        else if (targetLangs.length > 1) setPopover('preset');
+      } else if (id === 'search.focus') searchRef.current?.focus();
+      else if (id === 'help.open') setHelpOpen(true);
+      else if (id === 'meta.description') editDescription();
+    },
+    [toggleSidebar, togglePanel, targetLangs, applyPreset, editDescription],
+  );
+
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      if (mod(e)) {
-        if (e.key.toLowerCase() === 'b' && !e.shiftKey) {
-          e.preventDefault();
-          toggleSidebar();
-        } else if (e.key === '.') {
-          e.preventDefault();
-          togglePanel();
-        } else if (e.key === ',') {
-          e.preventDefault();
-          setPopover((p) => (p === 'view' ? null : 'view'));
-        }
-        return;
-      }
-      // Single-key shortcuts: never while typing, and only when enabled.
-      if (e.altKey || !view.singleKeys || isEditable(e.target)) return;
-      if (e.key === '1' && targetLangs.length) {
-        e.preventDefault();
-        if (targetLangs.length === 1) applyPreset(targetLangs[0].code);
-        else setPopover('preset');
-      }
+      if (e.defaultPrevented) return;
+      const sc = findShortcut(e, 'global', {
+        singleKeys: view.singleKeys,
+        typing: isTypingTarget(e.target),
+      });
+      if (!sc) return;
+      e.preventDefault();
+      runCommand(sc.id);
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [toggleSidebar, togglePanel, view.singleKeys, targetLangs, applyPreset]);
+  }, [view.singleKeys, runCommand]);
+
+  // Editor commands in the Cmd/Ctrl+K palette.
+  useEffect(() => {
+    const mac = isMacPlatform();
+    return registerPaletteActions(
+      'editor-v2',
+      SHORTCUTS.filter((s) => s.palette).map((s) => ({
+        id: `editor-v2:${s.id}`,
+        label: s.label,
+        hint: formatCombo(s.keys[0], mac),
+        run: () => runCommand(s.id),
+      })),
+    );
+  }, [runCommand]);
 
   const [active, setActive] = useState<{ keyId: string; lang: string | null } | null>(null);
   const onActiveChange = useCallback((key: CatalogKey | null, lang: string | null) => {
@@ -181,7 +205,12 @@ function EditorWorkspace({ projectId, userId }: { projectId: string; userId?: st
   const { loadMore } = catalog;
   const onEndReached = useCallback(() => void loadMore(), [loadMore]);
 
-  async function saveCell(key: CatalogKey, lang: string, value: string): Promise<boolean> {
+  async function saveCell(
+    key: CatalogKey,
+    lang: string,
+    value: string,
+    status: SaveStatus = 'active',
+  ): Promise<boolean> {
     setPendingSaves((n) => n + 1);
     try {
       const res = await fetch('/api/catalog', {
@@ -193,11 +222,12 @@ function EditorWorkspace({ projectId, userId }: { projectId: string; userId?: st
           identifier: key.identifier,
           languageCode: lang,
           value,
+          contentStatus: status,
         }),
       });
       if (!res.ok) throw new Error(`HTTP ${res.status}`);
       setLastSaveFailed(false);
-      catalog.patchCell(key.id, lang, value);
+      catalog.patchCell(key.id, lang, value, { contentStatus: status });
       return true;
     } catch {
       setLastSaveFailed(true);
@@ -349,6 +379,7 @@ function EditorWorkspace({ projectId, userId }: { projectId: string; userId?: st
               onEndReached={onEndReached}
               onSave={saveCell}
               onActiveChange={onActiveChange}
+              onEditDescription={editDescription}
             />
           )}
         </section>
@@ -372,6 +403,8 @@ function EditorWorkspace({ projectId, userId }: { projectId: string; userId?: st
               style={{ width: layout.panelWidth }}
             >
               <EditorRightPanel
+                tab={panelTab}
+                onTabChange={setPanelTab}
                 context={
                   activeKey ? (
                     <KeyContextPanel
@@ -380,6 +413,7 @@ function EditorWorkspace({ projectId, userId }: { projectId: string; userId?: st
                       source={refLang}
                       lang={active?.lang ?? null}
                       onSaved={catalog.patchKey}
+                      focusDescription={describeTick}
                     />
                   ) : undefined
                 }
@@ -388,6 +422,7 @@ function EditorWorkspace({ projectId, userId }: { projectId: string; userId?: st
           </>
         )}
       </div>
+      {helpOpen && <ShortcutHelp singleKeys={view.singleKeys} onClose={() => setHelpOpen(false)} />}
       <EditorStatusBar
         saveState={saveState}
         selectionCount={0}

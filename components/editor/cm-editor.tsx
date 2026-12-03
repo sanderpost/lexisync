@@ -15,7 +15,7 @@ import {
 import { useEffect, useRef } from 'react';
 import { sourcePlaceholder, tokenRegExp } from '@/lib/editor-v2/live-checks';
 
-export type FinishHow = 'enter' | 'blur' | 'cancel';
+export type FinishHow = 'enter' | 'draft' | 'blur' | 'cancel';
 
 export type CellEditorProps = {
   initial: string;
@@ -109,6 +109,7 @@ export default function CmEditor({ initial, label, source, onChange, onFinish }:
           Prec.highest(
             keymap.of([
               { key: 'Enter', run: (v) => finish(v, 'enter') },
+              { key: 'Alt-Enter', run: (v) => finish(v, 'draft') },
               { key: 'Shift-Enter', run: insertNewline },
               { key: 'Escape', run: (v) => finish(v, 'cancel') },
             ]),

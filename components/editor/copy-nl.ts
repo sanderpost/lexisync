@@ -96,6 +96,13 @@ export const NL = {
   maxLengthShort: (n: number) => `max ${n}`,
   groupKeys: (n: number) => `${n} ${n === 1 ? 'key' : 'keys'}`,
   rowSaved: 'Opgeslagen',
+  langNotInKey: (lang: string, landed: string) =>
+    `${lang} staat niet in deze key; focus staat op ${landed}, de eerste zichtbare taal.`,
+  help: 'Sneltoetsen',
+  helpSearch: 'Zoek een sneltoets',
+  helpClose: 'Sluiten',
+  helpEmpty: 'Geen sneltoetsen gevonden.',
+  helpSingleOff: 'Enkele-lettertoetsen staan uit (Weergave).',
   rowSaveFailed: 'Opslaan mislukt. Je tekst staat er nog; druk op Enter om opnieuw te proberen.',
   editHint: 'Enter slaat op · Shift+Enter nieuwe regel · Esc annuleert',
   ctxKey: 'Key',

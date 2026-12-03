@@ -313,6 +313,7 @@ describe('LanguageGrid (ED-2)', () => {
       expect.objectContaining({ id: 'k1' }),
       'nl',
       'Hoi {{name}}',
+      'active',
     );
     expect(document.activeElement).toBe(row('k2', 'nl'));
     expect(screen.queryByTestId('cm-editor')).toBeNull();
@@ -352,7 +353,12 @@ describe('LanguageGrid (ED-2)', () => {
     await act(async () => {
       fireEvent.blur(view.contentDOM);
     });
-    expect(onSave).toHaveBeenCalledWith(expect.objectContaining({ id: 'k2' }), 'en', 'Written');
+    expect(onSave).toHaveBeenCalledWith(
+      expect.objectContaining({ id: 'k2' }),
+      'en',
+      'Written',
+      'active',
+    );
     expect(screen.queryByTestId('cm-editor')).toBeNull();
   });
 
@@ -399,7 +405,7 @@ describe('LanguageGrid (ED-2)', () => {
     expect(err.textContent).toContain('{{count}}');
     expect(within(row('c', 'nl')).getByTestId('flag-issue')).toBeTruthy();
     await cmKey('Enter');
-    expect(onSave).toHaveBeenCalledWith(expect.anything(), 'nl', 'Je hebt items');
+    expect(onSave).toHaveBeenCalledWith(expect.anything(), 'nl', 'Je hebt items', 'active');
   });
 
   it('ED-4: the counter reads 42 / 60 and turns danger at 61', async () => {
@@ -477,7 +483,12 @@ describe('LanguageGrid (ED-2)', () => {
     await act(async () => {
       press('Enter');
     });
-    expect(onSave).toHaveBeenLastCalledWith(expect.objectContaining({ id: 'k3' }), 'nl', 'Oeps!!');
+    expect(onSave).toHaveBeenLastCalledWith(
+      expect.objectContaining({ id: 'k3' }),
+      'nl',
+      'Oeps!!',
+      'active',
+    );
     expect(row('k3', 'nl').dataset.save).toBe('saved');
   });
 

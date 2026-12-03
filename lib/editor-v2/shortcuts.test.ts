@@ -1,0 +1,140 @@
+// @vitest-environment jsdom
+import { describe, expect, it } from 'vitest';
+import {
+  RESERVED,
+  SHORTCUTS,
+  findShortcut,
+  formatCombo,
+  isSingleKey,
+  isTypingTarget,
+  matchCombo,
+  parseCombo,
+  reservedViolations,
+  searchShortcuts,
+  type KeyEventLike,
+} from './shortcuts';
+
+const ev = (key: string, m: Partial<KeyEventLike> = {}): KeyEventLike => ({
+  key,
+  metaKey: false,
+  ctrlKey: false,
+  altKey: false,
+  shiftKey: false,
+  ...m,
+});
+const opts = { singleKeys: true, typing: false };
+
+describe('shortcut registry', () => {
+  it('uses no browser-reserved combo (deny-list)', () => {
+    expect(reservedViolations()).toEqual([]);
+    expect(RESERVED).toEqual(
+      expect.arrayContaining([
+        'Mod+T',
+        'Mod+W',
+        'Mod+N',
+        'Tab',
+        'Mod+1',
+        'Mod+9',
+        'Mod+L',
+        'Mod+R',
+      ]),
+    );
+    // The checker itself catches a violation.
+    expect(
+      reservedViolations([
+        {
+          id: 'help.open',
+          keys: ['Mod+t', 'Mod+5'],
+          mode: 'global',
+          group: 'Algemeen',
+          label: 'x',
+        },
+      ]),
+    ).toEqual(['help.open: Mod+t', 'help.open: Mod+5']);
+  });
+
+  it('ids are unique and keys are not shared within a mode', () => {
+    expect(new Set(SHORTCUTS.map((s) => s.id)).size).toBe(SHORTCUTS.length);
+    for (const mode of ['grid', 'edit', 'global'] as const) {
+      const keys = SHORTCUTS.filter((s) => s.mode === mode).flatMap((s) => s.keys);
+      expect(new Set(keys).size).toBe(keys.length);
+    }
+  });
+
+  it('parses combos and recognises single keys', () => {
+    expect(parseCombo('Alt+Shift+Digit1-9')).toEqual({
+      mod: false,
+      alt: true,
+      shift: true,
+      key: 'Digit1-9',
+    });
+    expect(isSingleKey('?')).toBe(true);
+    expect(isSingleKey('Mod+B')).toBe(false);
+    expect(isSingleKey('Enter')).toBe(false);
+  });
+
+  it('matches events: Mod is Cmd or Ctrl; Alt and Shift must agree', () => {
+    expect(matchCombo(ev('b', { metaKey: true }), 'Mod+B')).toBe(true);
+    expect(matchCombo(ev('b', { ctrlKey: true }), 'Mod+B')).toBe(true);
+    expect(matchCombo(ev('b'), 'Mod+B')).toBe(false);
+    expect(matchCombo(ev('ArrowDown', { altKey: true }), 'Alt+ArrowDown')).toBe(true);
+    expect(matchCombo(ev('ArrowDown', { altKey: true, shiftKey: true }), 'Alt+ArrowDown')).toBe(
+      false,
+    );
+    expect(matchCombo(ev('?', { shiftKey: true }), '?')).toBe(true);
+    expect(
+      matchCombo(ev('!', { altKey: true, shiftKey: true, code: 'Digit1' }), 'Alt+Shift+Digit1-9'),
+    ).toBe(true);
+    expect(matchCombo(ev('1', { altKey: true, code: 'Digit1' }), 'Alt+Shift+Digit1-9')).toBe(false);
+    expect(matchCombo(ev('x', { altKey: true }), 'Alt+Shift+Digit1-9')).toBe(false);
+    expect(matchCombo(ev('e'), 'Shift+E')).toBe(false);
+    expect(matchCombo(ev('E', { shiftKey: true }), 'Shift+E')).toBe(true);
+  });
+
+  it('finds the shortcut for a mode; single keys respect the setting and typing', () => {
+    expect(findShortcut(ev('ArrowDown', { altKey: true }), 'grid', opts)?.id).toBe(
+      'nav.sameLangNext',
+    );
+    expect(findShortcut(ev(']'), 'grid', opts)?.id).toBe('nav.nextKey');
+    expect(findShortcut(ev('ArrowUp', { metaKey: true }), 'grid', opts)?.id).toBe('nav.prevKey');
+    expect(findShortcut(ev('?', { shiftKey: true }), 'global', opts)?.id).toBe('help.open');
+    expect(findShortcut(ev('?'), 'global', { singleKeys: false, typing: false })).toBeNull();
+    expect(findShortcut(ev('?'), 'global', { singleKeys: true, typing: true })).toBeNull();
+    expect(findShortcut(ev('Enter', { altKey: true }), 'edit', opts)?.id).toBe('edit.saveDraft');
+    expect(findShortcut(ev('k', { metaKey: true }), 'global', opts)).toBeNull(); // palette is external
+    expect(findShortcut(ev('q'), 'grid', opts)).toBeNull();
+  });
+
+  it('formats combos per platform', () => {
+    expect(formatCombo('Mod+B', true)).toBe('⌘B');
+    expect(formatCombo('Mod+B', false)).toBe('Ctrl+B');
+    expect(formatCombo('Alt+Shift+Digit1-9', false)).toBe('Alt+Shift+1…9');
+    expect(formatCombo('Alt+ArrowDown', true)).toBe('⌥↓');
+    expect(formatCombo('Escape', false)).toBe('Esc');
+    expect(formatCombo('ArrowLeft', false)).toBe('←');
+    expect(formatCombo('ArrowRight', false)).toBe('→');
+    expect(formatCombo('Shift+Enter', true)).toBe('⇧Enter');
+  });
+
+  it('searches by label, group, id or key', () => {
+    expect(searchShortcuts('')).toBe(SHORTCUTS);
+    expect(searchShortcuts('concept').map((s) => s.id)).toEqual(['edit.saveDraft']);
+    expect(searchShortcuts('weergave').length).toBeGreaterThan(2);
+    expect(searchShortcuts('help.').map((s) => s.id)).toEqual(['help.open']);
+    expect(searchShortcuts('f2').map((s) => s.id)).toEqual(['edit.start']);
+  });
+
+  it('detects typing targets', () => {
+    const input = document.createElement('input');
+    const div = document.createElement('div');
+    const ce = document.createElement('div');
+    ce.setAttribute('contenteditable', 'true');
+    const inner = document.createElement('span');
+    ce.appendChild(inner);
+    document.body.append(input, div, ce);
+    expect(isTypingTarget(input)).toBe(true);
+    expect(isTypingTarget(div)).toBe(false);
+    expect(isTypingTarget(inner)).toBe(true);
+    expect(isTypingTarget(null)).toBe(false);
+  });
+});

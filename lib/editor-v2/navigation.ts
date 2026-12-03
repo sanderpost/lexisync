@@ -132,3 +132,51 @@ export function shouldPage(opts: {
   if (!opts.hasMore || opts.loading || opts.lastRenderedIndex < 0) return false;
   return opts.lastRenderedIndex >= opts.count - 1 - PAGE_AHEAD;
 }
+
+/**
+ * The same language in the previous/next key (Alt+Up/Down), skipping group
+ * rows and any languages in between. When that key does not show the
+ * language, focus lands on its first visible row and `fallback` is true so
+ * the UI can announce why. Null at the ends.
+ */
+export function sameLangInKey(
+  items: GridItem[],
+  pos: FocusPos | null,
+  delta: 1 | -1,
+): { pos: FocusPos; fallback: boolean } | null {
+  if (!pos || pos.type !== 'cell') return null;
+  const at = itemIndexForPos(items, pos);
+  if (at < 0) return null;
+  for (let i = at + delta; i >= 0 && i < items.length; i += delta) {
+    const it = items[i];
+    if (it.type !== 'key') continue;
+    const has = it.rows.some((r) => r.lang === pos.lang);
+    return {
+      pos: { type: 'cell', keyId: it.key.id, lang: has ? pos.lang : it.rows[0].lang },
+      fallback: !has,
+    };
+  }
+  return null;
+}
+
+/**
+ * The previous/next key (Cmd/Ctrl+Up/Down, [ and ]): same language when the
+ * key shows it, otherwise its first row. From a group row, the first key
+ * after (or the last key before) it.
+ */
+export function adjacentKey(
+  items: GridItem[],
+  pos: FocusPos | null,
+  delta: 1 | -1,
+): FocusPos | null {
+  const at = itemIndexForPos(items, pos);
+  if (at < 0) return null;
+  const lang = pos!.type === 'cell' ? pos!.lang : null;
+  for (let i = at + delta; i >= 0 && i < items.length; i += delta) {
+    const it = items[i];
+    if (it.type !== 'key') continue;
+    const has = lang !== null && it.rows.some((r) => r.lang === lang);
+    return { type: 'cell', keyId: it.key.id, lang: has ? lang! : it.rows[0].lang };
+  }
+  return null;
+}

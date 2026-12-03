@@ -68,6 +68,7 @@ describe('cell editor fallback while CodeMirror loads', () => {
       expect.objectContaining({ id: 'a' }),
       'nl',
       'Hallo\nwereld',
+      'active',
     );
     expect(document.activeElement).toBe(row('b', 'nl'));
   });
@@ -84,6 +85,11 @@ describe('cell editor fallback while CodeMirror loads', () => {
       fireEvent.blur(screen.getByTestId('row-editor'));
     });
     expect(onSave).toHaveBeenCalledTimes(1);
-    expect(onSave).toHaveBeenCalledWith(expect.objectContaining({ id: 'b' }), 'nl', 'Bee');
+    expect(onSave).toHaveBeenCalledWith(
+      expect.objectContaining({ id: 'b' }),
+      'nl',
+      'Bee',
+      'active',
+    );
   });
 });
