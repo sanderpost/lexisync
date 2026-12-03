@@ -1,0 +1,116 @@
+'use client';
+
+import type { Suggestion } from '@/lib/editor-v2/assist';
+import { NL } from './copy-nl';
+import type { AssistData } from './use-assist';
+
+/** Assist tab (ED-9): numbered suggestions; Alt+n or a click takes one over. */
+export function AssistPanel({
+  data,
+  loading,
+  error,
+  isSource,
+  onAccept,
+}: {
+  data: AssistData | null;
+  loading: boolean;
+  error: boolean;
+  isSource: boolean;
+  onAccept: (s: Suggestion) => void;
+}) {
+  if (isSource) return <p className="text-slate-500">{NL.assistSource}</p>;
+  if (error) return <p className="text-rose-600">{NL.assistFailed}</p>;
+  if (!data) return <p className="text-slate-500">{loading ? NL.assistLoading : NL.assistPick}</p>;
+  const { suggestions, glossary } = data;
+  return (
+    <div data-testid="assist-panel" className="space-y-3">
+      {suggestions.length === 0 ? (
+        <p className="text-slate-500">{NL.assistNone}</p>
+      ) : (
+        <ol className="space-y-1.5">
+          {suggestions.map((s, i) => (
+            <li key={i}>
+              <button
+                type="button"
+                data-testid="assist-suggestion"
+                data-kind={s.kind}
+                onClick={() => onAccept(s)}
+                className="w-full rounded border border-lx-line px-2 py-1.5 text-left hover:border-lx-accent hover:bg-slate-50"
+              >
+                <span className="flex items-center gap-2 text-[11px] text-slate-500">
+                  {s.n !== null && (
+                    <kbd className="rounded border border-slate-300 px-1 font-mono">{s.n}</kbd>
+                  )}
+                  <span>{s.label}</span>
+                </span>
+                <span className="mt-0.5 block whitespace-pre-wrap break-words text-slate-900">
+                  {s.text}
+                </span>
+                {s.diff && (
+                  <span
+                    data-testid="assist-diff"
+                    className="mt-1 block text-[11px] text-slate-500"
+                    title={NL.assistDiff}
+                  >
+                    {s.diff.map((d, j) =>
+                      d.op === 'eq' ? (
+                        <span key={j}>{d.text}</span>
+                      ) : d.op === 'del' ? (
+                        <del key={j} className="bg-rose-50 text-rose-700">
+                          {d.text}
+                        </del>
+                      ) : (
+                        <ins key={j} className="bg-emerald-50 text-emerald-700 no-underline">
+                          {d.text}
+                        </ins>
+                      ),
+                    )}
+                  </span>
+                )}
+                {s.findings?.map((f, j) => (
+                  <span
+                    key={j}
+                    data-severity={f.severity}
+                    className={`mt-1 block text-[11px] ${f.severity === 'error' ? 'text-rose-700' : 'text-amber-700'}`}
+                  >
+                    {f.severity === 'error' ? '✗ ' : '! '}
+                    {f.message}
+                  </span>
+                ))}
+              </button>
+            </li>
+          ))}
+        </ol>
+      )}
+      {!data.fuzzyAvailable && (
+        <p data-testid="assist-no-fuzzy" className="text-[11px] text-slate-500">
+          {NL.assistNoFuzzy}
+        </p>
+      )}
+      {glossary.length > 0 && (
+        <section aria-label={NL.assistGlossary}>
+          <h3 className="pb-1 text-[11px] font-semibold uppercase tracking-wide text-slate-500">
+            {NL.assistGlossary}
+          </h3>
+          <ul className="space-y-0.5 text-[12px]" data-testid="assist-glossary">
+            {glossary.map((g) => (
+              <li key={g.id}>
+                <span className="font-medium">{g.sourceTerm}</span>{' '}
+                {g.kind === 'forbidden' ? (
+                  <span className="text-rose-700">{NL.glossaryForbidden}</span>
+                ) : (
+                  <>
+                    → <span>{g.targetTerm}</span>{' '}
+                    <span className="text-slate-500">
+                      ({g.kind === 'required' ? NL.glossaryRequired : NL.glossaryPreferred})
+                    </span>
+                  </>
+                )}
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
+    </div>
+  );
+}

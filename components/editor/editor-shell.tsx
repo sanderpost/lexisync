@@ -33,7 +33,15 @@ import { EditorSidebar } from './editor-sidebar';
 import { EditorStatusBar, type SaveState } from './editor-statusbar';
 import { EditorTopBar, type LegacyView } from './editor-topbar';
 import { KeyContextPanel } from './key-context-panel';
-import { LanguageGrid, type SaveStatus } from './language-grid';
+import {
+  LanguageGrid,
+  type AssistCommand,
+  type SaveAssist,
+  type SaveStatus,
+} from './language-grid';
+import { AssistPanel } from './assist-panel';
+import { useAssist } from './use-assist';
+import type { Suggestion } from '@/lib/editor-v2/assist';
 import { ShortcutHelp, isMacPlatform } from './shortcut-help';
 import { PaneSplitter } from './pane-splitter';
 import { useCatalog, type CatalogKey, type CatalogQuery } from './use-catalog';
@@ -250,6 +258,37 @@ function EditorWorkspace({ projectId, userId }: { projectId: string; userId?: st
     setActive(key ? { keyId: key.id, lang } : null);
   }, []);
   const activeKey = active ? catalog.keys.find((k) => k.id === active.keyId) : undefined;
+
+  // ED-9 Assist for the active target row.
+  const assistLang = active?.lang && active.lang !== refLang ? active.lang : null;
+  const assist = useAssist(projectId, assistLang ? (active?.keyId ?? null) : null, assistLang);
+  const [assistCmd, setAssistCmd] = useState<AssistCommand | null>(null);
+  const acceptSuggestion = useCallback(
+    (s: Suggestion) => {
+      if (!active?.lang) return;
+      setAssistCmd((prev) => ({
+        keyId: active.keyId,
+        lang: active.lang!,
+        mode: s.kind === 'glossary' ? 'insert' : 'replace',
+        text: s.text,
+        pick: s.pick,
+        n: (prev?.n ?? 0) + 1,
+      }));
+      setMessage(s.n !== null ? NL.assistTaken(s.n) : '');
+    },
+    [active],
+  );
+  const onAssistKey = useCallback(
+    (n: number) => {
+      const s = assist.data?.suggestions.find((x) => x.n === n);
+      if (!s) {
+        setMessage(NL.assistNoSuggestion(n));
+        return;
+      }
+      acceptSuggestion(s);
+    },
+    [assist.data, acceptSuggestion],
+  );
   const namespaceCounts = useMemo(
     () => Object.fromEntries(catalog.namespaceSummary.map((n) => [n.name, n.keyCount])),
     [catalog.namespaceSummary],
@@ -290,6 +329,7 @@ function EditorWorkspace({ projectId, userId }: { projectId: string; userId?: st
     status: SaveStatus,
     known: { value: string; status: SaveStatus; rev: string | null },
     base?: string | null,
+    assist?: SaveAssist,
   ): Promise<WriteResult> {
     const id = `${key.id}:${lang}`;
     const run = async (): Promise<WriteResult> => {
@@ -307,6 +347,7 @@ function EditorWorkspace({ projectId, userId }: { projectId: string; userId?: st
             value,
             contentStatus: status,
             baseRevisionId: base !== undefined ? base : head.rev,
+            ...(assist ? { assist } : {}),
           }),
         });
         const body = (await res.json().catch(() => ({}))) as {
@@ -357,13 +398,14 @@ function EditorWorkspace({ projectId, userId }: { projectId: string; userId?: st
     lang: string,
     value: string,
     status: SaveStatus = 'active',
+    assist?: SaveAssist,
   ): Promise<boolean | SaveConflict> {
     const known = {
       value: key.translations[lang] ?? '',
       status: (key.meta[lang]?.contentStatus === 'draft' ? 'draft' : 'active') as SaveStatus,
       rev: key.meta[lang]?.currentRevisionId ?? null,
     };
-    const r = await writeCell(key, lang, value, status, known);
+    const r = await writeCell(key, lang, value, status, known, undefined, assist);
     if (!r.ok) return r.conflict ?? false;
     if (r.changed && r.before.value !== value) {
       setUndoStack((s) =>
@@ -629,6 +671,8 @@ function EditorWorkspace({ projectId, userId }: { projectId: string; userId?: st
               onEditDescription={editDescription}
               onReview={reviewCell}
               onUndo={() => void undoLast()}
+              onAssistKey={onAssistKey}
+              assistCmd={assistCmd}
               undone={undone}
             />
           )}
@@ -655,6 +699,15 @@ function EditorWorkspace({ projectId, userId }: { projectId: string; userId?: st
               <EditorRightPanel
                 tab={panelTab}
                 onTabChange={setPanelTab}
+                assist={
+                  <AssistPanel
+                    data={assist.data}
+                    loading={assist.loading}
+                    error={assist.error}
+                    isSource={!!active && active.lang === refLang}
+                    onAccept={acceptSuggestion}
+                  />
+                }
                 context={
                   activeKey ? (
                     <KeyContextPanel

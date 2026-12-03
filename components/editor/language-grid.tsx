@@ -31,6 +31,8 @@ import {
 } from '@/lib/editor-v2/navigation';
 import { canApprove, liveChecks, splitTokens } from '@/lib/editor-v2/live-checks';
 import { mergeText, type SaveConflict } from '@/lib/editor-v2/undo-stack';
+import type { AssistPick } from '@/lib/editor-v2/assist';
+import type { EditorCommand } from './cm-editor';
 import { findShortcut } from '@/lib/editor-v2/shortcuts';
 import { rowFlags, rowStatus, type RowStatus } from '@/lib/editor-v2/row-status';
 import { computeKeyRows, type KeyRow, type ViewSettings } from '@/lib/editor-v2/view-settings';
@@ -52,6 +54,17 @@ export type SaveEntry = {
   conflict?: { theirs: string; author: string | null };
 };
 export type ConflictChoice = 'mine' | 'theirs' | 'merge';
+/** ED-9: apply an accepted Assist suggestion to a cell. */
+export type AssistCommand = {
+  keyId: string;
+  lang: string;
+  mode: 'replace' | 'insert';
+  text: string;
+  pick: AssistPick;
+  n: number;
+};
+/** Sent with a save that started from a suggestion (server derives provenance). */
+export type SaveAssist = AssistPick & { text?: string };
 
 export const GRID_HEADER_HEIGHT = 32;
 const GROUP_HEIGHT = 32;
@@ -92,7 +105,12 @@ export type LanguageGridProps = {
     lang: string,
     value: string,
     status: SaveStatus,
+    assist?: SaveAssist,
   ) => Promise<boolean | SaveConflict>;
+  /** Alt+1..9 (ED-9): accept Assist suggestion n for the focused row. */
+  onAssistKey?: (n: number) => void;
+  /** An accepted suggestion for one cell: opens (or updates) its editor. */
+  assistCmd?: AssistCommand | null;
   /** Cmd/Ctrl+Z (ED-8): undo the last saved change. */
   onUndo?: () => void;
   /** Bumped by the shell after an undo so the row drops its local value. */
@@ -121,7 +139,17 @@ export function LanguageGrid(props: LanguageGridProps) {
   const { keys, source, visible, hidden, view, hasMore, loadingMore, onEndReached } = props;
   const scrollRef = useRef<HTMLDivElement>(null);
   const [focus, setFocus] = useState<FocusPos | null>(null);
-  const [editing, setEditing] = useState<{ keyId: string; lang: string } | null>(null);
+  const [editing, setEditing] = useState<{
+    keyId: string;
+    lang: string;
+    /** Editor start text when it differs from the stored value (accepted suggestion). */
+    initial?: string;
+  } | null>(null);
+  const [editorCmd, setEditorCmd] = useState<EditorCommand | null>(null);
+  const editingRef = useRef(editing);
+  editingRef.current = editing;
+  // ED-9: the suggestion a cell's current edit started from.
+  const picks = useRef(new Map<string, SaveAssist>());
   const [collapsed, setCollapsed] = useState<ReadonlySet<string>>(() => new Set());
   // Per-row, non-blocking save state (ED-4): other rows stay editable meanwhile.
   const [saves, setSaves] = useState<Record<string, SaveEntry>>({});
@@ -319,6 +347,12 @@ export function LanguageGrid(props: LanguageGridProps) {
         }
         break;
       }
+      case 'assist.accept': {
+        const m = /^Digit([1-9])$/.exec(e.code ?? '');
+        e.preventDefault();
+        props.onAssistKey?.(Number(m![1]));
+        return;
+      }
       case 'edit.undo':
         e.preventDefault();
         props.onUndo?.();
@@ -374,12 +408,21 @@ export function LanguageGrid(props: LanguageGridProps) {
 
   const onSave = props.onSave;
   const persist = useCallback(
-    async (key: CatalogKey, lang: string, value: string, status: SaveStatus) => {
+    async (
+      key: CatalogKey,
+      lang: string,
+      value: string,
+      status: SaveStatus,
+      assist?: SaveAssist,
+    ) => {
       const id = posId({ type: 'cell', keyId: key.id, lang });
       setSaves((m) => ({ ...m, [id]: { value, status, state: 'pending' } }));
       let result: boolean | SaveConflict = false;
       try {
-        result = await onSave(key, lang, value, status);
+        // Callers without a suggestion keep the 4-argument contract.
+        result = await (assist
+          ? onSave(key, lang, value, status, assist)
+          : onSave(key, lang, value, status));
       } catch {
         result = false;
       }
@@ -406,6 +449,8 @@ export function LanguageGrid(props: LanguageGridProps) {
       const here: FocusPos = { type: 'cell', keyId: key.id, lang };
       const moves = how === 'enter' || how === 'draft';
       if (how !== 'blur') go(moves ? (enterTarget(items, here, view.enter) ?? here) : here);
+      const assist = picks.current.get(posId(here));
+      picks.current.delete(posId(here));
       if (how === 'cancel') return;
       const entry = saves[posId(here)];
       const base = entry?.value ?? key.translations[lang] ?? '';
@@ -416,10 +461,38 @@ export function LanguageGrid(props: LanguageGridProps) {
       const statusChange = how !== 'blur' && status !== current && !!base;
       const retry = entry?.state === 'failed' || entry?.state === 'conflict';
       if (value === base && !statusChange && !retry) return;
-      void persist(key, lang, value, value === base && how === 'blur' ? current : status);
+      void persist(key, lang, value, value === base && how === 'blur' ? current : status, assist);
     },
     [go, items, view.enter, saves, persist],
   );
+
+  // ED-9: an accepted suggestion opens the cell's editor with it, or
+  // updates the open editor.
+  const assistCmd = props.assistCmd;
+  useEffect(() => {
+    if (!assistCmd) return;
+    const key = keys.find((k) => k.id === assistCmd.keyId);
+    if (!key) return;
+    const id = posId({ type: 'cell', keyId: key.id, lang: assistCmd.lang });
+    picks.current.set(
+      id,
+      assistCmd.mode === 'replace' ? { ...assistCmd.pick, text: assistCmd.text } : assistCmd.pick,
+    );
+    const cur = editingRef.current;
+    if (cur && cur.keyId === key.id && cur.lang === assistCmd.lang) {
+      setEditorCmd({ mode: assistCmd.mode, text: assistCmd.text, n: assistCmd.n });
+      return;
+    }
+    const stored = saves[id]?.value ?? key.translations[assistCmd.lang] ?? '';
+    const initial =
+      assistCmd.mode === 'replace'
+        ? assistCmd.text
+        : `${stored}${stored && !/\s$/.test(stored) ? ' ' : ''}${assistCmd.text}`;
+    setFocus({ type: 'cell', keyId: key.id, lang: assistCmd.lang });
+    setEditing({ keyId: key.id, lang: assistCmd.lang, initial });
+    // Only a new command acts; the rest is read at that moment.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [assistCmd]);
 
   // ED-8: resolve a save conflict on a row.
   const resolveConflict = useCallback(
@@ -530,6 +603,15 @@ export function LanguageGrid(props: LanguageGridProps) {
                     tabStop?.type === 'cell' && tabStop.keyId === it.key.id ? tabStop.lang : null
                   }
                   editingLang={editing?.keyId === it.key.id ? editing.lang : null}
+                  editor={
+                    editing?.keyId === it.key.id
+                      ? {
+                          initial: editing.initial,
+                          command: editorCmd,
+                          onAssist: props.onAssistKey,
+                        }
+                      : undefined
+                  }
                   onFocusRow={(lang) => setFocus({ type: 'cell', keyId: it.key.id, lang })}
                   onStartEdit={(lang) => {
                     setFocus({ type: 'cell', keyId: it.key.id, lang });
@@ -613,6 +695,14 @@ type KeyBlockProps = {
   onStartEdit: (lang: string) => void;
   onFinish: (lang: string, value: string, how: FinishHow) => void;
   onResolve: (lang: string, choice: ConflictChoice) => void;
+  /** Only for the key being edited. */
+  editor?: EditorExtras;
+};
+
+type EditorExtras = {
+  initial?: string;
+  command: EditorCommand | null;
+  onAssist?: (n: number) => void;
 };
 
 const KeyBlock = memo(function KeyBlock(p: KeyBlockProps) {
@@ -668,6 +758,7 @@ const KeyBlock = memo(function KeyBlock(p: KeyBlockProps) {
             onStartEdit={p.onStartEdit}
             onFinish={p.onFinish}
             onResolve={p.onResolve}
+            editor={p.editingLang === r.lang ? p.editor : undefined}
           />
         ))}
       </div>
@@ -688,6 +779,7 @@ function LanguageRow({
   onStartEdit,
   onFinish,
   onResolve,
+  editor,
 }: {
   row: KeyRow;
   keyData: CatalogKey;
@@ -701,6 +793,7 @@ function LanguageRow({
   onStartEdit: (lang: string) => void;
   onFinish: (lang: string, value: string, how: FinishHow) => void;
   onResolve: (lang: string, choice: ConflictChoice) => void;
+  editor?: EditorExtras;
 }) {
   const isSource = row.kind === 'source';
   const [draft, setDraft] = useState<string | null>(null);
@@ -823,11 +916,13 @@ function LanguageRow({
       )}
       {editing ? (
         <CellEditor
-          initial={value}
+          initial={editor?.initial ?? value}
           label={`${keyData.identifier} · ${row.lang}`}
           source={sourceText}
           onChange={setDraft}
           onFinish={(v, how) => onFinish(row.lang, v, how)}
+          onAssist={editor?.onAssist}
+          command={editor?.command}
         />
       ) : value ? (
         <div className="relative">
@@ -949,8 +1044,27 @@ function CellEditor(props: CellEditorProps) {
 }
 
 /** Fallback editor while CodeMirror loads: auto-growing textarea, same keys. */
-function TextareaEditor({ initial, label, onChange, onFinish }: CellEditorProps) {
+function TextareaEditor({
+  initial,
+  label,
+  onChange,
+  onFinish,
+  onAssist,
+  command,
+}: CellEditorProps) {
   const [value, setValue] = useState(initial);
+  const applied = useRef(command?.n ?? 0);
+  useEffect(() => {
+    if (!command || command.n === applied.current) return;
+    applied.current = command.n;
+    const el = ref.current!;
+    const next =
+      command.mode === 'replace'
+        ? command.text
+        : el.value.slice(0, el.selectionStart) + command.text + el.value.slice(el.selectionEnd);
+    setValue(next);
+    onChange(next);
+  }, [command, onChange]);
   const done = useRef(false);
   const ref = useRef<HTMLTextAreaElement>(null);
   useEffect(() => {
@@ -985,7 +1099,11 @@ function TextareaEditor({ initial, label, onChange, onFinish }: CellEditorProps)
       }}
       onKeyDown={(e) => {
         e.stopPropagation();
-        if (e.key === 'Enter' && e.altKey && !e.shiftKey) {
+        const digit = /^Digit([1-9])$/.exec(e.code);
+        if (digit && e.altKey && !e.shiftKey && !e.metaKey && !e.ctrlKey && onAssist) {
+          e.preventDefault();
+          onAssist(Number(digit[1]));
+        } else if (e.key === 'Enter' && e.altKey && !e.shiftKey) {
           e.preventDefault();
           finish('draft');
         } else if (e.key === 'Enter' && !e.shiftKey) {
