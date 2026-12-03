@@ -113,7 +113,16 @@ type Insights = {
 function isRealLangCode(code: string): boolean {
   return /^[a-zA-Z]{2,3}(-[a-zA-Z0-9]{2,8})?$/.test(code.trim());
 }
-export function CatalogEditor({ projectId }: { projectId: string }) {
+type CatalogTab = 'editor' | 'stats' | 'releases' | 'quality' | 'intelligence';
+
+export function CatalogEditor({
+  projectId,
+  initialTab,
+}: {
+  projectId: string;
+  /** Editor v2 opens the legacy quality/releases/stats/intelligence tabs directly. */
+  initialTab?: CatalogTab;
+}) {
   const { t } = useTranslation('dashboard');
   const [catalog, setCatalog] = useState<Catalog | null>(null);
   const [insights, setInsights] = useState<Insights | null>(null);
@@ -153,14 +162,13 @@ export function CatalogEditor({ projectId }: { projectId: string }) {
     language: string | null;
   } | null>(null);
   const [loadingMore, setLoadingMore] = useState(false);
-  const [tab, setTab] = useState<'editor' | 'stats' | 'releases' | 'quality' | 'intelligence'>(
-    () => {
-      if (typeof window === 'undefined') return 'editor';
-      return new URLSearchParams(window.location.search).get('tab') === 'intelligence'
-        ? 'intelligence'
-        : 'editor';
-    },
-  );
+  const [tab, setTab] = useState<CatalogTab>(() => {
+    if (initialTab) return initialTab;
+    if (typeof window === 'undefined') return 'editor';
+    return new URLSearchParams(window.location.search).get('tab') === 'intelligence'
+      ? 'intelligence'
+      : 'editor';
+  });
   useEffect(() => {
     const t = setTimeout(() => setDebouncedSearch(searchInput.trim()), 300);
     return () => clearTimeout(t);

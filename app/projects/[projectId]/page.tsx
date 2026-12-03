@@ -40,7 +40,7 @@ export default async function ProjectCatalogPage({
       isPlatformAdmin={isPlatformAdmin}
     >
       {process.env.NEXT_PUBLIC_EDITOR_V2 === '1' ? (
-        <EditorShell projectId={project.id} />
+        <EditorShell projectId={project.id} userId={session.userId} />
       ) : (
         <CatalogEditor projectId={project.id} />
       )}

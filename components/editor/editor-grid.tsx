@@ -40,6 +40,8 @@ export type EditorGridProps = {
     namespace?: string,
   ) => void | Promise<void>;
   onOpenHistory?: (keyId: string, identifier: string, lang: string) => void;
+  /** Fill the parent's height instead of the 70vh card (Editor v2 shell). */
+  fill?: boolean;
 };
 
 const HEADER_HEIGHT = 36;
@@ -57,6 +59,7 @@ export function EditorGrid({
   onEndReached,
   onSaveCell,
   onOpenHistory,
+  fill = false,
 }: EditorGridProps) {
   const parentRef = useRef<HTMLDivElement>(null);
   const sentinelRef = useRef<HTMLDivElement>(null);
@@ -150,7 +153,12 @@ export function EditorGrid({
   return (
     <div
       ref={parentRef}
-      className="max-h-[70vh] overflow-auto rounded-xl border border-slate-200 bg-white"
+      className={
+        fill
+          ? 'min-h-0 flex-1 overflow-auto bg-white'
+          : 'max-h-[70vh] overflow-auto rounded-xl border border-slate-200 bg-white'
+      }
+      data-scroll-region={fill ? 'grid' : undefined}
       data-testid="editor-grid"
       role="grid"
       aria-rowcount={items.length + 1}

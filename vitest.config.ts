@@ -52,6 +52,8 @@ export default defineConfig({
         'lib/i18n-intelligence/context.ts',
         'lib/i18n-intelligence/provider.ts',
         'lib/i18n-intelligence/index.ts',
+        // Editor v2 pure logic (layout, view settings, navigation, checks…).
+        'lib/editor-v2/**/*.ts',
         'packages/lexisync/lib/**/*.js',
         'packages/lexisync-react/src/createI18n.ts',
         'packages/lexisync-react/src/index.ts',
