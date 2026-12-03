@@ -1,0 +1,32 @@
+// Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
+
+exports[`ShortcutHelp > lists exactly the registry entries (snapshot) 1`] = `
+[
+  "Volgende taalrij | raster | ↓",
+  "Vorige taalrij | raster | ↑",
+  "Zelfde taal, volgende key | raster | Alt+↓",
+  "Zelfde taal, vorige key | raster | Alt+↑",
+  "Volgende key | raster | Ctrl+↓ | ]",
+  "Vorige key | raster | Ctrl+↑ | [",
+  "10 rijen omlaag | raster | PageDown",
+  "10 rijen omhoog | raster | PageUp",
+  "Eerste rij | raster | Ctrl+Home",
+  "Laatste geladen rij | raster | Ctrl+End",
+  "Namespace inklappen (op een groepsrij) | raster | ←",
+  "Namespace uitklappen (op een groepsrij) | raster | →",
+  "Rij bewerken | raster | Enter | F2",
+  "Opslaan en verder (zie Weergave) | bewerken | Enter",
+  "Opslaan als concept | bewerken | Alt+Enter",
+  "Nieuwe regel | bewerken | Shift+Enter",
+  "Annuleren | bewerken | Esc",
+  "Plaatshouder n uit de bron invoegen | bewerken | Alt+Shift+1…9",
+  "Omschrijving van de key bewerken | raster | E",
+  "Zijbalk tonen of verbergen | overal | Ctrl+B",
+  "Rechterpaneel tonen of verbergen | overal | Ctrl+.",
+  "Weergave-instellingen | overal | Ctrl+,",
+  "Alleen bron + een doeltaal | overal | 1",
+  "Zoeken | overal | /",
+  "Alle sneltoetsen | overal | ?",
+  "Opdrachtenpalet | overal | Ctrl+K",
+]
+`;

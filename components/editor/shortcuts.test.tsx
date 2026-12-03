@@ -1,0 +1,379 @@
+// @vitest-environment jsdom
+/**
+ * ED-3: every shortcut in the registry works without a mouse. The table
+ * below must cover exactly the registry ids (checked first), so a new
+ * shortcut without a test fails the suite.
+ */
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import React from 'react';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { SHORTCUTS, type ShortcutId } from '@/lib/editor-v2/shortcuts';
+
+vi.mock('next/link', () => ({
+  default: ({ href, children, ...rest }: any) => (
+    <a href={href} {...rest}>
+      {children}
+    </a>
+  ),
+}));
+vi.mock('next/navigation', () => ({ useRouter: () => ({ push: vi.fn() }) }));
+vi.mock('react-i18next', () => ({
+  useTranslation: () => ({
+    t: (_k: string, o?: { defaultValue?: string }) => o?.defaultValue ?? _k,
+  }),
+}));
+vi.mock('@/components/catalog-editor', () => ({ CatalogEditor: () => null }));
+vi.mock('@tanstack/react-virtual', () => ({
+  useVirtualizer: ({ count }: { count: number }) => ({
+    getTotalSize: () => count * 50,
+    getVirtualItems: () =>
+      Array.from({ length: count }, (_, i) => ({ index: i, start: i * 50, size: 50, key: i })),
+    scrollToIndex: () => {},
+    measureElement: () => {},
+  }),
+}));
+
+import { CommandPalette } from '@/components/command-palette';
+import { cmKey, cmType, cmView, polyfillLayout } from './cm-test-helpers';
+import { EditorShell } from './editor-shell';
+
+polyfillLayout();
+
+const CATALOG = {
+  project: { id: 'p1', name: 'App', referenceLng: 'en' },
+  languages: ['en', 'nl', 'de'].map((code) => ({ code, name: code, isSource: code === 'en' })),
+  namespaces: [
+    {
+      name: 'a',
+      keys: [
+        { id: 'k1', identifier: 'one', translations: { en: 'One {{n}}', nl: 'Een', de: 'Eins' } },
+        { id: 'k2', identifier: 'two', translations: { en: 'Two', nl: 'Twee' } },
+      ],
+    },
+    {
+      name: 'b',
+      keys: [
+        { id: 'k3', identifier: 'three', translations: { en: 'Three', nl: 'Drie', de: 'Drei' } },
+      ],
+    },
+  ],
+  namespaceSummary: [
+    { name: 'a', keyCount: 2 },
+    { name: 'b', keyCount: 1 },
+  ],
+  page: { limit: 100, nextCursor: null, total: 3 },
+};
+
+let patches: any[] = [];
+beforeEach(() => {
+  patches = [];
+  window.localStorage.clear();
+  window.history.replaceState(null, '', '/projects/p1');
+  vi.stubGlobal(
+    'fetch',
+    vi.fn(async (url: string, init?: RequestInit) => {
+      if (init?.method === 'PATCH') {
+        patches.push(JSON.parse(String(init.body)));
+        return new Response('{}', { status: 200 });
+      }
+      return new Response(JSON.stringify(CATALOG), { status: 200 });
+    }),
+  );
+});
+afterEach(() => {
+  cleanup();
+  vi.unstubAllGlobals();
+});
+
+async function mount(url = '/projects/p1') {
+  window.history.replaceState(null, '', url);
+  render(
+    <>
+      <CommandPalette />
+      <EditorShell projectId="p1" userId="u1" />
+    </>,
+  );
+  await screen.findByTestId('language-grid');
+}
+const row = (k: string, l: string) =>
+  document.querySelector<HTMLElement>(`[data-row-id="c:${k}:${l}"]`)!;
+const group = (n: string) => document.querySelector<HTMLElement>(`[data-row-id="g:${n}"]`)!;
+const at = (el: HTMLElement) => act(() => el.focus());
+const key = (k: string, init: Record<string, unknown> = {}) =>
+  fireEvent.keyDown(document.activeElement ?? document.body, { key: k, ...init });
+const active = () => document.activeElement as HTMLElement;
+
+const SCENARIOS: Record<ShortcutId, () => Promise<void>> = {
+  'nav.down': async () => {
+    await mount();
+    at(row('k1', 'nl'));
+    key('ArrowDown');
+    expect(active()).toBe(row('k1', 'de'));
+  },
+  'nav.up': async () => {
+    await mount();
+    at(row('k2', 'en'));
+    key('ArrowUp');
+    expect(active()).toBe(row('k1', 'de'));
+  },
+  'nav.sameLangNext': async () => {
+    await mount();
+    at(row('k1', 'nl'));
+    key('ArrowDown', { altKey: true }); // skips k1/de and k2/en
+    expect(active()).toBe(row('k2', 'nl'));
+    key('ArrowDown', { altKey: true }); // skips the group row
+    expect(active()).toBe(row('k3', 'nl'));
+  },
+  'nav.sameLangPrev': async () => {
+    // de is hidden; show-empty gives k2 (no de value) an "outside" de row, k1 has none.
+    await mount('/projects/p1?langs=nl&showEmpty=1');
+    at(row('k2', 'de')); // outside row (empty, hidden language)
+    key('ArrowUp', { altKey: true }); // k1 does not show de
+    expect(active()).toBe(row('k1', 'en'));
+    expect(screen.getByTestId('grid-announcer').textContent).toContain('de staat niet in deze key');
+    key('ArrowUp', { altKey: true }); // nothing before k1
+    expect(active()).toBe(row('k1', 'en'));
+  },
+  'nav.nextKey': async () => {
+    await mount();
+    at(row('k1', 'de'));
+    key('ArrowDown', { ctrlKey: true }); // keeps the language
+    expect(active()).toBe(row('k2', 'de'));
+    key(']'); // crosses the group row
+    expect(active()).toBe(row('k3', 'de'));
+  },
+  'nav.prevKey': async () => {
+    await mount();
+    at(row('k3', 'nl'));
+    key('ArrowUp', { metaKey: true });
+    expect(active()).toBe(row('k2', 'nl'));
+    key('[');
+    expect(active()).toBe(row('k1', 'nl'));
+  },
+  'nav.pageDown': async () => {
+    await mount();
+    at(group('a'));
+    key('PageDown'); // ten stops, across the group row
+    expect(active()).toBe(row('k3', 'de'));
+  },
+  'nav.pageUp': async () => {
+    await mount();
+    at(row('k3', 'de'));
+    key('PageUp');
+    expect(active()).toBe(group('a'));
+  },
+  'nav.first': async () => {
+    await mount();
+    at(row('k3', 'de'));
+    key('Home', { ctrlKey: true });
+    expect(active()).toBe(group('a'));
+  },
+  'nav.last': async () => {
+    await mount();
+    at(group('a'));
+    key('End', { metaKey: true });
+    expect(active()).toBe(row('k3', 'de'));
+  },
+  'group.collapse': async () => {
+    await mount();
+    at(group('a'));
+    key('ArrowLeft');
+    expect(group('a').getAttribute('aria-expanded')).toBe('false');
+    expect(row('k1', 'en')).toBeNull();
+  },
+  'group.expand': async () => {
+    await mount();
+    at(group('a'));
+    key('ArrowLeft');
+    key('ArrowRight');
+    expect(row('k1', 'en')).toBeTruthy();
+    // Enter and Space toggle too; arrows on a cell do nothing.
+    key('Enter');
+    key(' ');
+    expect(group('a').getAttribute('aria-expanded')).toBe('true');
+    at(row('k1', 'en'));
+    key('ArrowLeft');
+    expect(active()).toBe(row('k1', 'en'));
+  },
+  'edit.start': async () => {
+    await mount();
+    at(row('k1', 'nl'));
+    key('F2');
+    await cmView();
+    await cmKey('Escape');
+    key('Enter');
+    expect(await cmView()).toBeTruthy();
+  },
+  'edit.save': async () => {
+    await mount();
+    at(row('k1', 'nl'));
+    key('Enter');
+    await cmType('Een!');
+    await cmKey('Enter');
+    await waitFor(() => expect(patches).toHaveLength(1));
+    expect(patches[0]).toMatchObject({
+      identifier: 'one',
+      languageCode: 'nl',
+      value: 'Een!',
+      contentStatus: 'active',
+    });
+    expect(active()).toBe(row('k2', 'nl')); // default: same language, next key
+  },
+  'edit.saveDraft': async () => {
+    await mount();
+    at(row('k1', 'nl'));
+    key('Enter');
+    await cmKey('Enter', { altKey: true }); // unchanged text, new status
+    await waitFor(() => expect(patches).toHaveLength(1));
+    expect(patches[0]).toMatchObject({ value: 'Een', contentStatus: 'draft' });
+    await waitFor(() => expect(row('k1', 'nl').dataset.status).toBe('draft'));
+    // Enter on the draft makes it active again.
+    at(row('k1', 'nl'));
+    key('Enter');
+    await cmKey('Enter');
+    await waitFor(() => expect(patches).toHaveLength(2));
+    expect(patches[1]).toMatchObject({ value: 'Een', contentStatus: 'active' });
+  },
+  'edit.newline': async () => {
+    await mount();
+    at(row('k1', 'nl'));
+    key('Enter');
+    const view = await cmKey('Enter', { shiftKey: true });
+    expect(view.state.doc.toString()).toBe('Een\n');
+  },
+  'edit.cancel': async () => {
+    await mount();
+    at(row('k1', 'nl'));
+    key('Enter');
+    await cmType('weg');
+    await cmKey('Escape');
+    expect(screen.queryByTestId('cm-editor')).toBeNull();
+    expect(row('k1', 'nl').textContent).toContain('Een');
+    expect(patches).toHaveLength(0);
+  },
+  'edit.insertPlaceholder': async () => {
+    await mount();
+    at(row('k1', 'nl'));
+    key('Enter');
+    await cmType('Een ');
+    const view = await cmKey('!', { altKey: true, shiftKey: true, code: 'Digit1' });
+    expect(view.state.doc.toString()).toBe('Een {{n}}');
+  },
+  'meta.description': async () => {
+    await mount();
+    at(row('k1', 'nl'));
+    key('e');
+    await waitFor(() => expect(active()).toBe(screen.getByTestId('ctx-description')));
+    // Also from a collapsed panel.
+    at(row('k1', 'nl'));
+    key('.', { ctrlKey: true });
+    expect(screen.queryByTestId('editor-v2-panel')).toBeNull();
+    key('e');
+    await waitFor(() => expect(active()).toBe(screen.getByTestId('ctx-description')));
+  },
+  'view.toggleSidebar': async () => {
+    await mount();
+    key('b', { metaKey: true });
+    expect(screen.queryByTestId('editor-v2-sidebar')).toBeNull();
+    key('b', { ctrlKey: true });
+    expect(screen.getByTestId('editor-v2-sidebar')).toBeTruthy();
+  },
+  'view.togglePanel': async () => {
+    await mount();
+    key('.', { ctrlKey: true });
+    expect(screen.queryByTestId('editor-v2-panel')).toBeNull();
+  },
+  'view.settings': async () => {
+    await mount();
+    key(',', { metaKey: true });
+    expect(screen.getByTestId('view-settings')).toBeTruthy();
+  },
+  'view.presetSourcePlusOne': async () => {
+    await mount();
+    at(row('k1', 'nl'));
+    key('1');
+    fireEvent.click(
+      within(screen.getByTestId('preset-picker')).getByRole('button', { name: /^de/ }),
+    );
+    expect(row('k1', 'nl')).toBeNull();
+    expect(row('k1', 'de')).toBeTruthy();
+  },
+  'search.focus': async () => {
+    await mount();
+    at(row('k1', 'nl'));
+    key('/');
+    expect(active()).toBe(screen.getByTestId('editor-v2-search'));
+    // Typing "/" in the search box is just text.
+    key('?', { shiftKey: true });
+    expect(screen.queryByTestId('shortcut-help')).toBeNull();
+  },
+  'help.open': async () => {
+    await mount();
+    key('?', { shiftKey: true });
+    expect(screen.getByTestId('shortcut-help')).toBeTruthy();
+    fireEvent.keyDown(screen.getByTestId('shortcut-help-search'), { key: 'Escape' });
+    expect(screen.queryByTestId('shortcut-help')).toBeNull();
+  },
+  'palette.open': async () => {
+    await mount();
+    key('k', { metaKey: true });
+    const input = await screen.findByTestId('command-palette-input');
+    fireEvent.change(input, { target: { value: 'sneltoetsen' } });
+    fireEvent.click(screen.getByRole('button', { name: /Alle sneltoetsen/ }));
+    expect(screen.getByTestId('shortcut-help')).toBeTruthy();
+  },
+};
+
+describe('ED-3 shortcut map', () => {
+  it('has a keyboard-only scenario for exactly the registry entries', () => {
+    expect(Object.keys(SCENARIOS).sort()).toEqual(SHORTCUTS.map((s) => s.id).sort());
+  });
+
+  for (const s of SHORTCUTS) {
+    it(`${s.id} (${s.keys.join(', ')})`, SCENARIOS[s.id]);
+  }
+
+  it('Enter-after-save (b): next visible row, also across keys', async () => {
+    await mount('/projects/p1?enter=nextRow');
+    at(row('k1', 'de'));
+    key('Enter');
+    await cmType('Eins!');
+    await cmKey('Enter');
+    expect(active()).toBe(row('k2', 'en'));
+  });
+
+  it('single-key shortcuts never fire while typing, and can be switched off', async () => {
+    await mount();
+    at(row('k1', 'nl'));
+    key('Enter');
+    const view = await cmView();
+    fireEvent.keyDown(view.contentDOM, { key: '?', shiftKey: true });
+    fireEvent.keyDown(view.contentDOM, { key: 'e' });
+    expect(screen.queryByTestId('shortcut-help')).toBeNull();
+    await cmKey('Escape');
+    // Off in Weergave: ?, E, [, ], 1 and / do nothing; modifier combos still work.
+    key(',', { ctrlKey: true });
+    fireEvent.click(screen.getByTestId('view-singleKeys'));
+    fireEvent.keyDown(screen.getByTestId('view-settings'), { key: 'Escape' });
+    at(row('k1', 'nl'));
+    for (const k of ['?', 'e', ']', '1', '/']) key(k);
+    expect(active()).toBe(row('k1', 'nl'));
+    expect(screen.queryByTestId('shortcut-help')).toBeNull();
+    expect(screen.queryByTestId('preset-picker')).toBeNull();
+    key('ArrowDown', { ctrlKey: true });
+    expect(active()).toBe(row('k2', 'nl'));
+  });
+
+  it('palette lists the editor commands with their keys while the editor is open', async () => {
+    await mount();
+    key('k', { ctrlKey: true });
+    await screen.findByTestId('command-palette-input');
+    const labels = screen.getAllByRole('button').map((b) => b.textContent);
+    expect(labels).toEqual(expect.arrayContaining(['Zijbalk tonen of verbergenCtrl+B', 'Zoeken/']));
+    cleanup();
+    render(<CommandPalette />);
+    fireEvent.keyDown(window, { key: 'k', ctrlKey: true });
+    await screen.findByTestId('command-palette-input');
+    expect(screen.queryByText('Zijbalk tonen of verbergen')).toBeNull();
+  });
+});
