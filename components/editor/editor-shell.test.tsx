@@ -1,0 +1,303 @@
+// @vitest-environment jsdom
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import React from 'react';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+
+vi.mock('next/link', () => ({
+  default: ({ href, children, ...rest }: any) => (
+    <a href={href} {...rest}>
+      {children}
+    </a>
+  ),
+}));
+vi.mock('@/components/catalog-editor', () => ({
+  CatalogEditor: ({ initialTab }: { initialTab?: string }) => (
+    <div data-testid="legacy-catalog-editor" data-tab={initialTab} />
+  ),
+}));
+vi.mock('@tanstack/react-virtual', () => ({
+  useVirtualizer: ({ count }: { count: number }) => ({
+    getTotalSize: () => count * 50,
+    getVirtualItems: () =>
+      Array.from({ length: count }, (_, i) => ({ index: i, start: i * 50, size: 50, key: i })),
+    scrollToIndex: () => {},
+    measureElement: () => {},
+  }),
+}));
+
+import { EditorShell } from './editor-shell';
+
+// jsdom has no PointerEvent; a MouseEvent subclass carries clientX + pointerId.
+if (typeof window.PointerEvent === 'undefined') {
+  class PointerEventPolyfill extends MouseEvent {
+    pointerId: number;
+    constructor(type: string, init: PointerEventInit = {}) {
+      super(type, init);
+      this.pointerId = init.pointerId ?? 0;
+    }
+  }
+  (window as any).PointerEvent = PointerEventPolyfill;
+}
+
+const CATALOG = {
+  project: { id: 'p1', name: 'My App', referenceLng: 'en' },
+  languages: [
+    { code: 'en', name: 'English', isSource: true },
+    { code: 'nl', name: 'Nederlands', isSource: false },
+  ],
+  namespaces: [
+    {
+      name: 'common',
+      keys: [{ id: 'k1', identifier: 'hello', translations: { en: 'Hello', nl: 'Hallo' } }],
+    },
+  ],
+  namespaceSummary: [
+    { name: 'common', keyCount: 1 },
+    { name: 'errors', keyCount: 4 },
+  ],
+  page: { limit: 100, nextCursor: null, total: 1 },
+};
+
+let calls: { url: string; init?: RequestInit }[] = [];
+
+beforeEach(() => {
+  calls = [];
+  window.localStorage.clear();
+  window.history.replaceState(null, '', '/projects/p1');
+  vi.stubGlobal(
+    'fetch',
+    vi.fn(async (url: string, init?: RequestInit) => {
+      calls.push({ url, init });
+      if (url.startsWith('/api/publish')) {
+        return new Response(JSON.stringify({ version: 'production' }), { status: 200 });
+      }
+      if (init?.method === 'PATCH') return new Response('{}', { status: 200 });
+      return new Response(JSON.stringify(CATALOG), { status: 200 });
+    }),
+  );
+});
+
+afterEach(() => {
+  cleanup();
+  vi.unstubAllGlobals();
+  vi.useRealTimers();
+});
+
+async function mount() {
+  const utils = render(<EditorShell projectId="p1" userId="u1" />);
+  await screen.findByTestId('editor-grid');
+  return utils;
+}
+
+describe('EditorShell (ED-1)', () => {
+  it('renders three panes, top bar and status bar filling the viewport', async () => {
+    await mount();
+    const shell = screen.getByTestId('editor-v2-shell');
+    expect(shell.style.height).toContain('100dvh');
+    expect(screen.getByTestId('editor-v2-sidebar').style.width).toBe('240px');
+    expect(screen.getByTestId('editor-v2-panel').style.width).toBe('360px');
+    expect(screen.getByTestId('editor-topbar')).toBeTruthy();
+    expect(screen.getByTestId('save-state').textContent).toBe('Alles opgeslagen');
+    expect(screen.getByTestId('editor-project-name').textContent).toBe('My App');
+    const tabs = within(screen.getByTestId('editor-v2-panel')).getAllByRole('tab');
+    expect(tabs.map((t) => t.textContent)).toEqual(['Context', 'Assist', 'Historie', 'Reacties']);
+  });
+
+  it('has no nested scroll containers besides the grid and the panels', async () => {
+    await mount();
+    const shell = screen.getByTestId('editor-v2-shell');
+    const scrollers = [...shell.querySelectorAll<HTMLElement>('*')].filter((el) =>
+      /\boverflow(-[xy])?-(auto|scroll)\b/.test(el.className),
+    );
+    expect(scrollers.map((el) => el.dataset.scrollRegion).sort()).toEqual([
+      'grid',
+      'panel',
+      'sidebar',
+    ]);
+  });
+
+  it('splitters are tabbable separators with aria-valuenow and resize by 16px', async () => {
+    await mount();
+    const sidebar = screen.getByTestId('splitter-sidebar');
+    const panel = screen.getByTestId('splitter-panel');
+    for (const s of [sidebar, panel]) {
+      expect(s.getAttribute('role')).toBe('separator');
+      expect(s.tabIndex).toBe(0);
+    }
+    expect(sidebar.getAttribute('aria-valuenow')).toBe('240');
+    fireEvent.keyDown(sidebar, { key: 'ArrowRight' });
+    expect(sidebar.getAttribute('aria-valuenow')).toBe('256');
+    expect(screen.getByTestId('editor-v2-sidebar').style.width).toBe('256px');
+    fireEvent.keyDown(sidebar, { key: 'ArrowLeft' });
+    fireEvent.keyDown(sidebar, { key: 'ArrowLeft' });
+    expect(sidebar.getAttribute('aria-valuenow')).toBe('224');
+    fireEvent.keyDown(sidebar, { key: 'x' });
+    expect(sidebar.getAttribute('aria-valuenow')).toBe('224');
+    // Right panel splitter: ArrowLeft widens the panel.
+    fireEvent.keyDown(panel, { key: 'ArrowLeft' });
+    expect(panel.getAttribute('aria-valuenow')).toBe('376');
+  });
+
+  it('splitters resize by pointer drag', async () => {
+    await mount();
+    const sidebar = screen.getByTestId('splitter-sidebar');
+    fireEvent.pointerDown(sidebar, { clientX: 100, pointerId: 1 });
+    fireEvent.pointerMove(sidebar, { clientX: 150, pointerId: 1 });
+    fireEvent.pointerUp(sidebar, { pointerId: 1 });
+    fireEvent.pointerMove(sidebar, { clientX: 400, pointerId: 1 });
+    expect(sidebar.getAttribute('aria-valuenow')).toBe('290');
+    const panel = screen.getByTestId('splitter-panel');
+    fireEvent.pointerDown(panel, { clientX: 500, pointerId: 2 });
+    fireEvent.pointerMove(panel, { clientX: 2000, pointerId: 2 });
+    expect(panel.getAttribute('aria-valuenow')).toBe('240');
+  });
+
+  it('widths and collapsed state survive a reload (per user)', async () => {
+    const { unmount } = await mount();
+    fireEvent.keyDown(screen.getByTestId('splitter-sidebar'), { key: 'ArrowRight' });
+    fireEvent.keyDown(window, { key: '.', ctrlKey: true });
+    unmount();
+    expect(window.localStorage.getItem('lexisync.editorV2.layout:u1')).toContain(
+      '"sidebarWidth":256',
+    );
+    await mount();
+    expect(screen.getByTestId('editor-v2-sidebar').style.width).toBe('256px');
+    expect(screen.queryByTestId('editor-v2-panel')).toBeNull();
+  });
+
+  it('Cmd/Ctrl+B toggles the sidebar and Cmd/Ctrl+. the right panel', async () => {
+    await mount();
+    fireEvent.keyDown(window, { key: 'b', ctrlKey: true });
+    expect(screen.queryByTestId('editor-v2-sidebar')).toBeNull();
+    fireEvent.keyDown(window, { key: 'B', metaKey: true });
+    expect(screen.getByTestId('editor-v2-sidebar')).toBeTruthy();
+    fireEvent.keyDown(window, { key: '.', metaKey: true });
+    expect(screen.queryByTestId('editor-v2-panel')).toBeNull();
+    fireEvent.keyDown(window, { key: '.', ctrlKey: true });
+    expect(screen.getByTestId('editor-v2-panel')).toBeTruthy();
+    // Without a modifier (or with Alt) nothing happens.
+    fireEvent.keyDown(window, { key: 'b' });
+    fireEvent.keyDown(window, { key: 'b', ctrlKey: true, altKey: true });
+    fireEvent.keyDown(window, { key: 'k', ctrlKey: true });
+    expect(screen.getByTestId('editor-v2-sidebar')).toBeTruthy();
+    // Toolbar buttons do the same.
+    fireEvent.click(screen.getByTestId('toggle-sidebar'));
+    fireEvent.click(screen.getByTestId('toggle-panel'));
+    expect(screen.queryByTestId('editor-v2-sidebar')).toBeNull();
+    expect(screen.queryByTestId('editor-v2-panel')).toBeNull();
+  });
+
+  it('never requests the removed AI translate route', async () => {
+    await mount();
+    expect(calls.length).toBeGreaterThan(0);
+    expect(calls.some((c) => c.url.includes(['ai', 'translate'].join('/')))).toBe(false);
+  });
+
+  it('filters by namespace from the sidebar and searches with a debounce', async () => {
+    await mount();
+    fireEvent.click(screen.getAllByTestId('sidebar-namespace')[1]);
+    await waitFor(() => expect(calls.at(-1)?.url).toContain('namespace=errors'));
+    fireEvent.change(screen.getByTestId('editor-v2-search'), { target: { value: 'he' } });
+    await waitFor(() => expect(calls.at(-1)?.url).toContain('q=he'));
+    fireEvent.click(screen.getByText('Alle namespaces'));
+    await waitFor(() => expect(calls.at(-1)?.url).not.toContain('namespace='));
+  });
+
+  it('saves a cell via PATCH and reports save state', async () => {
+    await mount();
+    const nl = screen
+      .getAllByTestId('editor-cell')
+      .find((c) => c.getAttribute('data-lang') === 'nl')!;
+    const ta = nl.querySelector('textarea')!;
+    fireEvent.change(ta, { target: { value: 'Hoi' } });
+    fireEvent.blur(ta);
+    await waitFor(() => expect(calls.some((c) => c.init?.method === 'PATCH')).toBe(true));
+    const patch = calls.find((c) => c.init?.method === 'PATCH')!;
+    expect(JSON.parse(String(patch.init!.body))).toMatchObject({
+      projectId: 'p1',
+      namespace: 'common',
+      identifier: 'hello',
+      languageCode: 'nl',
+      value: 'Hoi',
+    });
+    await waitFor(() =>
+      expect(screen.getByTestId('save-state').getAttribute('data-state')).toBe('idle'),
+    );
+  });
+
+  it('marks a failed save in the status bar', async () => {
+    (fetch as any).mockImplementation(async (url: string, init?: RequestInit) => {
+      calls.push({ url, init });
+      if (init?.method === 'PATCH') return new Response('{}', { status: 500 });
+      return new Response(JSON.stringify(CATALOG), { status: 200 });
+    });
+    await mount();
+    const ta = screen
+      .getAllByTestId('editor-cell')
+      .find((c) => c.getAttribute('data-lang') === 'nl')!
+      .querySelector('textarea')!;
+    fireEvent.change(ta, { target: { value: 'X' } });
+    fireEvent.blur(ta);
+    await waitFor(() =>
+      expect(screen.getByTestId('save-state').getAttribute('data-state')).toBe('failed'),
+    );
+  });
+
+  it('publishes after confirmation', async () => {
+    vi.stubGlobal('confirm', () => true);
+    await mount();
+    fireEvent.click(screen.getByTestId('editor-v2-publish'));
+    await screen.findByText('Gepubliceerd als “production”');
+    vi.stubGlobal('confirm', () => false);
+    const before = calls.length;
+    fireEvent.click(screen.getByTestId('editor-v2-publish'));
+    expect(calls.length).toBe(before);
+  });
+
+  it('shows a load error', async () => {
+    (fetch as any).mockImplementation(
+      async () => new Response(JSON.stringify({ error: 'nope' }), { status: 500 }),
+    );
+    render(<EditorShell projectId="p1" />);
+    expect((await screen.findByRole('alert')).textContent).toContain('nope');
+  });
+
+  it('opens legacy views (quality, releases, …) via ?view=', async () => {
+    window.history.replaceState(null, '', '/projects/p1?view=releases');
+    render(<EditorShell projectId="p1" />);
+    expect(screen.getByTestId('legacy-catalog-editor').getAttribute('data-tab')).toBe('releases');
+    expect(screen.getByText('← Terug naar de editor').getAttribute('href')).toBe('/projects/p1');
+  });
+
+  it('More menu links to the legacy views', async () => {
+    await mount();
+    fireEvent.click(screen.getByTestId('editor-more'));
+    const items = screen.getAllByRole('menuitem');
+    expect(items.map((i) => i.getAttribute('href'))).toEqual([
+      '/projects/p1?view=quality',
+      '/projects/p1?view=intelligence',
+      '/projects/p1?view=releases',
+      '/projects/p1?view=stats',
+    ]);
+    fireEvent.click(items[0]);
+    expect(screen.queryAllByRole('menuitem')).toHaveLength(0);
+  });
+
+  it('right panel tabs switch with click and arrow keys', async () => {
+    await mount();
+    const panel = within(screen.getByTestId('editor-v2-panel'));
+    fireEvent.click(panel.getByRole('tab', { name: 'Assist' }));
+    expect(panel.getByRole('tabpanel').textContent).toContain('fase 2');
+    act(() => {
+      fireEvent.keyDown(panel.getByRole('tablist'), { key: 'ArrowRight' });
+    });
+    expect(panel.getByRole('tab', { selected: true }).textContent).toBe('Historie');
+    fireEvent.keyDown(panel.getByRole('tablist'), { key: 'ArrowRight' });
+    fireEvent.keyDown(panel.getByRole('tablist'), { key: 'ArrowRight' });
+    expect(panel.getByRole('tab', { selected: true }).textContent).toBe('Context');
+    fireEvent.keyDown(panel.getByRole('tablist'), { key: 'ArrowLeft' });
+    expect(panel.getByRole('tab', { selected: true }).textContent).toBe('Reacties');
+    fireEvent.keyDown(panel.getByRole('tablist'), { key: 'Enter' });
+    expect(panel.getByRole('tab', { selected: true }).textContent).toBe('Reacties');
+  });
+});

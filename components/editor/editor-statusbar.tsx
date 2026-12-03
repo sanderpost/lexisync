@@ -1,0 +1,45 @@
+'use client';
+
+import { NL } from './copy-nl';
+
+export type SaveState = 'idle' | 'saving' | 'failed';
+
+/** Bottom status bar (ED-1): save state, selection count, shortcut hint. */
+export function EditorStatusBar({
+  saveState,
+  selectionCount,
+  message,
+  extra,
+}: {
+  saveState: SaveState;
+  selectionCount: number;
+  message?: string;
+  extra?: string;
+}) {
+  const save =
+    saveState === 'saving' ? NL.saving : saveState === 'failed' ? NL.saveFailed : NL.saveIdle;
+  return (
+    <div
+      data-testid="editor-statusbar"
+      className="flex h-6 shrink-0 items-center gap-4 border-t border-lx-line bg-white px-3 text-[11px] text-slate-500"
+    >
+      <span
+        data-testid="save-state"
+        data-state={saveState}
+        className={saveState === 'failed' ? 'font-medium text-rose-600' : undefined}
+      >
+        {save}
+      </span>
+      <span data-testid="selection-count">{NL.selection(selectionCount)}</span>
+      {extra ? <span>{extra}</span> : null}
+      {message ? (
+        <span className="truncate text-slate-700" data-testid="status-message">
+          {message}
+        </span>
+      ) : null}
+      <span className="ml-auto hidden truncate sm:inline" data-testid="shortcut-hint">
+        {NL.shortcutHint}
+      </span>
+    </div>
+  );
+}
