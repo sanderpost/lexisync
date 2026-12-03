@@ -55,12 +55,12 @@ afterEach(() => {
 
 async function mount() {
   const utils = render(<EditorShell projectId="p1" userId="u1" />);
-  await screen.findByTestId('editor-grid');
+  await screen.findByTestId('language-grid');
   return utils;
 }
 
 const cellLangs = () => [
-  ...new Set(screen.getAllByTestId('editor-cell').map((c) => c.getAttribute('data-lang'))),
+  ...new Set(screen.getAllByTestId('lang-row').map((c) => c.getAttribute('data-lang'))),
 ];
 
 function openView() {
@@ -105,8 +105,14 @@ describe('Weergave (ED-5)', () => {
       '/projects/p1?langs=de,nl&showEmpty=1&density=comfortable&meta=0&collapse=1&enter=nextRow',
     );
     await mount();
-    expect(cellLangs()).toEqual(['en', 'de', 'nl']);
+    // collapse=1: an unfocused key shows the source plus the first visible language.
+    expect(cellLangs()).toEqual(['en', 'de']);
     const pop = openView();
+    expect(pop.getAllByTestId('view-lang-row').map((r) => r.dataset.lang)).toEqual([
+      'de',
+      'nl',
+      'fr',
+    ]);
     expect((pop.getByTestId('view-showEmpty') as HTMLInputElement).checked).toBe(true);
     expect((pop.getByTestId('view-density-comfortable') as HTMLInputElement).checked).toBe(true);
     expect((pop.getByTestId('view-meta') as HTMLInputElement).checked).toBe(false);
@@ -219,10 +225,10 @@ describe('Weergave (ED-5)', () => {
 
   it('group by namespace off renders a flat list', async () => {
     await mount();
-    expect(screen.getAllByTestId('namespace-section-header')).toHaveLength(1);
+    expect(screen.getAllByTestId('namespace-group')).toHaveLength(1);
     const pop = openView();
     fireEvent.click(pop.getByTestId('view-group'));
-    expect(screen.queryAllByTestId('namespace-section-header')).toHaveLength(0);
+    expect(screen.queryAllByTestId('namespace-group')).toHaveLength(0);
     expect(window.location.search).toContain('group=0');
   });
 });

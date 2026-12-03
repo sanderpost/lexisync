@@ -19,7 +19,13 @@ export type CatalogKey = {
   namespace: string;
   translations: Record<string, string>;
   meta: Record<string, CellMeta>;
+  /** Key metadata (ED-7). */
+  description?: string | null;
+  maxLength?: number | null;
+  tags?: string[];
 };
+
+export type KeyMetaPatch = Pick<CatalogKey, 'description' | 'maxLength' | 'tags'>;
 
 export type CatalogQuery = {
   q: string;
@@ -39,6 +45,9 @@ type ApiKey = {
   identifier: string;
   translations: Record<string, string>;
   meta?: Record<string, CellMeta>;
+  description?: string | null;
+  maxLength?: number | null;
+  tags?: string[];
 };
 
 type ApiResponse = {
@@ -62,6 +71,9 @@ function flatten(data: ApiResponse): CatalogKey[] {
         namespace: ns.name,
         translations: k.translations || {},
         meta: k.meta || {},
+        description: k.description ?? null,
+        maxLength: k.maxLength ?? null,
+        tags: k.tags || [],
       });
     }
   }
@@ -172,6 +184,11 @@ export function useCatalog(projectId: string, query: CatalogQuery) {
     [],
   );
 
+  /** Patch a key's metadata locally after a save. */
+  const patchKey = useCallback((keyId: string, patch: KeyMetaPatch) => {
+    setKeys((prev) => prev.map((k) => (k.id === keyId ? { ...k, ...patch } : k)));
+  }, []);
+
   return {
     project,
     languages,
@@ -184,5 +201,6 @@ export function useCatalog(projectId: string, query: CatalogQuery) {
     reload,
     loadMore,
     patchCell,
+    patchKey,
   };
 }
