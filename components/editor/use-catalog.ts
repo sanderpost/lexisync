@@ -32,6 +32,8 @@ export type CatalogQuery = {
   namespace: string;
   status: string;
   language: string;
+  /** ED-6 flags (AND), only with a language. */
+  flags?: string[];
 };
 
 export type CatalogPage = {
@@ -91,6 +93,9 @@ export function buildCatalogParams(
   if (query.namespace) params.set('namespace', query.namespace);
   if (query.status && query.status !== 'all') params.set('status', query.status);
   if (query.language) params.set('language', query.language);
+  if (query.flags?.length) params.set('flags', query.flags.join(','));
+  // Filtered pages still carry every language's values (ED-6).
+  if (query.language) params.set('include', 'all');
   if (cursor) params.set('cursor', cursor);
   return params;
 }

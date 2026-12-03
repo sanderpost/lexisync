@@ -89,6 +89,10 @@ describe('shortcut registry', () => {
     expect(matchCombo(ev('x', { altKey: true }), 'Alt+Shift+Digit1-9')).toBe(false);
     expect(matchCombo(ev('e'), 'Shift+E')).toBe(false);
     expect(matchCombo(ev('E', { shiftKey: true }), 'Shift+E')).toBe(true);
+    // ED-6: a letter combo needs the same Shift state (N vs Shift+N).
+    expect(matchCombo(ev('N', { shiftKey: true }), 'N')).toBe(false);
+    expect(matchCombo(ev('n'), 'N')).toBe(true);
+    expect(matchCombo(ev('[', { shiftKey: false }), '[')).toBe(true);
   });
 
   it('finds the shortcut for a mode; single keys respect the setting and typing', () => {

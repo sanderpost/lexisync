@@ -1,15 +1,29 @@
 'use client';
 
 import type { ReactNode } from 'react';
+import { EDITOR_FLAGS, EDITOR_STATUSES } from '@/lib/editor-v2/status-filter';
+import { hasFilters, toggleFlag, type EditorFilters } from '@/lib/editor-v2/filter-url';
 import { NL } from './copy-nl';
+import type { StatusCounts } from './use-status-counts';
 
 /** Filter sidebar (ED-1 namespaces; ED-6 adds status and signal filters). */
 export function EditorSidebar({
   namespaces,
   namespace,
   onNamespaceChange,
+  filters,
+  filterLang,
+  languages = [],
+  counts,
+  onFiltersChange,
   children,
 }: {
+  /** ED-6: status/flag filters for one language. */
+  filters?: EditorFilters;
+  filterLang?: string;
+  languages?: string[];
+  counts?: StatusCounts | null;
+  onFiltersChange?: (f: EditorFilters) => void;
   namespaces: { name: string; keyCount: number }[];
   namespace: string;
   onNamespaceChange: (ns: string) => void;
@@ -57,6 +71,105 @@ export function EditorSidebar({
           ))}
         </ul>
       </section>
+      {filters && onFiltersChange && filterLang && (
+        <section aria-labelledby="ev2-status-heading" data-testid="sidebar-status">
+          <div className="flex items-center justify-between px-2 pb-1">
+            <h2
+              id="ev2-status-heading"
+              className="text-[11px] font-semibold uppercase tracking-wide text-slate-500"
+            >
+              {NL.filterStatus}
+            </h2>
+            <select
+              aria-label={NL.filterStatusLang}
+              data-testid="filter-lang"
+              value={filterLang}
+              onChange={(e) => onFiltersChange({ ...filters, lang: e.target.value })}
+              className="h-6 rounded border border-lx-line bg-white px-1 font-mono text-[11px]"
+            >
+              {languages.map((l) => (
+                <option key={l} value={l}>
+                  {l}
+                </option>
+              ))}
+            </select>
+          </div>
+          <ul className="space-y-0.5">
+            <li>
+              <button
+                type="button"
+                className={item(!filters.status)}
+                aria-pressed={!filters.status}
+                onClick={() => onFiltersChange({ ...filters, status: null })}
+              >
+                <span>{NL.filterAllStatuses}</span>
+                <span className="text-xs tabular-nums text-slate-500">
+                  {counts?.totalKeys ?? ''}
+                </span>
+              </button>
+            </li>
+            {EDITOR_STATUSES.map((s) => (
+              <li key={s}>
+                <button
+                  type="button"
+                  data-testid={`filter-status-${s}`}
+                  className={item(filters.status === s)}
+                  aria-pressed={filters.status === s}
+                  onClick={() =>
+                    onFiltersChange({
+                      ...filters,
+                      lang: filterLang,
+                      status: filters.status === s ? null : s,
+                    })
+                  }
+                >
+                  <span>{NL.status[s]}</span>
+                  <span className="text-xs tabular-nums text-slate-500">
+                    {counts?.statuses[s] ?? ''}
+                  </span>
+                </button>
+              </li>
+            ))}
+          </ul>
+          <h3 className="px-2 pb-1 pt-3 text-[11px] font-semibold uppercase tracking-wide text-slate-500">
+            {NL.filterFlags}
+          </h3>
+          <ul className="space-y-0.5">
+            {EDITOR_FLAGS.map((f) => (
+              <li key={f}>
+                <button
+                  type="button"
+                  data-testid={`filter-flag-${f}`}
+                  className={item(filters.flags.includes(f))}
+                  aria-pressed={filters.flags.includes(f)}
+                  onClick={() =>
+                    onFiltersChange({
+                      ...filters,
+                      lang: filterLang,
+                      flags: toggleFlag(filters.flags, f),
+                    })
+                  }
+                >
+                  <span>{NL.flags[f]}</span>
+                  <span className="text-xs tabular-nums text-slate-500">
+                    {counts?.flags[f] ?? ''}
+                  </span>
+                </button>
+              </li>
+            ))}
+          </ul>
+          {hasFilters(filters) && (
+            <button
+              type="button"
+              data-testid="filter-clear"
+              className="mt-2 px-2 text-xs text-lx-accent hover:underline"
+              onClick={() => onFiltersChange({ status: null, flags: [], lang: filters.lang })}
+            >
+              {NL.filterClear}
+            </button>
+          )}
+        </section>
+      )}
       {children}
     </div>
   );

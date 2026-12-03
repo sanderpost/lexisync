@@ -16,6 +16,7 @@ import {
 import { PANE_LIMITS } from '@/lib/editor-v2/layout';
 import {
   adjacentKey,
+  attentionKey,
   sameLangInKey,
   buildGridItems,
   enterTarget,
@@ -28,7 +29,7 @@ import {
   type FocusPos,
   type GridItem,
 } from '@/lib/editor-v2/navigation';
-import { liveChecks, splitTokens } from '@/lib/editor-v2/live-checks';
+import { canApprove, liveChecks, splitTokens } from '@/lib/editor-v2/live-checks';
 import { findShortcut } from '@/lib/editor-v2/shortcuts';
 import { rowFlags, rowStatus, type RowStatus } from '@/lib/editor-v2/row-status';
 import { computeKeyRows, type KeyRow, type ViewSettings } from '@/lib/editor-v2/view-settings';
@@ -86,6 +87,13 @@ export type LanguageGridProps = {
   /** E: edit the focused key's description (Context panel). */
   onEditDescription?: (key: CatalogKey) => void;
   onActiveChange?: (key: CatalogKey | null, lang: string | null) => void;
+  /** R / U (ED-6): approve the current value or reopen. Resolves true when done. */
+  onReview?: (
+    key: CatalogKey,
+    lang: string,
+    action: 'approve' | 'reopen',
+    value: string,
+  ) => Promise<boolean>;
 };
 
 /**
@@ -281,6 +289,27 @@ export function LanguageGrid(props: LanguageGridProps) {
           }
         }
         return;
+      case 'nav.nextAttention':
+      case 'nav.prevAttention': {
+        if (focus?.type !== 'cell') return;
+        next = attentionKey(items, focus, sc.id === 'nav.nextAttention' ? 1 : -1, (k, lang) => {
+          const v = saves[posId({ type: 'cell', keyId: k.id, lang })];
+          const meta = v ? { ...k.meta[lang], contentStatus: v.status } : k.meta[lang];
+          return rowStatus(v?.value ?? k.translations[lang], meta, lang === source) !== 'reviewed';
+        });
+        if (!next) {
+          e.preventDefault();
+          setAnnouncement(NL.noAttention(focus.lang, sc.id === 'nav.nextAttention' && hasMore));
+          return;
+        }
+        break;
+      }
+      case 'review.approve':
+      case 'review.reopen':
+        if (!cellKey || focus?.type !== 'cell') return;
+        e.preventDefault();
+        void review(cellKey, focus.lang, sc.id === 'review.approve' ? 'approve' : 'reopen');
+        return;
       case 'meta.description':
         if (!cellKey) return;
         e.preventDefault();
@@ -292,6 +321,36 @@ export function LanguageGrid(props: LanguageGridProps) {
     }
     e.preventDefault();
     go(next);
+  };
+
+  const onReview = props.onReview;
+  const review = async (key: CatalogKey, lang: string, action: 'approve' | 'reopen') => {
+    if (lang === source) return setAnnouncement(NL.approveSource);
+    const entry = saves[posId({ type: 'cell', keyId: key.id, lang })];
+    const value = entry?.value ?? key.translations[lang] ?? '';
+    if (action === 'approve') {
+      if (!value.trim()) return setAnnouncement(NL.approveEmpty);
+      if ((entry?.status ?? key.meta[lang]?.contentStatus) === 'draft') {
+        return setAnnouncement(NL.approveDraft);
+      }
+      const findings = liveChecks({
+        source: key.translations[source],
+        value,
+        isSource: false,
+        maxLength: key.maxLength,
+      });
+      if (!canApprove(findings)) {
+        const why = findings.filter((f) => f.severity === 'error').map((f) => f.message);
+        return setAnnouncement(NL.approveBlocked(why.join(' ')));
+      }
+    }
+    let ok = false;
+    try {
+      ok = (await onReview?.(key, lang, action, value)) ?? false;
+    } catch {
+      ok = false;
+    }
+    setAnnouncement(ok ? (action === 'approve' ? NL.approved : NL.reopened) : NL.reviewFailed);
   };
 
   const onSave = props.onSave;
