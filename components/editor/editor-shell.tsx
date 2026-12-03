@@ -5,6 +5,7 @@ import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } fr
 import { CatalogEditor } from '@/components/catalog-editor';
 import { EditorGrid, type EditorSection } from '@/components/editor/editor-grid';
 import { PANE_LIMITS } from '@/lib/editor-v2/layout';
+import { resolveLanguages, sourcePlusOne } from '@/lib/editor-v2/view-settings';
 import { NL } from './copy-nl';
 import { EditorRightPanel } from './editor-right-panel';
 import { EditorSidebar } from './editor-sidebar';
@@ -13,6 +14,8 @@ import { EditorTopBar, type LegacyView } from './editor-topbar';
 import { PaneSplitter } from './pane-splitter';
 import { useCatalog, type CatalogQuery } from './use-catalog';
 import { usePaneLayout } from './use-pane-layout';
+import { useViewSettings } from './use-view-settings';
+import { PresetLanguagePicker, ViewSettingsPopover } from './view-settings-popover';
 
 const LEGACY_VIEWS: LegacyView[] = ['quality', 'intelligence', 'releases', 'stats'];
 
@@ -20,6 +23,13 @@ function readLegacyView(): LegacyView | null {
   if (typeof window === 'undefined') return null;
   const v = new URLSearchParams(window.location.search).get('view');
   return LEGACY_VIEWS.includes(v as LegacyView) ? (v as LegacyView) : null;
+}
+
+/** Inputs, textareas, selects and contenteditable (CodeMirror) swallow single keys. */
+function isEditable(el: EventTarget | null): boolean {
+  if (!(el instanceof HTMLElement)) return false;
+  if (el.isContentEditable) return true;
+  return ['INPUT', 'TEXTAREA', 'SELECT'].includes(el.tagName);
 }
 
 /** True for Cmd on macOS, Ctrl elsewhere (both accepted). */
@@ -58,6 +68,8 @@ function EditorWorkspace({ projectId, userId }: { projectId: string; userId?: st
   const searchRef = useRef<HTMLInputElement>(null);
   const [top, setTop] = useState(0);
   const { layout, update } = usePaneLayout(userId);
+  const { view, setView } = useViewSettings(projectId, userId);
+  const [popover, setPopover] = useState<'view' | 'preset' | null>(null);
 
   const [searchInput, setSearchInput] = useState('');
   const [query, setQuery] = useState<CatalogQuery>({
@@ -103,26 +115,62 @@ function EditorWorkspace({ projectId, userId }: { projectId: string; userId?: st
     [layout.panelCollapsed, update],
   );
 
+  const refLang = catalog.project?.referenceLng || catalog.languages[0]?.code || 'en';
+  const targetLangs = useMemo(
+    () =>
+      catalog.languages
+        .filter((l) => l.code !== refLang)
+        .map((l) => ({ code: l.code, name: l.name || l.code })),
+    [catalog.languages, refLang],
+  );
+  const { visible: visibleTargets } = useMemo(
+    () =>
+      resolveLanguages(
+        view,
+        refLang,
+        catalog.languages.map((l) => l.code),
+      ),
+    [view, refLang, catalog.languages],
+  );
+  const langCodes = useMemo(
+    () => [...(view.showSource ? [refLang] : []), ...visibleTargets],
+    [view.showSource, refLang, visibleTargets],
+  );
+
+  const applyPreset = useCallback(
+    (code: string) => {
+      setView((v) => sourcePlusOne(v, code));
+      setPopover(null);
+    },
+    [setView],
+  );
+
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      if (!mod(e)) return;
-      if (e.key.toLowerCase() === 'b' && !e.shiftKey) {
+      if (mod(e)) {
+        if (e.key.toLowerCase() === 'b' && !e.shiftKey) {
+          e.preventDefault();
+          toggleSidebar();
+        } else if (e.key === '.') {
+          e.preventDefault();
+          togglePanel();
+        } else if (e.key === ',') {
+          e.preventDefault();
+          setPopover((p) => (p === 'view' ? null : 'view'));
+        }
+        return;
+      }
+      // Single-key shortcuts: never while typing, and only when enabled.
+      if (e.altKey || !view.singleKeys || isEditable(e.target)) return;
+      if (e.key === '1' && targetLangs.length) {
         e.preventDefault();
-        toggleSidebar();
-      } else if (e.key === '.') {
-        e.preventDefault();
-        togglePanel();
+        if (targetLangs.length === 1) applyPreset(targetLangs[0].code);
+        else setPopover('preset');
       }
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [toggleSidebar, togglePanel]);
-
-  const refLang = catalog.project?.referenceLng || catalog.languages[0]?.code || 'en';
-  const langCodes = useMemo(() => {
-    const codes = catalog.languages.map((l) => l.code);
-    return [refLang, ...codes.filter((c) => c !== refLang)];
-  }, [catalog.languages, refLang]);
+  }, [toggleSidebar, togglePanel, view.singleKeys, targetLangs, applyPreset]);
 
   const sections = useMemo<EditorSection[]>(() => {
     const byNs = new Map<string, EditorSection>();
@@ -198,16 +246,46 @@ function EditorWorkspace({ projectId, userId }: { projectId: string; userId?: st
         search={searchInput}
         onSearchChange={setSearchInput}
         searchRef={searchRef}
-        chips={langCodes
-          .filter((c) => c !== refLang)
-          .map((c) => (
-            <span
-              key={c}
-              className="rounded border border-lx-line px-1.5 py-0.5 font-mono text-[11px] text-slate-600"
+        viewButton={
+          <div className="relative">
+            <button
+              type="button"
+              aria-haspopup="dialog"
+              aria-expanded={popover === 'view'}
+              onClick={() => setPopover((p) => (p === 'view' ? null : 'view'))}
+              title={`${NL.view} (Ctrl/Cmd+,)`}
+              data-testid="view-button"
+              className="h-7 rounded border border-lx-line px-2 text-slate-700 hover:bg-slate-50"
             >
-              {c}
-            </span>
-          ))}
+              {NL.view}
+            </button>
+            {popover === 'view' && (
+              <ViewSettingsPopover
+                view={view}
+                onChange={setView}
+                onClose={() => setPopover(null)}
+                source={{ code: refLang, name: refLang }}
+                targets={targetLangs}
+                visible={visibleTargets}
+              />
+            )}
+            {popover === 'preset' && (
+              <PresetLanguagePicker
+                targets={targetLangs}
+                onPick={applyPreset}
+                onClose={() => setPopover(null)}
+              />
+            )}
+          </div>
+        }
+        chips={visibleTargets.map((c) => (
+          <span
+            key={c}
+            className="rounded border border-lx-line px-1.5 py-0.5 font-mono text-[11px] text-slate-600"
+          >
+            {c}
+          </span>
+        ))}
         onPublish={() => void publish()}
         publishing={publishing}
         sidebarCollapsed={layout.sidebarCollapsed}
@@ -262,10 +340,10 @@ function EditorWorkspace({ projectId, userId }: { projectId: string; userId?: st
           ) : (
             <EditorGrid
               fill
-              sections={sections}
+              {...(view.group ? { sections } : { rows: sections.flatMap((sec) => sec.rows) })}
               visibleLangs={langCodes}
               refLang={refLang}
-              density="compact"
+              density={view.density}
               hasMore={!!catalog.page?.nextCursor}
               loadingMore={catalog.loadingMore}
               onEndReached={() => void catalog.loadMore()}
