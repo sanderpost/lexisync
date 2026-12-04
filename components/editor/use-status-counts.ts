@@ -9,6 +9,8 @@ export type StatusCounts = {
   statuses: Record<EditorStatus, number>;
   flags: Record<EditorFlag, number>;
   progress: Record<string, { translated: number; reviewed: number }>;
+  /** ED-P1: project-wide values a publish writes vs drafts it leaves out. */
+  publish?: { published: number; draft: number };
 };
 
 /** ED-6 sidebar counts and progress chips from /api/catalog/status. */

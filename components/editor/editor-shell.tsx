@@ -620,7 +620,8 @@ function EditorWorkspace({ projectId, userId }: { projectId: string; userId?: st
   }
 
   async function publish() {
-    if (!window.confirm(NL.publishConfirm)) return;
+    const drafts = counts?.publish?.draft ?? 0;
+    if (!window.confirm(NL.publishConfirm + (drafts ? NL.publishDraftsNote(drafts) : ''))) return;
     setPublishing(true);
     setMessage('');
     try {
@@ -831,6 +832,7 @@ function EditorWorkspace({ projectId, userId }: { projectId: string; userId?: st
         })}
         onPublish={() => void publish()}
         publishing={publishing}
+        publishCounts={counts?.publish ?? null}
         sidebarCollapsed={layout.sidebarCollapsed}
         panelCollapsed={layout.panelCollapsed}
         onToggleSidebar={toggleSidebar}

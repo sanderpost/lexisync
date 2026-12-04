@@ -259,6 +259,36 @@ describe('EditorShell (ED-1)', () => {
     expect(calls.length).toBe(before);
   });
 
+  it('ED-P1: shows published vs draft counts and mentions drafts in the confirm', async () => {
+    const base = (fetch as any).getMockImplementation();
+    (fetch as any).mockImplementation(async (url: string, init?: RequestInit) => {
+      if (url.startsWith('/api/catalog/status')) {
+        return new Response(
+          JSON.stringify({
+            totalKeys: 1,
+            language: 'nl',
+            statuses: { untranslated: 0, draft: 1, needs_review: 0, reviewed: 0 },
+            flags: {},
+            progress: {},
+            publish: { published: 7, draft: 2 },
+          }),
+        );
+      }
+      return base(url, init);
+    });
+    let asked = '';
+    vi.stubGlobal('confirm', (q: string) => {
+      asked = q;
+      return false;
+    });
+    await mount();
+    const chip = await screen.findByTestId('publish-counts');
+    expect(chip.textContent).toBe('7 gepubliceerd · 2 concepten niet');
+    expect(chip.getAttribute('title')).toContain('Concepten worden niet gepubliceerd');
+    fireEvent.click(screen.getByTestId('editor-v2-publish'));
+    expect(asked).toContain('2 concepten worden niet gepubliceerd.');
+  });
+
   it('shows a load error', async () => {
     (fetch as any).mockImplementation(
       async () => new Response(JSON.stringify({ error: 'nope' }), { status: 500 }),
