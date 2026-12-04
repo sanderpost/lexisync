@@ -49,6 +49,8 @@ import { buildCatalogParams, useCatalog, type CatalogKey, type CatalogQuery } fr
 import { BulkBar } from './bulk-bar';
 import { PropagateOffer, type PropagateOfferState } from './propagate-offer';
 import { useTranslateJob } from './use-translate-job';
+import { useGlossary } from './use-glossary';
+import { GlossaryQuickAdd, type QuickAddState, type QuickAddValue } from './glossary-quick-add';
 import {
   SELECTION_MAX,
   parsePairId,
@@ -517,6 +519,39 @@ function EditorWorkspace({ projectId, userId }: { projectId: string; userId?: st
   }, [projectId, patchCell]);
   const dismissOffer = useCallback(() => setOffer(null), []);
 
+  // ED-13: glossary underlines/warnings and quick add.
+  const glossary = useGlossary(projectId);
+  const [quickAdd, setQuickAdd] = useState<QuickAddState | null>(null);
+  const [quickBusy, setQuickBusy] = useState(false);
+  const quickReturn = useRef<HTMLElement | null>(null);
+  function openQuickAdd(sourceTerm: string, lang: string | null) {
+    quickReturn.current = document.activeElement as HTMLElement | null;
+    setQuickAdd({ sourceTerm, lang });
+  }
+  function closeQuickAdd() {
+    setQuickAdd(null);
+    quickReturn.current?.focus?.();
+  }
+  async function submitQuickAdd(v: QuickAddValue) {
+    setQuickBusy(true);
+    try {
+      const res = await fetch('/api/intelligence', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ projectId, action: 'upsert_glossary_term', enabled: true, ...v }),
+      });
+      const body = (await res.json().catch(() => ({}))) as { error?: string };
+      if (!res.ok) throw new Error(body.error || String(res.status));
+      setMessage(NL.glossaryAdded(v.sourceTerm));
+      glossary.reload();
+      closeQuickAdd();
+    } catch (err) {
+      setMessage(NL.glossaryAddFailed(err instanceof Error ? err.message : String(err)));
+    } finally {
+      setQuickBusy(false);
+    }
+  }
+
   const undoRef = useRef<UndoEntry[]>([]);
   undoRef.current = undoStack;
   async function undoLast() {
@@ -852,6 +887,15 @@ function EditorWorkspace({ projectId, userId }: { projectId: string; userId?: st
             <p className="p-4 text-sm text-slate-500">{NL.noKeys}</p>
           ) : (
             <>
+              {quickAdd && (
+                <GlossaryQuickAdd
+                  state={quickAdd}
+                  languages={catalog.languages.map((l) => l.code).filter((c) => c !== refLang)}
+                  busy={quickBusy}
+                  onSubmit={(v) => void submitQuickAdd(v)}
+                  onCancel={closeQuickAdd}
+                />
+              )}
               {offer && (
                 <PropagateOffer
                   offer={offer}
@@ -902,6 +946,8 @@ function EditorWorkspace({ projectId, userId }: { projectId: string; userId?: st
                 selected={selected}
                 onSelect={onSelect}
                 onSelectAll={() => void selectAll()}
+                glossary={glossary.terms}
+                onGlossaryAdd={openQuickAdd}
               />
             </>
           )}

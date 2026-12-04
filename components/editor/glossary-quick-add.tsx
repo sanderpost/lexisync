@@ -1,0 +1,134 @@
+'use client';
+
+import { useState, type FormEvent } from 'react';
+import { NL } from './copy-nl';
+
+export type QuickAddState = { sourceTerm: string; lang: string | null };
+export type QuickAddValue = {
+  sourceTerm: string;
+  targetTerm: string | null;
+  kind: 'required' | 'preferred' | 'forbidden';
+  languageCode: string | null;
+  caseSensitive: boolean;
+};
+
+/** ED-13 quick add (Cmd/Ctrl+Shift+G on selected source text). Enter adds, Esc cancels. */
+export function GlossaryQuickAdd({
+  state,
+  languages,
+  busy,
+  onSubmit,
+  onCancel,
+}: {
+  state: QuickAddState;
+  languages: string[];
+  busy: boolean;
+  onSubmit: (v: QuickAddValue) => void;
+  onCancel: () => void;
+}) {
+  const [targetTerm, setTargetTerm] = useState('');
+  const [kind, setKind] = useState<QuickAddValue['kind']>('required');
+  const [lang, setLang] = useState(state.lang ?? '');
+  const [caseSensitive, setCaseSensitive] = useState(false);
+  const [error, setError] = useState('');
+  const submit = (e: FormEvent) => {
+    e.preventDefault();
+    const target = targetTerm.trim();
+    if (kind !== 'forbidden' && !target) return setError(NL.glossaryNeedTarget);
+    onSubmit({
+      sourceTerm: state.sourceTerm,
+      targetTerm: target || null,
+      kind,
+      languageCode: lang || null,
+      caseSensitive,
+    });
+  };
+  const field = 'rounded border border-lx-line px-1.5 py-0.5';
+  return (
+    <form
+      role="dialog"
+      aria-label={NL.glossaryAddTitle(state.sourceTerm)}
+      data-testid="glossary-quick-add"
+      onSubmit={submit}
+      onKeyDown={(e) => {
+        if (e.key === 'Escape') {
+          e.preventDefault();
+          e.stopPropagation();
+          onCancel();
+        }
+      }}
+      className="border-b border-lx-line bg-sky-50 px-3 py-1.5 text-[12px] text-slate-800"
+    >
+      <p className="font-medium">{NL.glossaryAddTitle(state.sourceTerm)}</p>
+      <div className="mt-1 flex flex-wrap items-center gap-2">
+        <label className="inline-flex items-center gap-1">
+          {NL.glossaryTarget}
+          <input
+            autoFocus
+            data-testid="glossary-target"
+            className={field}
+            value={targetTerm}
+            onChange={(e) => setTargetTerm(e.target.value)}
+          />
+        </label>
+        <label className="inline-flex items-center gap-1">
+          {NL.glossaryKind}
+          <select
+            data-testid="glossary-kind"
+            className={field}
+            value={kind}
+            onChange={(e) => setKind(e.target.value as QuickAddValue['kind'])}
+          >
+            <option value="required">{NL.glossaryRequired}</option>
+            <option value="preferred">{NL.glossaryPreferred}</option>
+            <option value="forbidden">{NL.glossaryForbidden}</option>
+          </select>
+        </label>
+        <label className="inline-flex items-center gap-1">
+          {NL.glossaryLang}
+          <select
+            data-testid="glossary-lang"
+            className={field}
+            value={lang}
+            onChange={(e) => setLang(e.target.value)}
+          >
+            <option value="">{NL.glossaryAllLangs}</option>
+            {languages.map((l) => (
+              <option key={l} value={l}>
+                {l}
+              </option>
+            ))}
+          </select>
+        </label>
+        <label className="inline-flex items-center gap-1">
+          <input
+            type="checkbox"
+            data-testid="glossary-case"
+            checked={caseSensitive}
+            onChange={(e) => setCaseSensitive(e.target.checked)}
+          />
+          {NL.glossaryCase}
+        </label>
+        <button
+          type="submit"
+          disabled={busy}
+          className="rounded border border-lx-line bg-white px-2 py-0.5 hover:border-lx-accent"
+        >
+          {NL.glossaryAdd}
+        </button>
+        <button
+          type="button"
+          onClick={onCancel}
+          className="rounded border border-lx-line bg-white px-2 py-0.5 hover:border-lx-accent"
+        >
+          {NL.glossaryCancel}
+        </button>
+      </div>
+      {error && (
+        <p role="alert" data-testid="glossary-error" className="mt-1 text-rose-700">
+          {error}
+        </p>
+      )}
+    </form>
+  );
+}

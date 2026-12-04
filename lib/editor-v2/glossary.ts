@@ -3,6 +3,8 @@
  * Terms match on word boundaries (letters/digits around them stop a match);
  * the caseSensitive flag is honoured.
  */
+import type { LiveFinding } from './live-checks';
+
 export type EditorGlossaryTerm = {
   id: string;
   sourceTerm: string;
@@ -69,4 +71,88 @@ export function glossaryHits(source: string, terms: EditorGlossaryTerm[]): Edito
 /** Terms for one target language (language-specific or for all languages). */
 export function termsForLanguage(terms: EditorGlossaryTerm[], lang: string): EditorGlossaryTerm[] {
   return terms.filter((t) => !t.languageCode || t.languageCode === lang);
+}
+
+/** Same term text under the term's own case rule. */
+function sameTerm(text: string, term: EditorGlossaryTerm): boolean {
+  return term.caseSensitive
+    ? text === term.sourceTerm
+    : text.toLowerCase() === term.sourceTerm.toLowerCase();
+}
+
+export type GlossarySegment = { text: string; terms: EditorGlossaryTerm[] };
+
+/**
+ * ED-13: a (source) text split into plain parts and glossary terms. A term
+ * part lists every entry for that term (one per language), so the hint can
+ * show all of them. Plain parts have `terms: []`.
+ */
+export function glossarySegments(text: string, terms: EditorGlossaryTerm[]): GlossarySegment[] {
+  const out: GlossarySegment[] = [];
+  let at = 0;
+  for (const r of findTermRanges(text, terms)) {
+    if (r.from > at) out.push({ text: text.slice(at, r.from), terms: [] });
+    const part = text.slice(r.from, r.to);
+    out.push({ text: part, terms: terms.filter((t) => sameTerm(part, t)) });
+    at = r.to;
+  }
+  if (at < text.length || out.length === 0) out.push({ text: text.slice(at), terms: [] });
+  return out;
+}
+
+/** Dutch hint for one term: what the translation must (not) use. */
+export function termHint(term: EditorGlossaryTerm): string {
+  const lang = term.languageCode ?? 'alle talen';
+  const notes = term.notes ? ` (${term.notes})` : '';
+  if (term.kind === 'forbidden') {
+    const alt = term.targetTerm ? `, gebruik "${term.targetTerm}"` : '';
+    return `${lang}: "${term.sourceTerm}" niet gebruiken in de vertaling${alt}${notes}`;
+  }
+  const label = term.kind === 'required' ? 'verplicht' : 'voorkeur';
+  return `${lang}: "${term.targetTerm ?? ''}" (${label})${notes}`;
+}
+
+/**
+ * ED-13 cell warnings for one target value (never blocking):
+ * - required: the source contains the term, the translation lacks the
+ *   required target term;
+ * - forbidden: the translation contains the forbidden term.
+ * Pass the terms for this language (see termsForLanguage). Empty values are
+ * not checked (the missing translation is its own state).
+ */
+export function glossaryFindings(
+  source: string | undefined,
+  value: string,
+  terms: EditorGlossaryTerm[],
+): LiveFinding[] {
+  if (!value.trim()) return [];
+  const out: LiveFinding[] = [];
+  const seen = new Set<string>();
+  for (const t of terms) {
+    if (t.kind === 'required' && t.targetTerm) {
+      const inSource = findOccurrences(source ?? '', t.sourceTerm, t.caseSensitive).length > 0;
+      const used = findOccurrences(value, t.targetTerm, t.caseSensitive).length > 0;
+      if (inSource && !used) {
+        const message = `Glossary: "${t.sourceTerm}" vertalen als "${t.targetTerm}"`;
+        if (!seen.has(message))
+          out.push({ code: 'glossary_required', severity: 'warning', message });
+        seen.add(message);
+      }
+    } else if (t.kind === 'forbidden') {
+      if (findOccurrences(value, t.sourceTerm, t.caseSensitive).length > 0) {
+        const message = `Glossary: "${t.sourceTerm}" niet gebruiken${t.targetTerm ? `, gebruik "${t.targetTerm}"` : ''}`;
+        if (!seen.has(message))
+          out.push({ code: 'glossary_forbidden', severity: 'warning', message });
+        seen.add(message);
+      }
+    }
+  }
+  return out;
+}
+
+/** Selected text worth adding as a term: trimmed, one line, 1–100 chars. */
+export function quickAddTerm(selection: string | null | undefined): string | null {
+  const t = (selection ?? '').trim();
+  if (!t || t.length > 100 || /[\r\n]/.test(t)) return null;
+  return t;
 }

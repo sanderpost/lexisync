@@ -402,6 +402,41 @@ const SCENARIOS: Record<ShortcutId, () => Promise<void>> = {
     await cmKey('3', { altKey: true, code: 'Digit3' });
     expect((await cmView()).state.doc.toString()).toBe('AI tekst');
   },
+  'glossary.quickAdd': async () => {
+    await mount();
+    at(row('k3', 'nl'));
+    key('G', { metaKey: true, shiftKey: true });
+    expect(announced()).toBe('Selecteer eerst een woord in de brontekst (Cmd/Ctrl+Shift+G).');
+    const text = within(row('k3', 'en')).getByTestId('row-value');
+    act(() => {
+      const range = document.createRange();
+      range.selectNodeContents(text);
+      window.getSelection()!.removeAllRanges();
+      window.getSelection()!.addRange(range);
+    });
+    key('G', { metaKey: true, shiftKey: true });
+    const dialog = await screen.findByTestId('glossary-quick-add');
+    expect(dialog.textContent).toContain('Glossaryterm toevoegen: "Three"');
+    expect((within(dialog).getByTestId('glossary-lang') as HTMLSelectElement).value).toBe('nl');
+    fireEvent.change(within(dialog).getByTestId('glossary-target'), { target: { value: 'Drie' } });
+    fireEvent.submit(dialog);
+    await waitFor(() => expect(screen.queryByTestId('glossary-quick-add')).toBeNull());
+    expect(posts).toEqual([
+      {
+        projectId: 'p1',
+        action: 'upsert_glossary_term',
+        enabled: true,
+        sourceTerm: 'Three',
+        targetTerm: 'Drie',
+        kind: 'required',
+        languageCode: 'nl',
+        caseSensitive: false,
+      },
+    ]);
+    expect(screen.getByTestId('editor-statusbar').textContent).toContain(
+      'Glossaryterm "Three" toegevoegd.',
+    );
+  },
   'select.toggle': async () => {
     await mount();
     at(row('k1', 'nl'));
