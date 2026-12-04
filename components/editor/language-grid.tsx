@@ -36,6 +36,7 @@ import type { EditorCommand } from './cm-editor';
 import { findShortcut, isAiCombo } from '@/lib/editor-v2/shortcuts';
 import { rowFlags, rowStatus, type RowStatus } from '@/lib/editor-v2/row-status';
 import { computeKeyRows, type KeyRow, type ViewSettings } from '@/lib/editor-v2/view-settings';
+import { addIds, checkState, pairId, parsePairId, toggleIds } from '@/lib/editor-v2/selection';
 import { NL } from './copy-nl';
 import { PaneSplitter } from './pane-splitter';
 import type { CellEditorProps, FinishHow } from './cm-editor';
@@ -115,6 +116,11 @@ export type LanguageGridProps = {
   assistCmd?: AssistCommand | null;
   /** Cmd/Ctrl+Z (ED-8): undo the last saved change. */
   onUndo?: () => void;
+  /** ED-11: selected (key × language) pairs, as pairId strings. */
+  selected?: ReadonlySet<string>;
+  onSelect?: (update: (prev: ReadonlySet<string>) => ReadonlySet<string>) => void;
+  /** Cmd/Ctrl+A: select every visible pair matching the filter (server side). */
+  onSelectAll?: () => void;
   /** Bumped by the shell after an undo so the row drops its local value. */
   undone?: { keyId: string; lang: string; n: number } | null;
   /** E: edit the focused key's description (Context panel). */
@@ -188,6 +194,21 @@ export function LanguageGrid(props: LanguageGridProps) {
       activeKeyId,
       activeLang,
     ],
+  );
+
+  // ED-11: selected languages per key (a stable string keeps KeyBlock memoised).
+  const selectedByKey = useMemo(() => {
+    const m = new Map<string, string[]>();
+    for (const id of props.selected ?? []) {
+      const p = parsePairId(id);
+      m.set(p.keyId, [...(m.get(p.keyId) ?? []), p.lang]);
+    }
+    return new Map([...m].map(([k, v]) => [k, v.sort().join(',')]));
+  }, [props.selected]);
+  const onSelect = props.onSelect;
+  const toggleKey = useCallback(
+    (ids: string[]) => onSelect?.((prev) => toggleIds(prev, ids)),
+    [onSelect],
   );
 
   const rowHeight = view.density === 'comfortable' ? 64 : 48;
@@ -280,7 +301,28 @@ export function LanguageGrid(props: LanguageGridProps) {
     }
     const cellKey = focus?.type === 'cell' ? keys.find((k) => k.id === focus.keyId) : undefined;
     let next: FocusPos | null = null;
+    const selectable = (pos: FocusPos | null) =>
+      pos?.type === 'cell' && pos.lang !== source ? [pairId(pos.keyId, pos.lang)] : [];
     switch (sc.id) {
+      case 'select.toggle':
+        e.preventDefault();
+        if (focus?.type === 'group') return toggleGroup(focus.name);
+        if (focus?.type === 'cell' && focus.lang === source) {
+          return setAnnouncement(NL.selectSource);
+        }
+        props.onSelect?.((prev) => toggleIds(prev, selectable(focus)));
+        return;
+      case 'select.extendDown':
+      case 'select.extendUp': {
+        next = moveFocus(items, focus, sc.id === 'select.extendDown' ? 1 : -1);
+        const ids = [...selectable(focus), ...selectable(next)];
+        props.onSelect?.((prev) => addIds(prev, ids));
+        break;
+      }
+      case 'select.all':
+        e.preventDefault();
+        props.onSelectAll?.();
+        return;
       case 'nav.down':
         next = moveFocus(items, focus, 1);
         break;
@@ -609,6 +651,8 @@ export function LanguageGrid(props: LanguageGridProps) {
                     tabStop?.type === 'cell' && tabStop.keyId === it.key.id ? tabStop.lang : null
                   }
                   editingLang={editing?.keyId === it.key.id ? editing.lang : null}
+                  selectedLangs={selectedByKey.get(it.key.id) ?? ''}
+                  onToggleKey={props.onSelect ? toggleKey : undefined}
                   editor={
                     editing?.keyId === it.key.id
                       ? {
@@ -704,6 +748,9 @@ type KeyBlockProps = {
   onResolve: (lang: string, choice: ConflictChoice) => void;
   /** Only for the key being edited. */
   editor?: EditorExtras;
+  /** ED-11: comma-joined selected languages of this key. */
+  selectedLangs: string;
+  onToggleKey?: (ids: string[]) => void;
 };
 
 type EditorExtras = {
@@ -717,6 +764,9 @@ const KeyBlock = memo(function KeyBlock(p: KeyBlockProps) {
   const { key, rows } = p.item;
   const showMeta =
     p.view.meta && (!!key.description || !!key.maxLength || (key.tags?.length ?? 0) > 0);
+  const selected = new Set(p.selectedLangs ? p.selectedLangs.split(',') : []);
+  const ownIds = rows.filter((r) => r.kind !== 'source').map((r) => pairId(key.id, r.lang));
+  const state = checkState(new Set([...selected].map((l) => pairId(key.id, l))), ownIds);
   return (
     <div
       role="row"
@@ -728,8 +778,27 @@ const KeyBlock = memo(function KeyBlock(p: KeyBlockProps) {
     >
       <div role="rowheader" className="sticky left-0 z-10 border-r border-slate-200 bg-white">
         <div className="sticky px-3 py-1.5" style={{ top: GRID_HEADER_HEIGHT }}>
-          <div className="break-all font-mono text-xs text-slate-800" data-testid="key-identifier">
-            {key.identifier}
+          <div className="flex items-start gap-1.5">
+            {p.onToggleKey && ownIds.length > 0 && (
+              <input
+                type="checkbox"
+                tabIndex={-1}
+                data-testid="key-select"
+                aria-label={NL.selectKey(key.identifier)}
+                checked={state === 'all'}
+                ref={(el) => {
+                  if (el) el.indeterminate = state === 'some';
+                }}
+                onChange={() => p.onToggleKey!(ownIds)}
+                className="mt-0.5"
+              />
+            )}
+            <div
+              className="break-all font-mono text-xs text-slate-800"
+              data-testid="key-identifier"
+            >
+              {key.identifier}
+            </div>
           </div>
           {showMeta && (
             <div data-testid="key-meta" className="mt-1 space-y-1 text-[11px] text-slate-500">
@@ -767,6 +836,7 @@ const KeyBlock = memo(function KeyBlock(p: KeyBlockProps) {
             onFinish={p.onFinish}
             onResolve={p.onResolve}
             editor={p.editingLang === r.lang ? p.editor : undefined}
+            selected={selected.has(r.lang)}
           />
         ))}
       </div>
@@ -788,7 +858,9 @@ function LanguageRow({
   onFinish,
   onResolve,
   editor,
+  selected,
 }: {
+  selected: boolean;
   row: KeyRow;
   keyData: CatalogKey;
   source: string;
@@ -839,14 +911,17 @@ function LanguageRow({
       data-status={status}
       data-clamped={clamped ? 'true' : 'false'}
       data-save={save?.state ?? 'idle'}
-      aria-label={`${keyData.identifier} · ${row.lang}${isSource ? ` (${NL.sourceLabel})` : ''}`}
+      data-selected={selected ? 'true' : undefined}
+      aria-label={`${keyData.identifier} · ${row.lang}${isSource ? ` (${NL.sourceLabel})` : ''}${
+        selected ? ` (${NL.selectedLabel})` : ''
+      }`}
       aria-selected={focused}
       onFocus={(e) => {
         if (e.target === e.currentTarget) onFocusRow(row.lang);
       }}
       onDoubleClick={() => onStartEdit(row.lang)}
       className={`border-l-[3px] ${failed ? 'border-l-rose-600' : STRIP[status]} px-3 ${pad} outline-none focus:ring-2 focus:ring-inset focus:ring-sky-500 ${
-        failed ? 'bg-rose-50' : isSource ? 'bg-slate-50' : 'bg-white'
+        failed ? 'bg-rose-50' : selected ? 'bg-sky-50' : isSource ? 'bg-slate-50' : 'bg-white'
       } ${row.kind === 'outside' ? 'opacity-75' : ''} border-b border-b-slate-100 last:border-b-0`}
     >
       {view.chrome && (

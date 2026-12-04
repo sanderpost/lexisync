@@ -72,6 +72,14 @@ describe('shortcut registry', () => {
     expect(isSingleKey('?')).toBe(true);
     expect(isSingleKey('Mod+B')).toBe(false);
     expect(isSingleKey('Enter')).toBe(false);
+    expect(isSingleKey('Space')).toBe(true);
+  });
+
+  it('Space matches the space bar with the right Shift state (ED-11)', () => {
+    expect(matchCombo(ev(' '), 'Space')).toBe(true);
+    expect(matchCombo(ev(' ', { shiftKey: true }), 'Space')).toBe(false);
+    expect(matchCombo(ev('a'), 'Space')).toBe(false);
+    expect(formatCombo('Space', false)).toBe('Spatie');
   });
 
   it('matches events: Mod is Cmd or Ctrl; Alt and Shift must agree', () => {

@@ -37,6 +37,10 @@ export type ShortcutId =
   | 'assist.accept'
   | 'assist.ai'
   | 'assist.aiEdit'
+  | 'select.toggle'
+  | 'select.extendDown'
+  | 'select.extendUp'
+  | 'select.all'
   | 'review.approve'
   | 'review.reopen'
   | 'view.toggleSidebar'
@@ -207,6 +211,34 @@ export const SHORTCUTS: ShortcutDef[] = [
     label: 'AI-voorstel vragen voor deze vertaling (wordt niet opgeslagen)',
   },
   {
+    id: 'select.toggle',
+    keys: ['Space'],
+    mode: 'grid',
+    group: 'Bewerken',
+    label: 'Taalrij selecteren of deselecteren',
+  },
+  {
+    id: 'select.extendDown',
+    keys: ['Shift+ArrowDown'],
+    mode: 'grid',
+    group: 'Bewerken',
+    label: 'Selectie uitbreiden naar de volgende taalrij',
+  },
+  {
+    id: 'select.extendUp',
+    keys: ['Shift+ArrowUp'],
+    mode: 'grid',
+    group: 'Bewerken',
+    label: 'Selectie uitbreiden naar de vorige taalrij',
+  },
+  {
+    id: 'select.all',
+    keys: ['Mod+A'],
+    mode: 'grid',
+    group: 'Bewerken',
+    label: 'Alle zichtbare taalrijen van het filter selecteren',
+  },
+  {
     id: 'assist.aiEdit',
     keys: ['Mod+G'],
     mode: 'edit',
@@ -322,7 +354,7 @@ export function parseCombo(combo: string): Combo {
 
 export function isSingleKey(combo: string): boolean {
   const c = parseCombo(combo);
-  return !c.mod && !c.alt && c.key.length === 1;
+  return !c.mod && !c.alt && (c.key.length === 1 || c.key === 'Space');
 }
 
 function normalize(combo: string): string {
@@ -353,6 +385,7 @@ export function matchCombo(e: KeyEventLike, combo: string): boolean {
   const c = parseCombo(combo);
   const mod = e.metaKey || e.ctrlKey;
   if (mod !== c.mod || e.altKey !== c.alt) return false;
+  if (c.key === 'Space') return !!e.shiftKey === c.shift && e.key === ' ';
   if (c.key === 'Digit1-9') return !!e.shiftKey === c.shift && /^Digit[1-9]$/.test(e.code ?? '');
   // Letters: Shift must match ("N" vs "Shift+N"). Other printable characters
   // imply Shift themselves ("?", "[").
@@ -393,6 +426,7 @@ export function formatCombo(combo: string, mac: boolean): string {
     ArrowRight: '→',
     Escape: 'Esc',
     'Digit1-9': '1…9',
+    Space: 'Spatie',
   };
   const key = names[c.key] ?? c.key;
   const mods = [
