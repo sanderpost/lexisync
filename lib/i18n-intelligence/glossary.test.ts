@@ -92,82 +92,95 @@ describe('glossaryToPromptBlock', () => {
   });
 });
 
-describe('assertGlossaryCompliance', () => {
-  it('flags forbidden terms found in target', () => {
-    const out = assertGlossaryCompliance('do not use nope here', [
-      { id: '1', sourceTerm: 'nope', targetTerm: null, kind: 'forbidden' },
-    ]);
+describe('assertGlossaryCompliance (editor semantics)', () => {
+  const lexi = (caseSensitive: boolean): GlossaryTerm => ({
+    id: '1',
+    sourceTerm: 'LexiSync',
+    targetTerm: 'LexiSync',
+    kind: 'required',
+    caseSensitive,
+  });
+  const cart: GlossaryTerm = {
+    id: '2',
+    sourceTerm: 'cart',
+    targetTerm: 'winkelwagen',
+    kind: 'required',
+  };
+
+  it('flags forbidden terms found in the target (whole words only)', () => {
+    const forbidden: GlossaryTerm = {
+      id: '1',
+      sourceTerm: 'nope',
+      targetTerm: null,
+      kind: 'forbidden',
+    };
+    const out = assertGlossaryCompliance('do not use nope here', [forbidden], 'Do not use it');
     expect(out.ok).toBe(false);
-    expect(out.violations).toHaveLength(1);
-    expect(out.violations[0].kind).toBe('forbidden');
+    expect(out.violations).toEqual([{ termId: '1', kind: 'forbidden', term: 'nope' }]);
+    expect(assertGlossaryCompliance('nopes', [forbidden], '').ok).toBe(true);
   });
 
-  it('flags missing required target term', () => {
-    const out = assertGlossaryCompliance('hello world', [
-      {
-        id: '1',
-        sourceTerm: 'LexiSync',
-        targetTerm: 'LexiSync',
-        kind: 'required',
-        caseSensitive: true,
-      },
-    ]);
-    expect(out.ok).toBe(false);
-    expect(out.violations[0].kind).toBe('required_missing');
+  it('forbidden honours caseSensitive', () => {
+    const t: GlossaryTerm = {
+      id: '1',
+      sourceTerm: 'Checkout',
+      targetTerm: null,
+      kind: 'forbidden',
+      caseSensitive: true,
+    };
+    expect(assertGlossaryCompliance('naar checkout', [t], '').ok).toBe(true);
+    expect(assertGlossaryCompliance('naar Checkout', [t], '').ok).toBe(false);
+    const ci = { ...t, caseSensitive: false };
+    expect(assertGlossaryCompliance('naar CHECKOUT', [ci], '').ok).toBe(false);
   });
 
-  it('passes when required target term is present', () => {
-    const out = assertGlossaryCompliance('Welcome to LexiSync', [
-      {
-        id: '1',
-        sourceTerm: 'LexiSync',
-        targetTerm: 'LexiSync',
-        kind: 'required',
-        caseSensitive: true,
-      },
+  it('required: the target term must appear when the source term appears', () => {
+    const out = assertGlossaryCompliance('Open mandje', [cart], 'Open cart');
+    expect(out.violations).toEqual([
+      { termId: '2', kind: 'required_missing', term: 'cart', expected: 'winkelwagen' },
     ]);
-    expect(out.ok).toBe(true);
-    expect(out.violations).toEqual([]);
+    expect(assertGlossaryCompliance('Open winkelwagen', [cart], 'Open cart').ok).toBe(true);
   });
 
-  it('honours caseSensitive', () => {
-    const out = assertGlossaryCompliance('welcome to lexisync', [
-      {
-        id: '1',
-        sourceTerm: 'LexiSync',
-        targetTerm: 'LexiSync',
-        kind: 'required',
-        caseSensitive: true,
-      },
-    ]);
-    expect(out.ok).toBe(false); // wrong case
+  it('required: no requirement when the source does not contain the term', () => {
+    expect(assertGlossaryCompliance('hello world', [lexi(true)], 'hello world').ok).toBe(true);
+    expect(assertGlossaryCompliance('Open mandje', [cart], 'Open basket').ok).toBe(true);
   });
 
-  it('case-insensitive matching when caseSensitive is false', () => {
-    const out = assertGlossaryCompliance('LEXISYNC', [
-      {
-        id: '1',
-        sourceTerm: 'lexisync',
-        targetTerm: 'LEXISYNC',
-        kind: 'required',
-        caseSensitive: false,
-      },
-    ]);
-    expect(out.ok).toBe(true);
+  it('honours caseSensitive on source and target', () => {
+    // Source has the wrong case: the case-sensitive term does not apply.
+    expect(assertGlossaryCompliance('welkom', [lexi(true)], 'Welcome to lexisync').ok).toBe(true);
+    // Source matches; target has the wrong case.
+    expect(
+      assertGlossaryCompliance('welkom bij lexisync', [lexi(true)], 'Welcome to LexiSync').ok,
+    ).toBe(false);
+    expect(
+      assertGlossaryCompliance('Welkom bij LexiSync', [lexi(true)], 'Welcome to LexiSync').ok,
+    ).toBe(true);
+    // Case-insensitive: any casing on both sides.
+    expect(assertGlossaryCompliance('LEXISYNC', [lexi(false)], 'lexisync').ok).toBe(true);
+    expect(assertGlossaryCompliance('iets anders', [lexi(false)], 'LEXISYNC').ok).toBe(false);
   });
 
-  it('passes for empty target', () => {
-    const out = assertGlossaryCompliance('', [
-      { id: '1', sourceTerm: 'LexiSync', targetTerm: 'LexiSync', kind: 'required' },
-    ]);
-    expect(out.ok).toBe(true);
+  it('preferred terms and required terms without a target are never violations', () => {
+    const terms: GlossaryTerm[] = [
+      { id: '3', sourceTerm: 'sign in', targetTerm: 'aanmelden', kind: 'preferred' },
+      { id: '4', sourceTerm: 'cart', targetTerm: null, kind: 'required' },
+    ];
+    expect(assertGlossaryCompliance('inloggen mandje', terms, 'sign in cart').ok).toBe(true);
+  });
+
+  it('passes for an empty target', () => {
+    expect(assertGlossaryCompliance('', [lexi(false)], 'LexiSync').ok).toBe(true);
+    expect(assertGlossaryCompliance('  ', [cart], 'cart').ok).toBe(true);
   });
 
   it('combines multiple violations', () => {
-    const out = assertGlossaryCompliance('nope hello', [
-      { id: '1', sourceTerm: 'nope', targetTerm: null, kind: 'forbidden' },
-      { id: '2', sourceTerm: 'LexiSync', targetTerm: 'LexiSync', kind: 'required' },
-    ]);
-    expect(out.violations).toHaveLength(2);
+    const out = assertGlossaryCompliance(
+      'nope hello',
+      [{ id: '1', sourceTerm: 'nope', targetTerm: null, kind: 'forbidden' }, lexi(false)],
+      'Hello LexiSync',
+    );
+    expect(out.violations.map((v) => v.kind)).toEqual(['forbidden', 'required_missing']);
   });
 });

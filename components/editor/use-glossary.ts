@@ -1,11 +1,12 @@
 'use client';
 
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import type { EditorGlossaryTerm } from '@/lib/editor-v2/glossary';
 
-/** ED-13: the project's enabled glossary terms (for underlines and cell checks). */
+/** ED-13: the project's glossary; `terms` are the enabled ones (underlines, cell checks). */
 export function useGlossary(projectId: string) {
-  const [terms, setTerms] = useState<EditorGlossaryTerm[]>([]);
+  // All terms (also disabled: quick add warns before overwriting those too).
+  const [all, setAll] = useState<(EditorGlossaryTerm & { enabled?: boolean })[]>([]);
   const [tick, setTick] = useState(0);
   useEffect(() => {
     let alive = true;
@@ -13,7 +14,7 @@ export function useGlossary(projectId: string) {
     fetch(`/api/intelligence?${qs.toString()}`)
       .then((r) => (r.ok ? r.json() : null))
       .then((d: { terms?: (EditorGlossaryTerm & { enabled?: boolean })[] } | null) => {
-        if (alive && Array.isArray(d?.terms)) setTerms(d.terms.filter((t) => t.enabled !== false));
+        if (alive && Array.isArray(d?.terms)) setAll(d.terms);
       })
       .catch(() => {});
     return () => {
@@ -21,5 +22,6 @@ export function useGlossary(projectId: string) {
     };
   }, [projectId, tick]);
   const reload = useCallback(() => setTick((n) => n + 1), []);
-  return { terms, reload };
+  const terms = useMemo(() => all.filter((t) => t.enabled !== false), [all]);
+  return { terms, all, reload };
 }

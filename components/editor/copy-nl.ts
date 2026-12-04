@@ -240,6 +240,10 @@ export const NL = {
   glossaryAdd: 'Toevoegen (Enter)',
   glossaryCancel: 'Annuleren (Esc)',
   glossaryNeedTarget: 'Vul een doelterm in (niet nodig bij verboden).',
+  glossaryExists: (hint: string) => `Deze term bestaat al: ${hint}. Toevoegen overschrijft die.`,
+  glossaryConfirmOverwrite: (hint: string) =>
+    `Bestaande term overschrijven? ${hint}. Druk nogmaals op Enter om te bevestigen.`,
+  glossaryOverwrite: 'Overschrijven (Enter)',
   glossaryAdded: (term: string) => `Glossaryterm "${term}" toegevoegd.`,
   glossaryAddFailed: (why: string) => `Glossaryterm toevoegen mislukt: ${why}`,
 } as const;
