@@ -302,4 +302,20 @@ describe('ED-6 status counts and filters', () => {
     expect(body.totalKeys).toBe(4);
     expect(body.statuses.needs_review).toBe(0);
   });
+
+  it('ED-11 select=pairs: every matching key (no paging) with its filled languages', async () => {
+    const { GET } = await import('./route');
+    const paged = await filteredIds('status=needs_review&language=nl');
+    const res = await GET(
+      get('/api/catalog?projectId=p1&limit=2&select=pairs&status=needs_review&language=nl'),
+    );
+    const body = await res.json();
+    expect(body.total).toBe(paged.total);
+    expect(body.truncated).toBe(false);
+    expect(body.keys.map((k: any) => k.id)).toEqual(paged.ids);
+    const k07 = (await (await GET(get('/api/catalog?projectId=p1&select=pairs&q=key.07'))).json())
+      .keys[0];
+    // nl is empty for key 07, so only en counts as filled.
+    expect(k07).toEqual({ id: 'k07', filled: ['en'] });
+  });
 });

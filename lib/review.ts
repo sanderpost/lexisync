@@ -25,6 +25,8 @@ export async function applyReview(opts: {
   /** Required for edit_and_approve */
   value?: string;
   actor?: { userId?: string | null; email?: string | null };
+  /** Editor v2 (ED-11): approve also clears stale, like a single approve in the editor. */
+  clearStale?: boolean;
 }): Promise<ReviewResult> {
   let translation = opts.translationId
     ? await prisma.translation.findUnique({ where: { id: opts.translationId } })
@@ -85,6 +87,7 @@ export async function applyReview(opts: {
       data: {
         reviewStatus: 'approved',
         approvedRevisionId: translation.currentRevisionId,
+        ...(opts.clearStale ? { stale: false } : {}),
       },
     });
   } else if (opts.action === 'reject') {
@@ -156,9 +159,12 @@ export async function bulkReview(opts: {
     reviewStatus?: string;
     stale?: boolean;
     keyIds?: string[];
+    /** Editor v2 (ED-11): exactly these (key × language) pairs. */
+    pairs?: { keyId: string; languageCode: string }[];
   };
   actor?: { userId?: string | null; email?: string | null };
   limit?: number;
+  clearStale?: boolean;
 }) {
   const where: {
     key: { namespace: { projectId: string; name?: string } };
@@ -167,6 +173,7 @@ export async function bulkReview(opts: {
     reviewStatus?: string;
     stale?: boolean;
     keyId?: { in: string[] };
+    OR?: { keyId: string; languageCode: string }[];
   } = {
     key: {
       namespace: {
@@ -180,6 +187,7 @@ export async function bulkReview(opts: {
   if (opts.filter.reviewStatus) where.reviewStatus = opts.filter.reviewStatus;
   if (typeof opts.filter.stale === 'boolean') where.stale = opts.filter.stale;
   if (opts.filter.keyIds?.length) where.keyId = { in: opts.filter.keyIds };
+  if (opts.filter.pairs?.length) where.OR = opts.filter.pairs;
 
   const rows = await prisma.translation.findMany({
     where,
@@ -197,6 +205,7 @@ export async function bulkReview(opts: {
         translationId: r.id,
         action: opts.action,
         actor: opts.actor,
+        clearStale: opts.clearStale,
       });
       ok += 1;
     } catch (e) {
