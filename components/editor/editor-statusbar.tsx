@@ -1,5 +1,6 @@
 'use client';
 
+import type { ReactNode } from 'react';
 import { NL } from './copy-nl';
 
 export type SaveState = 'idle' | 'saving' | 'failed';
@@ -10,11 +11,14 @@ export function EditorStatusBar({
   selectionCount,
   message,
   extra,
+  job,
 }: {
   saveState: SaveState;
   selectionCount: number;
   message?: string;
   extra?: string;
+  /** ED-11: running AI job progress with cancel. */
+  job?: ReactNode;
 }) {
   const save =
     saveState === 'saving' ? NL.saving : saveState === 'failed' ? NL.saveFailed : NL.saveIdle;
@@ -32,6 +36,7 @@ export function EditorStatusBar({
       </span>
       <span data-testid="selection-count">{NL.selection(selectionCount)}</span>
       {extra ? <span>{extra}</span> : null}
+      {job}
       {message ? (
         <span className="truncate text-slate-700" data-testid="status-message">
           {message}

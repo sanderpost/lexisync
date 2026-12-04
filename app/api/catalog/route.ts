@@ -1,4 +1,5 @@
 import { NextResponse } from 'next/server';
+import { SELECTION_MAX } from '@/lib/editor-v2/selection';
 import type { Prisma } from '@prisma/client';
 import prisma from '@/lib/prisma';
 import { getSession } from '@/lib/session';
@@ -266,6 +267,28 @@ export async function GET(req: Request) {
     }
 
     const total = await prisma.key.count({ where: keyWhere });
+
+    // Editor v2 (ED-11): Cmd/Ctrl+A — every matching key with its filled
+    // languages (no paging), so the client can select the visible pairs.
+    if (searchParams.get('select') === 'pairs') {
+      const rows = await prisma.key.findMany({
+        where: keyWhere,
+        orderBy: [{ identifier: 'asc' }, { id: 'asc' }],
+        take: SELECTION_MAX + 1,
+        select: {
+          id: true,
+          translations: { where: { value: { not: '' } }, select: { languageCode: true } },
+        },
+      });
+      return NextResponse.json({
+        total,
+        truncated: rows.length > SELECTION_MAX,
+        keys: rows.slice(0, SELECTION_MAX).map((k) => ({
+          id: k.id,
+          filled: k.translations.map((t) => t.languageCode),
+        })),
+      });
+    }
 
     // Cursor pagination via key.id — stable, ordered by (identifier, id).
     const keyCursor = cursor ? { id: cursor } : undefined;

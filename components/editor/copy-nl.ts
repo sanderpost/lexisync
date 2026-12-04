@@ -71,6 +71,45 @@ export const NL = {
   shortcutHint: '?: alle sneltoetsen · Ctrl/Cmd+B zijbalk · Ctrl/Cmd+. paneel',
   loading: 'Catalogus laden…',
   assistLoading: 'Voorstellen laden…',
+  selectSource: 'De bronrij is niet te selecteren.',
+  selectKey: (id: string) => `Zichtbare taalrijen van ${id} selecteren`,
+  selectedLabel: 'geselecteerd',
+  selectionLong: (pairs: number, keys: number) =>
+    `${pairs} ${pairs === 1 ? 'vertaling' : 'vertalingen'} geselecteerd (${keys} ${keys === 1 ? 'key' : 'keys'})`,
+  selectAllLoading: 'Alle rijen van het filter selecteren…',
+  selectAllDone: (pairs: number, total: number) =>
+    `${pairs} taalrijen geselecteerd uit ${total} keys.`,
+  selectAllTruncated: (max: number) => `Selectie beperkt tot de eerste ${max} keys.`,
+  selectAllFailed: 'Selecteren mislukt.',
+  bulkApprove: 'Goedkeuren',
+  bulkReopen: 'Opnieuw beoordelen',
+  bulkCopySource: 'Bron kopiëren',
+  bulkClear: 'Wissen',
+  bulkClearConfirm: (n: number) => `${n} vertalingen wissen? Dit maakt nieuwe revisies.`,
+  bulkAi: 'AI vertalen',
+  bulkTag: 'Tag toevoegen',
+  bulkTagPlaceholder: 'tag',
+  bulkDeselect: 'Selectie wissen',
+  bulkBusy: 'Bezig…',
+  bulkFailed: 'Bulkactie mislukt.',
+  bulkAiDisabled: 'AI staat uit in de platforminstellingen.',
+  bulkResult: (done: number, skipped: number, skippedErrors = 0) =>
+    [
+      `${done} bijgewerkt`,
+      skippedErrors ? `${skippedErrors} overgeslagen wegens fouten` : '',
+      skipped ? `${skipped} overgeslagen` : '',
+    ]
+      .filter(Boolean)
+      .join(', ') + '.',
+  bulkTagged: (n: number, tag: string) => `Tag "${tag}" toegevoegd aan ${n} keys.`,
+  jobProgress: (done: number, total: number) => `AI vertalen: ${done} / ${total}`,
+  jobCancel: 'Annuleren',
+  jobDone: (done: number, total: number) => `AI vertalen klaar: ${done} / ${total} als concept.`,
+  jobCancelled: 'AI vertalen geannuleerd.',
+  jobFailed: (done: number, total: number) =>
+    `AI vertalen gestopt met fouten: ${done} / ${total} klaar.`,
+  jobStarted: (n: number, skipped: number) =>
+    `AI vertalen gestart voor ${n} vertalingen${skipped ? ` (${skipped} overgeslagen: al vertaald)` : ''}.`,
   aiRequest: 'AI-voorstel (A)',
   aiLoading: 'AI-voorstel ophalen…',
   aiReady: (n: number | null) =>

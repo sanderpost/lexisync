@@ -137,6 +137,15 @@ beforeEach(() => {
           ),
         );
       }
+      if (String(url).includes('select=pairs')) {
+        const keys = CATALOG.namespaces.flatMap((n) =>
+          n.keys.map((k) => ({
+            id: k.id,
+            filled: Object.keys(k.translations).filter((l) => (k.translations as any)[l]),
+          })),
+        );
+        return new Response(JSON.stringify({ total: keys.length, truncated: false, keys }));
+      }
       return new Response(JSON.stringify(CATALOG), { status: 200 });
     }),
   );
@@ -392,6 +401,61 @@ const SCENARIOS: Record<ShortcutId, () => Promise<void>> = {
     await waitFor(() => expect(aiPosts).toEqual([{ keyId: 'k3', lng: 'nl' }]));
     await cmKey('3', { altKey: true, code: 'Digit3' });
     expect((await cmView()).state.doc.toString()).toBe('AI tekst');
+  },
+  'select.toggle': async () => {
+    await mount();
+    at(row('k1', 'nl'));
+    key(' ');
+    expect(row('k1', 'nl').dataset.selected).toBe('true');
+    expect(screen.getByTestId('selection-count').textContent).toBe('1 geselecteerd');
+    expect(screen.getByTestId('bulk-count').textContent).toBe('1 vertaling geselecteerd (1 key)');
+    key(' ');
+    expect(row('k1', 'nl').dataset.selected).toBeUndefined();
+    expect(screen.queryByTestId('bulk-bar')).toBeNull();
+    at(row('k1', 'en'));
+    key(' ');
+    expect(announced()).toBe('De bronrij is niet te selecteren.');
+    // Space on a group row still folds the group.
+    at(group('a'));
+    key(' ');
+    expect(row('k1', 'nl')).toBeNull();
+  },
+  'select.extendDown': async () => {
+    await mount();
+    at(row('k1', 'nl'));
+    key('ArrowDown', { shiftKey: true });
+    key('ArrowDown', { shiftKey: true });
+    key('ArrowDown', { shiftKey: true });
+    // Crosses the key boundary; the source row of k2 is skipped.
+    expect(active()).toBe(row('k2', 'nl'));
+    expect(
+      [...document.querySelectorAll<HTMLElement>('[data-selected="true"]')].map(
+        (el) => el.dataset.rowId,
+      ),
+    ).toEqual(['c:k1:nl', 'c:k1:de', 'c:k2:nl']);
+  },
+  'select.extendUp': async () => {
+    await mount();
+    at(row('k2', 'nl'));
+    key('ArrowUp', { shiftKey: true });
+    key('ArrowUp', { shiftKey: true });
+    expect(active()).toBe(row('k1', 'de'));
+    expect(screen.getByTestId('bulk-count').textContent).toBe(
+      '2 vertalingen geselecteerd (2 keys)',
+    );
+  },
+  'select.all': async () => {
+    await mount();
+    at(row('k1', 'nl'));
+    key('a', { ctrlKey: true });
+    await waitFor(() =>
+      expect(screen.getByTestId('bulk-count').textContent).toBe(
+        '6 vertalingen geselecteerd (3 keys)',
+      ),
+    );
+    expect(screen.getByTestId('editor-statusbar').textContent).toContain(
+      '6 taalrijen geselecteerd uit 3 keys.',
+    );
   },
   'edit.undo': async () => {
     await mount();

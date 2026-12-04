@@ -45,7 +45,17 @@ import { withAiSuggestion } from '@/lib/editor-v2/ai-assist';
 import type { Suggestion } from '@/lib/editor-v2/assist';
 import { ShortcutHelp, isMacPlatform } from './shortcut-help';
 import { PaneSplitter } from './pane-splitter';
-import { useCatalog, type CatalogKey, type CatalogQuery } from './use-catalog';
+import { buildCatalogParams, useCatalog, type CatalogKey, type CatalogQuery } from './use-catalog';
+import { BulkBar } from './bulk-bar';
+import { useTranslateJob } from './use-translate-job';
+import {
+  SELECTION_MAX,
+  parsePairId,
+  pruneSelection,
+  selectionSummary,
+  visiblePairs,
+  type BulkAction,
+} from '@/lib/editor-v2/selection';
 import { usePaneLayout } from './use-pane-layout';
 import { useStatusCounts } from './use-status-counts';
 import { useViewSettings } from './use-view-settings';
@@ -542,6 +552,110 @@ function EditorWorkspace({ projectId, userId }: { projectId: string; userId?: st
   const saveState: SaveState = pendingSaves > 0 ? 'saving' : lastSaveFailed ? 'failed' : 'idle';
   const total = catalog.page?.total ?? catalog.keys.length;
 
+  // ─── ED-11: selection, bulk bar, AI batch ───────────────────────────
+  const [selected, setSelected] = useState<ReadonlySet<string>>(() => new Set());
+  const onSelect = useCallback(
+    (u: (prev: ReadonlySet<string>) => ReadonlySet<string>) => setSelected((prev) => u(prev)),
+    [],
+  );
+  useEffect(() => {
+    setSelected((prev) =>
+      pruneSelection(prev, {
+        visible: visibleTargets,
+        hidden: hiddenTargets,
+        showEmpty: view.showEmpty,
+      }),
+    );
+  }, [visibleTargets, hiddenTargets, view.showEmpty]);
+  const selectAll = useCallback(async () => {
+    setMessage(NL.selectAllLoading);
+    try {
+      const params = buildCatalogParams(projectId, catalogQuery);
+      params.set('select', 'pairs');
+      const res = await fetch(`/api/catalog?${params.toString()}`);
+      if (!res.ok) throw new Error(String(res.status));
+      const body = (await res.json()) as {
+        total: number;
+        truncated: boolean;
+        keys: { id: string; filled: string[] }[];
+      };
+      const ids = visiblePairs(body.keys, {
+        source: refLang,
+        visible: visibleTargets,
+        hidden: hiddenTargets,
+        showEmpty: view.showEmpty,
+      });
+      setSelected(new Set(ids.slice(0, SELECTION_MAX)));
+      setMessage(
+        body.truncated || ids.length > SELECTION_MAX
+          ? NL.selectAllTruncated(SELECTION_MAX)
+          : NL.selectAllDone(ids.length, body.total),
+      );
+    } catch {
+      setMessage(NL.selectAllFailed);
+    }
+  }, [projectId, catalogQuery, refLang, visibleTargets, hiddenTargets, view.showEmpty]);
+  const summary = selectionSummary(selected);
+  const translateJob = useTranslateJob(projectId, (status, done, jobTotal) => {
+    setMessage(
+      status === 'cancelled'
+        ? NL.jobCancelled
+        : status === 'failed'
+          ? NL.jobFailed(done, jobTotal)
+          : NL.jobDone(done, jobTotal),
+    );
+    setCountsTick((n) => n + 1);
+    void catalog.reload();
+  });
+  const [bulkBusy, setBulkBusy] = useState(false);
+  async function runBulk(action: BulkAction, tag?: string) {
+    setBulkBusy(true);
+    try {
+      const res = await fetch(`/api/projects/${projectId}/bulk`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ action, tag, pairs: [...selected].map(parsePairId) }),
+      });
+      if (res.status === 403) return setMessage(NL.bulkAiDisabled);
+      if (!res.ok) return setMessage(NL.bulkFailed);
+      const body = await res.json();
+      const byId = new Map(catalog.keys.map((k) => [k.id, k]));
+      if (action === 'ai') {
+        setMessage(NL.jobStarted(body.itemCount, body.skipped));
+        if (body.itemCount > 0) void translateJob.start(body.jobId, body.itemCount);
+        return;
+      }
+      if (action === 'tag') {
+        for (const id of body.keyIds as string[]) {
+          const k = byId.get(id);
+          if (k) catalog.patchKey(id, { tags: [...(k.tags ?? []), tag!] });
+        }
+        return setMessage(NL.bulkTagged(body.done, tag!));
+      }
+      for (const p of body.pairs as { keyId: string; lang: string; value?: string }[]) {
+        const k = byId.get(p.keyId);
+        if (!k) continue;
+        const value = p.value ?? k.translations[p.lang] ?? '';
+        catalog.patchCell(
+          p.keyId,
+          p.lang,
+          value,
+          action === 'approve'
+            ? { reviewStatus: 'approved', stale: false }
+            : action === 'reopen'
+              ? { reviewStatus: 'unreviewed' }
+              : { origin: 'human', reviewStatus: 'unreviewed', contentStatus: 'active' },
+        );
+      }
+      setMessage(NL.bulkResult(body.done, body.skipped, body.skippedErrors));
+      setCountsTick((n) => n + 1);
+    } catch {
+      setMessage(NL.bulkFailed);
+    } finally {
+      setBulkBusy(false);
+    }
+  }
+
   return (
     <div
       ref={rootRef}
@@ -682,28 +796,44 @@ function EditorWorkspace({ projectId, userId }: { projectId: string; userId?: st
           ) : catalog.keys.length === 0 ? (
             <p className="p-4 text-sm text-slate-500">{NL.noKeys}</p>
           ) : (
-            <LanguageGrid
-              keys={catalog.keys}
-              source={refLang}
-              visible={visibleTargets}
-              hidden={hiddenTargets}
-              view={view}
-              keyColumnWidth={layout.keyColumnWidth}
-              onKeyColumnWidth={(w) => update({ keyColumnWidth: w })}
-              namespaceCounts={namespaceCounts}
-              hasMore={!!catalog.page?.nextCursor}
-              loadingMore={catalog.loadingMore}
-              onEndReached={onEndReached}
-              onSave={saveCell}
-              onActiveChange={onActiveChange}
-              onEditDescription={editDescription}
-              onReview={reviewCell}
-              onUndo={() => void undoLast()}
-              onAssistKey={onAssistKey}
-              onAiRequest={() => void requestAi()}
-              assistCmd={assistCmd}
-              undone={undone}
-            />
+            <>
+              {selected.size > 0 && (
+                <BulkBar
+                  pairs={summary.pairs}
+                  keys={summary.keys}
+                  busy={bulkBusy || !!translateJob.job}
+                  // Hidden once we know AI is off (the server answers 403 anyway).
+                  aiEnabled={assist.data?.aiEnabled ?? true}
+                  onAction={(a, t) => void runBulk(a, t)}
+                  onClear={() => setSelected(new Set())}
+                />
+              )}
+              <LanguageGrid
+                keys={catalog.keys}
+                source={refLang}
+                visible={visibleTargets}
+                hidden={hiddenTargets}
+                view={view}
+                keyColumnWidth={layout.keyColumnWidth}
+                onKeyColumnWidth={(w) => update({ keyColumnWidth: w })}
+                namespaceCounts={namespaceCounts}
+                hasMore={!!catalog.page?.nextCursor}
+                loadingMore={catalog.loadingMore}
+                onEndReached={onEndReached}
+                onSave={saveCell}
+                onActiveChange={onActiveChange}
+                onEditDescription={editDescription}
+                onReview={reviewCell}
+                onUndo={() => void undoLast()}
+                onAssistKey={onAssistKey}
+                onAiRequest={() => void requestAi()}
+                assistCmd={assistCmd}
+                undone={undone}
+                selected={selected}
+                onSelect={onSelect}
+                onSelectAll={() => void selectAll()}
+              />
+            </>
           )}
         </section>
         {!layout.panelCollapsed && (
@@ -784,9 +914,24 @@ function EditorWorkspace({ projectId, userId }: { projectId: string; userId?: st
       {helpOpen && <ShortcutHelp singleKeys={view.singleKeys} onClose={() => setHelpOpen(false)} />}
       <EditorStatusBar
         saveState={saveState}
-        selectionCount={0}
+        selectionCount={selected.size}
         message={message}
         extra={NL.keysShown(catalog.keys.length, total)}
+        job={
+          translateJob.job ? (
+            <span data-testid="job-progress" className="flex items-center gap-2 text-slate-700">
+              {NL.jobProgress(translateJob.job.done, translateJob.job.total)}
+              <button
+                type="button"
+                data-testid="job-cancel"
+                className="text-sky-700 hover:underline"
+                onClick={() => void translateJob.cancel()}
+              >
+                {NL.jobCancel}
+              </button>
+            </span>
+          ) : undefined
+        }
       />
     </div>
   );

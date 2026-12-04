@@ -30,7 +30,7 @@ import {
 } from './policy';
 import { parseStyleGuide, styleGuideHash } from './style';
 import { filterGlossaryForLang } from './glossary';
-import { buildTranslateSystemExtras } from './context';
+import { buildItemContext, buildTranslateSystemExtras } from './context';
 import { lookupTm, bumpTmHitCount, upsertTmFromApproved } from './tm-store';
 import { getProvider } from './providers/registry';
 import { getAiSettings } from '@/lib/ai-settings';
@@ -53,6 +53,14 @@ export type CreateTranslateJobInput = {
   idempotencyKey: string;
   /** Initial segment size. Default 25. */
   segmentLimit?: number;
+  /** Editor v2 (ED-11): only these keys. */
+  keyIds?: string[];
+  /** Editor v2 (ED-11): target languages (same as targetLanguages). */
+  languageCodes?: string[];
+  /** Editor v2 (ED-11): only exactly these (key × language) pairs. */
+  pairs?: { keyId: string; languageCode: string }[];
+  /** Editor v2 (ED-11): write results as Draft (contentStatus=draft). */
+  writeAsDraft?: boolean;
 };
 
 export type CreateTranslateJobResult = {
@@ -199,6 +207,15 @@ export async function createTranslateJob(
     input.policyOverride,
   );
 
+  // ED-11: a selection narrows keys and languages; pairs are matched exactly below.
+  const pairSet = input.pairs
+    ? new Set(input.pairs.map((p) => `${p.keyId}:${p.languageCode}`))
+    : null;
+  const keyFilter = input.pairs ? [...new Set(input.pairs.map((p) => p.keyId))] : input.keyIds;
+  const requestedLangs = input.pairs
+    ? [...new Set(input.pairs.map((p) => p.languageCode))]
+    : input.languageCodes || input.targetLanguages || [];
+
   // Resolve target languages.
   const languageRows = await prisma.projectLanguage.findMany({
     where: { projectId: project.id },
@@ -216,7 +233,7 @@ export async function createTranslateJob(
       project.referenceLng,
       ...languageRows.map((r) => r.code),
       ...translationLangs.map((r) => r.languageCode),
-      ...(input.targetLanguages || []),
+      ...requestedLangs,
     ]),
   );
 
@@ -225,9 +242,7 @@ export async function createTranslateJob(
   // are intersected correctly. Passing only ['nl'] used to make
   // resolveTargetLanguages return [] because referenceLng ('en') was absent.
   const policyForTargets: typeof policy =
-    input.targetLanguages && input.targetLanguages.length > 0
-      ? { ...policy, targetLanguages: input.targetLanguages }
-      : policy;
+    requestedLangs.length > 0 ? { ...policy, targetLanguages: requestedLangs } : policy;
   const targetLanguages = resolveTargetLanguages(
     policyForTargets,
     projectLanguageCodes,
@@ -237,7 +252,10 @@ export async function createTranslateJob(
   // Load active keys + current translations + source value, then ask the
   // pure selector which (key × lang) pairs actually need work.
   const keysRaw = await prisma.key.findMany({
-    where: { namespace: { projectId: project.id } },
+    where: {
+      namespace: { projectId: project.id },
+      ...(keyFilter ? { id: { in: keyFilter } } : {}),
+    },
     select: { id: true, identifier: true },
   });
 
@@ -272,14 +290,18 @@ export async function createTranslateJob(
         })
       : [];
 
-  const candidates = selectJobCandidates({
+  const selected = selectJobCandidates({
     referenceLng: project.referenceLng,
     targetLanguages,
     keys: sourceRows,
     translations: targetTranslationRows,
     modes: policy.modes,
-    maxKeysPerJob: policy.maxKeysPerJob,
+    // An explicit selection is filtered first and capped by its own size.
+    maxKeysPerJob: pairSet ? Number.MAX_SAFE_INTEGER : policy.maxKeysPerJob,
   });
+  const candidates = pairSet
+    ? selected.filter((c) => pairSet.has(`${c.keyId}:${c.languageCode}`))
+    : selected;
 
   // Create the job + its items atomically.
   const job = await prisma.translateJob.create({
@@ -289,7 +311,9 @@ export async function createTranslateJob(
       type: input.type || 'bulk',
       trigger: input.trigger || (input.type === 'auto' ? 'source_write' : 'api'),
       status: 'queued',
-      policySnapshot: policy as unknown as Prisma.InputJsonValue,
+      policySnapshot: (input.writeAsDraft
+        ? { ...policy, editorDraft: true }
+        : policy) as unknown as Prisma.InputJsonValue,
       targetLanguages,
       itemCount: candidates.length,
       idempotencyKey: input.idempotencyKey,
@@ -410,6 +434,11 @@ export async function processTranslateSegment(
   const policy = parseAutoTranslateConfig(job.policySnapshot ?? DEFAULT_AUTO_TRANSLATE_CONFIG);
   const styleGuide = parseStyleGuide(job.project.styleGuide);
   const projectId = job.projectId;
+  // ED-11: editor selections write Drafts.
+  const contentStatus =
+    (job.policySnapshot as { editorDraft?: unknown } | null)?.editorDraft === true
+      ? ('draft' as const)
+      : undefined;
   const referenceLng = job.project.referenceLng;
 
   // Always pull the next pending batch from the front.
@@ -448,6 +477,7 @@ export async function processTranslateSegment(
           jobId: job.id,
           tmRow: tm.row,
           match: tm.match,
+          contentStatus,
         });
         await bumpTmHitCount(tm.row.id);
         tmHit += 1;
@@ -478,6 +508,28 @@ export async function processTranslateSegment(
         arr.push(it);
         groupByLang.set(it.languageCode, arr);
       }
+      // ED-7/ED-11: key context (identifier, namespace, description, maxLength).
+      const keyRows = await prisma.key.findMany({
+        where: { id: { in: [...new Set(providerBatch.map((it) => it.keyId))] } },
+        select: {
+          id: true,
+          identifier: true,
+          description: true,
+          maxLength: true,
+          namespace: { select: { name: true } },
+        },
+      });
+      const contextByKey = new Map(
+        keyRows.map((k) => [
+          k.id,
+          buildItemContext({
+            identifier: k.identifier,
+            namespace: k.namespace?.name,
+            description: k.description,
+            maxLength: k.maxLength,
+          }),
+        ]),
+      );
       for (const [targetLang, group] of groupByLang) {
         const provider = getProvider(policy.provider as ProviderId);
         const glossaryTerms = await loadGlossary(projectId, targetLang);
@@ -486,7 +538,11 @@ export async function processTranslateSegment(
           glossaryTerms,
         });
         const res = await provider.translate({
-          items: group.map((it) => ({ id: it.id, source: it.sourceText })),
+          items: group.map((it) => ({
+            id: it.id,
+            source: it.sourceText,
+            context: contextByKey.get(it.keyId),
+          })),
           sourceLang: referenceLng,
           targetLang,
           systemExtras: systemExtras || undefined,
@@ -521,6 +577,7 @@ export async function processTranslateSegment(
             styleGuideHash: styleGuideHash(styleGuide),
             glossaryTermIds: glossaryTerms.map((g) => g.id),
             providerSourceHash: hashSource(it.sourceText),
+            contentStatus,
           });
           written += 1;
         }
@@ -829,6 +886,7 @@ async function applyTmWrite(opts: {
   jobId: string;
   tmRow: { id: string; targetText: string };
   match: 'exact' | 'normalized';
+  contentStatus?: 'draft';
 }): Promise<void> {
   const confidence = opts.match === 'exact' ? 'high' : 'medium';
   await writeTranslationValue({
@@ -839,6 +897,7 @@ async function applyTmWrite(opts: {
     origin: 'memory',
     referenceLng: opts.referenceLng,
     actor: { userId: null, email: null },
+    ...(opts.contentStatus ? { contentStatus: opts.contentStatus } : {}),
     provenance: {
       jobId: opts.jobId,
       jobItemId: opts.item.id,
@@ -871,6 +930,7 @@ async function applyProviderWrite(opts: {
   styleGuideHash: string;
   glossaryTermIds: string[];
   providerSourceHash: string;
+  contentStatus?: 'draft';
 }): Promise<void> {
   await writeTranslationValue({
     projectId: opts.projectId,
@@ -881,6 +941,7 @@ async function applyProviderWrite(opts: {
     referenceLng: opts.referenceLng,
     actor: { userId: null, email: null },
     aiSourceHash: opts.providerSourceHash,
+    ...(opts.contentStatus ? { contentStatus: opts.contentStatus } : {}),
     provenance: {
       jobId: opts.jobId,
       jobItemId: opts.item.id,
