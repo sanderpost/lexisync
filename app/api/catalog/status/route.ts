@@ -1,4 +1,5 @@
 import { NextResponse } from 'next/server';
+import { loadDuplicateGroups } from '@/lib/duplicates';
 import type { Prisma } from '@prisma/client';
 import prisma from '@/lib/prisma';
 import { getSession } from '@/lib/session';
@@ -66,7 +67,10 @@ export async function GET(req: Request) {
     const statuses = {} as Record<EditorStatus, number>;
     for (const s of EDITOR_STATUSES) statuses[s] = await count(statusKeyWhere(s, language, ref));
     const flags = {} as Record<EditorFlag, number>;
-    for (const f of EDITOR_FLAGS) flags[f] = await count(flagKeyWhere(f, language, overIds));
+    const dupIds = [...(await loadDuplicateGroups(projectId, ref)).keys()];
+    for (const f of EDITOR_FLAGS) {
+      flags[f] = await count(flagKeyWhere(f, language, overIds, dupIds));
+    }
 
     const codes = [...new Set([ref, ...project.languages.map((l) => l.code)])];
     const progress: Record<string, { translated: number; reviewed: number }> = {};

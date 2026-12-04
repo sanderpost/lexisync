@@ -2,7 +2,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 const db: any = {
   project: { findUniqueOrThrow: vi.fn() },
-  key: { findFirst: vi.fn() },
+  key: { findFirst: vi.fn(), findMany: vi.fn() },
   translationMemoryEntry: { findMany: vi.fn() },
   glossaryTerm: { findMany: vi.fn() },
   $executeRawUnsafe: vi.fn(() => 'set'),
@@ -11,6 +11,8 @@ const db: any = {
 };
 const auth = vi.fn();
 vi.mock('@/lib/prisma', () => ({ default: db }));
+let groups = new Map<string, string[]>();
+vi.mock('@/lib/duplicates', () => ({ loadDuplicateGroups: async () => groups }));
 vi.mock('@/lib/dashboard-auth', () => ({ requireSessionProject: (id: string) => auth(id) }));
 const aiSettings = { enabled: true };
 vi.mock('@/lib/ai-settings', () => ({ getAiSettings: async () => aiSettings }));
@@ -26,6 +28,7 @@ const call = (q: string) =>
 beforeEach(() => {
   vi.clearAllMocks();
   __resetFuzzyState();
+  groups = new Map();
   auth.mockResolvedValue({ organizationId: 'o1', project: { id: 'p1' } });
   db.project.findUniqueOrThrow.mockResolvedValue({ referenceLng: 'en' });
   db.key.findFirst.mockResolvedValue({ id: 'k1', translations: [{ value: 'Save the file' }] });
@@ -154,5 +157,34 @@ describe('GET /api/projects/:id/assist (ED-9)', () => {
     expect((await call('keyId=k1&lng=nl')).status).toBe(500);
     db.project.findUniqueOrThrow.mockResolvedValueOnce({ referenceLng: null });
     expect((await call('keyId=k1&lng=nl')).status).toBe(200);
+  });
+
+  it('ED-12: lists keys with the same source; their translations become suggestions', async () => {
+    groups = new Map([['k1', ['k1', 'k2', 'k3']]]);
+    db.key.findMany.mockResolvedValue([
+      {
+        id: 'k2',
+        identifier: 'b.save',
+        namespace: { name: 'b' },
+        translations: [{ value: 'Opslaan' }],
+      },
+      { id: 'k3', identifier: 'c.save', namespace: { name: 'c' }, translations: [] },
+    ]);
+    const body = await (await call('keyId=k1&lng=nl')).json();
+    expect(body.duplicates).toEqual([
+      { keyId: 'k2', identifier: 'b.save', namespace: 'b', value: 'Opslaan' },
+      { keyId: 'k3', identifier: 'c.save', namespace: 'c', value: '' },
+    ]);
+    const dup = body.suggestions.find((s: any) => s.kind === 'duplicate');
+    expect(dup).toMatchObject({
+      text: 'Opslaan',
+      label: 'Zelfde bron: b.save',
+      pick: { kind: 'duplicate', keyId: 'k2' },
+    });
+    expect(db.key.findMany.mock.calls[0][0].where.id.in).toEqual(['k2', 'k3']);
+    // On the source language they are listed, not suggested.
+    const src = await (await call('keyId=k1&lng=en')).json();
+    expect(src.duplicates).toHaveLength(2);
+    expect(src.suggestions.some((s: any) => s.kind === 'duplicate')).toBe(false);
   });
 });

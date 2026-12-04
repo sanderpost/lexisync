@@ -64,6 +64,10 @@ describe('where builders', () => {
     });
     expect(flagKeyWhere('over_length', 'nl', ['k1'])).toEqual({ id: { in: ['k1'] } });
     expect(flagKeyWhere('over_length', 'nl')).toEqual({ id: { in: [] } });
+    expect(flagKeyWhere('duplicate', 'nl', ['k1'], ['k2', 'k3'])).toEqual({
+      id: { in: ['k2', 'k3'] },
+    });
+    expect(flagKeyWhere('duplicate', 'nl')).toEqual({ id: { in: [] } });
     expect(flagKeyWhere('issues', 'nl')).toMatchObject({
       qualityIssues: { some: { status: 'open' } },
     });

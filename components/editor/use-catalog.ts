@@ -23,6 +23,8 @@ export type CatalogKey = {
   description?: string | null;
   maxLength?: number | null;
   tags?: string[];
+  /** ED-12: size of the duplicate-source group (0 = unique). */
+  duplicates?: number;
 };
 
 export type KeyMetaPatch = Pick<CatalogKey, 'description' | 'maxLength' | 'tags'>;
@@ -50,6 +52,7 @@ type ApiKey = {
   description?: string | null;
   maxLength?: number | null;
   tags?: string[];
+  duplicates?: number;
 };
 
 type ApiResponse = {
@@ -76,6 +79,7 @@ function flatten(data: ApiResponse): CatalogKey[] {
         description: k.description ?? null,
         maxLength: k.maxLength ?? null,
         tags: k.tags || [],
+        duplicates: k.duplicates ?? 0,
       });
     }
   }
@@ -97,6 +101,8 @@ export function buildCatalogParams(
   // Filtered pages still carry every language's values (ED-6).
   if (query.language) params.set('include', 'all');
   if (cursor) params.set('cursor', cursor);
+  // ED-12: duplicate-source group sizes for the badge.
+  params.set('dups', '1');
   return params;
 }
 

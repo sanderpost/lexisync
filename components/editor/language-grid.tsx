@@ -800,6 +800,14 @@ const KeyBlock = memo(function KeyBlock(p: KeyBlockProps) {
               {key.identifier}
             </div>
           </div>
+          {(key.duplicates ?? 0) > 1 && (
+            <span
+              data-testid="dup-badge"
+              className="mt-0.5 inline-block rounded bg-amber-50 px-1 text-[11px] text-amber-800"
+            >
+              {NL.dupBadge(key.duplicates!)}
+            </span>
+          )}
           {showMeta && (
             <div data-testid="key-meta" className="mt-1 space-y-1 text-[11px] text-slate-500">
               {key.description && <p className="line-clamp-2">{key.description}</p>}
