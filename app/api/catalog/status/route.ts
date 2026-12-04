@@ -26,7 +26,11 @@ async function resolveOrgId(req: Request) {
  * sidebar counts and progress chips. Counts use the same where builders as
  * the /api/catalog filters, so a count always equals the filtered total.
  *
- * Response: { totalKeys, language, statuses, flags, progress: { [lang]: { translated, reviewed } } }
+ * Response: { totalKeys, language, statuses, flags, progress: { [lang]: { translated, reviewed } },
+ *   publish: { published, draft } }
+ *
+ * `publish` (ED-P1) is project-wide, all languages: values a publish writes to
+ * the CDN vs draft values it leaves out.
  */
 export async function GET(req: Request) {
   try {
@@ -80,7 +84,22 @@ export async function GET(req: Request) {
       progress[code] = { translated: totalKeys - untranslated, reviewed };
     }
 
-    return NextResponse.json({ totalKeys, language, statuses, flags, progress });
+    const inProject: Prisma.TranslationWhereInput = { key: { namespace: { projectId } } };
+    const draft = await prisma.translation.count({
+      where: { ...inProject, contentStatus: 'draft' },
+    });
+    const published = await prisma.translation.count({
+      where: { ...inProject, NOT: { contentStatus: 'draft' } },
+    });
+
+    return NextResponse.json({
+      totalKeys,
+      language,
+      statuses,
+      flags,
+      progress,
+      publish: { published, draft },
+    });
   } catch {
     return NextResponse.json({ error: 'Internal Server Error' }, { status: 500 });
   }

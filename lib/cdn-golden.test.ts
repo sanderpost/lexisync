@@ -91,7 +91,8 @@ const NAMESPACES = [
       ),
       key('k3', 'ns-common', 'cart.items_other', [
         tr('k3', 'en', '{{count}} items'),
-        tr('k3', 'nl', '{{count}} artikelen', { contentStatus: 'draft' }),
+        // No drafts in the golden data: since ED-P1 drafts are not published.
+        tr('k3', 'nl', '{{count}} artikelen'),
       ]),
       key('k4', 'ns-common', 'emoji.thumbs', [
         tr('k4', 'en', 'Nice 👍🏽 café'),
@@ -312,6 +313,78 @@ describe('CDN JSON output is byte-identical to the 1.x golden fixture', () => {
         Buffer.from(JSON.stringify(data), 'utf8').equals(Buffer.from(body, 'utf8')),
         slice,
       ).toBe(true);
+    }
+  });
+});
+
+describe('ED-P1: drafts are not published', () => {
+  const setStatus = (keyId: string, lang: string, contentStatus: string) => {
+    for (const ns of NAMESPACES) {
+      for (const k of ns.keys) {
+        for (const t of k.translations) {
+          if (t.keyId === keyId && t.languageCode === lang) t.contentStatus = contentStatus;
+        }
+      }
+    }
+  };
+  const without = (body: string, ...drop: string[]) => {
+    const obj = JSON.parse(body) as Record<string, string>;
+    for (const k of drop) delete obj[k];
+    return JSON.stringify(obj);
+  };
+
+  it('omits draft values from published slices and the working-copy CDN body', async () => {
+    setStatus('k3', 'nl', 'draft');
+    setStatus('k1', 'de', 'draft');
+    try {
+      const { publishWithManifest } = await import('@/lib/publish-manifest');
+      const res = await publishWithManifest('p1', 'staging', { userEmail: 'golden@test' });
+      expect(res.status).toBe('published');
+      const pub = golden.published as Record<string, string>;
+      const read = (f: string) => readFile(path.join(dataDir, f), 'utf8');
+
+      // Draft keys are left out (i18next falls back); everything else is unchanged.
+      expect(await read('cdn/p1/staging/nl/common.json')).toBe(
+        without(pub['cdn/p1/production/nl/common.json'], 'cart.items_other'),
+      );
+      expect(await read('cdn/p1/staging/de/common.json')).toBe(
+        without(pub['cdn/p1/production/de/common.json'], 'welcome.title'),
+      );
+      expect(await read('cdn/p1/staging/en/common.json')).toBe(
+        pub['cdn/p1/production/en/common.json'],
+      );
+      expect(await read('cdn/p1/staging/nl/errors.json')).toBe(
+        pub['cdn/p1/production/nl/errors.json'],
+      );
+
+      const { buildWorkingNamespace } = await import('@/lib/catalog');
+      const working = golden.working as Record<string, string>;
+      expect(JSON.stringify(await buildWorkingNamespace('p1', 'common', 'nl'))).toBe(
+        without(working['nl/common'], 'cart.items_other'),
+      );
+      expect(JSON.stringify(await buildWorkingNamespace('p1', 'common', 'de'))).toBe(
+        without(working['de/common'], 'welcome.title'),
+      );
+    } finally {
+      setStatus('k3', 'nl', 'active');
+      setStatus('k1', 'de', 'active');
+    }
+  });
+
+  it('legacy publishProjectVersion (MCP publish) skips drafts too', async () => {
+    setStatus('k3', 'nl', 'draft');
+    try {
+      const { publishProjectVersion } = await import('@/lib/catalog');
+      state.published = [];
+      await publishProjectVersion('p1', 'legacy', ['nl']);
+      const nl = state.published.find(
+        (p) => p.languageCode === 'nl' && p.namespace === 'common',
+      ) as { data?: Record<string, string> } | undefined;
+      expect(nl).toBeTruthy();
+      expect(Object.keys(nl!.data ?? {})).not.toContain('cart.items_other');
+      expect(Object.keys(nl!.data ?? {})).toContain('cart.items_one');
+    } finally {
+      setStatus('k3', 'nl', 'active');
     }
   });
 });

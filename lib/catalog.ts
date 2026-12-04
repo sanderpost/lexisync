@@ -1,9 +1,10 @@
 import prisma from '@/lib/prisma';
+import { isPublishable } from '@/lib/editor-v2/publish';
 import { putCdnLanguages, putCdnSlice, type CdnSliceMeta } from '@/lib/cdn-storage';
 
 export type ResourceMap = Record<string, string>;
 
-/** Build flat key→value map for one namespace + language from the working copy (latest). */
+/** Build flat key→value map for one namespace + language from the working copy (latest); drafts excluded (ED-P1). */
 export async function buildWorkingNamespace(
   projectId: string,
   namespace: string,
@@ -24,6 +25,8 @@ export async function buildWorkingNamespace(
 
   const out: ResourceMap = {};
   for (const row of rows) {
+    // ED-P1: the working-copy CDN ("latest") leaves drafts out as well.
+    if (!isPublishable(row)) continue;
     out[row.key.identifier] = row.value;
   }
   return out;
@@ -84,7 +87,8 @@ export async function publishProjectVersion(
       const data: ResourceMap = {};
       for (const key of ns.keys) {
         const hit = key.translations.find((t) => t.languageCode === lang);
-        if (hit) data[key.identifier] = hit.value;
+        // ED-P1: drafts are not published.
+        if (hit && isPublishable(hit)) data[key.identifier] = hit.value;
       }
 
       let meta: CdnSliceMeta | null = null;

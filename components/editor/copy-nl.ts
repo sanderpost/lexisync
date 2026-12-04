@@ -240,6 +240,12 @@ export const NL = {
   glossaryAdd: 'Toevoegen (Enter)',
   glossaryCancel: 'Annuleren (Esc)',
   glossaryNeedTarget: 'Vul een doelterm in (niet nodig bij verboden).',
+  publishCounts: (published: number, draft: number) =>
+    `${published} gepubliceerd · ${draft} ${draft === 1 ? 'concept' : 'concepten'} niet`,
+  publishDraftsNote: (draft: number) =>
+    ` ${draft} ${draft === 1 ? 'concept wordt' : 'concepten worden'} niet gepubliceerd.`,
+  publishCountsHint:
+    'Concepten worden niet gepubliceerd: de key ontbreekt dan in die taal en i18next valt terug op de fallbacktaal.',
   glossaryExists: (hint: string) => `Deze term bestaat al: ${hint}. Toevoegen overschrijft die.`,
   glossaryConfirmOverwrite: (hint: string) =>
     `Bestaande term overschrijven? ${hint}. Druk nogmaals op Enter om te bevestigen.`,

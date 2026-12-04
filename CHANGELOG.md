@@ -19,6 +19,13 @@ The app/Docker image and the npm packages (`lexisync`, `lexisync-react`,
 
 ### Changed
 - Platform admin tab "AI pricing" is now "AI settings" (`/api/admin/ai-settings`).
+- **Behaviour change — drafts are no longer published.** Values with `contentStatus = draft`
+  (Editor v2 "Opslaan als concept" and AI batch results on a selection) are left out of every
+  CDN output: published versions (`publishWithManifest` and the MCP publish), and the
+  working-copy CDN / `GET /api/v1/projects/:id/translations?version=latest`. The key is
+  omitted for that language, so the i18next fallback language applies. Catalogs without
+  drafts are byte-identical to 1.x. Editor v2 shows the published vs draft count next to
+  Publiceer.
 
 ## [1.0.0] - 2026-12-01
 

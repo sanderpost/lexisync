@@ -2,6 +2,7 @@ import { createHash } from 'crypto';
 import prisma from '@/lib/prisma';
 import { putCdnLanguages, putCdnSlice } from '@/lib/cdn-storage';
 import { enqueueOutbox, processOutboxEvent } from '@/lib/outbox';
+import { isPublishable } from '@/lib/editor-v2/publish';
 import { valueHash } from '@/lib/revisions';
 import type { PublishActor } from '@/lib/publish-audit';
 import { validateProject } from '@/lib/quality';
@@ -153,7 +154,8 @@ export async function publishWithManifest(
     for (const key of ns.keys) {
       for (const lang of langs) {
         const hit = key.translations.find((t) => t.languageCode === lang);
-        if (!hit) continue;
+        // ED-P1: drafts are not published; the key is omitted (i18next fallback).
+        if (!hit || !isPublishable(hit)) continue;
         let revId = hit.currentRevisionId;
         // Backfill head revision if legacy row has no revision yet
         if (!revId) {
