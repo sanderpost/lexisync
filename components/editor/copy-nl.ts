@@ -177,6 +177,7 @@ export const NL = {
     issues: 'Heeft problemen',
     over_length: 'Te lang',
     ai: 'Door AI vertaald',
+    duplicate: 'Dubbele bron',
   },
   progressChip: (lang: string, translated: number, reviewed: number) =>
     `${lang}: ${translated}% vertaald, ${reviewed}% gereviewd`,

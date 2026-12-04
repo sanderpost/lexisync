@@ -1,4 +1,5 @@
 import { NextResponse } from 'next/server';
+import { loadDuplicateGroups } from '@/lib/duplicates';
 import { SELECTION_MAX } from '@/lib/editor-v2/selection';
 import type { Prisma } from '@prisma/client';
 import prisma from '@/lib/prisma';
@@ -231,6 +232,11 @@ export async function GET(req: Request) {
       .sort((a, b) => a.name.localeCompare(b.name))
       .slice(0, NS_SUMMARY_HARD_CAP);
 
+    // ED-12: duplicate source groups, computed at most once per request.
+    let groups: Map<string, string[]> | null = null;
+    const dupGroups = async () => (groups ??= await loadDuplicateGroups(projectId, referenceLng));
+    const withDups = searchParams.get('dups') === '1';
+
     // ─── Where clause for the page of keys ──────────────────────────────
     const keyWhere: Prisma.KeyWhereInput = {
       namespace: {
@@ -261,7 +267,8 @@ export async function GET(req: Request) {
       for (const flag of flags) {
         let ids: string[] = [];
         if (flag === 'over_length') ids = await overLengthKeyIds(projectId, language);
-        and.push(flagKeyWhere(flag, language, ids));
+        const dupIds = flag === 'duplicate' ? [...(await dupGroups()).keys()] : [];
+        and.push(flagKeyWhere(flag, language, ids, dupIds));
       }
       if (and.length) keyWhere.AND = and;
     }
@@ -357,6 +364,7 @@ export async function GET(req: Request) {
       arr.push(k);
       grouped.set(k.namespace.name, arr);
     }
+    const dupMap = withDups ? await dupGroups() : null;
     const groupedOut = [...grouped.entries()].map(([name, keys]) => ({
       name,
       keys: keys.map((k) => ({
@@ -364,6 +372,7 @@ export async function GET(req: Request) {
         identifier: k.identifier,
         // Editor v2 key metadata (ED-7) — editor-only, never on the CDN.
         ...keyMetadataOut(k),
+        ...(withDups ? { duplicates: dupMap!.get(k.id)?.length ?? 0 } : {}),
         translations: Object.fromEntries(k.translations.map((t) => [t.languageCode, t.value])),
         meta: Object.fromEntries(
           k.translations.map((t) => [

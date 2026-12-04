@@ -15,7 +15,7 @@ import type { Prisma } from '@prisma/client';
 export const EDITOR_STATUSES = ['untranslated', 'draft', 'needs_review', 'reviewed'] as const;
 export type EditorStatus = (typeof EDITOR_STATUSES)[number];
 
-export const EDITOR_FLAGS = ['stale', 'issues', 'over_length', 'ai'] as const;
+export const EDITOR_FLAGS = ['stale', 'issues', 'over_length', 'ai', 'duplicate'] as const;
 export type EditorFlag = (typeof EDITOR_FLAGS)[number];
 
 export type StatusRow = {
@@ -105,14 +105,16 @@ export function statusKeyWhere(
 }
 
 /**
- * Keys with a flag for `lang`. over_length needs the ids computed by the
- * caller (Prisma cannot compare a value's length to a column).
+ * Keys with a flag for `lang`. over_length and duplicate (ED-12, same
+ * normalized source; language-independent) need ids computed by the caller.
  */
 export function flagKeyWhere(
   flag: EditorFlag,
   lang: string,
   overLengthIds: string[] = [],
+  duplicateIds: string[] = [],
 ): Prisma.KeyWhereInput {
+  if (flag === 'duplicate') return { id: { in: duplicateIds } };
   if (flag === 'stale') return { translations: { some: { languageCode: lang, stale: true } } };
   if (flag === 'ai') return { translations: { some: { languageCode: lang, origin: 'ai' } } };
   if (flag === 'issues') {

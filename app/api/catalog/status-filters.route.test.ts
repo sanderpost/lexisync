@@ -257,7 +257,7 @@ describe('ED-6 status counts and filters', () => {
   it('known numbers for nl', async () => {
     const c = await counts('nl');
     expect(c.statuses).toEqual({ untranslated: 3, draft: 1, needs_review: 4, reviewed: 4 });
-    expect(c.flags).toEqual({ stale: 2, issues: 1, over_length: 2, ai: 1 });
+    expect(c.flags).toEqual({ stale: 2, issues: 1, over_length: 2, ai: 1, duplicate: 0 });
   });
 
   it('every status and flag filter returns exactly its count, across cursor pages, with all languages', async () => {
@@ -317,5 +317,27 @@ describe('ED-6 status counts and filters', () => {
       .keys[0];
     // nl is empty for key 07, so only en counts as filled.
     expect(k07).toEqual({ id: 'k07', filled: ['en'] });
+  });
+
+  it('ED-12 duplicate source: flag filter, counts and group sizes across namespaces', async () => {
+    // key.01 (common) and key.03 (errors) share a source after normalisation.
+    data.translations.find((t) => t.keyId === 'k01' && t.languageCode === 'en')!.value =
+      'Same thing';
+    data.translations.find((t) => t.keyId === 'k03' && t.languageCode === 'en')!.value =
+      '  same   THING';
+    const dup = await filteredIds('flags=duplicate&language=nl');
+    expect(dup.ids).toEqual(['k01', 'k03']);
+    expect((await counts('nl')).flags.duplicate).toBe(2);
+    const { GET } = await import('./route');
+    const body = await (await GET(get('/api/catalog?projectId=p1&limit=50&dups=1'))).json();
+    const sizes = Object.fromEntries(
+      body.namespaces.flatMap((n: any) => n.keys.map((k: any) => [k.id, k.duplicates])),
+    );
+    expect(sizes.k01).toBe(2);
+    expect(sizes.k03).toBe(2);
+    expect(sizes.k02).toBe(0);
+    // Without dups=1 the field is absent (other consumers unchanged).
+    const plain = await (await GET(get('/api/catalog?projectId=p1&limit=1'))).json();
+    expect('duplicates' in plain.namespaces[0].keys[0]).toBe(false);
   });
 });
