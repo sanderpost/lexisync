@@ -37,6 +37,7 @@ export type ShortcutId =
   | 'assist.accept'
   | 'assist.ai'
   | 'assist.aiEdit'
+  | 'glossary.quickAdd'
   | 'select.toggle'
   | 'select.extendDown'
   | 'select.extendUp'
@@ -244,6 +245,13 @@ export const SHORTCUTS: ShortcutDef[] = [
     mode: 'edit',
     group: 'Bewerken',
     label: 'AI-voorstel vragen tijdens bewerken',
+  },
+  {
+    id: 'glossary.quickAdd',
+    keys: ['Mod+Shift+G'],
+    mode: 'grid',
+    group: 'Bewerken',
+    label: 'Geselecteerde brontekst als glossaryterm toevoegen',
   },
   {
     id: 'edit.undo',

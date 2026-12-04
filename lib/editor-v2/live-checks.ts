@@ -16,7 +16,9 @@ export type LiveCode =
   | 'double_space'
   | 'line_breaks'
   | 'end_punctuation'
-  | 'over_length';
+  | 'over_length'
+  | 'glossary_required'
+  | 'glossary_forbidden';
 
 export type LiveFinding = { code: LiveCode; severity: 'error' | 'warning'; message: string };
 
