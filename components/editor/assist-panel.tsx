@@ -108,6 +108,25 @@ export function AssistPanel({
           {NL.assistNoFuzzy}
         </p>
       )}
+      {(data.duplicates?.length ?? 0) > 0 && (
+        <section aria-label={NL.assistDuplicates}>
+          <h3 className="pb-1 text-[11px] font-semibold uppercase tracking-wide text-slate-500">
+            {NL.assistDuplicates}
+          </h3>
+          <ul className="space-y-0.5 text-[12px]" data-testid="assist-duplicates">
+            {data.duplicates!.map((d) => (
+              <li key={d.keyId}>
+                <span className="font-mono">
+                  {d.namespace}:{d.identifier}
+                </span>{' '}
+                <span className={d.value ? 'text-slate-800' : 'text-slate-400'}>
+                  {d.value || NL.assistDupEmpty}
+                </span>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
       {glossary.length > 0 && (
         <section aria-label={NL.assistGlossary}>
           <h3 className="pb-1 text-[11px] font-semibold uppercase tracking-wide text-slate-500">

@@ -11,6 +11,8 @@ export type AssistData = {
   suggestions: Suggestion[];
   glossary: EditorGlossaryTerm[];
   fuzzyAvailable: boolean;
+  /** ED-12: other keys with the same normalized source. */
+  duplicates?: { keyId: string; identifier: string; namespace: string; value: string }[];
   /** ED-10: platform AI toggle (and a target language). */
   aiEnabled?: boolean;
 };

@@ -4,6 +4,7 @@ import { NextResponse } from 'next/server';
 import prisma from '@/lib/prisma';
 import { requireSessionProject } from '@/lib/dashboard-auth';
 import { getAiSettings } from '@/lib/ai-settings';
+import { loadDuplicateGroups } from '@/lib/duplicates';
 import { tmSuggestions } from '@/lib/assist-tm';
 import { numberSuggestions, tmScore, wordDiff, type Suggestion } from '@/lib/editor-v2/assist';
 import { glossaryHits, termsForLanguage } from '@/lib/editor-v2/glossary';
@@ -65,6 +66,41 @@ export async function GET(req: Request, ctx: { params: Promise<{ projectId: stri
       }
     }
 
+    // ED-12: other keys with the same normalized source, with their value in lng.
+    const group = source.trim()
+      ? (await loadDuplicateGroups(projectId, ref)).get(keyId)
+      : undefined;
+    const others = group
+      ? await prisma.key.findMany({
+          where: { id: { in: group.filter((id) => id !== keyId) } },
+          orderBy: [{ identifier: 'asc' }],
+          select: {
+            id: true,
+            identifier: true,
+            namespace: { select: { name: true } },
+            translations: { where: { languageCode: lng }, select: { value: true } },
+          },
+        })
+      : [];
+    const duplicates = others.map((k) => ({
+      keyId: k.id,
+      identifier: k.identifier,
+      namespace: k.namespace.name,
+      value: k.translations[0]?.value ?? '',
+    }));
+    if (lng !== ref) {
+      for (const d of duplicates) {
+        if (!d.value.trim()) continue;
+        list.push({
+          kind: 'duplicate',
+          text: d.value,
+          score: 0,
+          label: `Zelfde bron: ${d.identifier}`,
+          pick: { kind: 'duplicate', keyId: d.keyId },
+        });
+      }
+    }
+
     const terms = await prisma.glossaryTerm.findMany({
       where: { projectId, enabled: true },
       select: {
@@ -95,6 +131,7 @@ export async function GET(req: Request, ctx: { params: Promise<{ projectId: stri
       source,
       suggestions: numberSuggestions(list),
       glossary: hits,
+      duplicates,
       fuzzyAvailable,
       // ED-10: the AI action is hidden when the platform toggle is off.
       aiEnabled: lng !== ref && (await getAiSettings()).enabled,

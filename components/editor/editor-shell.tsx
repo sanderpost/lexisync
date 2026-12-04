@@ -47,6 +47,7 @@ import { ShortcutHelp, isMacPlatform } from './shortcut-help';
 import { PaneSplitter } from './pane-splitter';
 import { buildCatalogParams, useCatalog, type CatalogKey, type CatalogQuery } from './use-catalog';
 import { BulkBar } from './bulk-bar';
+import { PropagateOffer, type PropagateOfferState } from './propagate-offer';
 import { useTranslateJob } from './use-translate-job';
 import {
   SELECTION_MAX,
@@ -459,8 +460,62 @@ function EditorWorkspace({ projectId, userId }: { projectId: string; userId?: st
       );
       showToast(NL.savedToast, true);
     }
+    // ED-12: offer to copy the new value to keys with the same source.
+    if (lang !== refLang && status === 'active' && value.trim() && (key.duplicates ?? 0) > 1) {
+      void offerPropagation(key, lang, value);
+    }
     return true;
   }
+
+  const [offer, setOffer] = useState<PropagateOfferState | null>(null);
+  async function offerPropagation(key: CatalogKey, lang: string, value: string) {
+    const params = new URLSearchParams({ keyId: key.id, lng: lang });
+    const res = await fetch(`/api/projects/${projectId}/propagate?${params.toString()}`).catch(
+      () => null,
+    );
+    if (!res?.ok) return;
+    const { others } = (await res.json()) as { others: PropagateOfferState['empty'] };
+    const empty = others.filter((o) => !o.value.trim());
+    const different = others.filter((o) => o.value.trim() && o.value !== value);
+    if (!empty.length && !different.length) return;
+    setOffer({ fromKeyId: key.id, lang, value, empty, different, chosen: new Set() });
+  }
+  const offerRef = useRef(offer);
+  offerRef.current = offer;
+  const patchCell = catalog.patchCell;
+  const acceptOffer = useCallback(async () => {
+    const o = offerRef.current;
+    if (!o) return;
+    setOffer(null);
+    const keyIds = [...o.empty.map((e) => e.keyId), ...o.chosen];
+    if (!keyIds.length) return;
+    try {
+      const res = await fetch(`/api/projects/${projectId}/propagate`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          fromKeyId: o.fromKeyId,
+          lng: o.lang,
+          keyIds,
+          overwriteKeyIds: [...o.chosen],
+        }),
+      });
+      if (!res.ok) throw new Error(String(res.status));
+      const body = (await res.json()) as { written: string[]; value: string };
+      for (const id of body.written) {
+        patchCell(id, o.lang, body.value, {
+          origin: 'human',
+          reviewStatus: 'unreviewed',
+          contentStatus: 'active',
+        });
+      }
+      setMessage(NL.propagated(body.written.length));
+      setCountsTick((n) => n + 1);
+    } catch {
+      setMessage(NL.propagateFailed);
+    }
+  }, [projectId, patchCell]);
+  const dismissOffer = useCallback(() => setOffer(null), []);
 
   const undoRef = useRef<UndoEntry[]>([]);
   undoRef.current = undoStack;
@@ -797,6 +852,21 @@ function EditorWorkspace({ projectId, userId }: { projectId: string; userId?: st
             <p className="p-4 text-sm text-slate-500">{NL.noKeys}</p>
           ) : (
             <>
+              {offer && (
+                <PropagateOffer
+                  offer={offer}
+                  onToggle={(id) =>
+                    setOffer((o) => {
+                      const chosen = new Set(o!.chosen);
+                      if (chosen.has(id)) chosen.delete(id);
+                      else chosen.add(id);
+                      return { ...o!, chosen };
+                    })
+                  }
+                  onYes={() => void acceptOffer()}
+                  onNo={dismissOffer}
+                />
+              )}
               {selected.size > 0 && (
                 <BulkBar
                   pairs={summary.pairs}
