@@ -47,7 +47,7 @@ jobs:
         uses: actions/checkout@v7
 
       - name: Setup Node.js
-        uses: actions/setup-node@v5
+        uses: actions/setup-node@v6
         with:
           node-version-file: .nvmrc
           cache: npm
@@ -245,7 +245,7 @@ jobs:
         # v7 does not inject a dummy NODE_AUTH_TOKEN when registry-url is set.
         # registry-url is required so npm talks to registry.npmjs.org and starts
         # the OIDC flow (without it, publish failed with ENEEDAUTH).
-        uses: actions/setup-node@v7
+        uses: actions/setup-node@v6
         with:
           node-version-file: .nvmrc
           cache: npm
