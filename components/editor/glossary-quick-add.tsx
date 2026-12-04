@@ -1,7 +1,20 @@
 'use client';
 
 import { useState, type FormEvent } from 'react';
+import type { EditorGlossaryTerm } from '@/lib/editor-v2/glossary';
+import { termHint } from '@/lib/editor-v2/glossary';
 import { NL } from './copy-nl';
+
+/** The entry an upsert would overwrite: same source term (exact) and language. */
+export function existingEntry(
+  terms: EditorGlossaryTerm[],
+  sourceTerm: string,
+  languageCode: string | null,
+): EditorGlossaryTerm | undefined {
+  return terms.find(
+    (t) => t.sourceTerm === sourceTerm && (t.languageCode ?? null) === languageCode,
+  );
+}
 
 export type QuickAddState = { sourceTerm: string; lang: string | null };
 export type QuickAddValue = {
@@ -17,12 +30,15 @@ export function GlossaryQuickAdd({
   state,
   languages,
   busy,
+  terms = [],
   onSubmit,
   onCancel,
 }: {
   state: QuickAddState;
   languages: string[];
   busy: boolean;
+  /** Existing glossary (all entries): overwriting one needs a confirmation. */
+  terms?: EditorGlossaryTerm[];
   onSubmit: (v: QuickAddValue) => void;
   onCancel: () => void;
 }) {
@@ -31,10 +47,17 @@ export function GlossaryQuickAdd({
   const [lang, setLang] = useState(state.lang ?? '');
   const [caseSensitive, setCaseSensitive] = useState(false);
   const [error, setError] = useState('');
+  // The entry the user confirmed to overwrite (reset when the language changes).
+  const [confirmed, setConfirmed] = useState<EditorGlossaryTerm | null>(null);
+  const existing = existingEntry(terms, state.sourceTerm, lang || null);
   const submit = (e: FormEvent) => {
     e.preventDefault();
     const target = targetTerm.trim();
     if (kind !== 'forbidden' && !target) return setError(NL.glossaryNeedTarget);
+    if (existing && confirmed !== existing) {
+      setError('');
+      return setConfirmed(existing);
+    }
     onSubmit({
       sourceTerm: state.sourceTerm,
       targetTerm: target || null,
@@ -90,7 +113,10 @@ export function GlossaryQuickAdd({
             data-testid="glossary-lang"
             className={field}
             value={lang}
-            onChange={(e) => setLang(e.target.value)}
+            onChange={(e) => {
+              setLang(e.target.value);
+              setConfirmed(null);
+            }}
           >
             <option value="">{NL.glossaryAllLangs}</option>
             {languages.map((l) => (
@@ -114,7 +140,7 @@ export function GlossaryQuickAdd({
           disabled={busy}
           className="rounded border border-lx-line bg-white px-2 py-0.5 hover:border-lx-accent"
         >
-          {NL.glossaryAdd}
+          {existing && confirmed === existing ? NL.glossaryOverwrite : NL.glossaryAdd}
         </button>
         <button
           type="button"
@@ -124,6 +150,17 @@ export function GlossaryQuickAdd({
           {NL.glossaryCancel}
         </button>
       </div>
+      {existing && (
+        <p
+          role={confirmed === existing ? 'alert' : undefined}
+          data-testid="glossary-existing"
+          className="mt-1 text-amber-800"
+        >
+          {confirmed === existing
+            ? NL.glossaryConfirmOverwrite(termHint(existing))
+            : NL.glossaryExists(termHint(existing))}
+        </p>
+      )}
       {error && (
         <p role="alert" data-testid="glossary-error" className="mt-1 text-rose-700">
           {error}

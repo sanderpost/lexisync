@@ -234,6 +234,8 @@ describe('ED-13 glossary in the editor', () => {
       fireEvent.change(within(dialog).getByTestId('glossary-target'), {
         target: { value: 'wagen' },
       });
+      // "cart" (nl) exists: the first Enter asks to confirm, the second saves.
+      fireEvent.submit(dialog);
       fireEvent.submit(dialog);
       await waitFor(() =>
         expect(screen.getByTestId('editor-statusbar').textContent).toContain(
@@ -243,6 +245,44 @@ describe('ED-13 glossary in the editor', () => {
       expect(screen.getByTestId('glossary-quick-add')).toBeTruthy();
       fireEvent.click(within(dialog).getByText('Annuleren (Esc)'));
     }
+  });
+
+  it('warns and asks to confirm before overwriting an entry for the same term + language', async () => {
+    await mount();
+    at(row('k1', 'nl'));
+    select(within(row('k1', 'en')).getByTestId('glossary-term'));
+    key('g', { metaKey: true, shiftKey: true });
+    const dialog = await screen.findByTestId('glossary-quick-add');
+    expect(within(dialog).getByTestId('glossary-existing').textContent).toBe(
+      'Deze term bestaat al: nl: "winkelwagen" (verplicht). Toevoegen overschrijft die.',
+    );
+    fireEvent.change(within(dialog).getByTestId('glossary-target'), { target: { value: 'wagen' } });
+    fireEvent.submit(dialog);
+    expect(posts).toHaveLength(0);
+    expect(within(dialog).getByRole('alert').textContent).toBe(
+      'Bestaande term overschrijven? nl: "winkelwagen" (verplicht). Druk nogmaals op Enter om te bevestigen.',
+    );
+    expect(within(dialog).getByText('Overschrijven (Enter)')).toBeTruthy();
+    // Another language: no existing entry, the confirmation is dropped.
+    fireEvent.change(within(dialog).getByTestId('glossary-lang'), { target: { value: 'de' } });
+    expect(within(dialog).queryByTestId('glossary-existing')).toBeNull();
+    fireEvent.change(within(dialog).getByTestId('glossary-lang'), { target: { value: 'nl' } });
+    fireEvent.submit(dialog);
+    expect(posts).toHaveLength(0);
+    fireEvent.submit(dialog);
+    await waitFor(() => expect(posts).toHaveLength(1));
+    expect(posts[0]).toMatchObject({ sourceTerm: 'cart', targetTerm: 'wagen', languageCode: 'nl' });
+  });
+
+  it('a disabled entry also counts as existing', async () => {
+    await mount();
+    at(row('k2', 'en'));
+    select(within(row('k2', 'en')).getByTestId('row-value'));
+    key('g', { metaKey: true, shiftKey: true });
+    const dialog = await screen.findByTestId('glossary-quick-add');
+    expect(within(dialog).getByTestId('glossary-existing').textContent).toContain(
+      'alle talen: "x"',
+    );
   });
 
   it('works without a glossary (list fails)', async () => {

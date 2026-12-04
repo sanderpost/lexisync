@@ -892,6 +892,7 @@ function EditorWorkspace({ projectId, userId }: { projectId: string; userId?: st
                   state={quickAdd}
                   languages={catalog.languages.map((l) => l.code).filter((c) => c !== refLang)}
                   busy={quickBusy}
+                  terms={glossary.all}
                   onSubmit={(v) => void submitQuickAdd(v)}
                   onCancel={closeQuickAdd}
                 />
