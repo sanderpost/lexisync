@@ -6,17 +6,20 @@ import { ProjectIntelligencePanel } from '@/components/project-intelligence-pane
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
-import { useRouter } from 'next/navigation';
-import {
-  projectTabForCatalogTab,
-  projectTabHref,
-  type CatalogTab,
-} from '@/lib/editor-v2/project-routes';
+import { type CatalogTab } from '@/lib/editor-v2/project-routes';
 import { useTranslation } from 'react-i18next';
 import { EditorGrid, type EditorRow, type EditorSection } from '@/components/editor/editor-grid';
 import { LanguageMultiSelect } from '@/components/language-multiselect';
 import { registerOwnedJob } from '@/components/owned-jobs-registry';
 import { EmptyState } from '@/components/empty-state';
+import { CdnStatsSection, useInsights } from '@/components/project-cdn-panel';
+import { ReleasesSection, useReleases } from '@/components/project-releases-panel';
+import {
+  PublishHint,
+  PublishResultBanner,
+  StatusMessage,
+  type LastPublish,
+} from '@/components/publish-notice';
 
 type Lang = { code: string; name: string; isSource?: boolean };
 
@@ -43,22 +46,6 @@ type Catalog = {
   }[];
 };
 
-type ManifestRow = {
-  id: string;
-  version: string;
-  status: string;
-  source: string;
-  languages: string[];
-  namespaces: string[];
-  entryCount: number;
-  restoredFromId: string | null;
-  actorEmail: string | null;
-  publishedAt: string | null;
-  createdAt: string;
-  error: string | null;
-  idempotencyKey?: string;
-};
-
 type HistoryPayload = {
   sourceRevisions: {
     id: string;
@@ -81,41 +68,6 @@ type HistoryPayload = {
   }[];
 };
 
-type ComparePayload = {
-  a: { id: string; version: string; createdAt: string; entryCount: number };
-  b: { id: string; version: string; createdAt: string; entryCount: number };
-  summary: { added: number; removed: number; changed: number; unchanged: number };
-  added: { namespace: string; identifier: string; languageCode: string; value: string }[];
-  removed: { namespace: string; identifier: string; languageCode: string; value: string }[];
-  changed: {
-    namespace: string;
-    identifier: string;
-    languageCode: string;
-    from: string;
-    to: string;
-  }[];
-};
-
-type Insights = {
-  cdn: {
-    days: number;
-    totalHits: number;
-    versions: { version: string; hits: number; days: { day: string; hits: number }[] }[];
-  };
-  audit: {
-    id: string;
-    version: string;
-    userId?: string | null;
-    userEmail: string | null;
-    userName: string | null;
-    source: string;
-    languages: string[];
-    namespaces: string[];
-    slices: number;
-    createdAt: string;
-  }[];
-};
-
 /** Filter out junk language codes (empty, ellipsis, whitespace, etc.). */
 function isRealLangCode(code: string): boolean {
   return /^[a-zA-Z]{2,3}(-[a-zA-Z0-9]{2,8})?$/.test(code.trim());
@@ -124,21 +76,15 @@ function isRealLangCode(code: string): boolean {
 export function CatalogEditor({
   projectId,
   initialTab,
-  embedded = false,
 }: {
   projectId: string;
   /** Opens a section directly (Editor v2 project routes, v1 deep links). */
   initialTab?: CatalogTab;
-  /**
-   * ED-22: rendered inside an Editor v2 project route. No v1 header or tab
-   * strip, no `cols` URL param; switching section navigates to its route.
-   */
-  embedded?: boolean;
 }) {
   const { t, i18n } = useTranslation('dashboard');
   const storage = storageCopy(i18n?.language);
   const [catalog, setCatalog] = useState<Catalog | null>(null);
-  const [insights, setInsights] = useState<Insights | null>(null);
+  const { insights, loadInsights } = useInsights(projectId);
   const [error, setError] = useState('');
   const [msg, setMsg] = useState('');
   const [busy, setBusy] = useState(false);
@@ -182,11 +128,8 @@ export function CatalogEditor({
       ? 'intelligence'
       : 'editor';
   });
-  const router = useRouter();
   function changeTab(next: CatalogTab) {
-    if (embedded && next !== tab)
-      router.push(projectTabHref(projectId, projectTabForCatalogTab(next)));
-    else setTab(next);
+    setTab(next);
   }
   useEffect(() => {
     const t = setTimeout(() => setDebouncedSearch(searchInput.trim()), 300);
@@ -202,14 +145,13 @@ export function CatalogEditor({
   }, [debouncedSearch]);
 
   useEffect(() => {
-    if (embedded) return;
     try {
       window.localStorage.setItem(`lx-cols-${projectId}`, visibleLangs.join(','));
     } catch {}
     const url = new URL(window.location.href);
     url.searchParams.set('cols', visibleLangs.join(','));
     window.history.replaceState(null, '', url.toString());
-  }, [visibleLangs, projectId, embedded]);
+  }, [visibleLangs, projectId]);
   // Density toggle (Slice 2, UX spec): comfortable (default) vs compact.
   const [addKeyOpen, setAddKeyOpen] = useState(false);
   const [addKeyName, setAddKeyName] = useState('');
@@ -221,23 +163,15 @@ export function CatalogEditor({
   const [columnsOpen, setColumnsOpen] = useState(false);
   const [columnSearch, setColumnSearch] = useState('');
   const [selectedLangs, setSelectedLangs] = useState<string[]>([]);
-  const [lastPublish, setLastPublish] = useState<{
-    version?: string;
-    slices?: number;
-    blobOk?: boolean;
-    languages?: string[];
-    namespaces?: string[];
-    sampleUrls?: { tag: string; hash: string; language: string; namespace: string }[];
-    languagesUrl?: string;
-    publishedAt?: string;
-    error?: string;
-    manifestId?: string;
-  } | null>(null);
-  const [manifests, setManifests] = useState<ManifestRow[]>([]);
-  const [manifestsLoading, setManifestsLoading] = useState(false);
-  const [compareA, setCompareA] = useState('');
-  const [compareB, setCompareB] = useState('');
-  const [compare, setCompare] = useState<ComparePayload | null>(null);
+  const [lastPublish, setLastPublish] = useState<LastPublish | null>(null);
+  const releases = useReleases(projectId, {
+    setBusy,
+    setError,
+    setMsg,
+    onRestored: setLastPublish,
+    reloadInsights: loadInsights,
+  });
+  const { loadManifests } = releases;
   const [historyKey, setHistoryKey] = useState<{
     keyId: string;
     identifier: string;
@@ -358,28 +292,6 @@ export function CatalogEditor({
       setLoadingMore(false);
     }
   }, [projectId, catalogPage, catalogQuery, loadingMore]);
-
-  const loadInsights = useCallback(async () => {
-    const res = await fetch(`/api/projects/${encodeURIComponent(projectId)}/insights?days=30`);
-    if (!res.ok) return;
-    setInsights((await res.json()) as Insights);
-  }, [projectId]);
-
-  const loadManifests = useCallback(async () => {
-    setManifestsLoading(true);
-    try {
-      const res = await fetch(
-        `/api/publish?projectId=${encodeURIComponent(projectId)}&manifests=1&limit=40`,
-      );
-      if (!res.ok) return;
-      const data = (await res.json()) as { manifests: ManifestRow[] };
-      setManifests(data.manifests || []);
-      setCompareA((prev) => prev || data.manifests?.[1]?.id || data.manifests?.[0]?.id || '');
-      setCompareB((prev) => prev || data.manifests?.[0]?.id || '');
-    } finally {
-      setManifestsLoading(false);
-    }
-  }, [projectId]);
 
   useEffect(() => {
     void load();
@@ -606,61 +518,6 @@ export function CatalogEditor({
           ? e.message
           : t('editor.restoreFailed', { defaultValue: 'Restore failed' }),
       );
-    } finally {
-      setBusy(false);
-    }
-  }
-
-  async function rollbackManifest(manifestId: string, versionTag: string) {
-    const ok = window.confirm(
-      t('editor.restoreCdnConfirm', {
-        defaultValue:
-          'Restore CDN version "{{version}}" from this publication manifest?\n\n• Working-copy translations are NOT changed\n• CDN is rewritten from frozen snapshots\n• Apps on that version tag will serve the restored catalog',
-        version: versionTag,
-      }),
-    );
-    if (!ok) return;
-    setBusy(true);
-    setError('');
-    setMsg('');
-    try {
-      const res = await fetch('/api/publish', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          action: 'rollback',
-          manifestId,
-          targetVersion: versionTag,
-        }),
-      });
-      const body = await res.json();
-      if (!res.ok) throw new Error(body.error || 'Rollback failed');
-      setMsg(
-        `CDN “${body.version}” restored from manifest ${body.manifestId?.slice(0, 8)}… (${body.entryCount} entries)`,
-      );
-      setLastPublish(body);
-      await loadManifests();
-      await loadInsights();
-    } catch (e) {
-      setError(e instanceof Error ? e.message : 'Rollback failed');
-    } finally {
-      setBusy(false);
-    }
-  }
-
-  async function runCompare() {
-    if (!compareA || !compareB) return;
-    setBusy(true);
-    setError('');
-    try {
-      const res = await fetch(
-        `/api/publish?projectId=${encodeURIComponent(projectId)}&compareA=${encodeURIComponent(compareA)}&compareB=${encodeURIComponent(compareB)}`,
-      );
-      const body = await res.json();
-      if (!res.ok) throw new Error(body.error || 'Compare failed');
-      setCompare(body as ComparePayload);
-    } catch (e) {
-      setError(e instanceof Error ? e.message : 'Compare failed');
     } finally {
       setBusy(false);
     }
@@ -903,122 +760,55 @@ export function CatalogEditor({
 
   return (
     <div className="p-4 sm:p-6 lg:p-8 max-w-7xl mx-auto w-full">
-      {!embedded && (
-        <div className="flex flex-wrap items-start justify-between gap-4 mb-6">
-          <div>
-            <Link href="/dashboard" className="text-sm text-lx-accent">
-              {t('editor.backProjects', { defaultValue: '← Projects' })}
-            </Link>
-            <h1 className="text-3xl font-bold text-lx-ink mt-2">{catalog.project.name}</h1>
-            <div className="flex flex-wrap items-center gap-3 mt-2">
-              <p className="text-slate-500 text-sm font-mono">{projectId}</p>
-              <Link
-                href={`/projects/${projectId}/settings`}
-                className="text-sm text-lx-accent hover:underline"
-              >
-                {t('editor.openSettings', { defaultValue: 'Project settings →' })}
-              </Link>
-            </div>
-          </div>
-        </div>
-      )}
-
-      <p className="text-xs text-slate-500 mb-4 max-w-3xl">
-        {t('editor.publishHintStorage', { defaultValue: storage.publishHint })}
-      </p>
-
-      {lastPublish && (
-        <div className="mb-6 rounded-xl border border-emerald-200 bg-emerald-50 p-4 text-sm">
-          <div className="flex flex-wrap items-center justify-between gap-2 mb-2">
-            <p className="font-semibold text-emerald-900">
-              {t('editor.cdnLive', { defaultValue: '✓ CDN live — version' })}{' '}
-              <code className="font-mono">{lastPublish.version}</code>
-              {lastPublish.publishedAt ? (
-                <span className="font-normal text-emerald-800/80 ml-2 text-xs">
-                  {new Date(lastPublish.publishedAt).toLocaleString()}
-                </span>
-              ) : null}
-            </p>
-            {lastPublish.blobOk === false && (
-              <span className="text-xs font-medium text-amber-800 bg-amber-100 px-2 py-0.5 rounded">
-                {t('editor.storageWarning', { defaultValue: storage.storageWarning })}
-              </span>
-            )}
-          </div>
-          <p className="text-emerald-900/80 text-xs mb-3">
-            {lastPublish.slices} slices · {(lastPublish.languages || []).join(', ')} · ns:{' '}
-            {(lastPublish.namespaces || []).join(', ')}
-          </p>
-          <div className="space-y-1.5 font-mono text-[11px] text-slate-700 break-all">
-            <p>
-              <span className="text-slate-500">
-                {t('editor.appCdn', { defaultValue: 'App CDN (tag):' })}{' '}
-              </span>
-              {typeof window !== 'undefined'
-                ? `${window.location.origin}/cdn/${projectId}/${lastPublish.version}/en/${lastPublish.namespaces?.[0] || 'common'}`
-                : `/cdn/${projectId}/${lastPublish.version}/…`}
-            </p>
-            {process.env.NEXT_PUBLIC_CDN_URL && (
-              <p>
-                <span className="text-slate-500">
-                  {t('editor.customDomain', { defaultValue: 'Custom domain:' })}{' '}
-                </span>
-                {process.env.NEXT_PUBLIC_CDN_URL.replace(/\/$/, '')}/{projectId}/
-                {lastPublish.version}/en/
-                {lastPublish.namespaces?.[0] || 'common'}.json
-              </p>
-            )}
-            {lastPublish.sampleUrls?.[0]?.hash && (
-              <p>
-                <span className="text-slate-500">
-                  {t('editor.immutableUrl', { defaultValue: 'Immutable hash URL:' })}{' '}
-                </span>
-                {lastPublish.sampleUrls[0].hash}
-              </p>
-            )}
-          </div>
-          <p className="text-[11px] text-emerald-900/70 mt-3">
-            {t('editor.verifyCdn', {
-              defaultValue:
-                'Verify: open the tag URL in a new tab — you should see JSON immediately after publish.',
-            })}
-          </p>
-        </div>
-      )}
-
-      {!embedded && (
-        <div className="flex gap-2 mb-6 border-b border-lx-line overflow-x-auto">
-          {(
-            [
-              ['editor', t('editor.tab.translations', { defaultValue: 'Translations' })],
-              ['quality', t('editor.tab.quality', { defaultValue: 'Quality & review' })],
-              ['intelligence', t('editor.tab.intelligence', { defaultValue: 'Intelligence' })],
-              ['releases', t('editor.tab.releases', { defaultValue: 'Releases & history' })],
-              ['stats', t('editor.tab.stats', { defaultValue: 'CDN stats & audit' })],
-            ] as const
-          ).map(([id, label]) => (
-            <button
-              key={id}
-              type="button"
-              onClick={() => changeTab(id)}
-              className={`px-4 py-2 text-sm font-medium border-b-2 -mb-px shrink-0 ${
-                tab === id
-                  ? 'border-lx-accent text-lx-accent'
-                  : 'border-transparent text-slate-500 hover:text-slate-800'
-              }`}
+      <div className="flex flex-wrap items-start justify-between gap-4 mb-6">
+        <div>
+          <Link href="/dashboard" className="text-sm text-lx-accent">
+            {t('editor.backProjects', { defaultValue: '← Projects' })}
+          </Link>
+          <h1 className="text-3xl font-bold text-lx-ink mt-2">{catalog.project.name}</h1>
+          <div className="flex flex-wrap items-center gap-3 mt-2">
+            <p className="text-slate-500 text-sm font-mono">{projectId}</p>
+            <Link
+              href={`/projects/${projectId}/settings`}
+              className="text-sm text-lx-accent hover:underline"
             >
-              {label}
-            </button>
-          ))}
-          <div className="ml-auto flex items-center gap-2 pb-2" />
+              {t('editor.openSettings', { defaultValue: 'Project settings →' })}
+            </Link>
+          </div>
         </div>
-      )}
+      </div>
 
-      {(msg || error) && (
-        <p className={`mb-4 text-sm ${error ? 'text-red-600' : 'text-emerald-600'}`}>
-          {error || msg}
-        </p>
-      )}
+      <PublishHint />
+
+      <PublishResultBanner projectId={projectId} lastPublish={lastPublish} />
+
+      <div className="flex gap-2 mb-6 border-b border-lx-line overflow-x-auto">
+        {(
+          [
+            ['editor', t('editor.tab.translations', { defaultValue: 'Translations' })],
+            ['quality', t('editor.tab.quality', { defaultValue: 'Quality & review' })],
+            ['intelligence', t('editor.tab.intelligence', { defaultValue: 'Intelligence' })],
+            ['releases', t('editor.tab.releases', { defaultValue: 'Releases & history' })],
+            ['stats', t('editor.tab.stats', { defaultValue: 'CDN stats & audit' })],
+          ] as const
+        ).map(([id, label]) => (
+          <button
+            key={id}
+            type="button"
+            onClick={() => changeTab(id)}
+            className={`px-4 py-2 text-sm font-medium border-b-2 -mb-px shrink-0 ${
+              tab === id
+                ? 'border-lx-accent text-lx-accent'
+                : 'border-transparent text-slate-500 hover:text-slate-800'
+            }`}
+          >
+            {label}
+          </button>
+        ))}
+        <div className="ml-auto flex items-center gap-2 pb-2" />
+      </div>
+
+      <StatusMessage msg={msg} error={error} />
 
       {tab === 'quality' && (
         <ProjectQualityPanel
@@ -1034,380 +824,9 @@ export function CatalogEditor({
         />
       )}
 
-      {tab === 'releases' && (
-        <div className="space-y-8">
-          <section className="rounded-xl border border-lx-line bg-white p-4 sm:p-6">
-            <h2 className="mb-1 font-semibold text-lx-ink">
-              {t('editor.rollbackHowTitle', { defaultValue: 'How rollback works' })}
-            </h2>
-            <p className="mb-3 max-w-3xl text-sm text-lx-ink-muted">
-              {t('editor.rollbackHowBody', {
-                defaultValue:
-                  'Each publish freezes a PublicationManifest: exact values + revision IDs. Restore to CDN rewrites only the published CDN tag from those snapshots. Your editor working copy stays as-is — apps on that version tag get the old catalog back.',
-              })}
-            </p>
-            <p className="text-xs text-slate-500">
-              {t('editor.rollbackHowFoot', {
-                defaultValue:
-                  'Working-copy undo is separate: open a key’s history → Restore revision (creates a new revision with origin restore).',
-              })}
-            </p>
-          </section>
+      {tab === 'releases' && <ReleasesSection releases={releases} busy={busy} />}
 
-          <section className="rounded-xl border border-lx-line bg-white p-4 sm:p-6">
-            <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
-              <div>
-                <h2 className="font-semibold text-lx-ink">
-                  {t('editor.manifestsTitle', { defaultValue: 'Publication manifests' })}
-                </h2>
-                <p className="text-sm text-slate-500">
-                  {t('editor.manifestsSub', { defaultValue: 'Every publish / rollback attempt.' })}
-                </p>
-              </div>
-              <button
-                type="button"
-                disabled={manifestsLoading || busy}
-                onClick={() => void loadManifests()}
-                className="rounded-lg border border-lx-line px-3 py-1.5 text-sm text-slate-700"
-              >
-                {manifestsLoading
-                  ? t('editor.loadingShort', { defaultValue: 'Loading…' })
-                  : t('editor.refresh', { defaultValue: 'Refresh' })}
-              </button>
-            </div>
-            {manifestsLoading && !manifests.length ? (
-              <p className="text-sm text-slate-500">
-                {t('editor.loadingManifests', { defaultValue: 'Loading manifests…' })}
-              </p>
-            ) : !manifests.length ? (
-              <p className="text-sm text-slate-500">
-                {t('editor.noManifests', {
-                  defaultValue: 'No manifests yet — publish once to create the first freeze.',
-                })}
-              </p>
-            ) : (
-              <div className="overflow-x-auto">
-                <table className="w-full min-w-[44rem] text-sm">
-                  <thead className="text-left text-slate-500">
-                    <tr>
-                      <th className="pb-2 font-medium">
-                        {t('editor.col.when', { defaultValue: 'When' })}
-                      </th>
-                      <th className="pb-2 font-medium">
-                        {t('editor.col.version', { defaultValue: 'Version' })}
-                      </th>
-                      <th className="pb-2 font-medium">
-                        {t('editor.col.status', { defaultValue: 'Status' })}
-                      </th>
-                      <th className="pb-2 font-medium">
-                        {t('editor.col.source', { defaultValue: 'Source' })}
-                      </th>
-                      <th className="pb-2 font-medium">
-                        {t('editor.col.entries', { defaultValue: 'Entries' })}
-                      </th>
-                      <th className="pb-2 font-medium">
-                        {t('editor.col.who', { defaultValue: 'Who' })}
-                      </th>
-                      <th className="pb-2 font-medium">
-                        {t('editor.col.actions', { defaultValue: 'Actions' })}
-                      </th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {manifests.map((m) => (
-                      <tr key={m.id} className="border-t border-slate-100 align-top">
-                        <td className="whitespace-nowrap py-2 text-xs text-lx-ink-muted">
-                          {new Date(m.publishedAt || m.createdAt).toLocaleString()}
-                        </td>
-                        <td className="py-2 font-mono text-xs">
-                          {m.version}
-                          {m.restoredFromId ? (
-                            <span className="mt-0.5 block text-[10px] text-amber-700">
-                              {t('editor.rollback', { defaultValue: 'rollback' })}
-                            </span>
-                          ) : null}
-                        </td>
-                        <td className="py-2">
-                          <span
-                            className={`rounded px-1.5 py-0.5 text-[11px] font-medium ${
-                              m.status === 'published'
-                                ? 'bg-emerald-50 text-emerald-800'
-                                : m.status === 'failed'
-                                  ? 'bg-red-50 text-red-700'
-                                  : 'bg-slate-100 text-lx-ink-muted'
-                            }`}
-                          >
-                            {m.status}
-                          </span>
-                          {m.error ? (
-                            <span className="mt-1 block max-w-[12rem] text-[10px] text-red-600">
-                              {m.error}
-                            </span>
-                          ) : null}
-                        </td>
-                        <td className="py-2 text-xs capitalize text-lx-ink-muted">{m.source}</td>
-                        <td className="py-2 text-xs">{m.entryCount}</td>
-                        <td className="break-all py-2 text-xs text-slate-500">
-                          {m.actorEmail || '—'}
-                        </td>
-                        <td className="py-2">
-                          <div className="flex flex-wrap gap-1">
-                            <button
-                              type="button"
-                              disabled={busy || m.status !== 'published'}
-                              onClick={() => void rollbackManifest(m.id, m.version)}
-                              className="rounded border border-amber-200 bg-amber-50 px-2 py-1 text-xs text-amber-900 disabled:opacity-40"
-                              title="Rewrite CDN tag from this frozen snapshot"
-                            >
-                              Restore to CDN
-                            </button>
-                            <button
-                              type="button"
-                              onClick={() => {
-                                setCompareA(m.id);
-                                changeTab('releases');
-                              }}
-                              className="rounded border border-lx-line px-2 py-1 text-xs text-lx-ink-muted"
-                            >
-                              Use as A
-                            </button>
-                            <button
-                              type="button"
-                              onClick={() => setCompareB(m.id)}
-                              className="rounded border border-lx-line px-2 py-1 text-xs text-lx-ink-muted"
-                            >
-                              Use as B
-                            </button>
-                          </div>
-                        </td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
-            )}
-          </section>
-
-          <section className="rounded-xl border border-lx-line bg-white p-4 sm:p-6">
-            <h2 className="mb-1 font-semibold text-lx-ink">Diff two publications</h2>
-            <p className="mb-4 text-sm text-slate-500">
-              Compare frozen catalogs (not the live editor). B is typically the newer publish.
-            </p>
-            <div className="mb-4 flex flex-wrap items-end gap-3">
-              <label className="text-xs text-slate-500">
-                {t('editor.diffALabel', { defaultValue: 'Manifest A (older)' })}
-                <select
-                  className="mt-1 block max-w-full rounded-lg border border-slate-300 px-2 py-2 font-mono text-xs sm:min-w-[16rem]"
-                  value={compareA}
-                  onChange={(e) => setCompareA(e.target.value)}
-                >
-                  <option value="" disabled>
-                    {t('editor.diffPickA', { defaultValue: 'Select manifest A' })}
-                  </option>
-                  {manifests.map((m) => (
-                    <option key={m.id} value={m.id}>
-                      {m.version} · {new Date(m.createdAt).toLocaleString()} · {m.id.slice(0, 8)}
-                    </option>
-                  ))}
-                </select>
-              </label>
-              <label className="text-xs text-slate-500">
-                {t('editor.diffBLabel', { defaultValue: 'Manifest B (newer)' })}
-                <select
-                  className="mt-1 block max-w-full rounded-lg border border-slate-300 px-2 py-2 font-mono text-xs sm:min-w-[16rem]"
-                  value={compareB}
-                  onChange={(e) => setCompareB(e.target.value)}
-                >
-                  <option value="" disabled>
-                    {t('editor.diffPickB', { defaultValue: 'Select manifest B' })}
-                  </option>
-                  {manifests.map((m) => (
-                    <option key={m.id} value={m.id}>
-                      {m.version} · {new Date(m.createdAt).toLocaleString()} · {m.id.slice(0, 8)}
-                    </option>
-                  ))}
-                </select>
-              </label>
-              <button
-                type="button"
-                disabled={busy || !compareA || !compareB || compareA === compareB}
-                onClick={() => void runCompare()}
-                className="rounded-lg bg-lx-ink px-4 py-2 text-sm font-medium text-white disabled:opacity-40"
-              >
-                Compare
-              </button>
-            </div>
-            {compare && (
-              <div className="space-y-4">
-                <div className="flex flex-wrap gap-3 text-sm">
-                  <span className="rounded-lg bg-emerald-50 px-3 py-1 text-emerald-800">
-                    +{compare.summary.added} added
-                  </span>
-                  <span className="rounded-lg bg-red-50 px-3 py-1 text-red-800">
-                    −{compare.summary.removed} removed
-                  </span>
-                  <span className="rounded-lg bg-amber-50 px-3 py-1 text-amber-900">
-                    ~{compare.summary.changed} changed
-                  </span>
-                  <span className="rounded-lg bg-slate-100 px-3 py-1 text-lx-ink-muted">
-                    {compare.summary.unchanged} unchanged
-                  </span>
-                </div>
-                {compare.changed.length > 0 && (
-                  <div>
-                    <h3 className="mb-2 text-sm font-medium text-slate-800">Changed</h3>
-                    <ul className="max-h-64 space-y-2 overflow-y-auto text-xs">
-                      {compare.changed.map((c, i) => (
-                        <li
-                          key={`${c.namespace}-${c.identifier}-${c.languageCode}-${i}`}
-                          className="rounded-lg border border-slate-100 bg-slate-50 p-2"
-                        >
-                          <p className="font-mono text-slate-700">
-                            {c.namespace}.{c.identifier}{' '}
-                            <span className="text-slate-400">[{c.languageCode}]</span>
-                          </p>
-                          <p className="mt-1 text-red-700/90 line-through">{c.from || '∅'}</p>
-                          <p className="text-emerald-800">{c.to || '∅'}</p>
-                        </li>
-                      ))}
-                    </ul>
-                  </div>
-                )}
-                {compare.added.length > 0 && (
-                  <div>
-                    <h3 className="mb-2 text-sm font-medium text-slate-800">Added in B</h3>
-                    <ul className="max-h-40 space-y-1 overflow-y-auto text-xs text-lx-ink-muted">
-                      {compare.added.map((c, i) => (
-                        <li key={`a-${i}`} className="font-mono">
-                          + {c.namespace}.{c.identifier} [{c.languageCode}]: {c.value.slice(0, 80)}
-                        </li>
-                      ))}
-                    </ul>
-                  </div>
-                )}
-                {compare.removed.length > 0 && (
-                  <div>
-                    <h3 className="mb-2 text-sm font-medium text-slate-800">Removed in B</h3>
-                    <ul className="max-h-40 space-y-1 overflow-y-auto text-xs text-lx-ink-muted">
-                      {compare.removed.map((c, i) => (
-                        <li key={`r-${i}`} className="font-mono">
-                          − {c.namespace}.{c.identifier} [{c.languageCode}]: {c.value.slice(0, 80)}
-                        </li>
-                      ))}
-                    </ul>
-                  </div>
-                )}
-              </div>
-            )}
-          </section>
-        </div>
-      )}
-
-      {tab === 'stats' && (
-        <div className="space-y-8">
-          <section className="bg-white border border-lx-line rounded-xl p-6">
-            <h2 className="font-semibold text-lx-ink mb-1">CDN downloads (last 30 days)</h2>
-            <p className="text-sm text-slate-500 mb-4">
-              Successful GETs on{' '}
-              <code className="text-xs bg-slate-100 px-1 rounded">/api/cdn/…</code> per version.
-            </p>
-            {!insights ? (
-              <p className="text-slate-400 text-sm">Loading…</p>
-            ) : (
-              <>
-                <p className="text-3xl font-bold text-lx-ink mb-4">
-                  {insights.cdn.totalHits.toLocaleString()}{' '}
-                  <span className="text-base font-medium text-slate-500">hits</span>
-                </p>
-                {insights.cdn.versions.length === 0 ? (
-                  <p className="text-sm text-slate-500">No CDN traffic recorded yet.</p>
-                ) : (
-                  <table className="w-full text-sm">
-                    <thead className="text-left text-slate-500">
-                      <tr>
-                        <th className="pb-2 font-medium">
-                          {t('editor.col.version', { defaultValue: 'Version' })}
-                        </th>
-                        <th className="pb-2 font-medium">Hits</th>
-                        <th className="pb-2 font-medium">By day</th>
-                      </tr>
-                    </thead>
-                    <tbody>
-                      {insights.cdn.versions.map((v) => (
-                        <tr key={v.version} className="border-t border-slate-100">
-                          <td className="py-2 font-mono text-xs">{v.version}</td>
-                          <td className="py-2 font-semibold">{v.hits.toLocaleString()}</td>
-                          <td className="py-2 text-xs text-slate-500">
-                            {v.days
-                              .slice(0, 7)
-                              .map((d) => `${d.day}: ${d.hits}`)
-                              .join(' · ')}
-                            {v.days.length > 7 ? ' …' : ''}
-                          </td>
-                        </tr>
-                      ))}
-                    </tbody>
-                  </table>
-                )}
-              </>
-            )}
-          </section>
-
-          <section className="bg-white border border-lx-line rounded-xl p-6">
-            <h2 className="font-semibold text-lx-ink mb-1">Publish audit log</h2>
-            <p className="text-sm text-slate-500 mb-4">Who published which version, and when.</p>
-            {!insights?.audit?.length ? (
-              <p className="text-sm text-slate-500">
-                No publishes recorded yet (new audit starts now).
-              </p>
-            ) : (
-              <div className="overflow-x-auto">
-                <table className="w-full text-sm">
-                  <thead className="text-left text-slate-500">
-                    <tr>
-                      <th className="pb-2 font-medium">
-                        {t('editor.col.when', { defaultValue: 'When' })}
-                      </th>
-                      <th className="pb-2 font-medium">
-                        {t('editor.col.version', { defaultValue: 'Version' })}
-                      </th>
-                      <th className="pb-2 font-medium">
-                        {t('editor.col.who', { defaultValue: 'Who' })}
-                      </th>
-                      <th className="pb-2 font-medium">
-                        {t('editor.col.source', { defaultValue: 'Source' })}
-                      </th>
-                      <th className="pb-2 font-medium">Scope</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {insights.audit.map((e) => (
-                      <tr key={e.id} className="border-t border-slate-100 align-top">
-                        <td className="py-2 text-xs text-lx-ink-muted whitespace-nowrap">
-                          {new Date(e.createdAt).toLocaleString()}
-                        </td>
-                        <td className="py-2 font-mono text-xs">{e.version}</td>
-                        <td className="py-2">
-                          <div className="font-medium">{e.userName || '—'}</div>
-                          <div className="text-xs text-slate-500">
-                            {e.userEmail ||
-                              e.userId ||
-                              t('editor.apiKey', { defaultValue: 'API key' })}
-                          </div>
-                        </td>
-                        <td className="py-2 capitalize text-xs">{e.source}</td>
-                        <td className="py-2 text-xs text-lx-ink-muted">
-                          {e.languages?.join(', ')} · {e.namespaces?.join(', ')} · {e.slices} slices
-                        </td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
-            )}
-          </section>
-        </div>
-      )}
+      {tab === 'stats' && <CdnStatsSection insights={insights} />}
 
       {tab === 'editor' && (
         <>

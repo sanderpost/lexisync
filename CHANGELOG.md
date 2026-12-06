@@ -64,6 +64,11 @@ The app/Docker image and the npm packages (`lexisync`, `lexisync-react`,
   is now gated only by the platform toggle and per-request limits.
 
 ### Changed
+- Editor v2 project routes Releases (`/projects/:id/releases`) and CDN & audit
+  (`/projects/:id/cdn`) render standalone sections (`ProjectReleasesPanel`, `ProjectCdnPanel`)
+  instead of the embedded v1 catalog editor, so they no longer load the catalog first. The
+  v1 editor (flag off) uses the same sections for its tabs; content and actions are unchanged.
+  Prepares removing the v1 editor.
 - Platform admin tab "AI pricing" is now "AI settings" (`/api/admin/ai-settings`).
 - **Behaviour change — drafts are no longer published.** Values with `contentStatus = draft`
   (Editor v2 "Opslaan als concept" and AI batch results on a selection) are left out of every
