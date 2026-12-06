@@ -301,6 +301,7 @@ export function KeyScreenshots({ projectId, keyId }: { projectId: string; keyId:
           ref={fileRef}
           type="file"
           data-testid="shot-file"
+          aria-label={NL.shotsUpload}
           accept={SCREENSHOT_TYPES.join(',')}
           className="hidden"
           onChange={(e) => {

@@ -207,6 +207,12 @@ export const NL = {
   colTranslations: 'Vertalingen',
   resizeKeyColumn: 'Breedte keykolom',
   sourceLabel: 'bron',
+  emptyValue: 'leeg',
+  savedSaid: (key: string, lang: string) => `${key} (${lang}) opgeslagen.`,
+  saveFailedSaid: (key: string, lang: string) =>
+    `Opslaan van ${key} (${lang}) mislukt. Je tekst staat er nog.`,
+  saveConflictSaid: (key: string, lang: string) =>
+    `${key} (${lang}) is intussen door iemand anders gewijzigd. Kies welke versie blijft.`,
   outsideLabel: 'buiten weergave',
   emptySource: 'Lege bron, druk op Enter om te schrijven',
   emptyTarget: 'Nog niet vertaald, druk op Enter om te schrijven',
