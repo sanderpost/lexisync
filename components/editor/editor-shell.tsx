@@ -33,6 +33,7 @@ import { useKeyComments } from './use-key-comments';
 import { openCommentCounts, type CommentDto } from '@/lib/editor-v2/comments';
 import { useKeyHistory } from './use-key-history';
 import {
+  catalogPatchesAfterRestore,
   otherLanguages,
   staleSourceDiff,
   timeline,
@@ -940,11 +941,19 @@ function EditorWorkspace({ projectId, userId }: { projectId: string; userId?: st
     if (!res?.ok) return setMessage(NL.historyRestoreFailed);
     const data = (await res.json().catch(() => ({}))) as { revisionId?: string | null };
     const keyId = activeKey.id;
-    catalog.patchCell(keyId, e.languageCode, e.value, {
-      currentRevisionId: data.revisionId ?? null,
-      reviewStatus: 'unreviewed',
-      ...(e.languageCode !== refLang ? { stale: false } : {}),
-    });
+    const key = catalog.keys.find((k) => k.id === keyId);
+    const keyLangs = [
+      ...new Set([...Object.keys(key?.translations ?? {}), ...Object.keys(key?.meta ?? {})]),
+    ];
+    for (const p of catalogPatchesAfterRestore({
+      restoredLang: e.languageCode,
+      restoredValue: e.value,
+      sourceLang: refLang,
+      revisionId: data.revisionId ?? null,
+      keyLangs,
+    })) {
+      catalog.patchCell(keyId, p.lang, p.value ?? key?.translations[p.lang] ?? '', p.meta);
+    }
     cells.current.delete(`${keyId}:${e.languageCode}`);
     setUndone((u) => ({ keyId: activeView.id, lang: e.languageCode, n: (u?.n ?? 0) + 1 }));
     setMessage(NL.historyRestored(e.revision));
@@ -1436,6 +1445,7 @@ function EditorWorkspace({ projectId, userId }: { projectId: string; userId?: st
                     onAdd={keyComments.add}
                     onEdit={keyComments.edit}
                     onResolve={keyComments.resolve}
+                    onDelete={keyComments.remove}
                   />
                 }
                 history={
