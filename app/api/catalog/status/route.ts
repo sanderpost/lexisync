@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server';
 import { loadDuplicateGroups } from '@/lib/duplicates';
+import { findPluralGroups, pluralUnits } from '@/lib/editor-v2/plurals';
 import type { Prisma } from '@prisma/client';
 import prisma from '@/lib/prisma';
 import { getSession } from '@/lib/session';
@@ -26,7 +27,8 @@ async function resolveOrgId(req: Request) {
  * sidebar counts and progress chips. Counts use the same where builders as
  * the /api/catalog filters, so a count always equals the filtered total.
  *
- * Response: { totalKeys, language, statuses, flags, progress: { [lang]: { translated, reviewed } },
+ * Response: { totalKeys, units, language, statuses, flags,
+ *   progress: { [lang]: { translated, reviewed } } (out of `units`: a plural group is one unit),
  *   publish: { published, draft } }
  *
  * `publish` (ED-P1) is project-wide, all languages: values a publish writes to
@@ -84,6 +86,49 @@ export async function GET(req: Request) {
       progress[code] = { translated: totalKeys - untranslated, reviewed };
     }
 
+    // ED-14: a plural group is one progress unit, translated (reviewed) only
+    // when every category the language needs has a translated (reviewed) form.
+    const idRows = await prisma.key.findMany({
+      where: base,
+      select: { id: true, identifier: true, namespace: { select: { name: true } } },
+    });
+    const groups = findPluralGroups(
+      idRows.map((k) => ({
+        id: k.id,
+        identifier: k.identifier,
+        namespace: k.namespace.name,
+        translations: {},
+        meta: {},
+      })),
+    );
+    let units = totalKeys;
+    if (groups.size) {
+      const memberIds = [...groups.values()].flatMap((g) =>
+        Object.values(g.forms).map((k) => k!.id),
+      );
+      const idsWhere = async (w: Prisma.KeyWhereInput) =>
+        new Set(
+          (
+            await prisma.key.findMany({
+              where: { AND: [base, w, { id: { in: memberIds } }] },
+              select: { id: true },
+            })
+          ).map((k) => k.id),
+        );
+      for (const code of codes) {
+        const untranslated = await idsWhere(statusKeyWhere('untranslated', code, ref));
+        const translated = new Set(memberIds.filter((id) => !untranslated.has(id)));
+        const reviewed = await idsWhere(statusKeyWhere('reviewed', code, ref));
+        const t = pluralUnits(groups.values(), code, translated);
+        const r = pluralUnits(groups.values(), code, reviewed);
+        progress[code] = {
+          translated: progress[code].translated - t.doneMembers + t.doneGroups,
+          reviewed: progress[code].reviewed - r.doneMembers + r.doneGroups,
+        };
+        units = totalKeys - t.members + t.groups;
+      }
+    }
+
     const inProject: Prisma.TranslationWhereInput = { key: { namespace: { projectId } } };
     const draft = await prisma.translation.count({
       where: { ...inProject, contentStatus: 'draft' },
@@ -98,6 +143,7 @@ export async function GET(req: Request) {
       statuses,
       flags,
       progress,
+      units,
       publish: { published, draft },
     });
   } catch {

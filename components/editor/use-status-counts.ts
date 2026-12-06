@@ -9,6 +9,8 @@ export type StatusCounts = {
   statuses: Record<EditorStatus, number>;
   flags: Record<EditorFlag, number>;
   progress: Record<string, { translated: number; reviewed: number }>;
+  /** ED-14: progress denominator (a plural group counts once). */
+  units?: number;
   /** ED-P1: project-wide values a publish writes vs drafts it leaves out. */
   publish?: { published: number; draft: number };
 };

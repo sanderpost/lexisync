@@ -110,8 +110,17 @@ describe('groups and projection', () => {
     expect([...g.keys()]).toEqual(['pl:a:files', 'pl:a:only', 'pl:a:place:ordinal']);
     expect(Object.keys(g.get('pl:a:files')!.forms)).toEqual(['one', 'other', 'few']);
     expect(tabsFor(g.get('pl:a:files')!, 'pl')).toEqual(['one', 'few', 'many', 'other']);
-    expect(tabsFor(g.get('pl:a:files')!, 'en')).toEqual(['one', 'few', 'other']);
-    expect(tabsFor(g.get('pl:a:files')!, 'ja')).toEqual(['one', 'few', 'other']);
+    // A form another language needs (pl few) is no tab in en; ja only has other.
+    expect(tabsFor(g.get('pl:a:files')!, 'en')).toEqual(['one', 'other']);
+    expect(tabsFor(g.get('pl:a:files')!, 'nl')).toEqual(['one', 'other']);
+    expect(tabsFor(g.get('pl:a:files')!, 'ja')).toEqual(['other']);
+    const zero = findPluralGroups([k('z0', 'n_zero'), k('z1', 'n_other')]).get('pl:a:n')!;
+    expect(tabsFor(zero, 'en')).toEqual(['zero', 'one', 'other']);
+    expect(tabsFor(zero, 'ar')).toEqual(['zero', 'one', 'two', 'few', 'many', 'other']);
+    const ordZero = findPluralGroups([k('o0', 'n_ordinal_zero'), k('o1', 'n_ordinal_other')]).get(
+      'pl:a:n:ordinal',
+    )!;
+    expect(tabsFor(ordZero, 'nl')).toEqual(['other']);
   });
 
   it('one view key per group at the first form; rows show the active tab', () => {
@@ -126,7 +135,7 @@ describe('groups and projection', () => {
     ]);
     const files = view[1];
     expect(files.identifier).toBe('files');
-    expect(files.plural!.active).toEqual({ en: 'one', pl: 'one', ja: 'one' });
+    expect(files.plural!.active).toEqual({ en: 'one', pl: 'one', ja: 'other' });
     expect(files.translations).toEqual({ en: '{{count}} file', pl: '{{count}} plik' });
     expect(files.meta.pl).toEqual({ contentStatus: 'active' });
     expect(files.plural!.required.pl).toEqual(['one', 'few', 'many', 'other']);

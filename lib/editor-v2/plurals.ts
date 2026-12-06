@@ -122,16 +122,18 @@ export function findPluralGroups<K extends KeyLike>(keys: K[]): Map<string, Plur
   return all;
 }
 
-/** Tabs for one language: the required categories plus any extra existing form. */
+/**
+ * Tabs for one language: exactly the categories it needs. An existing
+ * `_zero` form is shown too (i18next uses it for count 0 in any language).
+ */
 export function tabsFor<K extends KeyLike>(group: PluralGroup<K>, lng: string): PluralCategory[] {
-  const set = new Set(requiredCategories(lng, group.ordinal));
-  for (const c of Object.keys(group.forms) as PluralCategory[]) set.add(c);
-  return [...set].sort(byCanon);
+  const tabs = requiredCategories(lng, group.ordinal);
+  return group.forms.zero && !group.ordinal && !tabs.includes('zero') ? ['zero', ...tabs] : tabs;
 }
 
 export type PluralView<K extends KeyLike> = {
   group: PluralGroup<K>;
-  /** Tabs per language (required first-class, extra existing forms too). */
+  /** Tabs per language (the required categories; plus an existing _zero). */
   tabs: Record<string, PluralCategory[]>;
   required: Record<string, PluralCategory[]>;
   /** Active tab per language. */

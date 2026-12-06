@@ -889,8 +889,9 @@ function EditorWorkspace({ projectId, userId }: { projectId: string; userId?: st
         }
         chips={visibleTargets.map((c) => {
           const p = counts?.progress[c];
-          const t = p ? percent(p.translated, counts!.totalKeys) : null;
-          const r = p ? percent(p.reviewed, counts!.totalKeys) : null;
+          const units = counts?.units ?? counts?.totalKeys ?? 0;
+          const t = p ? percent(p.translated, units) : null;
+          const r = p ? percent(p.reviewed, units) : null;
           return (
             <span
               key={c}
