@@ -20,6 +20,7 @@ export function EditorTopBar({
   viewButton,
   onPublish,
   publishing,
+  publishCounts,
   sidebarCollapsed,
   panelCollapsed,
   onToggleSidebar,
@@ -34,6 +35,8 @@ export function EditorTopBar({
   viewButton?: ReactNode;
   onPublish: () => void;
   publishing: boolean;
+  /** ED-P1: published vs draft values (drafts are not published). */
+  publishCounts?: { published: number; draft: number } | null;
   sidebarCollapsed: boolean;
   panelCollapsed: boolean;
   onToggleSidebar: () => void;
@@ -113,6 +116,15 @@ export function EditorTopBar({
             </ul>
           )}
         </div>
+        {publishCounts && (
+          <span
+            data-testid="publish-counts"
+            title={NL.publishCountsHint}
+            className="whitespace-nowrap text-[11px] text-slate-500"
+          >
+            {NL.publishCounts(publishCounts.published, publishCounts.draft)}
+          </span>
+        )}
         <button
           type="button"
           onClick={onPublish}

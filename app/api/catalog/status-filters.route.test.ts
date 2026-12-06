@@ -101,6 +101,14 @@ const db = {
     }),
   },
   translation: {
+    count: vi.fn(
+      async ({ where }: any) =>
+        data.translations.filter((t) =>
+          where.NOT
+            ? t.contentStatus !== where.NOT.contentStatus
+            : t.contentStatus === where.contentStatus,
+        ).length,
+    ),
     findMany: vi.fn(async ({ where }: any) =>
       data.translations
         .filter((t) => matchTranslation(t, where))
@@ -258,6 +266,13 @@ describe('ED-6 status counts and filters', () => {
     const c = await counts('nl');
     expect(c.statuses).toEqual({ untranslated: 3, draft: 1, needs_review: 4, reviewed: 4 });
     expect(c.flags).toEqual({ stale: 2, issues: 1, over_length: 2, ai: 1, duplicate: 0 });
+  });
+
+  it('ED-P1: project-wide published vs draft counts', async () => {
+    const c = await counts('nl');
+    const draft = data.translations.filter((t) => t.contentStatus === 'draft').length;
+    expect(draft).toBeGreaterThan(0);
+    expect(c.publish).toEqual({ published: data.translations.length - draft, draft });
   });
 
   it('every status and flag filter returns exactly its count, across cursor pages, with all languages', async () => {
