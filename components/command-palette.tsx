@@ -5,6 +5,7 @@ import { useRouter } from 'next/navigation';
 import { Command, Search } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { usePaletteActions } from '@/components/palette-registry';
+import { docsSiteUrl } from '@/lib/docs-redirects';
 
 type Action = {
   id: string;
@@ -37,7 +38,9 @@ export function CommandPalette() {
       {
         id: 'docs',
         label: t('nav.docs', { defaultValue: 'Docs' }),
-        run: () => router.push('/docs'),
+        run: () => {
+          window.location.assign(docsSiteUrl());
+        },
       },
     ],
     [router, t],

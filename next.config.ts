@@ -1,4 +1,5 @@
 import type { NextConfig } from 'next';
+import { docsSiteRedirects } from './lib/docs-redirects';
 
 const isProd = process.env.NODE_ENV === 'production';
 
@@ -59,6 +60,7 @@ const nextConfig: NextConfig = {
       { source: '/dashboard/projects/:path*', destination: '/projects/:path*', permanent: false },
       { source: '/dashboard/admin', destination: '/admin', permanent: false },
       { source: '/dashboard/settings', destination: '/settings', permanent: false },
+      ...docsSiteRedirects(),
     ];
   },
   async headers() {

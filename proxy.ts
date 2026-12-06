@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
+import { docsSiteUrl } from './lib/docs-redirects';
 
 /**
  * Host-based routing for cdn.lexisync.app (and cdn.* previews).
@@ -29,7 +30,7 @@ export function proxy(req: NextRequest) {
     return NextResponse.json({
       service: 'lexisync-cdn',
       ok: true,
-      docs: 'https://lexisync.app/docs#cdn',
+      docs: docsSiteUrl('/cdn'),
     });
   }
 

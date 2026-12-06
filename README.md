@@ -12,7 +12,7 @@ Free and MIT licensed — no subscriptions, plans or paywalls. You run it; your 
 
 - **Docker image**: `ghcr.io/sanderpost/lexisync` · **npm**: [`lexisync`](https://www.npmjs.com/package/lexisync) (CLI + i18next backend) ·
   [`lexisync-react`](https://www.npmjs.com/package/lexisync-react) · [`lexisync-mcp`](https://www.npmjs.com/package/lexisync-mcp)
-- **Docs**: [`docker/README.md`](./docker/README.md) (self-hosting) · [`docs/`](./docs) ·
+- **Docs**: [https://lexisync.app](https://lexisync.app) · [`docker/README.md`](./docker/README.md) (self-hosting) ·
   API discovery at `/api/v1` and OpenAPI at `/api/v1/openapi.json` on your instance
 
 ---
@@ -104,7 +104,7 @@ Example app: `cd examples/basic-app && npm run dev:web`.
 ```
 .
 ├── app/                     Next.js app (App Router): dashboard, editor, admin, REST + /api/v1
-├── components/              React UI + in-app docs
+├── components/              React UI
 ├── lib/                     Server utilities: prisma, auth, revisions, publish, limits
 ├── prisma/                  Prisma schema + migrations
 ├── docker/                  Entrypoint, healthcheck, Caddyfile, self-host guide
@@ -172,7 +172,7 @@ node scripts/coverage-badge.mjs   # regenerate badges/coverage.svg
 
 | Area                 | Path                                                     |
 | -------------------- | -------------------------------------------------------- |
-| Platform helpers     | `lib/{utils,limits,docs,cdn-*,rate-limit}.ts`            |
+| Platform helpers     | `lib/{utils,limits,cdn-*,rate-limit}.ts`                  |
 | npm `lexisync`       | `packages/lexisync/lib/{backend,client,config-store}.js` |
 | npm `lexisync-react` | `packages/lexisync-react/src/{createI18n,index}.ts`      |
 

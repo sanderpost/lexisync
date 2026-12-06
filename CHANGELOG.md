@@ -10,6 +10,9 @@ The app/Docker image and the npm packages (`lexisync`, `lexisync-react`,
 ## [Unreleased]
 
 ### Removed
+- In-app documentation at `/docs`. Product docs live at [https://lexisync.app](https://lexisync.app).
+  `/docs` and `/docs/*` permanently redirect (308) to the matching page on the docs site, or to the
+  docs home when there is no match.
 - AI pricing and budget remnants: token $/1M rates, cost estimates, the `AiUsageLedger`
   table, org monthly/per-run AI budgets and job cost fields (`costCentsActual`,
   `costCentsEstimated`, `budgetRunCents`) in the jobs API, the `AI_BUDGET_*` and

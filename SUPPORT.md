@@ -1,7 +1,7 @@
 # Support
 
-- **Documentation**: <https://lexisync.app/docs>
-- **API reference**: <https://lexisync.app/api/v1/openapi.json>
+- **Documentation**: <https://lexisync.app>
+- **API reference**: <https://lexisync.app/api/>
 - **GitHub issues**: <https://github.com/sanderpost/lexisync/issues>
 - **Security**: see [`SECURITY.md`](./SECURITY.md) — do **not** open a
   public issue for security bugs.

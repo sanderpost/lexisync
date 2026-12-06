@@ -15,7 +15,7 @@ This is an npm workspaces monorepo:
 
 ```
 app/         Next.js SaaS
-components/  React UI primitives + docs sections
+components/  React UI primitives
 lib/         Server utilities (Prisma, auth, revisions, publish, limits)
 prisma/      Prisma schema
 packages/    Published npm packages
@@ -68,10 +68,10 @@ You will need:
 
 ## Adding a docs page
 
-Docs are SSG. Add an entry to `DOC_SECTIONS` in `lib/docs.ts` with a slug,
-group, and `title` / `description`. Add the renderer to
-`components/docs/sections.tsx` and register it in `SECTION_RENDERERS`. The
-sitemap picks it up automatically.
+Product docs live in the Starlight site at [`site/src/content/docs/`](./site/src/content/docs/).
+Add an MDX file there and register it in the `sidebar` in [`site/astro.config.mjs`](./site/astro.config.mjs).
+See [`site/README.md`](./site/README.md). The app permanently redirects `/docs` and `/docs/*`
+to the matching page on https://lexisync.app (or the docs home when there is no match).
 
 ## Releasing
 
