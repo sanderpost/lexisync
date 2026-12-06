@@ -69,6 +69,23 @@ export function useKeyComments(
     [url, want, data, accept],
   );
 
+  const remove = useCallback(
+    async (commentId: string): Promise<boolean> => {
+      if (!want) return false;
+      const res = await fetch(`${url}?commentId=${encodeURIComponent(commentId)}`, {
+        method: 'DELETE',
+      }).catch(() => null);
+      if (!res?.ok) return false;
+      const cur = data?.keyId === want ? data.comments : [];
+      accept(
+        want,
+        cur.filter((c) => c.id !== commentId),
+      );
+      return true;
+    },
+    [url, want, data, accept],
+  );
+
   return {
     comments: data && data.keyId === keyId ? data.comments : null,
     error,
@@ -76,5 +93,6 @@ export function useKeyComments(
       send('POST', { keyId: want, body, languageCode }),
     edit: (commentId: string, body: string) => send('PATCH', { commentId, body }),
     resolve: (commentId: string, resolved: boolean) => send('PATCH', { commentId, resolved }),
+    remove,
   };
 }

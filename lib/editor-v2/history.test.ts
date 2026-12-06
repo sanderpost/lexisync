@@ -1,5 +1,11 @@
 import { describe, expect, it } from 'vitest';
-import { otherLanguages, staleSourceDiff, timeline, type Revision } from './history';
+import {
+  catalogPatchesAfterRestore,
+  otherLanguages,
+  staleSourceDiff,
+  timeline,
+  type Revision,
+} from './history';
 
 const rev = (id: string, revision: number, value: string, languageCode = 'nl'): Revision => ({
   id,
@@ -85,5 +91,52 @@ describe('other languages (ED-16)', () => {
       translations: Object.fromEntries(languages.map((l) => [l, 'x'])),
     });
     expect(out.map((o) => o.n)).toEqual([1, 2, 3, 4, 5, 6, 7, 8, 9, null, null]);
+  });
+});
+
+describe('catalog patches after restore (ED-26)', () => {
+  it('restoring a target only updates that cell and clears stale', () => {
+    expect(
+      catalogPatchesAfterRestore({
+        restoredLang: 'nl',
+        restoredValue: 'Opslaan',
+        sourceLang: 'en',
+        revisionId: 'r9',
+        keyLangs: ['en', 'nl', 'de'],
+      }),
+    ).toEqual([
+      {
+        lang: 'nl',
+        value: 'Opslaan',
+        meta: { currentRevisionId: 'r9', reviewStatus: 'unreviewed', stale: false },
+      },
+    ]);
+  });
+
+  it('restoring the source marks existing target langs stale without a reload', () => {
+    expect(
+      catalogPatchesAfterRestore({
+        restoredLang: 'en',
+        restoredValue: 'Save',
+        sourceLang: 'en',
+        revisionId: 'r3',
+        keyLangs: ['en', 'nl', 'de'],
+      }),
+    ).toEqual([
+      { lang: 'en', value: 'Save', meta: { currentRevisionId: 'r3', reviewStatus: 'unreviewed' } },
+      { lang: 'nl', meta: { stale: true } },
+      { lang: 'de', meta: { stale: true } },
+    ]);
+    expect(
+      catalogPatchesAfterRestore({
+        restoredLang: 'en',
+        restoredValue: 'Save',
+        sourceLang: 'en',
+        revisionId: null,
+        keyLangs: ['en'],
+      }),
+    ).toEqual([
+      { lang: 'en', value: 'Save', meta: { currentRevisionId: null, reviewStatus: 'unreviewed' } },
+    ]);
   });
 });

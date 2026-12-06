@@ -49,18 +49,22 @@ const CATALOG = {
   page: { limit: 100, nextCursor: null, total: 2 },
 };
 
-const comment = (o: Record<string, unknown> = {}) => ({
-  id: 'c1',
-  keyId: 'k1',
-  languageCode: 'nl',
-  body: 'Is dit een knop?',
-  author: { id: 'u2', name: 'Ilse', email: 'ilse@example.com' },
-  mine: false,
-  resolvedAt: null,
-  editedAt: null,
-  createdAt: '2026-12-06T10:00:00.000Z',
-  ...o,
-});
+const comment = (o: Record<string, unknown> = {}) => {
+  const row = {
+    id: 'c1',
+    keyId: 'k1',
+    languageCode: 'nl',
+    body: 'Is dit een knop?',
+    author: { id: 'u2', name: 'Ilse', email: 'ilse@example.com' },
+    mine: false,
+    canDelete: false,
+    resolvedAt: null,
+    editedAt: null,
+    createdAt: '2026-12-06T10:00:00.000Z',
+    ...o,
+  };
+  return { ...row, canDelete: o.canDelete !== undefined ? o.canDelete : row.mine };
+};
 
 let thread: any[] = [];
 let gets = 0;
@@ -80,6 +84,13 @@ beforeEach(() => {
         if (!init?.method || init.method === 'GET') {
           gets++;
           return new Response(JSON.stringify({ comments: thread }));
+        }
+        if (init.method === 'DELETE') {
+          const id = new URL(u, 'http://x').searchParams.get('commentId');
+          sent.push({ method: 'DELETE', body: { commentId: id } });
+          if (failWrites) return new Response('{}', { status: 500 });
+          thread = thread.filter((c) => c.id !== id);
+          return new Response(JSON.stringify({ ok: true }));
         }
         const body = JSON.parse(String(init.body));
         sent.push({ method: init.method, body });
@@ -148,8 +159,9 @@ describe('ED-17 comments', () => {
     await waitFor(() => expect(comments()).toHaveLength(1));
     expect(comments()[0].textContent).toContain('Ilse');
     expect(comments()[0].textContent).toContain('Is dit een knop?');
-    // Not mine: no edit button.
+    // Not mine (and not an admin): no edit or delete button.
     expect(within(comments()[0]).queryByTestId('comment-edit')).toBeNull();
+    expect(within(comments()[0]).queryByTestId('comment-delete')).toBeNull();
   });
 
   it('Cmd/Ctrl+Enter posts (key-level or this language) and the row icon follows', async () => {
@@ -230,5 +242,45 @@ describe('ED-17 comments', () => {
     at(row('k1', 'en'));
     expect(await screen.findByText('Nog geen reacties op deze key.')).toBeTruthy();
     expect(screen.queryByTestId('comment-scope')).toBeNull();
+  });
+
+  it('authors and admins can delete a comment (confirm first)', async () => {
+    const confirm = vi.spyOn(window, 'confirm').mockReturnValue(false);
+    thread = [comment(), comment({ id: 'c2', mine: true, canDelete: true, body: 'Mijn vraag' })];
+    await mount();
+    await openTab();
+    await waitFor(() => expect(comments()).toHaveLength(2));
+    // Other people's comments: no delete unless canDelete (admin).
+    expect(within(comments()[0]).queryByTestId('comment-delete')).toBeNull();
+    fireEvent.click(within(comments()[1]).getByTestId('comment-delete'));
+    expect(confirm).toHaveBeenCalledWith('Deze reactie verwijderen?');
+    expect(sent).toEqual([]);
+    expect(comments()).toHaveLength(2);
+
+    confirm.mockReturnValue(true);
+    fireEvent.click(within(comments()[1]).getByTestId('comment-delete'));
+    await waitFor(() => expect(comments()).toHaveLength(1));
+    expect(sent[0]).toEqual({ method: 'DELETE', body: { commentId: 'c2' } });
+    await waitFor(() => expect(icon('k1', 'nl')?.textContent).toBe('💬 1'));
+
+    // Admin can delete someone else's comment.
+    thread = [comment({ canDelete: true })];
+    at(row('k2', 'nl'));
+    at(row('k1', 'nl'));
+    await waitFor(() => expect(comments()).toHaveLength(1));
+    fireEvent.click(within(comments()[0]).getByTestId('comment-delete'));
+    await waitFor(() => expect(screen.queryAllByTestId('comment')).toHaveLength(0));
+    expect(sent[1]).toEqual({ method: 'DELETE', body: { commentId: 'c1' } });
+
+    thread = [comment({ id: 'c3', mine: true, canDelete: true })];
+    at(row('k2', 'en'));
+    at(row('k1', 'nl'));
+    await waitFor(() => expect(comments()).toHaveLength(1));
+    failWrites = true;
+    fireEvent.click(within(comments()[0]).getByTestId('comment-delete'));
+    await waitFor(() =>
+      expect(screen.getByText('Verwijderen van de reactie mislukt.')).toBeTruthy(),
+    );
+    confirm.mockRestore();
   });
 });

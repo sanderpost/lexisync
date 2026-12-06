@@ -20,6 +20,7 @@ export function KeyCommentsPanel({
   onAdd,
   onEdit,
   onResolve,
+  onDelete,
 }: {
   keyId: string | null;
   lang: string | null;
@@ -29,15 +30,16 @@ export function KeyCommentsPanel({
   onAdd: (body: string, languageCode: string | null) => Promise<boolean>;
   onEdit: (id: string, body: string) => Promise<boolean>;
   onResolve: (id: string, resolved: boolean) => Promise<boolean>;
+  onDelete: (id: string) => Promise<boolean>;
 }) {
   const [draft, setDraft] = useState('');
   const [scope, setScope] = useState<'key' | 'lang'>('key');
   const [busy, setBusy] = useState(false);
-  const [failed, setFailed] = useState(false);
+  const [failed, setFailed] = useState<'save' | 'delete' | null>(null);
   const [editing, setEditing] = useState<{ id: string; body: string } | null>(null);
   useEffect(() => {
     setEditing(null);
-    setFailed(false);
+    setFailed(null);
   }, [keyId]);
 
   if (!keyId) return <p className="text-slate-500">{NL.commentsPickKey}</p>;
@@ -49,17 +51,23 @@ export function KeyCommentsPanel({
     setBusy(true);
     const ok = await onAdd(body, scope === 'lang' && langScope ? langScope : null);
     setBusy(false);
-    setFailed(!ok);
+    setFailed(ok ? null : 'save');
     if (ok) setDraft('');
   }
   async function saveEdit() {
     if (!editing?.body.trim()) return;
     const ok = await onEdit(editing.id, editing.body.trim());
-    setFailed(!ok);
+    setFailed(ok ? null : 'save');
     if (ok) setEditing(null);
   }
   async function toggle(c: CommentDto) {
-    setFailed(!(await onResolve(c.id, !c.resolvedAt)));
+    setFailed((await onResolve(c.id, !c.resolvedAt)) ? null : 'save');
+  }
+  async function remove(c: CommentDto) {
+    if (!window.confirm(NL.commentsDeleteConfirm)) return;
+    const ok = await onDelete(c.id);
+    setFailed(ok ? null : 'delete');
+    if (ok) setEditing((e) => (e?.id === c.id ? null : e));
   }
 
   return (
@@ -137,6 +145,16 @@ export function KeyCommentsPanel({
                 >
                   {c.resolvedAt ? NL.commentsReopen : NL.commentsResolve}
                 </button>
+                {c.canDelete && (
+                  <button
+                    type="button"
+                    data-testid="comment-delete"
+                    onClick={() => void remove(c)}
+                    className="text-rose-700 hover:underline"
+                  >
+                    {NL.commentsDelete}
+                  </button>
+                )}
               </div>
             </li>
           ))}
@@ -186,7 +204,7 @@ export function KeyCommentsPanel({
             {NL.commentsPost}
           </button>
           <span role="status" className="text-xs text-rose-700">
-            {failed ? NL.commentsFailed : ''}
+            {failed === 'delete' ? NL.commentsDeleteFailed : failed ? NL.commentsFailed : ''}
           </span>
         </div>
       </form>
