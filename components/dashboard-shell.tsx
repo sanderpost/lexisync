@@ -4,8 +4,11 @@ import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
 import { useEffect, useState } from 'react';
 import { docsSiteUrl } from '@/lib/docs-redirects';
+import { isProjectsSection } from '@/lib/editor-v2/project-nav';
+import { ProjectNavTree } from '@/components/project-nav-tree';
 import {
   BookOpen,
+  ChevronDown,
   CreditCard,
   KeyRound,
   LayoutGrid,
@@ -88,6 +91,14 @@ export function DashboardShell({
   }, [pinned]);
 
   const expanded = pinned || hovered;
+  // ED-24: Projects is active on every project page; with Editor v2 its
+  // projects and their section routes are listed below it.
+  const isActive = (href: string) =>
+    href === '/'
+      ? isProjectsSection(pathname)
+      : pathname === href || pathname.startsWith(href + '/');
+  const projectTree = process.env.NEXT_PUBLIC_EDITOR_V2 === '1';
+  const [projectsOpen, setProjectsOpen] = useState(true);
 
   const nav = [
     {
@@ -121,7 +132,8 @@ export function DashboardShell({
     router.refresh();
   }
 
-  const rail = (
+  // Rendered for the desktop rail and the mobile drawer (ids stay unique).
+  const renderRail = (variant: 'desktop' | 'mobile') => (
     <div className="flex h-full max-h-svh flex-col overflow-hidden bg-lx-ink text-white">
       <div className="flex h-12 shrink-0 items-center gap-2 px-3">
         <Link
@@ -153,25 +165,53 @@ export function DashboardShell({
 
       <nav className="min-h-0 flex-1 space-y-1 overflow-y-auto px-2 py-2" aria-label="Primary">
         {nav.map((item) => {
-          const active = pathname === item.href || pathname.startsWith(item.href + '/');
+          const active = isActive(item.href);
           const Icon = item.icon;
           return (
-            <Link
-              key={item.href}
-              href={item.href}
-              onClick={() => setMobileOpen(false)}
-              aria-label={item.label}
-              aria-current={active ? 'page' : undefined}
-              className={`flex items-center gap-3 rounded-lg px-2 py-2 text-sm font-medium transition-colors ${
-                active
-                  ? 'bg-lx-accent text-white'
-                  : 'text-slate-300 hover:bg-slate-800 hover:text-white'
-              }`}
-              data-testid={`nav-${item.href}`}
-            >
-              <Icon size={18} className="shrink-0" />
-              {expanded && <span className="truncate">{item.label}</span>}
-            </Link>
+            <div key={item.href}>
+              <div className="flex items-center">
+                <Link
+                  href={item.href}
+                  onClick={() => setMobileOpen(false)}
+                  aria-label={item.label}
+                  aria-current={active ? 'page' : undefined}
+                  className={`flex min-w-0 flex-1 items-center gap-3 rounded-lg px-2 py-2 text-sm font-medium transition-colors ${
+                    active
+                      ? 'bg-lx-accent text-white'
+                      : 'text-slate-300 hover:bg-slate-800 hover:text-white'
+                  }`}
+                  data-testid={`nav-${item.href}`}
+                >
+                  <Icon size={18} className="shrink-0" />
+                  {expanded && <span className="truncate">{item.label}</span>}
+                </Link>
+                {projectTree && item.href === '/' && expanded && (
+                  <button
+                    type="button"
+                    onClick={() => setProjectsOpen((v) => !v)}
+                    aria-expanded={projectsOpen}
+                    aria-controls={`nav-projects-tree-${variant}`}
+                    aria-label={t('nav.toggleProjects', { defaultValue: 'Show projects' })}
+                    data-testid="nav-projects-toggle"
+                    className="ml-1 inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-md text-slate-400 hover:bg-slate-800 hover:text-white"
+                  >
+                    <ChevronDown
+                      size={14}
+                      className={`transition-transform motion-reduce:transition-none ${projectsOpen ? '' : '-rotate-90'}`}
+                    />
+                  </button>
+                )}
+              </div>
+              {projectTree &&
+                item.href === '/' &&
+                expanded &&
+                projectsOpen &&
+                (variant === 'desktop' || mobileOpen) && (
+                  <div id={`nav-projects-tree-${variant}`}>
+                    <ProjectNavTree pathname={pathname} onNavigate={() => setMobileOpen(false)} />
+                  </div>
+                )}
+            </div>
           );
         })}
       </nav>
@@ -236,7 +276,7 @@ export function DashboardShell({
         data-testid="desktop-rail"
         data-expanded={expanded}
       >
-        {rail}
+        {renderRail('desktop')}
       </aside>
 
       {/* Mobile drawer */}
@@ -257,7 +297,7 @@ export function DashboardShell({
             mobileOpen ? 'translate-x-0' : '-translate-x-full'
           }`}
         >
-          {rail}
+          {renderRail('mobile')}
         </aside>
       </div>
 
@@ -308,7 +348,7 @@ export function DashboardShell({
           aria-label={t('nav.mobileNav', { defaultValue: 'Mobile navigation' })}
         >
           {bottomItems.map((item) => {
-            const active = pathname === item.href || pathname.startsWith(item.href + '/');
+            const active = isActive(item.href);
             const Icon = item.icon;
             return (
               <Link
