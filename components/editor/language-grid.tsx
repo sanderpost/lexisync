@@ -75,7 +75,8 @@ export type AssistCommand = {
   lang: string;
   mode: 'replace' | 'insert';
   text: string;
-  pick: AssistPick;
+  /** Absent for a plain copy (ED-16: another language's value). */
+  pick?: AssistPick;
   n: number;
 };
 /** Sent with a save that started from a suggestion (server derives provenance). */
@@ -165,6 +166,8 @@ export type LanguageGridProps = {
   onActiveChange?: (key: CatalogKey | null, lang: string | null) => void;
   /** ED-21: move focus to a row (e.g. a key that was just added); `n` re-triggers. */
   focusRequest?: { keyId: string; lang: string; n: number } | null;
+  /** ED-16: hidden languages revealed per row key (context panel), this key only. */
+  revealed?: Record<string, string[]>;
   /** R / U (ED-6): approve the current value or reopen. Resolves true when done. */
   onReview?: (
     key: CatalogKey,
@@ -220,6 +223,7 @@ export function LanguageGrid(props: LanguageGridProps) {
             translations: k.translations,
             focused: k.id === activeKeyId,
             activeLang,
+            revealed: props.revealed?.[k.id],
           }),
       }),
     [
@@ -232,6 +236,7 @@ export function LanguageGrid(props: LanguageGridProps) {
       hidden,
       activeKeyId,
       activeLang,
+      props.revealed,
     ],
   );
 
@@ -599,10 +604,12 @@ export function LanguageGrid(props: LanguageGridProps) {
     const key = keys.find((k) => k.id === assistCmd.keyId);
     if (!key) return;
     const id = posId({ type: 'cell', keyId: key.id, lang: assistCmd.lang });
-    picks.current.set(
-      id,
-      assistCmd.mode === 'replace' ? { ...assistCmd.pick, text: assistCmd.text } : assistCmd.pick,
-    );
+    if (!assistCmd.pick) picks.current.delete(id);
+    else
+      picks.current.set(
+        id,
+        assistCmd.mode === 'replace' ? { ...assistCmd.pick, text: assistCmd.text } : assistCmd.pick,
+      );
     const cur = editingRef.current;
     if (cur && cur.keyId === key.id && cur.lang === assistCmd.lang) {
       setEditorCmd({ mode: assistCmd.mode, text: assistCmd.text, n: assistCmd.n });

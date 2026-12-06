@@ -184,18 +184,26 @@ export function computeKeyRows(opts: {
   translations: Record<string, string | undefined>;
   focused: boolean;
   activeLang?: string | null;
+  /** ED-16: hidden languages revealed for this key only (always shown). */
+  revealed?: string[];
 }): KeyRow[] {
   const { source, visible, hidden, view, translations, focused, activeLang } = opts;
   const targets: KeyRow[] = visible.map((lang) => ({ lang, kind: 'target' }));
+  const revealed = (opts.revealed ?? []).filter(
+    (lang) => lang !== source && !visible.includes(lang),
+  );
   if (view.showEmpty) {
     for (const lang of hidden) {
       if (!translations[lang]?.trim()) targets.push({ lang, kind: 'outside' });
     }
   }
+  for (const lang of revealed) {
+    if (!targets.some((r) => r.lang === lang)) targets.push({ lang, kind: 'outside' });
+  }
   let shownTargets = targets;
   if (view.collapse && !focused) {
     const active = activeLang ?? visible[0];
-    shownTargets = targets.filter((r) => r.lang === active);
+    shownTargets = targets.filter((r) => r.lang === active || revealed.includes(r.lang));
   }
   const rows: KeyRow[] = view.showSource ? [{ lang: source, kind: 'source' }] : [];
   rows.push(...shownTargets);

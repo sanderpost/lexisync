@@ -159,6 +159,31 @@ describe('computeKeyRows', () => {
     expect(moveLang(['de', 'nl'], 'de', -1)).toEqual(['de', 'nl']);
   });
 
+  it('ED-16: revealed languages show for this key only, also when collapsed', () => {
+    const opts = {
+      source: 'en',
+      visible: ['nl'],
+      hidden: ['de', 'fr'],
+      translations: tr,
+      revealed: ['fr', 'nl', 'en', 'de'],
+    };
+    const rows = computeKeyRows({ ...opts, view: base, focused: false });
+    expect(rows.map((r) => [r.lang, r.kind])).toEqual([
+      ['en', 'source'],
+      ['nl', 'target'],
+      ['fr', 'outside'],
+      ['de', 'outside'],
+    ]);
+    const shown = computeKeyRows({
+      ...opts,
+      view: { ...base, showEmpty: true, collapse: true },
+      focused: false,
+      activeLang: 'nl',
+      revealed: ['fr'],
+    });
+    expect(shown.map((r) => r.lang)).toEqual(['en', 'nl', 'fr']);
+  });
+
   it('hiding de removes de rows; showEmpty brings back an empty de as outside', () => {
     const visible = ['nl'];
     const hidden = ['de', 'fr'];

@@ -381,6 +381,8 @@ const SCENARIOS: Record<ShortcutId, () => Promise<void>> = {
   'assist.accept': async () => {
     await mount();
     at(row('k3', 'nl'));
+    // Alt+n follows the open panel tab (ED-16): Assist → suggestion n.
+    fireEvent.click(screen.getByRole('tab', { name: 'Assist' }));
     await act(() => new Promise((r) => setTimeout(r, 200)));
     // Grid mode: opens the editor with suggestion 1; not saved yet.
     key('1', { altKey: true, code: 'Digit1' });
