@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import type { DiffSegment } from '@/lib/editor-v2/diff';
 import type { OtherLanguage } from '@/lib/editor-v2/history';
 import { NL } from './copy-nl';
@@ -12,7 +12,8 @@ import type { CatalogKey, KeyMetaPatch } from './use-catalog';
  * text and editable metadata (description, max length, tags), saved through
  * PATCH /api/catalog/key. ED-16: the key in the other languages (hidden
  * ones too: copy into the editor, or reveal the row for this key) and, for a
- * stale row, the source diff since the revision it was based on.
+ * stale row, the source diff since the revision it was based on. ED-18:
+ * the key's screenshots below the other languages.
  */
 export function KeyContextPanel({
   projectId,
@@ -25,6 +26,7 @@ export function KeyContextPanel({
   onCopy,
   onReveal,
   stale,
+  screenshots,
 }: {
   projectId: string;
   keyData: CatalogKey;
@@ -38,6 +40,8 @@ export function KeyContextPanel({
   onReveal?: (code: string) => void;
   /** Set for a stale target row; diff null = base revision unknown (or loading). */
   stale?: { loading: boolean; diff: { revision: number; diff: DiffSegment[] } | null };
+  /** ED-18: the key's screenshots section (rendered by the shell). */
+  screenshots?: ReactNode;
 }) {
   const descRef = useRef<HTMLTextAreaElement>(null);
   useEffect(() => {
@@ -170,6 +174,7 @@ export function KeyContextPanel({
           </ul>
         </section>
       )}
+      {screenshots}
       <form
         className="space-y-2"
         onSubmit={(e) => {

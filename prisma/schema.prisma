@@ -120,6 +120,7 @@ model Project {
   translateJobs        TranslateJob[]
   translationMemory    TranslationMemoryEntry[]
   keyComments          KeyComment[]
+  screenshots          Screenshot[]
   createdAt            DateTime                 @default(now())
   updatedAt            DateTime                 @updatedAt
   apiCredentials       ApiCredential[]
@@ -170,6 +171,7 @@ model Key {
   translationRevisions TranslationRevision[]
   qualityIssues        QualityIssue[]
   comments             KeyComment[]
+  screenshots          KeyScreenshot[]
   createdAt            DateTime              @default(now())
   updatedAt            DateTime              @updatedAt
 
@@ -647,4 +649,39 @@ model KeyComment {
 
   @@index([keyId, createdAt])
   @@index([projectId, resolvedAt])
+}
+
+/// Editor v2 (ED-18): an uploaded screenshot (PNG/JPEG/WebP, max 5 MB).
+/// Stored privately via the cdn-storage driver (fs or blob); served only
+/// through an authenticated route; never part of the public CDN output.
+model Screenshot {
+  id          String          @id @default(cuid())
+  projectId   String
+  project     Project         @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  /// Storage pathname (fs: under CDN_DATA_DIR/_private; blob: pathname in the store).
+  path        String
+  width       Int
+  height      Int
+  contentType String
+  bytes       Int
+  /// User id of the uploader (no foreign key; kept when the user is removed).
+  createdBy   String?
+  createdAt   DateTime        @default(now())
+  keys        KeyScreenshot[]
+
+  @@index([projectId, createdAt])
+}
+
+/// Editor v2 (ED-18): a screenshot linked to a key, with an optional
+/// highlight rectangle {x, y, w, h} as fractions (0..1) of the image.
+model KeyScreenshot {
+  keyId        String
+  key          Key        @relation(fields: [keyId], references: [id], onDelete: Cascade)
+  screenshotId String
+  screenshot   Screenshot @relation(fields: [screenshotId], references: [id], onDelete: Cascade)
+  rect         Json?
+  createdAt    DateTime   @default(now())
+
+  @@id([keyId, screenshotId])
+  @@index([screenshotId])
 }
