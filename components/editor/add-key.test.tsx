@@ -34,14 +34,18 @@ const CATALOG = {
   namespaces: [
     {
       name: 'common',
-      keys: [{ id: 'k1', identifier: 'hello', translations: { en: 'Hello', nl: 'Hallo' } }],
+      keys: [
+        { id: 'k0', identifier: 'aaa', translations: { en: 'A', nl: 'A' } },
+        { id: 'k1', identifier: 'hello', translations: { en: 'Hello', nl: 'Hallo' } },
+        { id: 'k2', identifier: 'zzz', translations: { en: 'Z', nl: 'Z' } },
+      ],
     },
   ],
   namespaceSummary: [
-    { name: 'common', keyCount: 1 },
+    { name: 'common', keyCount: 3 },
     { name: 'errors', keyCount: 0 },
   ],
-  page: { limit: 100, nextCursor: null, total: 1 },
+  page: { limit: 100, nextCursor: null, total: 3 },
 };
 
 let posts: any[] = [];
@@ -87,6 +91,18 @@ beforeEach(() => {
         patches.push(JSON.parse(String(init.body)));
         return new Response(JSON.stringify({ currentRevisionId: 'r1' }), { status: patchStatus });
       }
+      if (url.startsWith('/api/catalog') && !init?.method) {
+        const u = new URL(url, 'http://x');
+        const nsFilter = u.searchParams.get('namespace') || '';
+        const q = (u.searchParams.get('q') || '').toLowerCase();
+        const namespaces = (catalog.namespaces || [])
+          .map((n: any) => ({
+            ...n,
+            keys: n.keys.filter((k: any) => !q || String(k.identifier).toLowerCase().includes(q)),
+          }))
+          .filter((n: any) => (!nsFilter || n.name === nsFilter) && (n.keys.length || !nsFilter));
+        return new Response(JSON.stringify({ ...catalog, namespaces }), { status: 200 });
+      }
       return new Response(JSON.stringify(catalog), { status: 200 });
     }),
   );
@@ -108,6 +124,18 @@ const altN = () =>
   });
 const field = (id: string) => screen.getByTestId(`add-key-${id}`) as HTMLInputElement;
 const type = (id: string, value: string) => fireEvent.change(field(id), { target: { value } });
+const keyOrder = () => {
+  const ids: string[] = [];
+  for (const el of document.querySelectorAll<HTMLElement>('[data-row-id^="c:"]')) {
+    const id = el.getAttribute('data-row-id')!.split(':')[1];
+    if (!ids.includes(id)) ids.push(id);
+  }
+  return ids;
+};
+const groupOrder = () =>
+  [...document.querySelectorAll('[data-testid="namespace-group"]')].map(
+    (el) => el.getAttribute('data-namespace') || el.getAttribute('data-row-id'),
+  );
 
 describe('Add key in Editor v2 (ED-21)', () => {
   it('creates a key with all fields by keyboard; it is focused in the grid', async () => {
@@ -212,6 +240,75 @@ describe('Add key in Editor v2 (ED-21)', () => {
       ),
     );
     await waitFor(() => expect(document.activeElement).toBe(row('k9', 'en')));
+  });
+
+  it('inserts the new key at its sorted position in the namespace group (ED-21b)', async () => {
+    await mount();
+    expect(keyOrder()).toEqual(['k0', 'k1', 'k2']);
+    fireEvent.click(screen.getByTestId('editor-add-key'));
+    type('identifier', 'mmm');
+    fireEvent.keyDown(field('identifier'), { key: 'Enter' });
+    await waitFor(() => expect(document.activeElement).toBe(row('k9', 'en')));
+    expect(keyOrder()).toEqual(['k0', 'k1', 'k9', 'k2']);
+    expect(groupOrder()).toEqual(['common']);
+  });
+
+  it('creates a new namespace group in name order and focuses the key (ED-21b)', async () => {
+    await mount();
+    fireEvent.click(screen.getByTestId('editor-add-key'));
+    type('identifier', 'login');
+    type('namespace', 'auth');
+    fireEvent.keyDown(field('identifier'), { key: 'Enter' });
+    await waitFor(() => expect(document.activeElement).toBe(row('k9', 'en')));
+    expect(groupOrder()).toEqual(['auth', 'common']);
+    expect(keyOrder()).toEqual(['k9', 'k0', 'k1', 'k2']);
+    expect(
+      screen
+        .getAllByTestId('sidebar-namespace')
+        .some((el) => (el.textContent || '').startsWith('auth1')),
+    ).toBe(true);
+  });
+
+  it('clears a search that would hide the key and switches the namespace filter (ED-21b)', async () => {
+    await mount();
+    fireEvent.change(screen.getByTestId('editor-v2-search'), { target: { value: 'hello' } });
+    const nsBtn = screen
+      .getAllByTestId('sidebar-namespace')
+      .find((el) => (el.textContent || '').includes('errors'))!;
+    fireEvent.click(nsBtn);
+    fireEvent.click(screen.getByTestId('editor-add-key'));
+    expect(field('namespace').value).toBe('errors');
+    type('identifier', 'brand.new');
+    type('namespace', 'auth');
+    fireEvent.keyDown(field('identifier'), { key: 'Enter' });
+    await waitFor(() => expect(document.activeElement).toBe(row('k9', 'en')));
+    expect((screen.getByTestId('editor-v2-search') as HTMLInputElement).value).toBe('');
+    expect(keyOrder()).toContain('k9');
+    expect(groupOrder()).toEqual(['auth']);
+  });
+
+  it('drops a status filter that would hide the key (ED-21b)', async () => {
+    window.history.replaceState(null, '', '/projects/p1?status=reviewed&flang=nl');
+    await mount();
+    fireEvent.click(screen.getByTestId('editor-add-key'));
+    type('identifier', 'visible.now');
+    fireEvent.keyDown(field('identifier'), { key: 'Enter' });
+    await waitFor(() => expect(document.activeElement).toBe(row('k9', 'en')));
+    expect(keyOrder()).toContain('k9');
+    expect(window.location.search).not.toMatch(/status=reviewed/);
+  });
+
+  it('expands a collapsed namespace group so the new key is scrolled into view (ED-21b)', async () => {
+    await mount();
+    const group = screen.getByTestId('namespace-group');
+    fireEvent.click(within(group).getByRole('button'));
+    expect(group.getAttribute('aria-expanded')).toBe('false');
+    fireEvent.click(screen.getByTestId('editor-add-key'));
+    type('identifier', 'mmm');
+    fireEvent.keyDown(field('identifier'), { key: 'Enter' });
+    await waitFor(() => expect(document.activeElement).toBe(row('k9', 'en')));
+    expect(screen.getByTestId('namespace-group').getAttribute('aria-expanded')).toBe('true');
+    expect(keyOrder()).toEqual(['k0', 'k1', 'k9', 'k2']);
   });
 
   it('Esc cancels and returns focus; Tab stays inside; Shift+Enter in a text area is a newline', async () => {
