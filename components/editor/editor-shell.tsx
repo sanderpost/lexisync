@@ -46,6 +46,14 @@ import { AddKeyDialog } from './add-key-dialog';
 import { focusLangAfterAdd, type AddKeyRequest } from '@/lib/editor-v2/add-key';
 import { KeyContextPanel } from './key-context-panel';
 import { KeyScreenshots } from './key-screenshots';
+import { useLiveUpdates } from './use-live-updates';
+import {
+  cellId,
+  mergeDeferred,
+  planMerge,
+  presenceByCell,
+  type CellChange,
+} from '@/lib/editor-v2/live';
 import {
   LanguageGrid,
   type AssistCommand,
@@ -473,6 +481,55 @@ function EditorWorkspace({ projectId, userId }: { projectId: string; userId?: st
     new Map<string, { value: string; status: SaveStatus; rev: string | null }>(),
   );
   const queue = useRef(new Map<string, Promise<unknown>>());
+
+  // ED-19: live updates from other users. The edited cell and cells with a
+  // save in flight are deferred (local input is never overwritten; a later
+  // save meets the server's conflict check); a change fetched before our own
+  // last save of that cell is older than what we have and is dropped.
+  const savedAt = useRef(new Map<string, number>());
+  const deferred = useRef<{ change: CellChange; fetchedAt: number }[]>([]);
+  const [editingCell, setEditingCell] = useState<string | null>(null);
+  const editingCellRef = useRef<string | null>(null);
+  editingCellRef.current = editingCell;
+  const keysRef = useRef(catalog.keys);
+  keysRef.current = catalog.keys;
+  const { patchCell } = catalog;
+  const mergeLive = useCallback(
+    (incoming: { change: CellChange; fetchedAt: number }[]) => {
+      const byId = new Map(keysRef.current.map((k) => [k.id, k]));
+      const { apply, defer } = planMerge(mergeDeferred(deferred.current, incoming), {
+        loaded: (keyId, lang) => {
+          const k = byId.get(keyId);
+          if (!k) return null;
+          return lang in k.translations
+            ? { value: k.translations[lang], meta: k.meta[lang] }
+            : undefined;
+        },
+        blocked: (id) => id === editingCellRef.current || queue.current.has(id),
+        savedAt: (id) => savedAt.current.get(id),
+      });
+      deferred.current = defer;
+      for (const c of apply) patchCell(c.keyId, c.lang, c.value, c.meta);
+      if (apply.length) setCountsTick((n) => n + 1);
+    },
+    [patchCell],
+  );
+  const mergeLiveRef = useRef(mergeLive);
+  mergeLiveRef.current = mergeLive;
+  const onLiveChanges = useCallback(
+    (changes: CellChange[], fetchedAt: number) =>
+      mergeLive(changes.map((change) => ({ change, fetchedAt }))),
+    [mergeLive],
+  );
+  const onEditingChange = useCallback((key: CatalogKey | null, lang: string | null) => {
+    setEditingCell(key && lang ? cellId(resolveRow(key, lang).id, lang) : null);
+  }, []);
+  // Editing ended: apply what was held back for that cell.
+  useEffect(() => {
+    if (deferred.current.length) mergeLiveRef.current([]);
+  }, [editingCell]);
+  const live = useLiveUpdates(projectId, !!catalog.project, editingCell, onLiveChanges);
+  const presenceMap = useMemo(() => presenceByCell(live.presence), [live.presence]);
   const [undoStack, setUndoStack] = useState<UndoEntry[]>([]);
   const [toast, setToast] = useState<{ text: string; undo: boolean; n: number } | null>(null);
   const [undone, setUndone] = useState<{ keyId: string; lang: string; n: number } | null>(null);
@@ -531,6 +588,7 @@ function EditorWorkspace({ projectId, userId }: { projectId: string; userId?: st
         if (res.status === 409) {
           const c = parseConflict(body);
           if (c) {
+            savedAt.current.set(id, Date.now());
             cells.current.set(id, { value: c.value, status: head.status, rev: c.revisionId });
             catalog.patchCell(key.id, lang, c.value, { currentRevisionId: c.revisionId });
             setLastSaveFailed(false);
@@ -542,6 +600,7 @@ function EditorWorkspace({ projectId, userId }: { projectId: string; userId?: st
         }
         if (!res.ok) throw new Error(`HTTP ${res.status}`);
         const rev = body.currentRevisionId ?? head.rev;
+        savedAt.current.set(id, Date.now());
         cells.current.set(id, { value, status, rev });
         setLastSaveFailed(false);
         catalog.patchCell(key.id, lang, value, { contentStatus: status, currentRevisionId: rev });
@@ -561,6 +620,8 @@ function EditorWorkspace({ projectId, userId }: { projectId: string; userId?: st
         if (queue.current.get(id) === p) {
           queue.current.delete(id);
           cells.current.delete(id);
+          // ED-19: changes held back while this save ran.
+          if (deferred.current.length) mergeLiveRef.current([]);
         }
       });
     queue.current.set(id, p);
@@ -630,7 +691,6 @@ function EditorWorkspace({ projectId, userId }: { projectId: string; userId?: st
   }
   const offerRef = useRef(offer);
   offerRef.current = offer;
-  const patchCell = catalog.patchCell;
   const acceptOffer = useCallback(async () => {
     const o = offerRef.current;
     if (!o) return;
@@ -1280,6 +1340,8 @@ function EditorWorkspace({ projectId, userId }: { projectId: string; userId?: st
                 onEndReached={onEndReached}
                 onSave={saveCell}
                 onActiveChange={onActiveChange}
+                onEditingChange={onEditingChange}
+                presence={presenceMap}
                 onEditDescription={editDescription}
                 onReview={reviewCell}
                 onUndo={() => void undoLast()}
