@@ -48,7 +48,7 @@ Config is stored in `~/.lexisync/config.json`. The server URL comes from `LEXISY
 | 5. Ship         | App loads `version: "production"` (live tag) or `latest` (dev)    |
 | 6. Rollback     | Dashboard **Releases** → Restore to CDN (working copy untouched)  |
 
-See the in-app docs on your instance (`/docs`).
+See the docs at [https://lexisync.app](https://lexisync.app).
 
 **CDN (no auth):**
 

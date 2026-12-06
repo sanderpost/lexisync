@@ -3,8 +3,8 @@ import type { MetadataRoute } from 'next';
 const SITE = (process.env.NEXT_PUBLIC_APP_URL || 'http://localhost:3000').replace(/\/$/, '');
 
 /**
- * Allow Google to index marketing + docs (each docs topic is its own URL).
- * Keep app/auth/API/CDN private.
+ * Allow Google to index the marketing home. Product docs live on
+ * https://lexisync.app. Keep app/auth/API/CDN private.
  * {NEXT_PUBLIC_APP_URL}/robots.txt
  */
 export default function robots(): MetadataRoute.Robots {
@@ -12,7 +12,7 @@ export default function robots(): MetadataRoute.Robots {
     rules: [
       {
         userAgent: '*',
-        allow: ['/', '/docs', '/docs/*'],
+        allow: ['/'],
         disallow: [
           '/dashboard',
           '/dashboard/',
@@ -26,7 +26,7 @@ export default function robots(): MetadataRoute.Robots {
       },
       {
         userAgent: 'Googlebot',
-        allow: ['/', '/docs', '/docs/*'],
+        allow: ['/'],
         disallow: ['/dashboard', '/login', '/onboarding', '/api/', '/cdn/'],
       },
     ],

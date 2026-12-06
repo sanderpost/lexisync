@@ -5,6 +5,7 @@ import { ArrowRight } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { LanguageSwitcher } from '@/components/i18n-provider';
 import { AuthNav, AuthPrimaryCta } from '@/components/auth-nav';
+import { docsSiteUrl } from '@/lib/docs-redirects';
 
 /**
  * Marketing home — light canvas shared with dashboard, editorial layout
@@ -71,7 +72,7 @@ export default function HomePage() {
         </div>
         <nav className="flex max-w-full flex-wrap items-center justify-end gap-2 text-sm text-slate-600 sm:gap-4">
           <LanguageSwitcher variant="light" />
-          <Link href="/docs" className="hidden hover:text-slate-900 sm:inline">
+          <Link href={docsSiteUrl()} className="hidden hover:text-slate-900 sm:inline">
             {t('nav.docs', { defaultValue: 'Docs' })}
           </Link>
           <AuthNav variant="light" />
@@ -107,7 +108,7 @@ export default function HomePage() {
                 </span>
               </AuthPrimaryCta>
               <Link
-                href="/docs"
+                href={docsSiteUrl()}
                 className="inline-flex items-center justify-center gap-2 rounded-full border border-slate-300/90 bg-[var(--lx-surface)] px-5 py-3 text-sm font-medium text-slate-800 shadow-sm hover:border-slate-400"
               >
                 {t('cta.docs', { defaultValue: 'Documentation' })}
@@ -187,7 +188,7 @@ export default function HomePage() {
             })}
           </p>
           <div className="flex flex-wrap gap-4">
-            <Link href="/docs" className="hover:text-slate-800">
+            <Link href={docsSiteUrl()} className="hover:text-slate-800">
               {t('nav.docs', { defaultValue: 'Docs' })}
             </Link>
             <Link href="/login" className="hover:text-slate-800">

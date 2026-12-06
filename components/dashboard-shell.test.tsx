@@ -103,7 +103,7 @@ describe('DashboardShell', () => {
     const hrefs = Array.from(document.querySelectorAll('a')).map((a) => a.getAttribute('href'));
     expect(hrefs).toContain('/');
     expect(hrefs).toContain('/settings');
-    expect(hrefs).toContain('/docs');
+    expect(hrefs).toContain('https://lexisync.app/');
   });
 
   it('renders children in main', () => {

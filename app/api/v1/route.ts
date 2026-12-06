@@ -1,3 +1,4 @@
+import { docsSiteUrl } from '@/lib/docs-redirects';
 import { apiOk, corsPreflight } from '@/lib/api';
 
 export const runtime = 'nodejs';
@@ -8,6 +9,7 @@ export async function GET() {
   return apiOk({
     name: 'LexiSync API',
     version: 'v1',
+    docs: docsSiteUrl('/api'),
     baseUrl: `${base}/api/v1`,
     auth: {
       header: 'x-api-key',
