@@ -9,10 +9,11 @@ LexiSync is self-hosted only. This guide uses the prebuilt image
 `ghcr.io/sanderpost/lexisync` and an external Postgres database.
 
 <Aside type="note" title="Image tags">
-Official images are published on version tags (`v*`), for example
-`ghcr.io/sanderpost/lexisync:v1.0.0`. Pin a version tag in production. The
-compose file in the repo currently references `:latest` — override the image
-tag if you want a specific release.
+Official images are published when a version tag (`v*`) is pushed, and are
+tagged without the `v`, for example `ghcr.io/sanderpost/lexisync:1.1.0` (also
+`1.1` and `latest`). Pin a version tag in production. The compose file in the
+repo defaults to `:latest` — set `LEXISYNC_IMAGE_TAG` in `.env.docker` to pin a
+specific release.
 </Aside>
 
 ## Prerequisites

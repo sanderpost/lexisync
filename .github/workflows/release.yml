@@ -64,7 +64,9 @@ jobs:
             VER=$(node -p "require('./packages/$NAME/package.json').version")
             VERSIONS="${VERSIONS}${VERSIONS:+, }${NAME}@${VER}"
             echo "$NAME=$VER" >> "$GITHUB_OUTPUT"
-            if [ "$EVENT" = "push" ] && [ "${REF_NAME#v}" != "$VER" ]; then
+            # lexisync-mcp is not published by this workflow (no trusted publisher
+            # yet), so its version is reported but does not have to match the tag.
+            if [ "$EVENT" = "push" ] && [ "$NAME" != "lexisync-mcp" ] && [ "${REF_NAME#v}" != "$VER" ]; then
               echo "::error::$NAME@$VER does not match tag $REF_NAME"
               exit 1
             fi

@@ -34,8 +34,8 @@ back into `/data`.
 Pin a version tag in production:
 
 ```bash
-# In compose, set the image explicitly:
-#   image: ghcr.io/sanderpost/lexisync:v1.0.0
+# Pin the release in .env.docker (image tags have no "v" prefix):
+#   LEXISYNC_IMAGE_TAG=1.1.0
 
 docker compose --env-file .env.docker -f docker-compose.ghcr.yml pull
 docker compose --env-file .env.docker -f docker-compose.ghcr.yml up -d
@@ -47,22 +47,47 @@ Official images are published when a `v*` tag is pushed. Avoid relying on a
 
 ## Schema changes
 
-<Aside type="danger" title="Current entrypoint can drop data">
-Today the image starts with `prisma db push --accept-data-loss` unless
-`SKIP_DB_PUSH=1`. That can **silently delete data** if the schema in the new
-image does not match the database. This is a known issue and will be replaced
-with `prisma migrate deploy` (failing loudly) as part of the open-source
-release work.
+The container runs `prisma migrate deploy` on every start and **fails loudly**
+if a migration cannot be applied (it never uses `db push` or accepts data
+loss). Migrations are applied once and are skipped on later starts. Set
+`SKIP_MIGRATIONS=1` only if you want to apply them yourself.
+
+An upgrade is: backup → pull the tag → recreate the container → migrations run
+→ confirm `/api/health`.
+
+## Upgrading to 1.1.0
+
+<Aside type="caution" title="Back up the database first">
+Migration `20261203000000_remove_ai_pricing` **permanently drops AI cost
+history**: the `AiUsageLedger` table and the AI cost/budget columns on
+`Organization`, `TranslateJob` and `TranslateJobItem`. Everything else is
+additive. Take the Postgres dump described above before you start 1.1.0.
 </Aside>
 
-Until that change ships:
+New migrations in 1.1.0 (applied automatically on start):
 
-- Prefer `SKIP_DB_PUSH=1` and apply schema changes yourself after a backup, or
-- Run the stock entrypoint only after you have a fresh dump you can restore,
-  and only when you trust the image.
+| Migration | What it does |
+| --- | --- |
+| `20261203000000_remove_ai_pricing` | Drops AI cost/budget data (see above); renames the platform setting `ai.pricing` to `ai.settings` |
+| `20261204000000_add_key_metadata` | Adds `description`, `maxLength` and `tags` to keys |
+| `20261205000000_tm_trigram_index` | Enables `pg_trgm` (if the database user may) and adds a fuzzy translation-memory index; without the extension, fuzzy matches are simply hidden |
+| `20261206000000_add_key_comments` | Adds the `KeyComment` table |
+| `20261206100000_add_screenshots` | Adds the `Screenshot` and `KeyScreenshot` tables |
+| `20261206200000_translation_updated_at_index` | Adds an index for the editor live-updates poll |
 
-After `prisma migrate deploy` is in place, upgrades should be: backup → pull
-tag → recreate the container → let migrations run → confirm `/api/health`.
+Behaviour changes to know about:
+
+- **Drafts are no longer published.** Values saved as draft in the editor are
+  left out of every CDN output (published versions and the working-copy
+  catalog), so the i18next fallback language applies for those keys.
+- **AI cost fields are gone.** `costCentsActual`, `costCentsEstimated` and
+  `budgetRunCents` are removed from the jobs API, the `AI_BUDGET_*` and
+  `AI_*_USD_PER_MTOK` environment variables are no longer read, and
+  `/api/admin/ai-pricing` is now `/api/admin/ai-settings`.
+- **`/docs` is no longer served by the app.** It redirects (308) to
+  [lexisync.app](https://lexisync.app).
+- **The new translation editor is the only editor.** `NEXT_PUBLIC_EDITOR_V2` is
+  no longer read.
 
 ## Rollback
 

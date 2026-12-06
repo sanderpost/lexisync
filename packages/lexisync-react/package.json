@@ -1,6 +1,6 @@
 {
   "name": "lexisync-react",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "description": "React bindings for self-hosted LexiSync — Provider, hooks, saveMissing, versioned CDN catalogs",
   "license": "MIT",
   "type": "module",

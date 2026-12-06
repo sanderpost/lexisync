@@ -4,12 +4,65 @@ All notable changes to LexiSync are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/) and this project adheres
 to [Semantic Versioning](https://semver.org/).
 
-The app/Docker image and the npm packages (`lexisync`, `lexisync-react`,
-`lexisync-mcp`) are released together from git tags `vX.Y.Z`.
+The app/Docker image and the npm packages `lexisync` and `lexisync-react` are released together
+from git tags `vX.Y.Z`. `lexisync-mcp` is versioned and published separately.
 
 ## [Unreleased]
 
+## [1.1.0] - 2026-12-06
+
+Minor release: the new **translation editor (Editor v2)** replaces the old catalog editor, drafts
+stay out of the CDN, and the leftover AI pricing/budget code is removed. The npm packages
+`lexisync` and `lexisync-react` are released as 1.1.0 together with the image (`lexisync-mcp` stays
+at 1.0.0: it has no code changes since 1.0.0).
+
+### Upgrading
+
+- **Back up the database first.** Migration `20261203000000_remove_ai_pricing` permanently drops
+  AI cost history: the `AiUsageLedger` table and the cost/budget columns on `Organization`
+  (`aiBudgetMonthlyCents`, `aiBudgetPerRunCents`), `TranslateJob` (`costCentsEstimated`,
+  `costCentsActual`, `budgetRunCents`) and `TranslateJobItem` (`costCents`). The platform setting
+  `ai.pricing` becomes `ai.settings` (token rates are dropped, model/base URL/toggle/limits and
+  the BYOK key are kept). All other new migrations are additive.
+- New migrations, applied automatically by `prisma migrate deploy` when the container starts:
+  `20261203000000_remove_ai_pricing`, `20261204000000_add_key_metadata`,
+  `20261205000000_tm_trigram_index` (enables `pg_trgm` when the database user is allowed to;
+  otherwise fuzzy translation-memory matches are simply hidden),
+  `20261206000000_add_key_comments`, `20261206100000_add_screenshots`,
+  `20261206200000_translation_updated_at_index`.
+- **Drafts are no longer published to the CDN.** Values with `contentStatus = draft` are omitted
+  from published versions and from the working-copy output, so the i18next fallback applies.
+  Catalogs without drafts are byte-identical to 1.0.0.
+- **AI cost fields are removed**: `costCentsActual`, `costCentsEstimated`, `budgetRunCents` in the
+  jobs API, `POST /api/internal/ai-cost-probe`, and the `AI_BUDGET_*` / `AI_*_USD_PER_MTOK`
+  environment variables (they are ignored). `/api/admin/ai-pricing` is now
+  `/api/admin/ai-settings`.
+- **`/docs` is no longer served by the app**; it redirects (308) to
+  [lexisync.app](https://lexisync.app).
+- `NEXT_PUBLIC_EDITOR_V2` is no longer read; Editor v2 is always on.
+- Pin the image without a `v` prefix: `ghcr.io/sanderpost/lexisync:1.1.0` (also `1.1` and `latest`).
+
 ### Added
+- **Editor v2**, a new translation editor (ED-1 to ED-28), now the only editor:
+  - Three-pane layout with resizable, persisted panes; a dense, virtualised grid with one row per
+    language that stays fast on 10,000 keys × 10 languages; CodeMirror cell editor with
+    placeholder chips, character counter and live checks (ED-1, ED-2, ED-4).
+  - Keyboard model with a shortcut registry, help overlay and command palette (ED-3); view
+    settings and presets (ED-5); status filters, sidebar counts and progress chips (ED-6).
+  - Key metadata: description, max length and tags per key (ED-7; migration
+    `20261204000000_add_key_metadata`, not part of the CDN payload).
+  - Conflict-safe autosave and undo (ED-8).
+  - Assist panel: translation memory with fuzzy matching (`pg_trgm`), glossary matches, and a
+    single-key AI suggestion (ED-9, ED-10); selection, bulk bar and AI batch on a selection
+    (ED-11); duplicate-source detection and propagate (ED-12); glossary underline, cell
+    warnings and quick add (ED-13).
+  - Plural forms per CLDR category (suffix keys) and gender variants with ICU highlighting and
+    validation (ED-14, ED-15).
+  - Context panel with the other languages, history with diff and restore, and stale-source diff
+    (ED-16); add key from the toolbar or with Alt+N (ED-21); project route tabs, search in the
+    sidebar and app sidebar project navigation (ED-22 to ED-24); storage-neutral UI copy (ED-25).
+  - Editor UI available in English and Dutch through the app's language switcher (ED-28).
+  - Editor guide in the docs at lexisync.app.
 - Database index `Translation_updatedAt_id_idx` on `Translation(updatedAt, id)` for the
   Editor v2 live-updates poll (`GET /api/catalog/changes`). Additive migration
   `20261206200000_translation_updated_at_index` (one index, no data change); take a database
@@ -69,9 +122,6 @@ The app/Docker image and the npm packages (`lexisync`, `lexisync-react`,
   Get-to-CDN banner component are deleted, and every project route (`/projects/:id`, `quality`,
   `intelligence`, `releases`, `cdn`) renders Editor v2. Old `?view=` / `?tab=` / `cols` URLs still
   redirect to the section routes. No API, database or CDN output changes.
-- **Editor v2 is the default** (`NEXT_PUBLIC_EDITOR_V2` now defaults to on). Set
-  `NEXT_PUBLIC_EDITOR_V2=0` (build time) to keep the legacy editor for this release; the legacy
-  editor is removed in the next release.
 - Editor v2 keyboard navigation (ED-27): arrow keys on a 10k-key × 10-language catalog no
   longer re-render the whole visible window or walk every focus stop. Per step (jsdom,
   local): 13 → 1.1 ms; in the browser (headless Chrome, production build) the keydown work
@@ -90,6 +140,16 @@ The app/Docker image and the npm packages (`lexisync`, `lexisync-react`,
   omitted for that language, so the i18next fallback language applies. Catalogs without
   drafts are byte-identical to 1.x. Editor v2 shows the published vs draft count next to
   Publiceer.
+
+### Security
+- Resolved the open CodeQL alerts: SSRF in the CDN routes, reflected output in the CLI
+  (`lexisync auth`) callback, password logging, and a URL-scheme check.
+- Dependency bumps consolidated (npm and GitHub Actions).
+
+### Internal
+- Release workflow publishes `lexisync` and `lexisync-react` to npm with OIDC trusted publishing;
+  the tag/version check no longer requires `lexisync-mcp` to match the tag.
+- Route files no longer export non-handler symbols (webpack build type-check).
 
 ## [1.0.0] - 2026-12-01
 
