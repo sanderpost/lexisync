@@ -1,0 +1,110 @@
+---
+title: Webhooks
+description: Outbound webhook events, the request envelope, signature verification, and the comment payload (text and actor email).
+---
+
+LexiSync can POST a JSON payload to your HTTPS endpoint when something
+happens in a project. Subscribe in the project dashboard (Webhooks) or via
+the HTTP API.
+
+Events you can subscribe to: `publish`, `review`, `issue`, `job`, and
+`comment`.
+
+## Manage endpoints
+
+| Method | Path | Notes |
+| ------ | ---- | ----- |
+| `GET` | `/api/v1/projects/{id}/webhooks` | List endpoints (`read` scope or a session) |
+| `POST` | `/api/v1/projects/{id}/webhooks` | Create: `{ "url": "https://…", "events": ["comment", "publish"] }`. The signing `secret` is returned once. |
+
+`url` must be `http` or `https`. `events` must be a non-empty subset of the
+names above (default if omitted: `["publish"]`). Remove or disable an
+endpoint from the project dashboard (Webhooks).
+
+## Delivery
+
+Each delivery is a `POST` of a JSON envelope:
+
+```json
+{
+  "event": "comment",
+  "projectId": "clxxxxxxxx",
+  "timestamp": "2026-12-06T14:00:00.000Z",
+  "data": {}
+}
+```
+
+Headers:
+
+- `Content-Type: application/json`
+- `X-LexiSync-Event`: the event name (`comment`, `publish`, …)
+- `X-LexiSync-Signature`: `sha256=<hex>` HMAC-SHA256 of the **raw request
+  body** using the endpoint secret (omitted when the endpoint has no secret)
+
+Verify the signature against the exact bytes you received — do not
+re-serialize the parsed JSON.
+
+```js
+import { createHmac, timingSafeEqual } from 'node:crypto';
+
+function verifyLexiSyncSignature(rawBody, secret, header) {
+  const expected = `sha256=${createHmac('sha256', secret).update(rawBody).digest('hex')}`;
+  const a = Buffer.from(header ?? '');
+  const b = Buffer.from(expected);
+  return a.length === b.length && timingSafeEqual(a, b);
+}
+```
+
+Deliveries time out after 10 seconds. A non-2xx response is recorded as a
+failed delivery; LexiSync does not automatically retry.
+
+## Event: `comment`
+
+Sent when a key comment is created, edited, resolved, reopened, or deleted
+(Editor v2 comments). The `data` object **includes the comment text (`body`)
+and the actor's email (`actorEmail`)**:
+
+```json
+{
+  "event": "comment",
+  "projectId": "clxxxxxxxx",
+  "timestamp": "2026-12-06T14:00:00.000Z",
+  "data": {
+    "action": "created",
+    "commentId": "clxxxxxxxx",
+    "keyId": "clxxxxxxxx",
+    "key": "save",
+    "namespace": "common",
+    "languageCode": "nl",
+    "body": "Is this a button label?",
+    "actorEmail": "translator@example.com"
+  }
+}
+```
+
+| Field | Meaning |
+| ----- | ------- |
+| `action` | `created`, `edited`, `resolved`, `reopened`, or `deleted` |
+| `commentId` | The comment id (still present on `deleted`, after the row is removed) |
+| `key` / `namespace` | Key identifier and namespace name |
+| `languageCode` | The language the comment is about, or `null` for a key-level comment |
+| `body` | The comment text (the text at delete time when `action` is `deleted`) |
+| `actorEmail` | Email of the user who performed the action, or `null` |
+
+Comment bodies are not published to the CDN.
+
+## Other events (summary)
+
+`data` varies by event:
+
+- **`publish`** — a successful publish: `manifestId`, `version`, `languages`,
+  `namespaces`, `entryCount`, `restoredFromId`.
+- **`review`** — approve / reject / reopen / edit-and-approve: `action`,
+  `translationId`, `keyId`, `languageCode`, `reviewStatus`,
+  `approvedRevisionId`, `currentRevisionId`, `actor`.
+- **`issue`** — quality issue updates, for example `action: "status_change"`
+  with `issueId`, `status`, `code`; or `publish_blocked` / `quality.validate`.
+- **`job`** — bulk actions and translate/quality jobs (`action` such as
+  `bulk.approve` or `quality.validate`).
+
+See also the [HTTP API](/api/).
