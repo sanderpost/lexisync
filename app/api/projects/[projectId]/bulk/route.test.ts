@@ -16,7 +16,8 @@ vi.mock('@/lib/i18n-intelligence/jobs', () => ({
   createTranslateJob: (o: unknown) => createJob(o),
 }));
 
-const { POST, EDITOR_JOB_SEGMENT } = await import('./route');
+const { POST } = await import('./route');
+const { EDITOR_JOB_SEGMENT } = await import('@/lib/editor-v2/limits');
 
 const call = (body: unknown) =>
   POST(

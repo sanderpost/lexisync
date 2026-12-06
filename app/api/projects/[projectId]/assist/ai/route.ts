@@ -14,9 +14,7 @@ import {
   buildSingleKeyPrompt,
   parseSingleTranslation,
 } from '@/lib/editor-v2/ai-assist';
-
-/** Per user: 30 single-key AI suggestions per minute. */
-export const ASSIST_AI_LIMIT = 30;
+import { ASSIST_AI_LIMIT } from '@/lib/editor-v2/limits';
 
 /**
  * POST /api/projects/:projectId/assist/ai {keyId, lng} — Editor v2 (ED-10).
