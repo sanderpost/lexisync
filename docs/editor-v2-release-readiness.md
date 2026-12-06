@@ -32,8 +32,20 @@ from the PO and are **not** part of this change.
   slow): plural/variant projection < 1 s, first render < 3 s with at most 60
   key blocks in the DOM, one cell update re-render < 1 s, 20 × ArrowDown < 6 s.
   Measured locally (M-series Mac): 21 ms, 60 ms (8 blocks / 80 rows), 16 ms,
-  318 ms; on the CI runner 20 × ArrowDown took 2.4 s (≈120 ms per step —
-  worth profiling in the browser pass).
+  318 ms; on the CI runner 20 × ArrowDown took 2.4 s (≈120 ms per step).
+- ED-27 fixed that: `components/editor/nav-perf.test.tsx` times every
+  ArrowDown step on the 10k × 10 catalog and counts re-renders (render probe,
+  `lib/editor-v2/render-probe.ts`). Budgets: median < 50 ms / p95 < 100 ms
+  locally, < 100 / < 250 ms on CI; at most one grid render per step and, in the
+  default view, at most two key-block renders. Local jsdom, median per step:
+  13 → 1.1 ms (default view), 8 → 7 ms (collapse). Real browser (headless
+  Chrome, React production build, keydown → React commit): 8.3 → 1.6 ms;
+  with 4× CPU throttling 24 → 1.3 ms, and keydown → next paint p95 51 → 24 ms.
+  What changed: rows only depend on focus in collapse mode, so a focus move
+  keeps the same items array (indexes, row numbers and virtualiser
+  measurements stay valid); navigation uses an index per items array instead of
+  walking all ~100k stops; key blocks and language rows are memoised with
+  stable callbacks; a row's own focus event no longer re-renders the grid.
 
 ## Manual pass (to do before the flip)
 

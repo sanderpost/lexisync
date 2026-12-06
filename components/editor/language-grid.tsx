@@ -22,7 +22,8 @@ import {
   sameLangInKey,
   buildGridItems,
   enterTarget,
-  focusStops,
+  firstStop,
+  hasStop,
   itemIndexForPos,
   moveFocus,
   posId,
@@ -30,7 +31,9 @@ import {
   shouldPage,
   type FocusPos,
   type GridItem,
+  withKeyRows,
 } from '@/lib/editor-v2/navigation';
+import { countRender } from '@/lib/editor-v2/render-probe';
 import { canApprove, liveChecks, splitTokens } from '@/lib/editor-v2/live-checks';
 import { hasIcu, icuSegments } from '@/lib/editor-v2/icu';
 import { formValues, pluralPreview, type PluralCategory } from '@/lib/editor-v2/plurals';
@@ -196,6 +199,7 @@ export type LanguageGridProps = {
  * Editing here is a plain auto-growing textarea; ED-4 swaps in CodeMirror.
  */
 export function LanguageGrid(props: LanguageGridProps) {
+  countRender('LanguageGrid');
   const { keys, source, visible, hidden, view, hasMore, loadingMore, onEndReached } = props;
   const scrollRef = useRef<HTMLDivElement>(null);
   const [focus, setFocus] = useState<FocusPos | null>(null);
@@ -218,37 +222,42 @@ export function LanguageGrid(props: LanguageGridProps) {
   const activeKeyId = focus?.type === 'cell' ? focus.keyId : null;
   const activeLang = focus?.type === 'cell' ? focus.lang : null;
 
-  const items = useMemo(
+  // ED-27: rows only depend on focus in collapse mode (unfocused keys show the
+  // active language, the focused key shows all). Otherwise a focus move keeps
+  // the same items array, so indexes, row numbers, virtualiser measurements
+  // and memoised key blocks all stay put.
+  const rowsLang = view.collapse ? activeLang : null;
+  const rowsKeyId = view.collapse ? activeKeyId : null;
+  const revealed = props.revealed;
+  const rowsFor = useCallback(
+    (k: CatalogKey, focused: boolean) =>
+      computeKeyRows({
+        source,
+        visible,
+        hidden,
+        view,
+        translations: k.translations,
+        focused,
+        activeLang: rowsLang,
+        revealed: revealed?.[k.id],
+      }),
+    [source, visible, hidden, view, rowsLang, revealed],
+  );
+  const baseItems = useMemo(
     () =>
       buildGridItems(keys, {
         group: view.group,
         collapsed,
         counts: props.namespaceCounts,
-        rowsFor: (k) =>
-          computeKeyRows({
-            source,
-            visible,
-            hidden,
-            view,
-            translations: k.translations,
-            focused: k.id === activeKeyId,
-            activeLang,
-            revealed: props.revealed?.[k.id],
-          }),
+        rowsFor: (k) => rowsFor(k, false),
       }),
-    [
-      keys,
-      view,
-      collapsed,
-      props.namespaceCounts,
-      source,
-      visible,
-      hidden,
-      activeKeyId,
-      activeLang,
-      props.revealed,
-    ],
+    [keys, view.group, collapsed, props.namespaceCounts, rowsFor],
   );
+  const items = useMemo(
+    () => withKeyRows(baseItems, rowsKeyId, (k) => rowsFor(k, true)),
+    [baseItems, rowsKeyId, rowsFor],
+  );
+  const keyById = useMemo(() => new Map(keys.map((k) => [k.id, k])), [keys]);
 
   // ED-11: selected languages per key (a stable string keeps KeyBlock memoised).
   const selectedByKey = useMemo(() => {
@@ -266,17 +275,27 @@ export function LanguageGrid(props: LanguageGridProps) {
   );
 
   const rowHeight = view.density === 'comfortable' ? 64 : 48;
-  const virtualizer = useVirtualizer({
-    count: items.length,
-    getScrollElement: () => scrollRef.current,
-    estimateSize: (i) => {
+  // Stable per items array: the virtualiser recomputes all measurements when
+  // getItemKey changes identity.
+  const estimateSize = useCallback(
+    (i: number) => {
       const it = items[i];
       return !it || it.type === 'group' ? GROUP_HEIGHT : Math.max(1, it.rows.length) * rowHeight;
     },
-    getItemKey: (i) => {
+    [items, rowHeight],
+  );
+  const getItemKey = useCallback(
+    (i: number) => {
       const it = items[i];
       return it.type === 'group' ? `g:${it.name}` : `k:${it.key.id}`;
     },
+    [items],
+  );
+  const virtualizer = useVirtualizer({
+    count: items.length,
+    getScrollElement: () => scrollRef.current,
+    estimateSize,
+    getItemKey,
     overscan: 6,
     scrollPaddingStart: GRID_HEADER_HEIGHT,
   });
@@ -300,8 +319,8 @@ export function LanguageGrid(props: LanguageGridProps) {
   // Report the active key (Context panel).
   const onActiveChange = props.onActiveChange;
   const activeKey = useMemo(
-    () => keys.find((k) => k.id === activeKeyId) ?? null,
-    [keys, activeKeyId],
+    () => (activeKeyId ? (keyById.get(activeKeyId) ?? null) : null),
+    [keyById, activeKeyId],
   );
   useEffect(() => {
     onActiveChange?.(activeKey, activeLang);
@@ -310,8 +329,8 @@ export function LanguageGrid(props: LanguageGridProps) {
   // ED-19: report the edited cell (live updates leave it alone; presence).
   const onEditingChange = props.onEditingChange;
   const editingKey = useMemo(
-    () => (editing ? (keys.find((k) => k.id === editing.keyId) ?? null) : null),
-    [keys, editing],
+    () => (editing ? (keyById.get(editing.keyId) ?? null) : null),
+    [keyById, editing],
   );
   const editingLang = editing?.lang ?? null;
   useEffect(() => {
@@ -373,6 +392,29 @@ export function LanguageGrid(props: LanguageGridProps) {
 
   const [announcement, setAnnouncement] = useState('');
 
+  // ED-27: stable callbacks for key blocks and rows (memo stays effective).
+  // A row's onFocus after a keyboard move reports the position we already
+  // have; keeping the same state object skips a second grid render.
+  const focusRef = useRef(focus);
+  focusRef.current = focus;
+  const focusCell = useCallback((keyId: string, lang: string) => {
+    const f = focusRef.current;
+    if (f?.type === 'cell' && f.keyId === keyId && f.lang === lang) return;
+    setFocus({ type: 'cell', keyId, lang });
+  }, []);
+  const focusGroup = useCallback((name: string) => {
+    const f = focusRef.current;
+    if (f?.type === 'group' && f.name === name) return;
+    setFocus({ type: 'group', name });
+  }, []);
+  const startEdit = useCallback(
+    (keyId: string, lang: string) => {
+      focusCell(keyId, lang);
+      setEditing({ keyId, lang });
+    },
+    [focusCell],
+  );
+
   const onGridKeyDown = (e: ReactKeyboardEvent<HTMLDivElement>) => {
     if (editing || (e.target as HTMLElement).tagName === 'TEXTAREA') return;
     // Buttons in a conflict popover handle their own keys.
@@ -386,7 +428,7 @@ export function LanguageGrid(props: LanguageGridProps) {
       }
       return;
     }
-    const cellKey = focus?.type === 'cell' ? keys.find((k) => k.id === focus.keyId) : undefined;
+    const cellKey = focus?.type === 'cell' ? keyById.get(focus.keyId) : undefined;
     let next: FocusPos | null = null;
     const selectable = (pos: FocusPos | null) =>
       pos?.type === 'cell' && pos.lang !== source ? [pairId(pos.keyId, pos.lang)] : [];
@@ -688,6 +730,20 @@ export function LanguageGrid(props: LanguageGridProps) {
     },
     [saves, persist, go],
   );
+  const finishRef = useRef(finishEdit);
+  finishRef.current = finishEdit;
+  const resolveRef = useRef(resolveConflict);
+  resolveRef.current = resolveConflict;
+  const onRowFinish = useCallback(
+    (key: CatalogKey, lang: string, value: string, how: FinishHow) =>
+      finishRef.current(key, lang, value, how),
+    [],
+  );
+  const onRowResolve = useCallback(
+    (key: CatalogKey, lang: string, choice: ConflictChoice) =>
+      resolveRef.current(key, lang, choice),
+    [],
+  );
 
   // ED-14/15: switch a plural/variant tab of a row. A row with an unsettled save keeps its tab.
   const onPluralTab = props.onPluralTab;
@@ -729,11 +785,10 @@ export function LanguageGrid(props: LanguageGridProps) {
     if (focus) void loadCm();
   }, [focus]);
 
-  const stops = useMemo(() => focusStops(items), [items]);
   // ED-20: ARIA row numbers: header 1, a group row is one row, a key block
   // one row per language sub-row.
   const rowStarts = useMemo(() => gridRowStarts(items), [items]);
-  const tabStop = focus && stops.some((s) => samePos(s, focus)) ? focus : (stops[0] ?? null);
+  const tabStop = hasStop(items, focus) ? focus : firstStop(items);
 
   return (
     <PluralTabContext.Provider value={switchTab}>
@@ -792,7 +847,7 @@ export function LanguageGrid(props: LanguageGridProps) {
                         item={it}
                         rowIndex={rowStarts.starts[vi.index]}
                         tabbable={samePos(tabStop, { type: 'group', name: it.name })}
-                        onFocusRow={() => setFocus({ type: 'group', name: it.name })}
+                        onFocusRow={() => focusGroup(it.name)}
                         onToggle={() => toggleGroup(it.name)}
                       />
                     ) : (
@@ -821,14 +876,11 @@ export function LanguageGrid(props: LanguageGridProps) {
                               }
                             : undefined
                         }
-                        onFocusRow={(lang) => setFocus({ type: 'cell', keyId: it.key.id, lang })}
-                        onStartEdit={(lang) => {
-                          setFocus({ type: 'cell', keyId: it.key.id, lang });
-                          setEditing({ keyId: it.key.id, lang });
-                        }}
+                        onFocusRow={focusCell}
+                        onStartEdit={startEdit}
                         saves={saves}
-                        onFinish={(lang, value, how) => finishEdit(it.key, lang, value, how)}
-                        onResolve={(lang, choice) => resolveConflict(it.key, lang, choice)}
+                        onFinish={onRowFinish}
+                        onResolve={onRowResolve}
                       />
                     )}
                   </div>
@@ -970,10 +1022,10 @@ type KeyBlockProps = {
   tabLang: string | null;
   editingLang: string | null;
   saves: Record<string, SaveEntry>;
-  onFocusRow: (lang: string) => void;
-  onStartEdit: (lang: string) => void;
-  onFinish: (lang: string, value: string, how: FinishHow) => void;
-  onResolve: (lang: string, choice: ConflictChoice) => void;
+  onFocusRow: (keyId: string, lang: string) => void;
+  onStartEdit: (keyId: string, lang: string) => void;
+  onFinish: (key: CatalogKey, lang: string, value: string, how: FinishHow) => void;
+  onResolve: (key: CatalogKey, lang: string, choice: ConflictChoice) => void;
   /** Only for the key being edited. */
   editor?: EditorExtras;
   /** ED-11: comma-joined selected languages of this key. */
@@ -989,7 +1041,19 @@ type EditorExtras = {
 };
 
 const KeyBlock = memo(function KeyBlock(p: KeyBlockProps) {
+  countRender('KeyBlock');
   const { key, rows } = p.item;
+  const { onFocusRow, onStartEdit, onFinish, onResolve } = p;
+  const focusRow = useCallback((lang: string) => onFocusRow(key.id, lang), [onFocusRow, key.id]);
+  const startEdit = useCallback((lang: string) => onStartEdit(key.id, lang), [onStartEdit, key.id]);
+  const finish = useCallback(
+    (lang: string, value: string, how: FinishHow) => onFinish(key, lang, value, how),
+    [onFinish, key],
+  );
+  const resolve = useCallback(
+    (lang: string, choice: ConflictChoice) => onResolve(key, lang, choice),
+    [onResolve, key],
+  );
   const showMeta =
     p.view.meta && (!!key.description || !!key.maxLength || (key.tags?.length ?? 0) > 0);
   const selected = new Set(p.selectedLangs ? p.selectedLangs.split(',') : []);
@@ -1092,10 +1156,10 @@ const KeyBlock = memo(function KeyBlock(p: KeyBlockProps) {
             tabbable={p.tabLang === r.lang}
             editing={p.editingLang === r.lang}
             save={p.saves[posId({ type: 'cell', keyId: key.id, lang: r.lang })]}
-            onFocusRow={p.onFocusRow}
-            onStartEdit={p.onStartEdit}
-            onFinish={p.onFinish}
-            onResolve={p.onResolve}
+            onFocusRow={focusRow}
+            onStartEdit={startEdit}
+            onFinish={finish}
+            onResolve={resolve}
             editor={p.editingLang === r.lang ? p.editor : undefined}
             selected={selected.has(r.lang)}
           />
@@ -1105,7 +1169,7 @@ const KeyBlock = memo(function KeyBlock(p: KeyBlockProps) {
   );
 });
 
-function LanguageRow({
+const LanguageRow = memo(function LanguageRow({
   rowIndex,
   row,
   keyData,
@@ -1138,6 +1202,7 @@ function LanguageRow({
   onResolve: (lang: string, choice: ConflictChoice) => void;
   editor?: EditorExtras;
 }) {
+  countRender('LanguageRow');
   const isSource = row.kind === 'source';
   const [draft, setDraft] = useState<string | null>(null);
   useEffect(() => {
@@ -1531,7 +1596,7 @@ function LanguageRow({
       </div>
     </div>
   );
-}
+});
 
 /**
  * The active row's editor: CodeMirror (lazy chunk), with a plain textarea

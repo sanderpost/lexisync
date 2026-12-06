@@ -65,14 +65,119 @@ export function focusStops(items: GridItem[]): FocusPos[] {
   return out;
 }
 
+/**
+ * ED-27: lookup tables for one items array, built once per array in one cheap
+ * pass (no per-stop objects), so a key press on a 10k catalog is O(1) / O(log n)
+ * instead of walking every stop. Items arrays are treated as immutable: a
+ * change builds a new array, which gets a new index.
+ */
+type NavIndex = {
+  keyAt: Map<string, number>;
+  groupAt: Map<string, number>;
+  /** stopStart[i] = index of item i's first stop; stopStart[items.length] = total. */
+  stopStart: number[];
+};
+const navCache = new WeakMap<GridItem[], NavIndex>();
+
+function navIndex(items: GridItem[]): NavIndex {
+  const hit = navCache.get(items);
+  if (hit) return hit;
+  const keyAt = new Map<string, number>();
+  const groupAt = new Map<string, number>();
+  const stopStart: number[] = [];
+  let n = 0;
+  items.forEach((it, i) => {
+    stopStart.push(n);
+    if (it.type === 'group') {
+      if (!groupAt.has(it.name)) groupAt.set(it.name, i);
+      n += 1;
+    } else {
+      if (!keyAt.has(it.key.id)) keyAt.set(it.key.id, i);
+      n += it.rows.length;
+    }
+  });
+  stopStart.push(n);
+  const index = { keyAt, groupAt, stopStart };
+  navCache.set(items, index);
+  return index;
+}
+
+/** Stop number of `pos` (top to bottom), or -1. */
+function stopIndex(items: GridItem[], pos: FocusPos): number {
+  const { stopStart } = navIndex(items);
+  const at = itemIndexForPos(items, pos);
+  if (at < 0) return -1;
+  const it = items[at];
+  return it.type === 'group'
+    ? stopStart[at]
+    : stopStart[at] + it.rows.findIndex((r) => r.lang === (pos as { lang: string }).lang);
+}
+
+/** The stop with number `n` (0 ≤ n < total). */
+function stopAt(items: GridItem[], n: number): FocusPos {
+  const { stopStart } = navIndex(items);
+  let lo = 0;
+  let hi = items.length - 1;
+  while (lo < hi) {
+    const mid = (lo + hi + 1) >> 1;
+    if (stopStart[mid] <= n) lo = mid;
+    else hi = mid - 1;
+  }
+  const it = items[lo];
+  return it.type === 'group'
+    ? { type: 'group', name: it.name }
+    : { type: 'cell', keyId: it.key.id, lang: it.rows[n - stopStart[lo]].lang };
+}
+
+/** Number of focus stops. */
+export function stopCount(items: GridItem[]): number {
+  const { stopStart } = navIndex(items);
+  return stopStart[stopStart.length - 1];
+}
+
+/** The first focus stop, or null when there is none. */
+export function firstStop(items: GridItem[]): FocusPos | null {
+  return stopCount(items) ? stopAt(items, 0) : null;
+}
+
 /** Index of the item that holds a focus stop, or -1. */
 export function itemIndexForPos(items: GridItem[], pos: FocusPos | null): number {
   if (!pos) return -1;
-  return items.findIndex((it) =>
-    pos.type === 'group'
-      ? it.type === 'group' && it.name === pos.name
-      : it.type === 'key' && it.key.id === pos.keyId && it.rows.some((r) => r.lang === pos.lang),
-  );
+  const { keyAt, groupAt } = navIndex(items);
+  if (pos.type === 'group') return groupAt.get(pos.name) ?? -1;
+  const at = keyAt.get(pos.keyId);
+  if (at === undefined) return -1;
+  const it = items[at] as Extract<GridItem, { type: 'key' }>;
+  return it.rows.some((r) => r.lang === pos.lang) ? at : -1;
+}
+
+/** Whether `pos` is a focus stop in `items`. */
+export function hasStop(items: GridItem[], pos: FocusPos | null): boolean {
+  return itemIndexForPos(items, pos) >= 0;
+}
+
+/**
+ * ED-27: `items` with one key's rows replaced (the focused key in collapse
+ * mode). Returns `items` itself when that key is absent or its rows are equal,
+ * so focus moves that don't change the layout keep every index and memo.
+ */
+export function withKeyRows<K extends GridKey>(
+  items: GridItem<K>[],
+  keyId: string | null,
+  rowsFor: (key: K) => KeyRow[],
+): GridItem<K>[] {
+  if (keyId === null) return items;
+  const at = navIndex(items).keyAt.get(keyId);
+  if (at === undefined) return items;
+  const it = items[at] as Extract<GridItem<K>, { type: 'key' }>;
+  const rows = rowsFor(it.key);
+  const same =
+    rows.length === it.rows.length &&
+    rows.every((r, i) => r.lang === it.rows[i].lang && r.kind === it.rows[i].kind);
+  if (same) return items;
+  const next = items.slice();
+  next[at] = { ...it, rows };
+  return next;
 }
 
 /**
@@ -85,13 +190,13 @@ export function moveFocus(
   pos: FocusPos | null,
   delta: number | 'first' | 'last',
 ): FocusPos | null {
-  const stops = focusStops(items);
-  if (!stops.length) return null;
-  if (delta === 'first') return stops[0];
-  if (delta === 'last') return stops[stops.length - 1];
-  const i = pos ? stops.findIndex((s) => samePos(s, pos)) : -1;
-  if (i < 0) return stops[0];
-  return stops[Math.max(0, Math.min(stops.length - 1, i + delta))];
+  const total = stopCount(items);
+  if (!total) return null;
+  if (delta === 'first') return stopAt(items, 0);
+  if (delta === 'last') return stopAt(items, total - 1);
+  const i = pos ? stopIndex(items, pos) : -1;
+  if (i < 0) return stopAt(items, 0);
+  return stopAt(items, Math.max(0, Math.min(total - 1, i + delta)));
 }
 
 /**
@@ -106,9 +211,14 @@ export function enterTarget(
 ): FocusPos | null {
   if (pos.type !== 'cell') return null;
   if (mode === 'nextRow') {
-    const stops = focusStops(items).filter((s) => s.type === 'cell');
-    const i = stops.findIndex((s) => samePos(s, pos));
-    return i >= 0 && i < stops.length - 1 ? stops[i + 1] : null;
+    const i = stopIndex(items, pos);
+    if (i < 0) return null;
+    const total = stopCount(items);
+    for (let j = i + 1; j < total; j++) {
+      const next = stopAt(items, j);
+      if (next.type === 'cell') return next;
+    }
+    return null;
   }
   const at = itemIndexForPos(items, pos);
   for (let i = at + 1; at >= 0 && i < items.length; i++) {
