@@ -67,7 +67,7 @@ export default defineConfig({
         },
         {
           label: 'API',
-          items: [{ slug: 'api' }, { slug: 'keys' }],
+          items: [{ slug: 'api' }, { slug: 'keys' }, { slug: 'webhooks' }],
         },
         {
           label: 'Operations',

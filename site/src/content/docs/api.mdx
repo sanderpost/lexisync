@@ -71,3 +71,10 @@ Invalid values (for example a description over 1,000 characters or a negative
 `maxLength`) return `400`.
 
 Status codes: [Errors](/errors/).
+
+## Webhooks
+
+LexiSync can POST project events (`publish`, `review`, `issue`, `job`,
+`comment`) to an HTTPS endpoint you register. The `comment` event payload
+includes the comment text and the actor's email. See [Webhooks](/webhooks/).
+
