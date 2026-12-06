@@ -2,11 +2,6 @@ import { redirect } from 'next/navigation';
 import prisma from '@/lib/prisma';
 import { getSession } from '@/lib/session';
 
-/** Editor v2 (incl. the ED-22 project routes) is on. */
-export function editorV2Enabled(): boolean {
-  return process.env.NEXT_PUBLIC_EDITOR_V2 === '1';
-}
-
 /**
  * Shared auth + project lookup for the /projects/[projectId] pages. Redirects
  * to login, onboarding or the dashboard like the original catalog page.

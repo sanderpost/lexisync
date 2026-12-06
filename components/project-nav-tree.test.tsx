@@ -45,7 +45,6 @@ beforeEach(() => {
 afterEach(() => {
   cleanup();
   vi.unstubAllGlobals();
-  delete process.env.NEXT_PUBLIC_EDITOR_V2;
 });
 
 const toggleOf = (name: string) => screen.getByRole('button', { name: `Onderdelen van ${name}` });
@@ -154,7 +153,7 @@ describe('ProjectNavTree (ED-24)', () => {
 });
 
 describe('DashboardShell sidebar (ED-24)', () => {
-  it('Projects is active on /projects/* (also with Editor v2 off)', () => {
+  it('Projects is active on /projects/*', () => {
     nav.pathname = '/projects/p1/cdn';
     render(<DashboardShell orgName="Acme">{null}</DashboardShell>);
     const links = screen.getAllByTestId('nav-/');
@@ -164,8 +163,7 @@ describe('DashboardShell sidebar (ED-24)', () => {
     expect(screen.queryByTestId('nav-projects-toggle')).toBeNull();
   });
 
-  it('with Editor v2: expanded rail lists projects under Projects; collapsible', async () => {
-    process.env.NEXT_PUBLIC_EDITOR_V2 = '1';
+  it('expanded rail lists projects under Projects; collapsible', async () => {
     nav.pathname = '/projects/p2/intelligence';
     render(<DashboardShell orgName="Acme">{null}</DashboardShell>);
     const rail = screen.getByTestId('desktop-rail');

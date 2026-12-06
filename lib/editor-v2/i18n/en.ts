@@ -486,8 +486,6 @@ export const en = {
   storage: {
     publishHint:
       'Publish freezes the full catalog to the CDN storage (file system or blob storage, as configured). Floating tags (e.g. production) are live immediately; content-hash URLs stay cached for 1 year.',
-    confirmUpload: 'Uploads to the CDN storage',
-    uploadIssues: 'Published “{{version}}” to DB but the CDN storage upload had issues: {{error}}',
     storageWarning: 'CDN storage warning',
     cdnLive: '✓ CDN live — version',
     slicesLine: '{{slices}} slices · {{languages}} · ns: {{namespaces}}',

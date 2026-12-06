@@ -35,7 +35,7 @@ export function useInsights(projectId: string) {
   return { insights, loadInsights };
 }
 
-/** The CDN stats & audit section (v1 tab and Editor v2 route). */
+/** The CDN stats & audit section. */
 export function CdnStatsSection({ insights }: { insights: Insights | null }) {
   const { t } = useTranslation('dashboard');
   return (

@@ -28,7 +28,7 @@
  *
  * i18n:
  * - All copy goes through `t(key, { defaultValue })`. We pull from the
- *   'dashboard' namespace, matching `catalog-editor.tsx` and the panel.
+ *   'dashboard' namespace, matching the intelligence panel.
  * - `writeTranslationValue` is intentionally untouched — it lives in
  *   `lib/i18n-intelligence/glossary.ts` and is unrelated to UI strings.
  */
