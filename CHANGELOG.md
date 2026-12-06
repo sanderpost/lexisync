@@ -10,6 +10,11 @@ The app/Docker image and the npm packages (`lexisync`, `lexisync-react`,
 ## [Unreleased]
 
 ### Added
+- Database index `Translation_updatedAt_id_idx` on `Translation(updatedAt, id)` for the
+  Editor v2 live-updates poll (`GET /api/catalog/changes`). Additive migration
+  `20261206200000_translation_updated_at_index` (one index, no data change); take a database
+  snapshot before `prisma migrate deploy`. On 400k translations the steady-state poll drops
+  from ~22 ms (parallel sequential scan) to ~0.2 ms (index scan).
 - Comments (Editor v2, ED-26): authors can edit and delete their own comments; organisation
   owners and admins can delete any comment (membership role `owner` | `admin` | `member`).
   Deletion is a hard delete (`DELETE /api/projects/:id/comments?commentId=`) and fires the
