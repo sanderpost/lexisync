@@ -28,6 +28,9 @@ import {
 import { NL } from './copy-nl';
 import { EditorRightPanel, type PanelTab } from './editor-right-panel';
 import { KeyHistoryPanel } from './key-history-panel';
+import { KeyCommentsPanel } from './key-comments-panel';
+import { useKeyComments } from './use-key-comments';
+import { openCommentCounts, type CommentDto } from '@/lib/editor-v2/comments';
 import { useKeyHistory } from './use-key-history';
 import {
   otherLanguages,
@@ -368,6 +371,20 @@ function EditorWorkspace({ projectId, userId }: { projectId: string; userId?: st
     [activeKey, allLangs, refLang, activeLang, hiddenTargets],
   );
   const [revealed, setRevealed] = useState<Record<string, string[]>>({});
+
+  // ED-17: comments of the focused key; fresh lists update the row icons.
+  const { patchKey } = catalog;
+  const onComments = useCallback(
+    (keyId: string, list: CommentDto[]) =>
+      patchKey(keyId, { openComments: openCommentCounts(list) }),
+    [patchKey],
+  );
+  const keyComments = useKeyComments(
+    projectId,
+    activeRealId,
+    !layout.panelCollapsed && panelTab === 'comments',
+    onComments,
+  );
 
   // ED-9 Assist for the active target row.
   const assistLang = active?.lang && active.lang !== refLang ? active.lang : null;
@@ -1314,6 +1331,18 @@ function EditorWorkspace({ projectId, userId }: { projectId: string; userId?: st
                       error: aiCell.error,
                       onRequest: () => void requestAi(),
                     }}
+                  />
+                }
+                comments={
+                  <KeyCommentsPanel
+                    keyId={activeRealId}
+                    lang={activeLang}
+                    source={refLang}
+                    comments={keyComments.comments}
+                    error={keyComments.error}
+                    onAdd={keyComments.add}
+                    onEdit={keyComments.edit}
+                    onResolve={keyComments.resolve}
                   />
                 }
                 history={

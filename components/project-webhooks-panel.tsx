@@ -1,6 +1,7 @@
 'use client';
 
 import { useCallback, useEffect, useState } from 'react';
+import { WEBHOOK_EVENTS } from '@/lib/webhook-events';
 
 type Webhook = {
   id: string;
@@ -106,7 +107,7 @@ export function ProjectWebhooksPanel({ projectId }: { projectId: string }) {
         <div className="text-xs text-slate-500">
           Events
           <div className="mt-1 flex flex-wrap gap-2">
-            {['publish', 'review', 'issue', 'job'].map((ev) => (
+            {WEBHOOK_EVENTS.map((ev) => (
               <label
                 key={ev}
                 className="inline-flex items-center gap-1 rounded border border-lx-line bg-white px-2 py-1"

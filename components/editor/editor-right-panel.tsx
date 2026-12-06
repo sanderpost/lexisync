@@ -14,12 +14,14 @@ export function EditorRightPanel({
   context,
   assist,
   history,
+  comments,
 }: {
   tab?: PanelTab;
   onTabChange?: (t: PanelTab) => void;
   context?: ReactNode;
   assist?: ReactNode;
   history?: ReactNode;
+  comments?: ReactNode;
 }) {
   const [localTab, setLocalTab] = useState<PanelTab>('context');
   const tab = controlledTab ?? localTab;
@@ -31,7 +33,7 @@ export function EditorRightPanel({
     context: context ?? <p className="text-slate-500">{NL.panelEmpty}</p>,
     assist: assist ?? <p className="text-slate-500">{NL.assistLater}</p>,
     history: history ?? <p className="text-slate-500">{NL.historyLater}</p>,
-    comments: <p className="text-slate-500">{NL.commentsLater}</p>,
+    comments: comments ?? <p className="text-slate-500">{NL.commentsLater}</p>,
   };
   return (
     <div className="flex h-full flex-col" data-testid="editor-right-panel-content">

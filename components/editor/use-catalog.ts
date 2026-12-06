@@ -31,11 +31,15 @@ export type CatalogKey = {
   plural?: PluralView<CatalogKey>;
   /** ED-15: set on the row key of a gender variant group (projectVariants). */
   variant?: VariantView<CatalogKey>;
+  /** ED-17: open comments per language ('' = about the whole key). */
+  openComments?: Record<string, number>;
   /** ED-14: a plural form that does not exist yet (created on save). */
   isNew?: boolean;
 };
 
 export type KeyMetaPatch = Pick<CatalogKey, 'description' | 'maxLength' | 'tags'>;
+/** Local key patch: metadata (ED-7) and/or open comment counts (ED-17). */
+export type KeyPatch = Partial<KeyMetaPatch> & Pick<CatalogKey, 'openComments'>;
 
 export type CatalogQuery = {
   q: string;
@@ -61,6 +65,7 @@ type ApiKey = {
   maxLength?: number | null;
   tags?: string[];
   duplicates?: number;
+  openComments?: Record<string, number>;
 };
 
 type ApiResponse = {
@@ -88,6 +93,7 @@ function flatten(data: ApiResponse): CatalogKey[] {
         maxLength: k.maxLength ?? null,
         tags: k.tags || [],
         duplicates: k.duplicates ?? 0,
+        ...(k.openComments ? { openComments: k.openComments } : {}),
       });
     }
   }
@@ -209,7 +215,7 @@ export function useCatalog(projectId: string, query: CatalogQuery) {
   }, []);
 
   /** Patch a key's metadata locally after a save. */
-  const patchKey = useCallback((keyId: string, patch: KeyMetaPatch) => {
+  const patchKey = useCallback((keyId: string, patch: KeyPatch) => {
     setKeys((prev) => prev.map((k) => (k.id === keyId ? { ...k, ...patch } : k)));
   }, []);
 

@@ -2,7 +2,9 @@ import { createHmac } from 'crypto';
 import prisma from '@/lib/prisma';
 import type { Prisma } from '@prisma/client';
 
-export type WebhookEvent = 'publish' | 'review' | 'issue' | 'job';
+import type { WebhookEvent } from '@/lib/webhook-events';
+
+export type { WebhookEvent };
 
 export async function dispatchWebhooks(
   projectId: string,

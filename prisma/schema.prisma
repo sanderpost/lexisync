@@ -25,6 +25,7 @@ model User {
   updatedAt       DateTime     @updatedAt
   accounts        Account[]
   memberships     Membership[]
+  keyComments     KeyComment[]
 
   @@map("User")
 }
@@ -118,6 +119,7 @@ model Project {
   glossaryTerms        GlossaryTerm[]
   translateJobs        TranslateJob[]
   translationMemory    TranslationMemoryEntry[]
+  keyComments          KeyComment[]
   createdAt            DateTime                 @default(now())
   updatedAt            DateTime                 @updatedAt
   apiCredentials       ApiCredential[]
@@ -167,6 +169,7 @@ model Key {
   sourceRevisions      SourceRevision[]
   translationRevisions TranslationRevision[]
   qualityIssues        QualityIssue[]
+  comments             KeyComment[]
   createdAt            DateTime              @default(now())
   updatedAt            DateTime              @updatedAt
 
@@ -470,7 +473,7 @@ model WebhookEndpoint {
   project    Project           @relation(fields: [projectId], references: [id], onDelete: Cascade)
   url        String
   secret     String?
-  /// publish | review | issue | job
+  /// publish | review | issue | job | comment
   events     String[]          @default([])
   enabled    Boolean           @default(true)
   createdAt  DateTime          @default(now())
@@ -623,4 +626,25 @@ model PlatformSetting {
   updatedBy String?
 
   @@map("PlatformSetting")
+}
+
+/// Editor v2 (ED-17): comment thread per key (optionally per language).
+/// Never published to the CDN. Deleted with its key.
+model KeyComment {
+  id           String    @id @default(cuid())
+  projectId    String
+  project      Project   @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  keyId        String
+  key          Key       @relation(fields: [keyId], references: [id], onDelete: Cascade)
+  /// Null = about the key as a whole.
+  languageCode String?
+  authorUserId String?
+  author       User?     @relation(fields: [authorUserId], references: [id], onDelete: SetNull)
+  body         String    @db.Text
+  resolvedAt   DateTime?
+  editedAt     DateTime?
+  createdAt    DateTime  @default(now())
+
+  @@index([keyId, createdAt])
+  @@index([projectId, resolvedAt])
 }
