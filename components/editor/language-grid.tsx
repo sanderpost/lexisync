@@ -36,6 +36,7 @@ import { hasIcu, icuSegments } from '@/lib/editor-v2/icu';
 import { formValues, pluralPreview, type PluralCategory } from '@/lib/editor-v2/plurals';
 import { resolveRow, rowContent, stepFlat } from '@/lib/editor-v2/variants';
 import { rowOpenComments } from '@/lib/editor-v2/comments';
+import { cellId, initials, type PresenceEntry } from '@/lib/editor-v2/live';
 import {
   glossaryFindings,
   glossaryHits,
@@ -107,6 +108,9 @@ function likelyOverflows(v: string) {
 /** ED-13: glossary terms for every row, without threading them through KeyBlock. */
 const GlossaryContext = createContext<EditorGlossaryTerm[]>([]);
 const NO_TERMS: EditorGlossaryTerm[] = [];
+/** ED-19: who else is editing a cell, per `realKeyId:lang`. */
+const PresenceContext = createContext<Record<string, PresenceEntry[]>>({});
+const NO_PRESENCE: Record<string, PresenceEntry[]> = {};
 /** ED-14/15: a tab change inside a row: a variant, and/or a plural form of a plural view key. */
 type TabChange = { variant?: string; pluralId?: string; cat?: PluralCategory };
 const PluralTabContext = createContext<(rowId: string, lang: string, change: TabChange) => void>(
@@ -167,6 +171,10 @@ export type LanguageGridProps = {
   onActiveChange?: (key: CatalogKey | null, lang: string | null) => void;
   /** ED-21: move focus to a row (e.g. a key that was just added); `n` re-triggers. */
   focusRequest?: { keyId: string; lang: string; n: number } | null;
+  /** ED-19: others editing a cell, per `realKeyId:lang` (presenceByCell). */
+  presence?: Record<string, PresenceEntry[]>;
+  /** ED-19: the cell being edited here (view key + language), or null. */
+  onEditingChange?: (key: CatalogKey | null, lang: string | null) => void;
   /** ED-16: hidden languages revealed per row key (context panel), this key only. */
   revealed?: Record<string, string[]>;
   /** R / U (ED-6): approve the current value or reopen. Resolves true when done. */
@@ -297,6 +305,17 @@ export function LanguageGrid(props: LanguageGridProps) {
   useEffect(() => {
     onActiveChange?.(activeKey, activeLang);
   }, [activeKey, activeLang, onActiveChange]);
+
+  // ED-19: report the edited cell (live updates leave it alone; presence).
+  const onEditingChange = props.onEditingChange;
+  const editingKey = useMemo(
+    () => (editing ? (keys.find((k) => k.id === editing.keyId) ?? null) : null),
+    [keys, editing],
+  );
+  const editingLang = editing?.lang ?? null;
+  useEffect(() => {
+    onEditingChange?.(editingKey, editingKey ? editingLang : null);
+  }, [editingKey, editingLang, onEditingChange]);
 
   // Real DOM focus: scroll the item into view, then focus the row once rendered.
   useLayoutEffect(() => {
@@ -696,111 +715,113 @@ export function LanguageGrid(props: LanguageGridProps) {
   return (
     <PluralTabContext.Provider value={switchTab}>
       <GlossaryContext.Provider value={props.glossary ?? NO_TERMS}>
-        <div
-          ref={scrollRef}
-          role="grid"
-          aria-label={NL.gridLabel}
-          aria-colcount={2}
-          aria-rowcount={items.length + 1}
-          data-testid="language-grid"
-          data-scroll-region="grid"
-          onKeyDown={onGridKeyDown}
-          className="relative min-h-0 flex-1 overflow-auto text-sm"
-        >
+        <PresenceContext.Provider value={props.presence ?? NO_PRESENCE}>
           <div
-            role="row"
-            aria-rowindex={1}
-            className="sticky top-0 z-20 grid border-b border-lx-line bg-slate-50 text-xs font-medium text-slate-600"
-            style={{
-              gridTemplateColumns: `${props.keyColumnWidth}px 1fr`,
-              height: GRID_HEADER_HEIGHT,
-            }}
+            ref={scrollRef}
+            role="grid"
+            aria-label={NL.gridLabel}
+            aria-colcount={2}
+            aria-rowcount={items.length + 1}
+            data-testid="language-grid"
+            data-scroll-region="grid"
+            onKeyDown={onGridKeyDown}
+            className="relative min-h-0 flex-1 overflow-auto text-sm"
           >
-            <div role="columnheader" className="sticky left-0 flex items-center bg-slate-50 px-3">
-              <span className="flex-1">{NL.colKey}</span>
-            </div>
-            <div role="columnheader" className="relative flex items-center px-3">
-              <div className="absolute inset-y-0 left-0 -translate-x-1/2">
-                <PaneSplitter
-                  label={NL.resizeKeyColumn}
-                  value={props.keyColumnWidth}
-                  limits={PANE_LIMITS.keyColumn}
-                  onChange={props.onKeyColumnWidth}
-                  testId="splitter-key-column"
-                />
+            <div
+              role="row"
+              aria-rowindex={1}
+              className="sticky top-0 z-20 grid border-b border-lx-line bg-slate-50 text-xs font-medium text-slate-600"
+              style={{
+                gridTemplateColumns: `${props.keyColumnWidth}px 1fr`,
+                height: GRID_HEADER_HEIGHT,
+              }}
+            >
+              <div role="columnheader" className="sticky left-0 flex items-center bg-slate-50 px-3">
+                <span className="flex-1">{NL.colKey}</span>
               </div>
-              {NL.colTranslations}
+              <div role="columnheader" className="relative flex items-center px-3">
+                <div className="absolute inset-y-0 left-0 -translate-x-1/2">
+                  <PaneSplitter
+                    label={NL.resizeKeyColumn}
+                    value={props.keyColumnWidth}
+                    limits={PANE_LIMITS.keyColumn}
+                    onChange={props.onKeyColumnWidth}
+                    testId="splitter-key-column"
+                  />
+                </div>
+                {NL.colTranslations}
+              </div>
+            </div>
+            <div className="relative w-full" style={{ height: virtualizer.getTotalSize() }}>
+              {virtualItems.map((vi) => {
+                const it = items[vi.index];
+                if (!it) return null;
+                return (
+                  <div
+                    key={vi.key}
+                    data-index={vi.index}
+                    ref={virtualizer.measureElement}
+                    className="absolute left-0 top-0 w-full"
+                    style={{ transform: `translateY(${vi.start}px)` }}
+                  >
+                    {it.type === 'group' ? (
+                      <GroupRow
+                        item={it}
+                        rowIndex={vi.index + 2}
+                        tabbable={samePos(tabStop, { type: 'group', name: it.name })}
+                        onFocusRow={() => setFocus({ type: 'group', name: it.name })}
+                        onToggle={() => toggleGroup(it.name)}
+                      />
+                    ) : (
+                      <KeyBlock
+                        item={it}
+                        rowIndex={vi.index + 2}
+                        source={source}
+                        view={view}
+                        keyColumnWidth={props.keyColumnWidth}
+                        focusLang={activeKeyId === it.key.id ? activeLang : null}
+                        tabLang={
+                          tabStop?.type === 'cell' && tabStop.keyId === it.key.id
+                            ? tabStop.lang
+                            : null
+                        }
+                        editingLang={editing?.keyId === it.key.id ? editing.lang : null}
+                        selectedLangs={selectedByKey.get(it.key.id) ?? ''}
+                        onToggleKey={props.onSelect ? toggleKey : undefined}
+                        editor={
+                          editing?.keyId === it.key.id
+                            ? {
+                                initial: editing.initial,
+                                command: editorCmd,
+                                onAssist: props.onAssistKey,
+                                onAi: props.onAiRequest,
+                              }
+                            : undefined
+                        }
+                        onFocusRow={(lang) => setFocus({ type: 'cell', keyId: it.key.id, lang })}
+                        onStartEdit={(lang) => {
+                          setFocus({ type: 'cell', keyId: it.key.id, lang });
+                          setEditing({ keyId: it.key.id, lang });
+                        }}
+                        saves={saves}
+                        onFinish={(lang, value, how) => finishEdit(it.key, lang, value, how)}
+                        onResolve={(lang, choice) => resolveConflict(it.key, lang, choice)}
+                      />
+                    )}
+                  </div>
+                );
+              })}
+            </div>
+            {loadingMore && (
+              <p role="status" className="px-3 py-2 text-xs text-slate-500">
+                {NL.loadMore}
+              </p>
+            )}
+            <div aria-live="polite" data-testid="grid-announcer" className="sr-only">
+              {announcement}
             </div>
           </div>
-          <div className="relative w-full" style={{ height: virtualizer.getTotalSize() }}>
-            {virtualItems.map((vi) => {
-              const it = items[vi.index];
-              if (!it) return null;
-              return (
-                <div
-                  key={vi.key}
-                  data-index={vi.index}
-                  ref={virtualizer.measureElement}
-                  className="absolute left-0 top-0 w-full"
-                  style={{ transform: `translateY(${vi.start}px)` }}
-                >
-                  {it.type === 'group' ? (
-                    <GroupRow
-                      item={it}
-                      rowIndex={vi.index + 2}
-                      tabbable={samePos(tabStop, { type: 'group', name: it.name })}
-                      onFocusRow={() => setFocus({ type: 'group', name: it.name })}
-                      onToggle={() => toggleGroup(it.name)}
-                    />
-                  ) : (
-                    <KeyBlock
-                      item={it}
-                      rowIndex={vi.index + 2}
-                      source={source}
-                      view={view}
-                      keyColumnWidth={props.keyColumnWidth}
-                      focusLang={activeKeyId === it.key.id ? activeLang : null}
-                      tabLang={
-                        tabStop?.type === 'cell' && tabStop.keyId === it.key.id
-                          ? tabStop.lang
-                          : null
-                      }
-                      editingLang={editing?.keyId === it.key.id ? editing.lang : null}
-                      selectedLangs={selectedByKey.get(it.key.id) ?? ''}
-                      onToggleKey={props.onSelect ? toggleKey : undefined}
-                      editor={
-                        editing?.keyId === it.key.id
-                          ? {
-                              initial: editing.initial,
-                              command: editorCmd,
-                              onAssist: props.onAssistKey,
-                              onAi: props.onAiRequest,
-                            }
-                          : undefined
-                      }
-                      onFocusRow={(lang) => setFocus({ type: 'cell', keyId: it.key.id, lang })}
-                      onStartEdit={(lang) => {
-                        setFocus({ type: 'cell', keyId: it.key.id, lang });
-                        setEditing({ keyId: it.key.id, lang });
-                      }}
-                      saves={saves}
-                      onFinish={(lang, value, how) => finishEdit(it.key, lang, value, how)}
-                      onResolve={(lang, choice) => resolveConflict(it.key, lang, choice)}
-                    />
-                  )}
-                </div>
-              );
-            })}
-          </div>
-          {loadingMore && (
-            <p role="status" className="px-3 py-2 text-xs text-slate-500">
-              {NL.loadMore}
-            </p>
-          )}
-          <div aria-live="polite" data-testid="grid-announcer" className="sr-only">
-            {announcement}
-          </div>
-        </div>
+        </PresenceContext.Provider>
       </GlossaryContext.Provider>
     </PluralTabContext.Provider>
   );
@@ -1080,7 +1101,10 @@ function LanguageRow({
   const plural = content.plural;
   const variant = keyData.variant;
   // ED-17: open comments of the key this row edits (its language + key-level).
-  const openComments = rowOpenComments(resolveRow(keyData, row.lang).openComments, row.lang);
+  const realRow = resolveRow(keyData, row.lang);
+  const openComments = rowOpenComments(realRow.openComments, row.lang);
+  // ED-19: others editing this exact cell.
+  const others = useContext(PresenceContext)[cellId(realRow.id, row.lang)];
   const switchTab = useContext(PluralTabContext);
   const meta = save
     ? { ...keyData.meta[row.lang], contentStatus: save.status }
@@ -1153,6 +1177,18 @@ function LanguageRow({
             <span className="rounded bg-slate-200 px-1 text-slate-600">{NL.sourceLabel}</span>
           )}
           {row.kind === 'outside' && <span className="italic">{NL.outsideLabel}</span>}
+          {others?.map((p) => (
+            <span
+              key={p.userId}
+              data-testid="row-presence"
+              role="img"
+              aria-label={NL.rowPresence(p.name)}
+              title={NL.rowPresence(p.name)}
+              className="inline-flex h-4 min-w-4 items-center justify-center rounded-full bg-amber-500 px-1 text-[9px] font-semibold text-white"
+            >
+              {initials(p.name)}
+            </span>
+          ))}
           {openComments > 0 && (
             <span
               data-testid="row-comments"

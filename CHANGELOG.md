@@ -24,6 +24,12 @@ The app/Docker image and the npm packages (`lexisync`, `lexisync-react`,
   out) and optional `SCREENSHOT_BLOB_READ_WRITE_TOKEN` for a separate private store — and only
   served to signed-in project members via `/api/projects/:id/screenshots/:screenshotId`.
   Screenshots are never part of the CDN output.
+- Live updates and presence (Editor v2, ED-19): the editor polls `GET /api/catalog/changes`
+  (session only) every 15 s and merges other users' changes into rows that are not being edited
+  or saved; the edited row keeps your input and gets the change when you leave it (a save still
+  goes through the conflict check). An avatar shows who is editing a language row. Presence is
+  kept in server memory (no database change); on multi-instance hosting it only covers users
+  on the same instance.
 
 ### Removed
 - In-app documentation at `/docs`. Product docs live at [https://lexisync.app](https://lexisync.app).

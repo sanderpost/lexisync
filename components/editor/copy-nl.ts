@@ -104,6 +104,7 @@ export const NL = {
   commentsPlaceholder: 'Stel een vraag of geef context… (Cmd/Ctrl+Enter plaatst)',
   commentsPost: 'Plaatsen',
   commentsFailed: 'Opslaan van de reactie mislukt.',
+  rowPresence: (name: string) => `${name} bewerkt deze rij`,
   shots: 'Screenshots',
   shotsHint: 'Plak (Cmd/Ctrl+V), sleep of kies een PNG, JPEG of WebP (max 5 MB).',
   shotsEmpty: 'Nog geen screenshot bij deze key.',
