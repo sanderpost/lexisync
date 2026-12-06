@@ -320,6 +320,25 @@ describe('EditorShell (ED-1)', () => {
     expect(screen.queryByText(/Terug naar de editor/)).toBeNull();
   });
 
+  it('search sits in the sidebar above Namespaces; "/" opens a collapsed sidebar (ED-23)', async () => {
+    await mount();
+    const sidebar = screen.getByTestId('editor-v2-sidebar');
+    const search = within(sidebar).getByTestId('editor-v2-search');
+    expect(search.getAttribute('placeholder')).toBe('Zoek keys, tekst');
+    const heading = within(sidebar).getByText('Namespaces');
+    expect(search.compareDocumentPosition(heading) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(within(screen.getByTestId('editor-topbar')).queryByRole('searchbox')).toBeNull();
+    fireEvent.click(screen.getByTestId('toggle-sidebar'));
+    expect(screen.queryByTestId('editor-v2-search')).toBeNull();
+    act(() => {
+      fireEvent.keyDown(document.body, { key: '/' });
+    });
+    await waitFor(() =>
+      expect(document.activeElement).toBe(screen.getByTestId('editor-v2-search')),
+    );
+    expect(screen.getByTestId('editor-v2-sidebar')).toBeTruthy();
+  });
+
   it('right panel tabs switch with click and arrow keys', async () => {
     await mount();
     const panel = within(screen.getByTestId('editor-v2-panel'));
