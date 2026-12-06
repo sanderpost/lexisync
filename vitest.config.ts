@@ -40,7 +40,7 @@ export default defineConfig({
         'lib/cdn-paths.ts',
         'lib/rate-limit.ts',
         'lib/api-scopes.ts',
-        'lib/docs.ts',
+        'lib/docs-redirects.ts',
         'lib/cdn-stats.ts',
         'lib/i18n-intelligence/types.ts',
         'lib/i18n-intelligence/policy.ts',

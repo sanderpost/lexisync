@@ -1,3 +1,4 @@
+import { docsSiteUrl } from '@/lib/docs-redirects';
 import { apiOk, corsPreflight } from '@/lib/api';
 
 export const runtime = 'nodejs';
@@ -13,6 +14,10 @@ export async function GET() {
       version: '1.0.0',
       description:
         'API-first translation management (Locize-style). Working copy is version "latest"; publish freezes CDN catalogs. Auth via x-api-key or Bearer token. Secret keys (sk_) full access; public keys (pub_) read-only; scoped credentials: read, source:write, translation:write, publish. Value writes always create revisions (Phase 1).',
+    },
+    externalDocs: {
+      description: 'LexiSync documentation',
+      url: docsSiteUrl('/api'),
     },
     servers: [{ url: base }],
     components: {

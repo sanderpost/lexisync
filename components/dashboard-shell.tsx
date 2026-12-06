@@ -3,6 +3,7 @@
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
 import { useEffect, useState } from 'react';
+import { docsSiteUrl } from '@/lib/docs-redirects';
 import {
   BookOpen,
   CreditCard,
@@ -108,7 +109,7 @@ export function DashboardShell({
           },
         ]
       : []),
-    { href: '/docs', label: t('nav.docs', { defaultValue: 'Docs' }), icon: BookOpen },
+    { href: docsSiteUrl(), label: t('nav.docs', { defaultValue: 'Docs' }), icon: BookOpen },
   ];
 
   // Mobile bottom nav: first 4 + "more"
