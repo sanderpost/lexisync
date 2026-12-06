@@ -28,4 +28,4 @@ Plans 2 and 3 can start in parallel with 1; the v1.0.0 release (plan 2, Phase 5)
 | [ux-review-rubric.md](./ux-review-rubric.md) | Per-release UX review standard; references hosted infra (Vercel preview, Neon, SSO) — update for self-host. |
 | [ux-walkthrough-translation-management.md](./ux-walkthrough-translation-management.md) | QA walkthrough; seed password comes from `SEED_ADMIN_PASSWORD`. |
 
-Open item from the 2026-11-07 UX review: **m4** — optional refactor of the `catalog-editor` monolith.
+Open item from the 2026-11-07 UX review: **m4** — the `catalog-editor` monolith (done: removed with the legacy editor).

@@ -10,9 +10,6 @@ vi.mock('next/link', () => ({
     </a>
   ),
 }));
-vi.mock('@/components/catalog-editor', () => ({
-  CatalogEditor: () => <div data-testid="catalog-editor" />,
-}));
 vi.mock('@/components/project-releases-panel', () => ({
   ProjectReleasesPanel: (p: any) => <div data-testid="releases-panel">{p.projectId}</div>,
 }));
@@ -64,10 +61,9 @@ describe('project route tabs (ED-22)', () => {
   it.each([
     ['releases', 'releases-panel'],
     ['cdn', 'cdn-panel'],
-  ] as const)('%s route renders its standalone panel, not the v1 editor', (tab, testId) => {
+  ] as const)('%s route renders its standalone panel', (tab, testId) => {
     render(<ProjectTabView projectId="p1" projectName="My App" tab={tab} languages={[]} />);
     expect(screen.getByTestId(testId).textContent).toBe('p1');
-    expect(screen.queryByTestId('catalog-editor')).toBeNull();
     expect(screen.getByTestId(`project-tab-link-${tab}`).getAttribute('aria-current')).toBe('page');
   });
 });

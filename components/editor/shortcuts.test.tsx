@@ -22,7 +22,6 @@ vi.mock('react-i18next', () => ({
     t: (_k: string, o?: { defaultValue?: string }) => o?.defaultValue ?? _k,
   }),
 }));
-vi.mock('@/components/catalog-editor', () => ({ CatalogEditor: () => null }));
 vi.mock('@tanstack/react-virtual', () => ({
   useVirtualizer: ({ count }: { count: number }) => ({
     getTotalSize: () => count * 50,

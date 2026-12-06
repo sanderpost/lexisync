@@ -10,7 +10,6 @@ vi.mock('next/link', () => ({
     </a>
   ),
 }));
-vi.mock('@/components/catalog-editor', () => ({ CatalogEditor: () => null }));
 vi.mock('@tanstack/react-virtual', () => ({
   useVirtualizer: ({ count }: { count: number }) => ({
     getTotalSize: () => count * 50,
