@@ -16,7 +16,7 @@ export function ProjectTabsNav({ projectId, active }: { projectId: string; activ
     <nav
       aria-label={NL.projectTabsLabel}
       data-testid="project-tabs"
-      className="flex min-w-0 items-center"
+      className="flex shrink-0 items-center"
     >
       <ul className="flex items-center gap-0.5">
         {PROJECT_TABS.map((tab, i) => (
@@ -56,13 +56,17 @@ export function ProjectBreadcrumbTabs({
   active: ProjectTab;
 }) {
   return (
-    <div className="flex min-w-0 items-center gap-1 text-slate-500">
-      <nav aria-label="Kruimelpad" className="flex min-w-0 items-center gap-1">
+    <div className="flex shrink-0 items-center gap-1 text-slate-500">
+      <nav aria-label="Kruimelpad" className="flex items-center gap-1">
         <Link href="/dashboard" className="hover:text-lx-ink">
           {NL.breadcrumbProjects}
         </Link>
         <span aria-hidden>/</span>
-        <span className="truncate font-medium text-lx-ink" data-testid="editor-project-name">
+        <span
+          className="max-w-[10rem] truncate font-medium text-lx-ink"
+          data-testid="editor-project-name"
+          title={projectName}
+        >
           {projectName}
         </span>
         <span aria-hidden>/</span>
