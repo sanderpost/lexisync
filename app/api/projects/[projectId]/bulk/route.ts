@@ -8,9 +8,7 @@ import { bulkReview } from '@/lib/review';
 import { writeTranslationValue } from '@/lib/revisions';
 import { createTranslateJob } from '@/lib/i18n-intelligence/jobs';
 import { parseBulkRequest, planApprove, withTag, type Pair } from '@/lib/editor-v2/selection';
-
-/** Editor jobs advance in small segments so progress shows in the status bar. */
-export const EDITOR_JOB_SEGMENT = 25;
+import { EDITOR_JOB_SEGMENT } from '@/lib/editor-v2/limits';
 
 /**
  * POST /api/projects/:projectId/bulk — Editor v2 bulk bar (ED-11).

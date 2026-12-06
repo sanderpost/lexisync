@@ -16,7 +16,8 @@ vi.mock('@/lib/i18n-intelligence/jobs', () => ({
   loadGlossary: (...a: unknown[]) => glossary(...a),
 }));
 
-const { POST, ASSIST_AI_LIMIT } = await import('./route');
+const { POST } = await import('./route');
+const { ASSIST_AI_LIMIT } = await import('@/lib/editor-v2/limits');
 const { __resetRateLimitForTests } = await import('@/lib/rate-limit');
 
 const call = (body: unknown) =>
