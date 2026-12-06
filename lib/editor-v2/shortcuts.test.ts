@@ -178,3 +178,25 @@ describe('isAiCombo (ED-10)', () => {
     expect(isAiCombo(k({ metaKey: true, key: 'h' }))).toBe(false);
   });
 });
+
+describe('Alt+N add key (ED-21)', () => {
+  const ev = (o: Partial<KeyEventLikeT>) => ({
+    key: 'n',
+    code: 'KeyN',
+    metaKey: false,
+    ctrlKey: false,
+    altKey: true,
+    shiftKey: false,
+    ...o,
+  });
+  type KeyEventLikeT = Parameters<typeof findShortcut>[0];
+  it('matches on the key code (macOS dead key) but never while typing', () => {
+    const opts = { singleKeys: true, typing: false };
+    expect(findShortcut(ev({}), 'global', opts)?.id).toBe('key.add');
+    expect(findShortcut(ev({ key: 'Dead' }), 'global', opts)?.id).toBe('key.add');
+    expect(findShortcut(ev({ key: 'Dead', code: 'KeyM' }), 'global', opts)).toBeNull();
+    expect(findShortcut(ev({}), 'global', { singleKeys: true, typing: true })).toBeNull();
+    expect(findShortcut(ev({ ctrlKey: true }), 'global', opts)).toBeNull();
+    expect(reservedViolations()).toEqual([]);
+  });
+});

@@ -51,6 +51,7 @@ export type ShortcutId =
   | 'view.settings'
   | 'view.presetSourcePlusOne'
   | 'search.focus'
+  | 'key.add'
   | 'help.open'
   | 'palette.open';
 
@@ -64,6 +65,11 @@ export type ShortcutDef = {
   palette?: boolean;
   /** Handled by a component outside the registry dispatch (documented only). */
   external?: boolean;
+  /**
+   * Not while typing in a text field: Alt+letter types characters on macOS
+   * (Option+N is the ñ dead key), so ED-21's Alt+N only works outside inputs.
+   */
+  notWhileTyping?: boolean;
 };
 
 export const SHORTCUTS: ShortcutDef[] = [
@@ -333,6 +339,15 @@ export const SHORTCUTS: ShortcutDef[] = [
     palette: true,
   },
   {
+    id: 'key.add',
+    keys: ['Alt+N'],
+    mode: 'global',
+    group: 'Algemeen',
+    label: 'Key toevoegen',
+    palette: true,
+    notWhileTyping: true,
+  },
+  {
     id: 'help.open',
     keys: ['?'],
     mode: 'global',
@@ -415,6 +430,9 @@ export function matchCombo(e: KeyEventLike, combo: string): boolean {
   // imply Shift themselves ("?", "[").
   if (c.key.length === 1) {
     if (/^[a-z]$/i.test(c.key) ? !!e.shiftKey !== c.shift : c.shift && !e.shiftKey) return false;
+    // Alt+letter: macOS reports the composed character (Option+N → dead
+    // key), so letters with Alt also match on the physical key code.
+    if (c.alt && /^[a-z]$/i.test(c.key) && e.code === `Key${c.key.toUpperCase()}`) return true;
     return e.key.toLowerCase() === c.key.toLowerCase();
   }
   return e.shiftKey === c.shift && e.key === c.key;
@@ -431,7 +449,7 @@ export function findShortcut(
   defs: ShortcutDef[] = SHORTCUTS,
 ): ShortcutDef | null {
   for (const d of defs) {
-    if (d.mode !== mode || d.external) continue;
+    if (d.mode !== mode || d.external || (d.notWhileTyping && opts.typing)) continue;
     for (const k of d.keys) {
       if (isSingleKey(k) && (!opts.singleKeys || opts.typing)) continue;
       if (matchCombo(e, k)) return d;

@@ -163,6 +163,8 @@ export type LanguageGridProps = {
   /** E: edit the focused key's description (Context panel). */
   onEditDescription?: (key: CatalogKey) => void;
   onActiveChange?: (key: CatalogKey | null, lang: string | null) => void;
+  /** ED-21: move focus to a row (e.g. a key that was just added); `n` re-triggers. */
+  focusRequest?: { keyId: string; lang: string; n: number } | null;
   /** R / U (ED-6): approve the current value or reopen. Resolves true when done. */
   onReview?: (
     key: CatalogKey,
@@ -310,6 +312,17 @@ export function LanguageGrid(props: LanguageGridProps) {
     wantFocus.current = true;
     setFocus(pos);
   }, []);
+
+  // ED-21: focus a requested row once it is in the item list.
+  const focusRequest = props.focusRequest;
+  const handledFocus = useRef(0);
+  useEffect(() => {
+    if (!focusRequest || handledFocus.current === focusRequest.n) return;
+    const pos: FocusPos = { type: 'cell', keyId: focusRequest.keyId, lang: focusRequest.lang };
+    if (itemIndexForPos(items, pos) < 0) return;
+    handledFocus.current = focusRequest.n;
+    go(pos);
+  }, [focusRequest, items, go]);
 
   const toggleGroup = useCallback((name: string, open?: boolean) => {
     setCollapsed((prev) => {

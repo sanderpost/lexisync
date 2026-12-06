@@ -13,6 +13,7 @@ export function EditorTopBar({
   projectName,
   chips,
   viewButton,
+  onAddKey,
   onPublish,
   publishing,
   publishCounts,
@@ -25,6 +26,8 @@ export function EditorTopBar({
   projectName: string;
   chips?: ReactNode;
   viewButton?: ReactNode;
+  /** ED-21: open the Add key dialog (Alt+N). */
+  onAddKey?: () => void;
   onPublish: () => void;
   publishing: boolean;
   /** ED-P1: published vs draft values (drafts are not published). */
@@ -59,6 +62,19 @@ export function EditorTopBar({
         {chips}
       </div>
       <div className="ml-auto flex shrink-0 items-center gap-1">
+        {onAddKey && (
+          <button
+            type="button"
+            onClick={onAddKey}
+            aria-haspopup="dialog"
+            title={`${NL.addKey} (Alt+N)`}
+            aria-keyshortcuts="Alt+N"
+            data-testid="editor-add-key"
+            className="h-7 rounded border border-lx-line px-2 text-slate-700 hover:bg-slate-50"
+          >
+            + {NL.addKey}
+          </button>
+        )}
         {viewButton}
         {publishCounts && (
           <span
