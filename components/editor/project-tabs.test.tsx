@@ -11,9 +11,13 @@ vi.mock('next/link', () => ({
   ),
 }));
 vi.mock('@/components/catalog-editor', () => ({
-  CatalogEditor: (p: any) => (
-    <div data-testid="catalog-editor" data-tab={p.initialTab} data-embedded={String(p.embedded)} />
-  ),
+  CatalogEditor: () => <div data-testid="catalog-editor" />,
+}));
+vi.mock('@/components/project-releases-panel', () => ({
+  ProjectReleasesPanel: (p: any) => <div data-testid="releases-panel">{p.projectId}</div>,
+}));
+vi.mock('@/components/project-cdn-panel', () => ({
+  ProjectCdnPanel: (p: any) => <div data-testid="cdn-panel">{p.projectId}</div>,
 }));
 vi.mock('@/components/project-quality-panel', () => ({
   ProjectQualityPanel: (p: any) => <div data-testid="quality-panel">{p.languages.join(',')}</div>,
@@ -58,13 +62,12 @@ describe('project route tabs (ED-22)', () => {
   });
 
   it.each([
-    ['releases', 'releases'],
-    ['cdn', 'stats'],
-  ] as const)('%s route embeds the catalog section without v1 chrome', (tab, initialTab) => {
+    ['releases', 'releases-panel'],
+    ['cdn', 'cdn-panel'],
+  ] as const)('%s route renders its standalone panel, not the v1 editor', (tab, testId) => {
     render(<ProjectTabView projectId="p1" projectName="My App" tab={tab} languages={[]} />);
-    const ce = screen.getByTestId('catalog-editor');
-    expect(ce.getAttribute('data-tab')).toBe(initialTab);
-    expect(ce.getAttribute('data-embedded')).toBe('true');
+    expect(screen.getByTestId(testId).textContent).toBe('p1');
+    expect(screen.queryByTestId('catalog-editor')).toBeNull();
     expect(screen.getByTestId(`project-tab-link-${tab}`).getAttribute('aria-current')).toBe('page');
   });
 });
