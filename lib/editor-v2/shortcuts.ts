@@ -38,6 +38,8 @@ export type ShortcutId =
   | 'assist.ai'
   | 'assist.aiEdit'
   | 'glossary.quickAdd'
+  | 'plural.next'
+  | 'plural.prev'
   | 'select.toggle'
   | 'select.extendDown'
   | 'select.extendUp'
@@ -245,6 +247,20 @@ export const SHORTCUTS: ShortcutDef[] = [
     mode: 'edit',
     group: 'Bewerken',
     label: 'AI-voorstel vragen tijdens bewerken',
+  },
+  {
+    id: 'plural.next',
+    keys: ['Alt+ArrowRight'],
+    mode: 'grid',
+    group: 'Bewerken',
+    label: 'Volgende meervoudsvorm in deze taalrij',
+  },
+  {
+    id: 'plural.prev',
+    keys: ['Alt+ArrowLeft'],
+    mode: 'grid',
+    group: 'Bewerken',
+    label: 'Vorige meervoudsvorm in deze taalrij',
   },
   {
     id: 'glossary.quickAdd',

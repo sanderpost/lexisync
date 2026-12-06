@@ -50,6 +50,15 @@ import { BulkBar } from './bulk-bar';
 import { PropagateOffer, type PropagateOfferState } from './propagate-offer';
 import { useTranslateJob } from './use-translate-job';
 import { useGlossary } from './use-glossary';
+import {
+  expandPairs,
+  parsePluralId,
+  pluralIndex,
+  projectPlurals,
+  resolveForm,
+  viewPairIds,
+  type PluralCategory,
+} from '@/lib/editor-v2/plurals';
 import { GlossaryQuickAdd, type QuickAddState, type QuickAddValue } from './glossary-quick-add';
 import {
   SELECTION_MAX,
@@ -174,6 +183,21 @@ function EditorWorkspace({ projectId, userId }: { projectId: string; userId?: st
   );
 
   const refLang = catalog.project?.referenceLng || catalog.languages[0]?.code || 'en';
+  // ED-14: plural groups become one view key; tabs choose the form per language.
+  const [pluralTabs, setPluralTabs] = useState<Record<string, PluralCategory>>({});
+  const viewKeys = useMemo(
+    () =>
+      projectPlurals(catalog.keys, {
+        languages: catalog.languages.map((l) => l.code),
+        source: refLang,
+        tabs: pluralTabs,
+      }),
+    [catalog.keys, catalog.languages, refLang, pluralTabs],
+  );
+  const plIndex = useMemo(() => pluralIndex(viewKeys), [viewKeys]);
+  const onPluralTab = useCallback((keyId: string, lang: string, cat: PluralCategory) => {
+    setPluralTabs((t) => ({ ...t, [`${keyId}|${lang}`]: cat }));
+  }, []);
   const targetLangs = useMemo(
     () =>
       catalog.languages
@@ -253,36 +277,36 @@ function EditorWorkspace({ projectId, userId }: { projectId: string; userId?: st
     return () => window.removeEventListener('keydown', onKey);
   }, [view.singleKeys, runCommand]);
 
-  // Editor commands in the Cmd/Ctrl+K palette.
+  // Editor commands in the Cmd/Ctrl+K palette (+ ED-14 "Maak meervoud").
+  const makePluralRef = useRef<() => void>(() => {});
   useEffect(() => {
     const mac = isMacPlatform();
-    return registerPaletteActions(
-      'editor-v2',
-      SHORTCUTS.filter((s) => s.palette).map((s) => ({
+    return registerPaletteActions('editor-v2', [
+      ...SHORTCUTS.filter((s) => s.palette).map((s) => ({
         id: `editor-v2:${s.id}`,
         label: s.label,
         hint: formatCombo(s.keys[0], mac),
         run: () => runCommand(s.id),
       })),
-    );
+      { id: 'editor-v2:plural.make', label: NL.pluralMake, run: () => makePluralRef.current() },
+    ]);
   }, [runCommand]);
 
   const [active, setActive] = useState<{ keyId: string; lang: string | null } | null>(null);
   const onActiveChange = useCallback((key: CatalogKey | null, lang: string | null) => {
     setActive(key ? { keyId: key.id, lang } : null);
   }, []);
-  const activeKey = active ? catalog.keys.find((k) => k.id === active.keyId) : undefined;
+  // The grid reports view keys; Assist, AI and the Context panel use the real key.
+  const activeView = active ? viewKeys.find((k) => k.id === active.keyId) : undefined;
+  const activeKey = activeView ? resolveForm(activeView, active?.lang ?? refLang) : undefined;
+  const activeRealId = activeKey && !activeKey.isNew ? activeKey.id : null;
 
   // ED-9 Assist for the active target row.
   const assistLang = active?.lang && active.lang !== refLang ? active.lang : null;
-  const assist = useAssist(projectId, assistLang ? (active?.keyId ?? null) : null, assistLang);
+  const assist = useAssist(projectId, assistLang ? activeRealId : null, assistLang);
   const [assistCmd, setAssistCmd] = useState<AssistCommand | null>(null);
   // ED-10: single-key AI suggestion, merged into the Assist list.
-  const aiCell = useAiSuggestion(
-    projectId,
-    assistLang ? (active?.keyId ?? null) : null,
-    assistLang,
-  );
+  const aiCell = useAiSuggestion(projectId, assistLang ? activeRealId : null, assistLang);
   const suggestions = useMemo(
     () => (assist.data ? withAiSuggestion(assist.data.suggestions, aiCell.suggestion) : []),
     [assist.data, aiCell.suggestion],
@@ -360,6 +384,8 @@ function EditorWorkspace({ projectId, userId }: { projectId: string; userId?: st
         changed: boolean;
         rev: string | null;
         before: { value: string; status: SaveStatus };
+        /** The key written (ED-14: a new plural form gets its id here). */
+        keyId?: string;
       }
     | { ok: false; conflict?: SaveConflict };
 
@@ -394,6 +420,7 @@ function EditorWorkspace({ projectId, userId }: { projectId: string; userId?: st
         const body = (await res.json().catch(() => ({}))) as {
           currentRevisionId?: string | null;
           changed?: boolean;
+          keyId?: string;
         };
         if (res.status === 409) {
           const c = parseConflict(body);
@@ -413,7 +440,7 @@ function EditorWorkspace({ projectId, userId }: { projectId: string; userId?: st
         setLastSaveFailed(false);
         catalog.patchCell(key.id, lang, value, { contentStatus: status, currentRevisionId: rev });
         setCountsTick((n) => n + 1);
-        return { ok: true, changed: body.changed !== false, rev, before: head };
+        return { ok: true, changed: body.changed !== false, rev, before: head, keyId: body.keyId };
       } catch {
         setLastSaveFailed(true);
         return { ok: false };
@@ -435,12 +462,15 @@ function EditorWorkspace({ projectId, userId }: { projectId: string; userId?: st
   }
 
   async function saveCell(
-    key: CatalogKey,
+    viewKey: CatalogKey,
     lang: string,
     value: string,
     status: SaveStatus = 'active',
     assist?: SaveAssist,
   ): Promise<boolean | SaveConflict> {
+    // ED-14: a plural group saves its active form; a missing form is created.
+    const form = resolveForm(viewKey, lang);
+    const { isNew, ...key } = form;
     const known = {
       value: key.translations[lang] ?? '',
       status: (key.meta[lang]?.contentStatus === 'draft' ? 'draft' : 'active') as SaveStatus,
@@ -448,6 +478,16 @@ function EditorWorkspace({ projectId, userId }: { projectId: string; userId?: st
     };
     const r = await writeCell(key, lang, value, status, known, undefined, assist);
     if (!r.ok) return r.conflict ?? false;
+    if (isNew && r.keyId) {
+      catalog.addKey({
+        ...key,
+        id: r.keyId,
+        translations: { [lang]: value },
+        meta: { [lang]: { contentStatus: status, currentRevisionId: r.rev } },
+      });
+      setCountsTick((n) => n + 1);
+      return true;
+    }
     if (r.changed && r.before.value !== value) {
       setUndoStack((s) =>
         pushUndo(s, {
@@ -568,7 +608,11 @@ function EditorWorkspace({ projectId, userId }: { projectId: string; userId?: st
       { value: '', status: 'active', rev: entry.revisionId },
       entry.revisionId,
     );
-    setUndone((u) => ({ keyId: entry.keyId, lang: entry.lang, n: (u?.n ?? 0) + 1 }));
+    setUndone((u) => ({
+      keyId: plIndex.toView.get(entry.keyId) ?? entry.keyId,
+      lang: entry.lang,
+      n: (u?.n ?? 0) + 1,
+    }));
     if (r.ok) return showToast(NL.undone);
     if (r.conflict) return showToast(NL.undoConflict);
     // Keep it for another try.
@@ -589,11 +633,13 @@ function EditorWorkspace({ projectId, userId }: { projectId: string; userId?: st
 
   /** R / U (ED-6): approve the current value (clears stale) or reopen. */
   async function reviewCell(
-    key: CatalogKey,
+    viewKey: CatalogKey,
     lang: string,
     action: 'approve' | 'reopen',
     value: string,
   ): Promise<boolean> {
+    const key = resolveForm(viewKey, lang);
+    if (key.isNew) return false;
     const res = await fetch('/api/quality', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
@@ -618,6 +664,51 @@ function EditorWorkspace({ projectId, userId }: { projectId: string; userId?: st
     setCountsTick((n) => n + 1);
     return true;
   }
+
+  /**
+   * ED-14 "Maak meervoud": the focused plain key gets `_one` and `_other`
+   * forms. The source value goes into both, target values into `_other`
+   * (the other forms are then translated in the tabs). The plain key stays.
+   */
+  async function makePlural() {
+    const key = activeView;
+    if (!key || key.plural || parsePluralId(key.identifier)) {
+      return setMessage(NL.pluralMakeNotPlain);
+    }
+    const writes: { identifier: string; lang: string; value: string }[] = [];
+    for (const [lang, value] of Object.entries(key.translations)) {
+      if (!value) continue;
+      writes.push({ identifier: `${key.identifier}_other`, lang, value });
+      if (lang === refLang) writes.push({ identifier: `${key.identifier}_one`, lang, value });
+    }
+    let exists = false;
+    try {
+      for (const w of writes) {
+        const res = await fetch('/api/catalog', {
+          method: 'PATCH',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            projectId,
+            namespace: key.namespace,
+            identifier: w.identifier,
+            languageCode: w.lang,
+            value: w.value,
+            contentStatus: 'active',
+            // Guarded first write: never overwrite an existing form.
+            baseRevisionId: null,
+          }),
+        });
+        if (res.status === 409) exists = true;
+        else if (!res.ok) throw new Error(String(res.status));
+      }
+      setMessage(exists ? NL.pluralMakeExists(key.identifier) : NL.pluralMade(key.identifier));
+    } catch {
+      setMessage(NL.pluralMakeFailed);
+    }
+    setCountsTick((n) => n + 1);
+    void catalog.reload();
+  }
+  makePluralRef.current = () => void makePlural();
 
   async function publish() {
     const drafts = counts?.publish?.draft ?? 0;
@@ -676,7 +767,7 @@ function EditorWorkspace({ projectId, userId }: { projectId: string; userId?: st
         hidden: hiddenTargets,
         showEmpty: view.showEmpty,
       });
-      setSelected(new Set(ids.slice(0, SELECTION_MAX)));
+      setSelected(new Set(viewPairIds(ids, plIndex).slice(0, SELECTION_MAX)));
       setMessage(
         body.truncated || ids.length > SELECTION_MAX
           ? NL.selectAllTruncated(SELECTION_MAX)
@@ -685,7 +776,7 @@ function EditorWorkspace({ projectId, userId }: { projectId: string; userId?: st
     } catch {
       setMessage(NL.selectAllFailed);
     }
-  }, [projectId, catalogQuery, refLang, visibleTargets, hiddenTargets, view.showEmpty]);
+  }, [projectId, catalogQuery, refLang, visibleTargets, hiddenTargets, view.showEmpty, plIndex]);
   const summary = selectionSummary(selected);
   const translateJob = useTranslateJob(projectId, (status, done, jobTotal) => {
     setMessage(
@@ -705,7 +796,11 @@ function EditorWorkspace({ projectId, userId }: { projectId: string; userId?: st
       const res = await fetch(`/api/projects/${projectId}/bulk`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ action, tag, pairs: [...selected].map(parsePairId) }),
+        body: JSON.stringify({
+          action,
+          tag,
+          pairs: expandPairs([...selected].map(parsePairId), plIndex),
+        }),
       });
       if (res.status === 403) return setMessage(NL.bulkAiDisabled);
       if (!res.ok) return setMessage(NL.bulkFailed);
@@ -926,7 +1021,8 @@ function EditorWorkspace({ projectId, userId }: { projectId: string; userId?: st
                 />
               )}
               <LanguageGrid
-                keys={catalog.keys}
+                keys={viewKeys}
+                onPluralTab={onPluralTab}
                 source={refLang}
                 visible={visibleTargets}
                 hidden={hiddenTargets}

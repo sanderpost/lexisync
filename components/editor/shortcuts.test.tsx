@@ -165,6 +165,33 @@ async function mount(url = '/projects/p1') {
   );
   await screen.findByTestId('language-grid');
 }
+/** ED-14: mount with an extra plural group (namespace c) for one scenario. */
+async function withPlural(run: () => Promise<void>) {
+  const ns = {
+    name: 'c',
+    keys: [
+      {
+        id: 'k8',
+        identifier: 'files_one',
+        translations: { en: '{{count}} file', nl: '{{count}} bestand' },
+      },
+      {
+        id: 'k9',
+        identifier: 'files_other',
+        translations: { en: '{{count}} files', nl: '{{count}} bestanden' },
+      },
+    ],
+  };
+  (CATALOG.namespaces as any[]).push(ns);
+  try {
+    await run();
+  } finally {
+    (CATALOG.namespaces as any[]).pop();
+  }
+}
+const activeTab = (el: HTMLElement) =>
+  within(el).getByRole('tab', { selected: true }).getAttribute('data-category');
+
 const row = (k: string, l: string) =>
   document.querySelector<HTMLElement>(`[data-row-id="c:${k}:${l}"]`)!;
 const group = (n: string) => document.querySelector<HTMLElement>(`[data-row-id="g:${n}"]`)!;
@@ -437,6 +464,35 @@ const SCENARIOS: Record<ShortcutId, () => Promise<void>> = {
       'Glossaryterm "Three" toegevoegd.',
     );
   },
+  'plural.next': () =>
+    withPlural(async () => {
+      await mount();
+      at(row('k1', 'nl'));
+      key('ArrowRight', { altKey: true });
+      expect(announced()).toBe('Deze key heeft geen meervoudsvormen.');
+      const r = () => row('pl:c:files', 'nl');
+      at(r());
+      expect(activeTab(r())).toBe('one');
+      expect(within(r()).getByTestId('row-value').textContent).toBe('{{count}} bestand');
+      key('ArrowRight', { altKey: true });
+      await waitFor(() => expect(activeTab(r())).toBe('other'));
+      expect(within(r()).getByTestId('row-value').textContent).toBe('{{count}} bestanden');
+      expect(announced()).toBe('nl: vorm other');
+      // A plural group is one key block; tabs add no rows.
+      expect(
+        document.querySelectorAll('[data-key-id="pl:c:files"] [data-testid="lang-row"]'),
+      ).toHaveLength(3);
+    }),
+  'plural.prev': () =>
+    withPlural(async () => {
+      await mount();
+      const r = () => row('pl:c:files', 'en');
+      at(r());
+      key('ArrowLeft', { altKey: true });
+      await waitFor(() => expect(activeTab(r())).toBe('other'));
+      key('ArrowLeft', { altKey: true });
+      await waitFor(() => expect(activeTab(r())).toBe('one'));
+    }),
   'select.toggle': async () => {
     await mount();
     at(row('k1', 'nl'));

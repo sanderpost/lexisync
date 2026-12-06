@@ -196,3 +196,35 @@ describe('groups and projection', () => {
     });
   });
 });
+
+describe('selection mapping', () => {
+  it('maps form ids to groups and expands group pairs', async () => {
+    const { pluralIndex, viewPairIds, expandPairs } = await import('./plurals');
+    const keys = [
+      k('k0', 'title', { en: 'T' }),
+      k('k1', 'f_one', { en: 'a' }),
+      k('k2', 'f_other', { en: 'b' }),
+    ];
+    const view = projectPlurals(keys, { languages: ['nl'], source: 'en', tabs: {} });
+    const idx = pluralIndex(view);
+    expect(idx.toReal.get('pl:a:f')).toEqual(['k1', 'k2']);
+    expect(viewPairIds(['k1|nl', 'k2|nl', 'k0|nl', 'k2|de'], idx)).toEqual([
+      'pl:a:f|nl',
+      'k0|nl',
+      'pl:a:f|de',
+    ]);
+    expect(
+      expandPairs(
+        [
+          { keyId: 'pl:a:f', lang: 'nl' },
+          { keyId: 'k0', lang: 'nl' },
+        ],
+        idx,
+      ),
+    ).toEqual([
+      { keyId: 'k1', lang: 'nl' },
+      { keyId: 'k2', lang: 'nl' },
+      { keyId: 'k0', lang: 'nl' },
+    ]);
+  });
+});

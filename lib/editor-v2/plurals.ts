@@ -276,3 +276,43 @@ export function pluralUnits(
   }
   return { members, doneMembers, groups: count, doneGroups };
 }
+
+export type PluralIndex = {
+  /** Real form id → view (group) id. */
+  toView: Map<string, string>;
+  /** View (group) id → real form ids. */
+  toReal: Map<string, string[]>;
+};
+
+export function pluralIndex<K extends KeyLike>(viewKeys: ViewKey<K>[]): PluralIndex {
+  const toView = new Map<string, string>();
+  const toReal = new Map<string, string[]>();
+  for (const v of viewKeys) {
+    if (!v.plural) continue;
+    const ids = realIds(v);
+    toReal.set(v.id, ids);
+    for (const id of ids) toView.set(id, v.id);
+  }
+  return { toView, toReal };
+}
+
+/** Selection pair ids (`keyId|lang`) with form ids mapped to their group, deduplicated. */
+export function viewPairIds(ids: string[], index: PluralIndex): string[] {
+  const out = new Set<string>();
+  for (const id of ids) {
+    const at = id.lastIndexOf('|');
+    const keyId = id.slice(0, at);
+    out.add(`${index.toView.get(keyId) ?? keyId}${id.slice(at)}`);
+  }
+  return [...out];
+}
+
+/** Bulk pairs: a group pair becomes one pair per existing form. */
+export function expandPairs(
+  pairs: { keyId: string; lang: string }[],
+  index: PluralIndex,
+): { keyId: string; lang: string }[] {
+  return pairs.flatMap((p) =>
+    (index.toReal.get(p.keyId) ?? [p.keyId]).map((keyId) => ({ keyId, lang: p.lang })),
+  );
+}
