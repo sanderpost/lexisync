@@ -1,13 +1,19 @@
 'use client';
 
-import type { ReactNode } from 'react';
+import type { ReactNode, Ref } from 'react';
 import { EDITOR_FLAGS, EDITOR_STATUSES } from '@/lib/editor-v2/status-filter';
 import { hasFilters, toggleFlag, type EditorFilters } from '@/lib/editor-v2/filter-url';
 import { NL } from './copy-nl';
 import type { StatusCounts } from './use-status-counts';
 
-/** Filter sidebar (ED-1 namespaces; ED-6 adds status and signal filters). */
+/**
+ * Filter sidebar (ED-1 namespaces; ED-6 status and signal filters; ED-23
+ * search at the top, focused with '/').
+ */
 export function EditorSidebar({
+  search,
+  onSearchChange,
+  searchRef,
   namespaces,
   namespace,
   onNamespaceChange,
@@ -18,6 +24,10 @@ export function EditorSidebar({
   onFiltersChange,
   children,
 }: {
+  /** ED-23: key/text search, above Namespaces. */
+  search?: string;
+  onSearchChange?: (v: string) => void;
+  searchRef?: Ref<HTMLInputElement>;
   /** ED-6: status/flag filters for one language. */
   filters?: EditorFilters;
   filterLang?: string;
@@ -36,6 +46,21 @@ export function EditorSidebar({
     }`;
   return (
     <div data-testid="editor-sidebar-content" className="space-y-4 p-2">
+      {onSearchChange && (
+        <div className="px-1 pt-1">
+          <input
+            ref={searchRef}
+            type="search"
+            value={search ?? ''}
+            onChange={(e) => onSearchChange(e.target.value)}
+            placeholder={NL.searchPlaceholder}
+            aria-label={NL.searchLabel}
+            title={`${NL.searchLabel} (/)`}
+            data-testid="editor-v2-search"
+            className="h-7 w-full rounded border border-lx-line px-2 text-sm"
+          />
+        </div>
+      )}
       <section aria-labelledby="ev2-ns-heading">
         <h2
           id="ev2-ns-heading"

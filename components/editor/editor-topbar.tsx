@@ -6,14 +6,11 @@ import { ProjectBreadcrumbTabs } from './project-tabs';
 
 /**
  * Compact Editor v2 top bar (ED-1): breadcrumb + project route tabs (ED-22),
- * search, language progress chips, Weergave (ED-5) and publish.
+ * language progress chips (search lives in the sidebar, ED-23), Weergave (ED-5) and publish.
  */
 export function EditorTopBar({
   projectId,
   projectName,
-  search,
-  onSearchChange,
-  searchRef,
   chips,
   viewButton,
   onPublish,
@@ -26,9 +23,6 @@ export function EditorTopBar({
 }: {
   projectId: string;
   projectName: string;
-  search: string;
-  onSearchChange: (v: string) => void;
-  searchRef?: React.Ref<HTMLInputElement>;
   chips?: ReactNode;
   viewButton?: ReactNode;
   onPublish: () => void;
@@ -60,16 +54,6 @@ export function EditorTopBar({
         projectId={projectId}
         projectName={projectName}
         active="translations"
-      />
-      <input
-        ref={searchRef}
-        type="search"
-        value={search}
-        onChange={(e) => onSearchChange(e.target.value)}
-        placeholder={NL.searchPlaceholder}
-        aria-label={NL.searchLabel}
-        data-testid="editor-v2-search"
-        className="h-7 min-w-[8rem] max-w-xs flex-1 rounded border border-lx-line px-2 text-sm"
       />
       <div className="flex min-w-0 items-center gap-1 overflow-hidden" data-testid="progress-chips">
         {chips}

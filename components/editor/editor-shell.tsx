@@ -223,6 +223,16 @@ function EditorWorkspace({ projectId, userId }: { projectId: string; userId?: st
     setDescribeTick((n) => n + 1);
   }, [update]);
 
+  // ED-23: search sits in the sidebar; '/' opens a collapsed sidebar first.
+  const [searchFocusTick, setSearchFocusTick] = useState(0);
+  const focusSearch = useCallback(() => {
+    if (layout.sidebarCollapsed) update({ sidebarCollapsed: false });
+    setSearchFocusTick((n) => n + 1);
+  }, [layout.sidebarCollapsed, update]);
+  useEffect(() => {
+    if (searchFocusTick) searchRef.current?.focus();
+  }, [searchFocusTick, layout.sidebarCollapsed]);
+
   // One dispatcher for global shortcuts and palette commands (ED-3).
   const runCommand = useCallback(
     (id: ShortcutId) => {
@@ -232,11 +242,11 @@ function EditorWorkspace({ projectId, userId }: { projectId: string; userId?: st
       else if (id === 'view.presetSourcePlusOne') {
         if (targetLangs.length === 1) applyPreset(targetLangs[0].code);
         else if (targetLangs.length > 1) setPopover('preset');
-      } else if (id === 'search.focus') searchRef.current?.focus();
+      } else if (id === 'search.focus') focusSearch();
       else if (id === 'help.open') setHelpOpen(true);
       else if (id === 'meta.description') editDescription();
     },
-    [toggleSidebar, togglePanel, targetLangs, applyPreset, editDescription],
+    [toggleSidebar, togglePanel, targetLangs, applyPreset, editDescription, focusSearch],
   );
 
   useEffect(() => {
@@ -874,9 +884,6 @@ function EditorWorkspace({ projectId, userId }: { projectId: string; userId?: st
       <EditorTopBar
         projectId={projectId}
         projectName={catalog.project?.name || ''}
-        search={searchInput}
-        onSearchChange={setSearchInput}
-        searchRef={searchRef}
         viewButton={
           <div className="relative">
             <button
@@ -968,6 +975,9 @@ function EditorWorkspace({ projectId, userId }: { projectId: string; userId?: st
               style={{ width: layout.sidebarWidth }}
             >
               <EditorSidebar
+                search={searchInput}
+                onSearchChange={setSearchInput}
+                searchRef={searchRef}
                 namespaces={catalog.namespaceSummary}
                 namespace={query.namespace}
                 onNamespaceChange={(ns) => setQuery((q) => ({ ...q, namespace: ns }))}
