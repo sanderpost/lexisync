@@ -64,6 +64,11 @@ The app/Docker image and the npm packages (`lexisync`, `lexisync-react`,
   is now gated only by the platform toggle and per-request limits.
 
 ### Changed
+- Editor v2 keyboard navigation (ED-27): arrow keys on a 10k-key × 10-language catalog no
+  longer re-render the whole visible window or walk every focus stop. Per step (jsdom,
+  local): 13 → 1.1 ms; in the browser (headless Chrome, production build) the keydown work
+  drops from ~8 ms to ~1.6 ms. New per-step perf test (`nav-perf.test.tsx`) with render
+  counts.
 - Editor v2 project routes Releases (`/projects/:id/releases`) and CDN & audit
   (`/projects/:id/cdn`) render standalone sections (`ProjectReleasesPanel`, `ProjectCdnPanel`)
   instead of the embedded v1 catalog editor, so they no longer load the catalog first. The

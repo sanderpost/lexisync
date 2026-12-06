@@ -11,6 +11,11 @@ import {
   sameLangInKey,
   samePos,
   shouldPage,
+  firstStop,
+  hasStop,
+  stopCount,
+  withKeyRows,
+  type FocusPos,
   type GridItem,
 } from './navigation';
 import type { KeyRow } from './view-settings';
@@ -196,5 +201,78 @@ describe('attentionKey (ED-6)', () => {
     expect(attentionKey(items, null, 1, needs)).toBeNull();
     expect(attentionKey(items, { type: 'group', name: 'web' }, 1, needs)).toBeNull();
     expect(attentionKey(items, { type: 'cell', keyId: 'd', lang: 'nl' }, 1, needs)).toBeNull();
+  });
+});
+
+describe('ED-27 indexed navigation', () => {
+  const grouped = buildGridItems(keys, {
+    group: true,
+    collapsed: new Set(),
+    rowsFor,
+  }) as GridItem[];
+  // The pre-ED-27 algorithm: walk every stop.
+  const reference = (items: GridItem[], pos: FocusPos | null, delta: number | 'first' | 'last') => {
+    const stops = focusStops(items);
+    if (!stops.length) return null;
+    if (delta === 'first') return stops[0];
+    if (delta === 'last') return stops[stops.length - 1];
+    const i = pos ? stops.findIndex((s) => samePos(s, pos)) : -1;
+    if (i < 0) return stops[0];
+    return stops[Math.max(0, Math.min(stops.length - 1, i + delta))];
+  };
+
+  it('moveFocus matches walking every stop, for every stop and delta', () => {
+    const big = buildGridItems(
+      Array.from({ length: 60 }, (_, i) => ({ id: `k${i}`, namespace: `ns${i % 4}` })),
+      {
+        group: true,
+        collapsed: new Set(['ns2']),
+        rowsFor: (k) => rows(['en', 'nl', 'de'].slice(0, 1 + (Number(k.id.slice(1)) % 3))),
+      },
+    ) as GridItem[];
+    const stops = focusStops(big);
+    expect(stopCount(big)).toBe(stops.length);
+    for (const pos of [...stops, null, { type: 'cell', keyId: 'zz', lang: 'en' } as FocusPos]) {
+      for (const d of [-25, -10, -1, 0, 1, 10, 25, 'first', 'last'] as const) {
+        expect(moveFocus(big, pos, d)).toEqual(reference(big, pos, d));
+      }
+    }
+  });
+
+  it('finds stops and items in O(1), including misses', () => {
+    expect(firstStop(grouped)).toEqual({ type: 'group', name: 'app' });
+    expect(firstStop([])).toBeNull();
+    expect(stopCount([])).toBe(0);
+    expect(moveFocus([], null, 1)).toBeNull();
+    expect(hasStop(grouped, { type: 'cell', keyId: 'a', lang: 'nl' })).toBe(true);
+    expect(hasStop(grouped, { type: 'cell', keyId: 'b', lang: 'nl' })).toBe(false);
+    expect(hasStop(grouped, { type: 'group', name: 'nope' })).toBe(false);
+    expect(hasStop(grouped, null)).toBe(false);
+    expect(itemIndexForPos(grouped, { type: 'cell', keyId: 'zz', lang: 'en' })).toBe(-1);
+  });
+
+  it('enterTarget nextRow skips group rows and ends at the last cell', () => {
+    expect(enterTarget(grouped, { type: 'cell', keyId: 'b', lang: 'en' }, 'nextRow')).toEqual({
+      type: 'cell',
+      keyId: 'a',
+      lang: 'en',
+    });
+    expect(enterTarget(grouped, { type: 'cell', keyId: 'c', lang: 'nl' }, 'nextRow')).toBeNull();
+    expect(enterTarget(grouped, { type: 'cell', keyId: 'b', lang: 'nl' }, 'nextRow')).toBeNull();
+  });
+
+  it('withKeyRows replaces one key only when its rows differ', () => {
+    expect(withKeyRows(grouped, null, () => rows(['en']))).toBe(grouped);
+    expect(withKeyRows(grouped, 'zz', () => rows(['en']))).toBe(grouped);
+    expect(withKeyRows(grouped, 'a', () => rows(['en', 'nl']))).toBe(grouped);
+    const kinds = withKeyRows(grouped, 'a', () => [
+      { lang: 'en', kind: 'source' },
+      { lang: 'nl', kind: 'outside' },
+    ]);
+    expect(kinds).not.toBe(grouped);
+    const more = withKeyRows(grouped, 'a', () => rows(['en', 'nl', 'de']));
+    expect(more.filter((it, i) => it !== grouped[i])).toHaveLength(1);
+    expect(hasStop(more, { type: 'cell', keyId: 'a', lang: 'de' })).toBe(true);
+    expect(hasStop(grouped, { type: 'cell', keyId: 'a', lang: 'de' })).toBe(false);
   });
 });
