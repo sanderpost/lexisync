@@ -268,6 +268,47 @@ describe('ED-6 status counts and filters', () => {
     expect(c.flags).toEqual({ stale: 2, issues: 1, over_length: 2, ai: 1, duplicate: 0 });
   });
 
+  it('ED-14: a plural group is one progress unit, translated only with all required forms', async () => {
+    const before = await counts('nl');
+    expect(before.units).toBe(before.totalKeys);
+    // common: n_one + n_other (nl both filled, de only _one), n_few for pl-style extra.
+    data.keys.push(
+      { id: 'p1', identifier: 'n_one', namespaceId: 'n1', maxLength: null, description: null },
+      { id: 'p2', identifier: 'n_other', namespaceId: 'n1', maxLength: null, description: null },
+      { id: 'p3', identifier: 'n_few', namespaceId: 'n1', maxLength: null, description: null },
+    );
+    const t = (keyId: string, languageCode: string, value: string, extra: Row = {}) =>
+      data.translations.push({
+        keyId,
+        languageCode,
+        value,
+        stale: false,
+        reviewStatus: 'approved',
+        origin: 'human',
+        contentStatus: 'active',
+        currentRevisionId: null,
+        basedOnSourceRevisionId: null,
+        approvedRevisionId: null,
+        ...extra,
+      });
+    t('p1', 'en', 'one');
+    t('p2', 'en', 'other');
+    t('p1', 'nl', 'een');
+    t('p2', 'nl', 'meer', { reviewStatus: 'unreviewed' });
+    t('p1', 'de', 'eins');
+    const c = await counts('nl');
+    // 3 member keys become 1 unit.
+    expect(c.units).toBe(before.totalKeys + 1);
+    expect(c.totalKeys).toBe(before.totalKeys + 3);
+    // nl: one + other filled (few is not required for nl) → translated; other unreviewed.
+    expect(c.progress.nl).toEqual({
+      translated: before.progress.nl.translated + 1,
+      reviewed: before.progress.nl.reviewed,
+    });
+    // de: _other missing → not translated, even though _one is.
+    expect(c.progress.de.translated).toBe(before.progress.de.translated);
+  });
+
   it('ED-P1: project-wide published vs draft counts', async () => {
     const c = await counts('nl');
     const draft = data.translations.filter((t) => t.contentStatus === 'draft').length;

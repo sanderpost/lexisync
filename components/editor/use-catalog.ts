@@ -1,6 +1,7 @@
 'use client';
 
 import { useCallback, useEffect, useRef, useState } from 'react';
+import type { PluralView } from '@/lib/editor-v2/plurals';
 
 export type CatalogLang = { code: string; name: string; isSource: boolean };
 
@@ -25,6 +26,10 @@ export type CatalogKey = {
   tags?: string[];
   /** ED-12: size of the duplicate-source group (0 = unique). */
   duplicates?: number;
+  /** ED-14: set on the view key of a plural group (projectPlurals). */
+  plural?: PluralView<CatalogKey>;
+  /** ED-14: a plural form that does not exist yet (created on save). */
+  isNew?: boolean;
 };
 
 export type KeyMetaPatch = Pick<CatalogKey, 'description' | 'maxLength' | 'tags'>;
@@ -195,6 +200,11 @@ export function useCatalog(projectId: string, query: CatalogQuery) {
     [],
   );
 
+  /** ED-14: a key created by a save (a new plural form) joins the loaded keys. */
+  const addKey = useCallback((key: CatalogKey) => {
+    setKeys((prev) => (prev.some((k) => k.id === key.id) ? prev : [...prev, key]));
+  }, []);
+
   /** Patch a key's metadata locally after a save. */
   const patchKey = useCallback((keyId: string, patch: KeyMetaPatch) => {
     setKeys((prev) => prev.map((k) => (k.id === keyId ? { ...k, ...patch } : k)));
@@ -213,5 +223,6 @@ export function useCatalog(projectId: string, query: CatalogQuery) {
     loadMore,
     patchCell,
     patchKey,
+    addKey,
   };
 }

@@ -30,6 +30,8 @@ exports[`ShortcutHelp > lists exactly the registry entries (snapshot) 1`] = `
   "Selectie uitbreiden naar de vorige taalrij | raster | Shift+↑",
   "Alle zichtbare taalrijen van het filter selecteren | raster | Ctrl+A",
   "AI-voorstel vragen tijdens bewerken | bewerken | Ctrl+G",
+  "Volgende meervoudsvorm in deze taalrij | raster | Alt+→",
+  "Vorige meervoudsvorm in deze taalrij | raster | Alt+←",
   "Geselecteerde brontekst als glossaryterm toevoegen | raster | Ctrl+Shift+G",
   "Laatste opgeslagen wijziging ongedaan maken | raster | Ctrl+Z",
   "Goedkeuren (niet bij fouten) | raster | R",
