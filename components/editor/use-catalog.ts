@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { PluralView } from '@/lib/editor-v2/plurals';
 import type { VariantView } from '@/lib/editor-v2/variants';
+import { bumpNamespaceSummary, insertKeySorted } from '@/lib/editor-v2/add-key';
 
 export type CatalogLang = { code: string; name: string; isSource: boolean };
 
@@ -138,6 +139,8 @@ export function useCatalog(projectId: string, query: CatalogQuery) {
   const [error, setError] = useState('');
   const requestId = useRef(0);
   const loadingMoreRef = useRef(false);
+  /** ED-21b: keep a just-added key visible across the next catalog fetch. */
+  const pinnedKey = useRef<CatalogKey | null>(null);
 
   const reload = useCallback(async () => {
     const id = ++requestId.current;
@@ -154,7 +157,14 @@ export function useCatalog(projectId: string, query: CatalogQuery) {
       setProject(data.project);
       setLanguages(data.languages || []);
       setNamespaceSummary(data.namespaceSummary || []);
-      setKeys(flatten(data));
+      const incoming = flatten(data);
+      const pin = pinnedKey.current;
+      if (pin && !incoming.some((k) => k.id === pin.id)) {
+        setKeys(insertKeySorted(incoming, pin));
+      } else {
+        pinnedKey.current = null;
+        setKeys(incoming);
+      }
       setPage(data.page ?? null);
     } catch (e) {
       if (id === requestId.current) setError(e instanceof Error ? e.message : 'Network error');
@@ -181,8 +191,15 @@ export function useCatalog(projectId: string, query: CatalogQuery) {
       const data = (await res.json()) as ApiResponse;
       if (id !== requestId.current) return;
       setKeys((prev) => {
+        const fetched = flatten(data);
         const seen = new Set(prev.map((k) => k.id));
-        return [...prev, ...flatten(data).filter((k) => !seen.has(k.id))];
+        let incoming = [...prev, ...fetched.filter((k) => !seen.has(k.id))];
+        const pin = pinnedKey.current;
+        if (!pin) return incoming;
+        const official = incoming.find((k) => k.id === pin.id);
+        if (official) pinnedKey.current = null;
+        incoming = incoming.filter((k) => k.id !== pin.id);
+        return insertKeySorted(incoming, official ?? pin);
       });
       setPage(data.page ?? null);
     } finally {
@@ -209,9 +226,16 @@ export function useCatalog(projectId: string, query: CatalogQuery) {
     [],
   );
 
-  /** ED-14: a key created by a save (a new plural form) joins the loaded keys. */
+  /** ED-14/21b: a newly created key joins the loaded keys at its sorted position. */
   const addKey = useCallback((key: CatalogKey) => {
-    setKeys((prev) => (prev.some((k) => k.id === key.id) ? prev : [...prev, key]));
+    setKeys((prev) => {
+      const next = insertKeySorted(prev, key);
+      if (next === prev) return prev;
+      pinnedKey.current = key;
+      setNamespaceSummary((sum) => bumpNamespaceSummary(sum, key.namespace));
+      setPage((p) => (p ? { ...p, total: p.total + 1 } : p));
+      return next;
+    });
   }, []);
 
   /** Patch a key's metadata locally after a save. */
