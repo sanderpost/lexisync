@@ -30,6 +30,8 @@ import { EditorRightPanel, type PanelTab } from './editor-right-panel';
 import { EditorSidebar } from './editor-sidebar';
 import { EditorStatusBar, type SaveState } from './editor-statusbar';
 import { EditorTopBar } from './editor-topbar';
+import { AddKeyDialog } from './add-key-dialog';
+import { focusLangAfterAdd, type AddKeyRequest } from '@/lib/editor-v2/add-key';
 import { KeyContextPanel } from './key-context-panel';
 import {
   LanguageGrid,
@@ -233,6 +235,26 @@ function EditorWorkspace({ projectId, userId }: { projectId: string; userId?: st
     if (searchFocusTick) searchRef.current?.focus();
   }, [searchFocusTick, layout.sidebarCollapsed]);
 
+  // ED-21: Add key (toolbar button, Alt+N, palette).
+  const [addKeyOpen, setAddKeyOpen] = useState(false);
+  const [addKeyBusy, setAddKeyBusy] = useState(false);
+  const [addKeyError, setAddKeyError] = useState('');
+  const [focusRequest, setFocusRequest] = useState<{
+    keyId: string;
+    lang: string;
+    n: number;
+  } | null>(null);
+  const addKeyReturn = useRef<HTMLElement | null>(null);
+  const openAddKey = useCallback(() => {
+    addKeyReturn.current = document.activeElement as HTMLElement | null;
+    setAddKeyError('');
+    setAddKeyOpen(true);
+  }, []);
+  const cancelAddKey = useCallback(() => {
+    setAddKeyOpen(false);
+    addKeyReturn.current?.focus?.();
+  }, []);
+
   // One dispatcher for global shortcuts and palette commands (ED-3).
   const runCommand = useCallback(
     (id: ShortcutId) => {
@@ -245,8 +267,17 @@ function EditorWorkspace({ projectId, userId }: { projectId: string; userId?: st
       } else if (id === 'search.focus') focusSearch();
       else if (id === 'help.open') setHelpOpen(true);
       else if (id === 'meta.description') editDescription();
+      else if (id === 'key.add') openAddKey();
     },
-    [toggleSidebar, togglePanel, targetLangs, applyPreset, editDescription, focusSearch],
+    [
+      toggleSidebar,
+      togglePanel,
+      targetLangs,
+      applyPreset,
+      editDescription,
+      focusSearch,
+      openAddKey,
+    ],
   );
 
   useEffect(() => {
@@ -874,6 +905,70 @@ function EditorWorkspace({ projectId, userId }: { projectId: string; userId?: st
     }
   }
 
+  async function submitAddKey(body: AddKeyRequest, source: string) {
+    setAddKeyBusy(true);
+    setAddKeyError('');
+    try {
+      const res = await fetch('/api/catalog', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ projectId, ...body }),
+      });
+      const data = (await res.json().catch(() => ({}))) as {
+        id?: string;
+        identifier?: string;
+        namespace?: string;
+        description?: string | null;
+        maxLength?: number | null;
+        tags?: string[];
+        error?: string;
+      };
+      if (!res.ok || !data.id) {
+        setAddKeyError(
+          res.status === 409 ? NL.addKeyDuplicate(body.namespace) : data.error || NL.addKeyFailed,
+        );
+        return;
+      }
+      const key: CatalogKey = {
+        id: data.id,
+        identifier: data.identifier ?? body.identifier,
+        namespace: data.namespace ?? body.namespace,
+        translations: {},
+        meta: {},
+        description: data.description ?? null,
+        maxLength: data.maxLength ?? null,
+        tags: data.tags ?? [],
+      };
+      catalog.addKey(key);
+      setAddKeyOpen(false);
+      setCountsTick((n) => n + 1);
+      let sourceSaved = true;
+      if (source.trim()) {
+        const r = await writeCell(key, refLang, source, 'active', {
+          value: '',
+          status: 'active',
+          rev: null,
+        });
+        sourceSaved = r.ok;
+      }
+      showToast(sourceSaved ? NL.keyAdded(key.identifier) : NL.addKeySourceFailed);
+      setFocusRequest((prev) => ({
+        keyId: key.id,
+        lang: focusLangAfterAdd({
+          hasSource: !!source.trim() && sourceSaved,
+          source: refLang,
+          visibleTargets,
+          showSource: view.showSource,
+        }),
+        n: (prev?.n ?? 0) + 1,
+      }));
+    } catch {
+      setAddKeyError(NL.addKeyFailed);
+    } finally {
+      setAddKeyBusy(false);
+    }
+  }
+
   return (
     <div
       ref={rootRef}
@@ -884,6 +979,7 @@ function EditorWorkspace({ projectId, userId }: { projectId: string; userId?: st
       <EditorTopBar
         projectId={projectId}
         projectName={catalog.project?.name || ''}
+        onAddKey={openAddKey}
         viewButton={
           <div className="relative">
             <button
@@ -1079,6 +1175,7 @@ function EditorWorkspace({ projectId, userId }: { projectId: string; userId?: st
                 selected={selected}
                 onSelect={onSelect}
                 onSelectAll={() => void selectAll()}
+                focusRequest={focusRequest}
                 glossary={glossary.terms}
                 onGlossaryAdd={openQuickAdd}
               />
@@ -1159,6 +1256,17 @@ function EditorWorkspace({ projectId, userId }: { projectId: string; userId?: st
             </button>
           )}
         </div>
+      )}
+      {addKeyOpen && (
+        <AddKeyDialog
+          namespaces={catalog.namespaceSummary.map((n) => n.name)}
+          defaultNamespace={query.namespace || catalog.namespaceSummary[0]?.name || 'common'}
+          sourceLang={refLang}
+          busy={addKeyBusy}
+          error={addKeyError}
+          onSubmit={(b, src) => void submitAddKey(b, src)}
+          onCancel={cancelAddKey}
+        />
       )}
       {helpOpen && <ShortcutHelp singleKeys={view.singleKeys} onClose={() => setHelpOpen(false)} />}
       <EditorStatusBar

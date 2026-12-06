@@ -655,6 +655,34 @@ const SCENARIOS: Record<ShortcutId, () => Promise<void>> = {
     key('?', { shiftKey: true });
     expect(screen.queryByTestId('shortcut-help')).toBeNull();
   },
+  'key.add': async () => {
+    const orig = (fetch as any).getMockImplementation();
+    (fetch as any).mockImplementation(async (url: string, init?: RequestInit) =>
+      url === '/api/catalog' && init?.method === 'POST'
+        ? new Response(
+            JSON.stringify({ id: 'k7', identifier: 'new.key', namespace: 'a', tags: [] }),
+            { status: 201 },
+          )
+        : orig(url, init),
+    );
+    await mount();
+    at(row('k1', 'nl'));
+    // macOS: Option+N is a dead key; the physical key code still matches.
+    key('Dead', { altKey: true, code: 'KeyN' });
+    const id = await screen.findByTestId('add-key-identifier');
+    expect(active()).toBe(id);
+    fireEvent.change(id, { target: { value: 'new.key' } });
+    key('Enter');
+    await waitFor(() => expect(active()).toBe(row('k7', 'en')));
+    expect(screen.queryByTestId('add-key-dialog')).toBeNull();
+    // Not while typing (Option+N types ñ on a Mac).
+    fireEvent.keyDown(screen.getByTestId('editor-v2-search'), {
+      key: 'Dead',
+      altKey: true,
+      code: 'KeyN',
+    });
+    expect(screen.queryByTestId('add-key-dialog')).toBeNull();
+  },
   'help.open': async () => {
     await mount();
     key('?', { shiftKey: true });

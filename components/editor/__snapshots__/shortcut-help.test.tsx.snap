@@ -41,6 +41,7 @@ exports[`ShortcutHelp > lists exactly the registry entries (snapshot) 1`] = `
   "Weergave-instellingen | overal | Ctrl+,",
   "Alleen bron + een doeltaal | overal | 1",
   "Zoeken | overal | /",
+  "Key toevoegen | overal | Alt+N",
   "Alle sneltoetsen | overal | ?",
   "Opdrachtenpalet | overal | Ctrl+K",
 ]
