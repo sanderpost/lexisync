@@ -1,0 +1,102 @@
+---
+title: Plurals, gender variants and ICU
+description: How the editor groups i18next plural and context keys, and how it highlights ICU messages.
+---
+
+import { Aside } from '@astrojs/starlight/components';
+
+## Plurals
+
+LexiSync uses [i18next](/i18next/) suffix keys for plurals. Keys in one
+namespace whose identifiers end in a CLDR category form a group:
+
+```text
+cart.items_one
+cart.items_other
+```
+
+The categories are `_zero`, `_one`, `_two`, `_few`, `_many` and `_other`.
+Ordinal plurals use `_ordinal_` before the category, for example
+`place_ordinal_one`.
+
+The editor shows such a group as **one key block** (badge *plural* (nl: *meervoud*) or
+*ordinal* (nl: *rangtelwoord*)). Each language row gets a tab for every category that
+language needs, taken from the CLDR rules in the browser:
+
+| Language | Categories shown |
+| --- | --- |
+| English, Dutch, German | `one`, `other` |
+| Polish | `one`, `few`, `many`, `other` |
+| Arabic | `zero`, `one`, `two`, `few`, `many`, `other` |
+
+A category the language does not need but that exists as a key is shown as
+*Extra form (not required for this language)* (nl: *Extra vorm (niet vereist voor deze taal)*). Below the tabs, *Preview:* (nl: *Voorbeeld:*)
+previews the value for the counts 0, 1, 2, 5 and 21 with `{{count}}` filled in.
+
+- Switch tabs with <kbd>Alt</kbd>+<kbd>←</kbd> and <kbd>Alt</kbd>+<kbd>→</kbd>. Wait
+  for a save in progress to finish first.
+- Focus a plain key and run *Make plural* (nl: *Maak meervoud*) from the command palette
+  (<kbd>Ctrl</kbd>/<kbd>⌘</kbd>+<kbd>K</kbd>) to create `<key>_one` and
+  `<key>_other`. Nothing is overwritten if either already exists.
+
+Nothing extra is stored. The group is derived from the identifiers, and the
+CDN keeps plain suffixed keys, so apps resolve plurals with i18next as usual.
+
+## Gender and context variants
+
+The same pattern works for the i18next context keys `_male` and `_female`:
+
+```text
+friend
+friend_male
+friend_female
+```
+
+The block shows the tabs *base* (nl: *basis*), *masculine* (nl: *mannelijk*) and *feminine* (nl: *vrouwelijk*) inside each
+language row, and <kbd>Alt</kbd>+<kbd>←</kbd>/<kbd>→</kbd> switches between them.
+Variants combine with plurals (`friend_male_one`).
+
+Only `_male` and `_female` are treated as variants. Any other `_word` suffix
+could be part of a normal key name, so `error` and `error_title` stay two
+separate keys.
+
+Focus a plain key and run *Create gender variants* (nl: *Gendervarianten maken*) from the palette to create
+`<key>_male` and `<key>_female`. Existing keys are never overwritten.
+
+## ICU highlighting
+
+LexiSync does not require ICU MessageFormat. If a value contains an ICU
+`plural`, `select` or `selectordinal` message, the editor **highlights** its
+structure and **validates** it, and that is all:
+
+- The structure tokens are coloured (*ICU structure* (nl: *ICU-structuur*)): the
+  `{count, plural,` head, selectors such as `one {` or `=0 {`, the closing
+  braces and `#`.
+- For an ICU plural, the live check warns when a category the row's language
+  needs is missing, for example *ICU plural is missing categories for pl: few,
+  many* (nl: *ICU-meervoud mist categorieën voor pl: few, many*). It is a warning and does not block saving.
+
+The values are stored and published exactly as typed.
+
+## Live checks
+
+While you type, the editor runs the project's quality checks and a few cheap
+extra checks, with the messages in the editor language (English or Dutch). Findings show in the row header
+and next to the value.
+
+| Check | Severity |
+| --- | --- |
+| Placeholders differ from the source (missing or extra) | error |
+| Braces or brackets not balanced | error |
+| Plural form missing compared to the source | error or warning, depending on the language |
+| HTML tags differ from the source | warning |
+| Starts or ends with a space, double space | warning |
+| Different number of line breaks than the source | warning |
+| Different ending punctuation than the source | warning |
+| ICU plural lacks categories for this language | warning |
+| Longer than the key's maximum length | warning, counted in visible characters |
+| Required glossary term missing, forbidden term used | warning |
+
+Errors block approving a translation (<kbd>R</kbd>), not saving it. Use
+<kbd>Alt</kbd>+<kbd>Shift</kbd>+<kbd>1</kbd>…<kbd>9</kbd> while editing to insert the
+*n*-th placeholder of the source.

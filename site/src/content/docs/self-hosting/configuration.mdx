@@ -58,6 +58,15 @@ OAuth callback URLs:
 | `BLOB_PUBLIC_BASE_URL` | empty | Public base of the Blob store. |
 | `CDN_HIT_SECRET` | empty | Optional shared secret for edge → hit-counter requests. |
 
+Editor screenshots use the same driver but are kept private (under `_private/` for `fs`) and are only served to signed-in users. With Blob, two optional variables control that:
+
+| Variable | Default | Purpose |
+| -------- | ------- | ------- |
+| `SCREENSHOT_BLOB_ACCESS` | `public` | Set to `private` when screenshots go to a private Blob store. In `public` mode the pathname gets a random suffix and its URL is never handed out. |
+| `SCREENSHOT_BLOB_READ_WRITE_TOKEN` | empty | Token of a separate (private) store for screenshots. Falls back to `BLOB_READ_WRITE_TOKEN`. |
+
+See [Comments and screenshots](/editor/comments-screenshots/).
+
 There is no S3 driver today.
 
 ## AI providers

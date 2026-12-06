@@ -1,0 +1,57 @@
+---
+title: Comments and screenshots
+description: Discuss a key with your team and attach screenshots that show where the text appears.
+---
+
+import { Aside } from '@astrojs/starlight/components';
+
+## Comments
+
+The *Comments* (nl: *Reacties*) tab in the right panel holds the discussion for the focused
+key. It is available for keys that have a saved value.
+
+- A comment is about the **whole key** (*whole key* (nl: *hele key*)) or about **one language**
+  (*alleen nl*). Pick the scope under *Comment about* (nl: *Reactie over*).
+- Write up to 5000 characters and press <kbd>Ctrl</kbd>/<kbd>⌘</kbd>+<kbd>Enter</kbd>
+  or *Post* (nl: *Plaatsen*).
+- Anyone in the project can resolve (*Resolve* (nl: *Oplossen*)) and reopen (*Reopen* (nl: *Heropenen*)) a
+  comment.
+- You can edit your own comments (they are marked *(edited)* (nl: *(bewerkt)*)), and only your
+  own.
+- You can delete your own comments. Organisation owners and admins can delete
+  any comment. Deleting removes the comment for good.
+
+A language row with open comments shows a badge such as *2 open reacties*.
+The *Open comments* (nl: *Open reacties*) signal in the sidebar filters on them.
+
+The tab refreshes every 30 seconds, so comments from teammates show up
+without a reload. Every change fires the `comment` [webhook](/webhooks/),
+including the comment text, so you can forward questions to chat.
+
+## Screenshots
+
+Screenshots show translators where a string appears. They live on the
+*Context* tab under *Screenshots*.
+
+- **Add** one by pasting (<kbd>Ctrl</kbd>/<kbd>⌘</kbd>+<kbd>V</kbd>), dragging it
+  in, or *Choose file* (nl: *Bestand kiezen*). PNG, JPEG and WebP up to 5 MB are accepted. The
+  type is checked on the file's content, not its extension.
+- **Enlarge** with *Enlarge* (nl: *Vergroten*), and drag over the image to mark where this
+  text appears (*Clear marking* (nl: *Markering wissen*) removes the marking).
+- **Link** a screenshot that is already in the project to more keys with
+  *Link existing* (nl: *Bestaande koppelen*); the list shows how many keys use each. One image can
+  serve many keys.
+- **Unlink** removes the link from this key.
+
+### Where screenshots are stored
+
+Screenshots use the same storage driver as the CDN but are kept private:
+
+- With `CDN_STORAGE=fs` they are files under `<CDN_DATA_DIR>/_private/`. The
+  CDN file route refuses that prefix.
+- With Vercel Blob you can set `SCREENSHOT_BLOB_ACCESS=private` and, ideally,
+  a separate `SCREENSHOT_BLOB_READ_WRITE_TOKEN` for a private store. Without
+  a separate token `BLOB_READ_WRITE_TOKEN` is used.
+
+Either way the images are only served through the signed-in screenshot route,
+never from the public CDN. See [Configuration](/self-hosting/configuration/#cdn-storage).

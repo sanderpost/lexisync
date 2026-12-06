@@ -40,6 +40,20 @@ export default defineConfig({
           items: [{ slug: 'dashboard' }],
         },
         {
+          label: 'Editor',
+          items: [
+            { slug: 'editor' },
+            { slug: 'editor/shortcuts' },
+            { slug: 'editor/view-settings' },
+            { slug: 'editor/assist' },
+            { slug: 'editor/plurals-variants' },
+            { slug: 'editor/drafts-publishing' },
+            { slug: 'editor/comments-screenshots' },
+            { slug: 'editor/history' },
+            { slug: 'editor/live' },
+          ],
+        },
+        {
           label: 'Concepts',
           items: [{ slug: 'concepts' }],
         },

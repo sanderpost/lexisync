@@ -1,0 +1,42 @@
+---
+title: Live updates and presence
+description: How the editor shows changes from teammates and who is editing which row.
+---
+
+Several people can work in the same project at once. The editor stays in sync
+without a page reload.
+
+## Live changes
+
+Every 15 seconds the editor asks the server for translations changed since its
+last check. Polling pauses while the browser tab is hidden and resumes when
+you come back. Changed values, statuses and *Outdated* (nl: *Verouderd*) flags appear in
+place, and the sidebar counts and progress chips update too.
+
+- Large bursts of changes (more than 500) are fetched in several requests
+  straight after each other.
+- The server leaves out changes from the last two seconds until the next
+  check, so a write that commits a moment late is not missed.
+- New or deleted keys appear after a reload or when more keys load.
+
+### Your own edits are safe
+
+A change from someone else never replaces text you are typing. Updates to the
+row you are editing, or to a row with a save in progress, wait until you are
+done, and are then applied. If you save a row that changed in the meantime,
+the editor does not overwrite their work and offers *Their version* (nl: *Hun versie*), *My version* (nl: *Mijn versie*)
+or *Merge* (nl: *Samenvoegen*), see [The translation editor](/editor/#conflicts-and-undo).
+
+## Presence
+
+When a teammate is editing a language row you see *Name is editing this row* (nl: *Naam bewerkt deze rij*) on it.
+Your own editing is shared the same way while you have a row open.
+
+Presence is best effort:
+
+- It lives in the memory of the server and expires after 40 seconds without
+  a sign of life. It is not stored in the database.
+- On a deployment with more than one app instance, you only see people whose
+  requests reach the same instance.
+
+Neither live changes nor presence need extra configuration.

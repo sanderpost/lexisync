@@ -1,0 +1,42 @@
+---
+title: History and restore
+description: See every revision of a translation, compare versions and restore an earlier value.
+---
+
+The *History* (nl: *Historie*) tab in the right panel shows the revisions of the focused
+language row, newest first. Every save, import, sync, AI run, bulk action and
+restore appends one revision; nothing is overwritten.
+
+Each entry shows:
+
+- the revision number, the time and who made it (the user's email, or
+  *unknown* (nl: *onbekend*)),
+- the origin: *manual* (nl: *handmatig*), *AI*, *translation memory* (nl: *vertaalgeheugen*), *sync*, *import*,
+  *restored* (nl: *hersteld*) or *system* (nl: *systeem*),
+- a **word diff** against the previous revision (the first revision is
+  compared with an empty value).
+
+The newest entry is marked *Current version* (nl: *Huidige versie*) and cannot be restored.
+
+## Restore
+
+*Restore* (nl: *Herstellen*) on an older revision asks for confirmation (*Restore revision #3 (nl)? This creates a new
+revision with that value.*; nl: *Revisie #3 (nl) herstellen? Dit maakt een nieuwe revisie met die waarde.*) and then saves
+that value as a **new revision** with the origin *restored*. The old revisions
+stay in the history, so a restore can itself be undone or restored over.
+
+Restoring changes the working copy only. It does not touch what is on the
+CDN. To roll back a published version, use *Restore to CDN* on the
+*Releases* tab, see [Revisions](/revisions/).
+
+## When the source changed
+
+A translation marked *Outdated* (nl: *Verouderd*; the source changed) means the source changed after it was
+written. The *Context* tab explains it with *Source changed since this
+translation* (nl: *Bron gewijzigd sinds deze vertaling*) and shows the source diff between the revision the translation was
+based on (*Source since revision #n:*, nl: *Bron sinds revisie #n:*) and the current source. If the original
+source revision is unknown the tab says so.
+
+The *Context* tab also lists the key's value in the other languages, hidden
+ones included, with the shortcut to copy any of them into the editor.
+See [Assist, glossary and AI](/editor/assist/#copying-from-another-language).
