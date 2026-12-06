@@ -15,6 +15,15 @@ The app/Docker image and the npm packages (`lexisync`, `lexisync-react`,
   `languageCode`, `body` and `actorEmail`. Migration `20261206000000_add_key_comments` adds the
   `KeyComment` table (additive; comments are never published to the CDN and are deleted with
   their key).
+- Screenshots per key (Editor v2, ED-18): paste, drop or pick a PNG, JPEG or WebP (max 5 MB,
+  checked on content) in the Context tab, link an existing screenshot to other keys and mark
+  the text with a highlight rectangle. Migration `20261206100000_add_screenshots` adds the
+  `Screenshot` and `KeyScreenshot` tables (additive). Images are stored privately — fs driver:
+  `<CDN_DATA_DIR>/_private/screenshots/…`, which `/api/cdn-files` refuses; blob driver:
+  `SCREENSHOT_BLOB_ACCESS=private|public` (default `public`, random pathname, URL never handed
+  out) and optional `SCREENSHOT_BLOB_READ_WRITE_TOKEN` for a separate private store — and only
+  served to signed-in project members via `/api/projects/:id/screenshots/:screenshotId`.
+  Screenshots are never part of the CDN output.
 
 ### Removed
 - In-app documentation at `/docs`. Product docs live at [https://lexisync.app](https://lexisync.app).

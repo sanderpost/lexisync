@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server';
 import { readCdnFile, cdnStorageDriver } from '@/lib/cdn-storage';
+import { isPrivatePath } from '@/lib/editor-v2/screenshots';
 
 export const runtime = 'nodejs';
 
@@ -15,6 +16,10 @@ export async function GET(_req: Request, ctx: { params: Promise<{ path: string[]
   const pathname = parts.map(decodeURIComponent).join('/');
   if (pathname.includes('..')) {
     return NextResponse.json({ error: 'Invalid path' }, { status: 400 });
+  }
+  // ED-18: private files (screenshots) share the volume but are never public.
+  if (isPrivatePath(pathname)) {
+    return NextResponse.json({ error: 'Not found' }, { status: 404 });
   }
   const buf = await readCdnFile(pathname);
   if (!buf) {

@@ -45,6 +45,7 @@ import { EditorTopBar } from './editor-topbar';
 import { AddKeyDialog } from './add-key-dialog';
 import { focusLangAfterAdd, type AddKeyRequest } from '@/lib/editor-v2/add-key';
 import { KeyContextPanel } from './key-context-panel';
+import { KeyScreenshots } from './key-screenshots';
 import {
   LanguageGrid,
   type AssistCommand,
@@ -1366,6 +1367,11 @@ function EditorWorkspace({ projectId, userId }: { projectId: string; userId?: st
                       others={others}
                       onCopy={copyOther}
                       onReveal={revealLang}
+                      screenshots={
+                        activeRealId ? (
+                          <KeyScreenshots projectId={projectId} keyId={activeRealId} />
+                        ) : undefined
+                      }
                       stale={
                         activeStale
                           ? {
