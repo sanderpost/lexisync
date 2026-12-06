@@ -79,12 +79,13 @@ CHANGELOG.
 
 ## Legacy editor removal (plan, release after the flip)
 
-`components/catalog-editor.tsx` (≈1.9k lines) still renders the Quality,
-Intelligence, Releases and CDN tabs inside the v2 project routes
-(`components/editor/project-tab-view.tsx`). Steps:
+The v2 project routes (`components/editor/project-tab-view.tsx`) no longer
+render `components/catalog-editor.tsx`. Steps:
 
-1. Move those tab bodies out of `CatalogEditor` into standalone components
-   used by `project-tab-view.tsx`.
+1. Done: the Quality, Intelligence, Releases and CDN sections are standalone
+   components (`project-quality-panel`, `project-intelligence-panel`,
+   `project-releases-panel`, `project-cdn-panel`, shared `publish-notice`);
+   the v1 `CatalogEditor` imports the same sections for its tabs.
 2. Delete the v1 editor grid (`CatalogEditor` editor tab, `components/editor/editor-grid.tsx`
    if unused, the v1 branches in `page.tsx` / `project-tab-page.tsx`) and the
    flag itself.

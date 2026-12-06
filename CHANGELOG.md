@@ -69,6 +69,11 @@ The app/Docker image and the npm packages (`lexisync`, `lexisync-react`,
   local): 13 → 1.1 ms; in the browser (headless Chrome, production build) the keydown work
   drops from ~8 ms to ~1.6 ms. New per-step perf test (`nav-perf.test.tsx`) with render
   counts.
+- Editor v2 project routes Releases (`/projects/:id/releases`) and CDN & audit
+  (`/projects/:id/cdn`) render standalone sections (`ProjectReleasesPanel`, `ProjectCdnPanel`)
+  instead of the embedded v1 catalog editor, so they no longer load the catalog first. The
+  v1 editor (flag off) uses the same sections for its tabs; content and actions are unchanged.
+  Prepares removing the v1 editor.
 - Platform admin tab "AI pricing" is now "AI settings" (`/api/admin/ai-settings`).
 - **Behaviour change — drafts are no longer published.** Values with `contentStatus = draft`
   (Editor v2 "Opslaan als concept" and AI batch results on a selection) are left out of every
