@@ -57,7 +57,14 @@ import { findShortcut, isAiCombo } from '@/lib/editor-v2/shortcuts';
 import { rowFlags, rowStatus, type RowStatus } from '@/lib/editor-v2/row-status';
 import { computeKeyRows, type KeyRow, type ViewSettings } from '@/lib/editor-v2/view-settings';
 import { addIds, checkState, pairId, parsePairId, toggleIds } from '@/lib/editor-v2/selection';
-import { NL } from './copy-nl';
+import { useEditorT } from './use-editor-t';
+import { findingMessage } from '@/lib/editor-v2/i18n/format';
+import {
+  conflictTitleText,
+  noAttentionText,
+  variantName,
+  variantTabText,
+} from '@/lib/editor-v2/i18n/format';
 import { PaneSplitter } from './pane-splitter';
 import type { CellEditorProps, FinishHow } from './cm-editor';
 import type { CatalogKey } from './use-catalog';
@@ -199,6 +206,7 @@ export type LanguageGridProps = {
  * Editing here is a plain auto-growing textarea; ED-4 swaps in CodeMirror.
  */
 export function LanguageGrid(props: LanguageGridProps) {
+  const t = useEditorT();
   countRender('LanguageGrid');
   const { keys, source, visible, hidden, view, hasMore, loadingMore, onEndReached } = props;
   const scrollRef = useRef<HTMLDivElement>(null);
@@ -437,7 +445,7 @@ export function LanguageGrid(props: LanguageGridProps) {
         e.preventDefault();
         if (focus?.type === 'group') return toggleGroup(focus.name);
         if (focus?.type === 'cell' && focus.lang === source) {
-          return setAnnouncement(NL.selectSource);
+          return setAnnouncement(t('selectSource'));
         }
         props.onSelect?.((prev) => toggleIds(prev, selectable(focus)));
         return;
@@ -474,7 +482,7 @@ export function LanguageGrid(props: LanguageGridProps) {
       case 'nav.sameLangPrev': {
         const r = sameLangInKey(items, focus, sc.id === 'nav.sameLangNext' ? 1 : -1);
         if (r?.fallback && focus?.type === 'cell' && r.pos.type === 'cell') {
-          setAnnouncement(NL.langNotInKey(focus.lang, r.pos.lang));
+          setAnnouncement(t('langNotInKey', { lang: focus.lang, landed: r.pos.lang }));
         }
         next = r?.pos ?? null;
         break;
@@ -515,7 +523,7 @@ export function LanguageGrid(props: LanguageGridProps) {
         });
         if (!next) {
           e.preventDefault();
-          setAnnouncement(NL.noAttention(focus.lang, sc.id === 'nav.nextAttention' && hasMore));
+          setAnnouncement(noAttentionText(t, focus.lang, sc.id === 'nav.nextAttention' && hasMore));
           return;
         }
         break;
@@ -530,7 +538,7 @@ export function LanguageGrid(props: LanguageGridProps) {
         e.preventDefault();
         // ED-15: walks the variant × plural tabs of the row.
         const next = stepFlat(cellKey, focus.lang, sc.id === 'plural.next' ? 1 : -1);
-        if (!next) return setAnnouncement(NL.notPlural);
+        if (!next) return setAnnouncement(t('notPlural'));
         const variantNow = cellKey.variant?.active[focus.lang];
         switchTab(cellKey.id, focus.lang, {
           ...(next.variant !== null && next.variant !== variantNow
@@ -543,7 +551,7 @@ export function LanguageGrid(props: LanguageGridProps) {
       case 'glossary.quickAdd': {
         e.preventDefault();
         const term = quickAddTerm(window.getSelection()?.toString());
-        if (!term) return setAnnouncement(NL.glossarySelect);
+        if (!term) return setAnnouncement(t('glossarySelect'));
         props.onGlossaryAdd?.(
           term,
           focus?.type === 'cell' && focus.lang !== source ? focus.lang : null,
@@ -581,13 +589,13 @@ export function LanguageGrid(props: LanguageGridProps) {
 
   const onReview = props.onReview;
   const review = async (key: CatalogKey, lang: string, action: 'approve' | 'reopen') => {
-    if (lang === source) return setAnnouncement(NL.approveSource);
+    if (lang === source) return setAnnouncement(t('approveSource'));
     const entry = saves[posId({ type: 'cell', keyId: key.id, lang })];
     const value = entry?.value ?? key.translations[lang] ?? '';
     if (action === 'approve') {
-      if (!value.trim()) return setAnnouncement(NL.approveEmpty);
+      if (!value.trim()) return setAnnouncement(t('approveEmpty'));
       if ((entry?.status ?? key.meta[lang]?.contentStatus) === 'draft') {
-        return setAnnouncement(NL.approveDraft);
+        return setAnnouncement(t('approveDraft'));
       }
       const findings = liveChecks({
         source: rowSource(key, lang, source),
@@ -597,8 +605,8 @@ export function LanguageGrid(props: LanguageGridProps) {
         lang,
       });
       if (!canApprove(findings)) {
-        const why = findings.filter((f) => f.severity === 'error').map((f) => f.message);
-        return setAnnouncement(NL.approveBlocked(why.join(' ')));
+        const why = findings.filter((f) => f.severity === 'error').map((f) => findingMessage(t, f));
+        return setAnnouncement(t('approveBlocked', { why: why.join(' ') }));
       }
     }
     let ok = false;
@@ -607,7 +615,9 @@ export function LanguageGrid(props: LanguageGridProps) {
     } catch {
       ok = false;
     }
-    setAnnouncement(ok ? (action === 'approve' ? NL.approved : NL.reopened) : NL.reviewFailed);
+    setAnnouncement(
+      ok ? (action === 'approve' ? t('approved') : t('reopened')) : t('reviewFailed'),
+    );
   };
 
   const onSave = props.onSave;
@@ -642,10 +652,10 @@ export function LanguageGrid(props: LanguageGridProps) {
       // ED-20: save results go to the polite live region.
       setAnnouncement(
         next.state === 'conflict'
-          ? NL.saveConflictSaid(key.identifier, lang)
+          ? t('saveConflictSaid', { key: key.identifier, lang })
           : next.state === 'saved'
-            ? NL.savedSaid(key.identifier, lang)
-            : NL.saveFailedSaid(key.identifier, lang),
+            ? t('savedSaid', { key: key.identifier, lang })
+            : t('saveFailedSaid', { key: key.identifier, lang }),
       );
       // A newer edit of the same row wins.
       setSaves((m) =>
@@ -752,16 +762,16 @@ export function LanguageGrid(props: LanguageGridProps) {
     (rowId: string, lang: string, change: TabChange) => {
       const id = posId({ type: 'cell', keyId: rowId, lang });
       const entry = saves[id];
-      if (entry && entry.state !== 'saved') return setAnnouncement(NL.pluralBusy);
+      if (entry && entry.state !== 'saved') return setAnnouncement(t('pluralBusy'));
       if (entry) setSaves(({ [id]: _drop, ...rest }) => rest);
       const said: string[] = [];
       if (change.variant !== undefined) {
         onVariantTab?.(rowId, lang, change.variant);
-        said.push(NL.variantTab(lang, change.variant));
+        said.push(variantTabText(t, lang, change.variant));
       }
       if (change.pluralId && change.cat) {
         onPluralTab?.(change.pluralId, lang, change.cat);
-        said.push(NL.pluralTab(lang, change.cat));
+        said.push(t('pluralTab', { lang, cat: change.cat }));
       }
       setAnnouncement(said.join(' · '));
     },
@@ -797,7 +807,7 @@ export function LanguageGrid(props: LanguageGridProps) {
           <div
             ref={scrollRef}
             role="grid"
-            aria-label={NL.gridLabel}
+            aria-label={t('gridLabel')}
             aria-colcount={2}
             aria-rowcount={rowStarts.total}
             data-testid="language-grid"
@@ -815,19 +825,19 @@ export function LanguageGrid(props: LanguageGridProps) {
               }}
             >
               <div role="columnheader" className="sticky left-0 flex items-center bg-slate-50 px-3">
-                <span className="flex-1">{NL.colKey}</span>
+                <span className="flex-1">{t('colKey')}</span>
               </div>
               <div role="columnheader" className="relative flex items-center px-3">
                 <div className="absolute inset-y-0 left-0 -translate-x-1/2">
                   <PaneSplitter
-                    label={NL.resizeKeyColumn}
+                    label={t('resizeKeyColumn')}
                     value={props.keyColumnWidth}
                     limits={PANE_LIMITS.keyColumn}
                     onChange={props.onKeyColumnWidth}
                     testId="splitter-key-column"
                   />
                 </div>
-                {NL.colTranslations}
+                {t('colTranslations')}
               </div>
             </div>
             <div className="relative w-full" style={{ height: virtualizer.getTotalSize() }}>
@@ -890,7 +900,7 @@ export function LanguageGrid(props: LanguageGridProps) {
             {loadingMore && (
               // Visual only: a grid may only hold rows (ED-20).
               <p aria-hidden="true" className="px-3 py-2 text-xs text-slate-500">
-                {NL.loadMore}
+                {t('loadMore')}
               </p>
             )}
           </div>
@@ -906,6 +916,7 @@ export function LanguageGrid(props: LanguageGridProps) {
 
 /** ED-15: ICU structure highlighted; the message text keeps placeholder chips. */
 function IcuText({ text }: { text: string }) {
+  const t = useEditorT();
   return (
     <>
       {icuSegments(text).map((seg, i) =>
@@ -913,7 +924,7 @@ function IcuText({ text }: { text: string }) {
           <span
             key={i}
             data-testid="icu-token"
-            title={NL.icuLegend}
+            title={t('icuLegend')}
             className="font-mono text-[12px] text-sky-700"
           >
             {seg.text}
@@ -981,11 +992,12 @@ function GroupRow({
   onFocusRow: () => void;
   onToggle: () => void;
 }) {
+  const t = useEditorT();
   return (
     <div
       role="row"
       aria-rowindex={rowIndex}
-      aria-label={`${item.name} · ${NL.groupKeys(item.count)}`}
+      aria-label={`${item.name} · ${t('keysCount', { count: item.count })}`}
       tabIndex={tabbable ? 0 : -1}
       data-row-id={posId({ type: 'group', name: item.name })}
       data-testid="namespace-group"
@@ -1006,7 +1018,7 @@ function GroupRow({
           {item.collapsed ? '▸' : '▾'}
         </button>
         <span className="font-mono">{item.name}</span>
-        <span className="text-slate-500">{NL.groupKeys(item.count)}</span>
+        <span className="text-slate-500">{t('keysCount', { count: item.count })}</span>
       </div>
     </div>
   );
@@ -1041,6 +1053,7 @@ type EditorExtras = {
 };
 
 const KeyBlock = memo(function KeyBlock(p: KeyBlockProps) {
+  const t = useEditorT();
   countRender('KeyBlock');
   const { key, rows } = p.item;
   const { onFocusRow, onStartEdit, onFinish, onResolve } = p;
@@ -1082,7 +1095,7 @@ const KeyBlock = memo(function KeyBlock(p: KeyBlockProps) {
                 type="checkbox"
                 tabIndex={-1}
                 data-testid="key-select"
-                aria-label={NL.selectKey(key.identifier)}
+                aria-label={t('selectKey', { id: key.identifier })}
                 checked={state === 'all'}
                 ref={(el) => {
                   if (el) el.indeterminate = state === 'some';
@@ -1101,19 +1114,19 @@ const KeyBlock = memo(function KeyBlock(p: KeyBlockProps) {
           {key.variant && (
             <span
               data-testid="variant-badge"
-              title={NL.variantBadgeHint}
+              title={t('variantBadgeHint')}
               className="mt-0.5 mr-1 inline-block rounded bg-pink-50 px-1 text-[11px] text-pink-800"
             >
-              {NL.variantBadge}
+              {t('variantBadge')}
             </span>
           )}
           {pluralOf(key) && (
             <span
               data-testid="plural-badge"
-              title={NL.pluralBadgeHint}
+              title={t('pluralBadgeHint')}
               className="mt-0.5 mr-1 inline-block rounded bg-violet-50 px-1 text-[11px] text-violet-800"
             >
-              {pluralOf(key)!.group.ordinal ? NL.ordinalBadge : NL.pluralBadge}
+              {pluralOf(key)!.group.ordinal ? t('ordinalBadge') : t('pluralBadge')}
             </span>
           )}
           {(key.duplicates ?? 0) > 1 && (
@@ -1121,7 +1134,7 @@ const KeyBlock = memo(function KeyBlock(p: KeyBlockProps) {
               data-testid="dup-badge"
               className="mt-0.5 inline-block rounded bg-amber-50 px-1 text-[11px] text-amber-800"
             >
-              {NL.dupBadge(key.duplicates!)}
+              {t('dupBadge', { n: key.duplicates! })}
             </span>
           )}
           {showMeta && (
@@ -1130,7 +1143,7 @@ const KeyBlock = memo(function KeyBlock(p: KeyBlockProps) {
               <div className="flex flex-wrap gap-1">
                 {key.maxLength ? (
                   <span className="rounded bg-slate-100 px-1">
-                    {NL.maxLengthShort(key.maxLength)}
+                    {t('maxLengthShort', { n: key.maxLength })}
                   </span>
                 ) : null}
                 {(key.tags || []).map((t) => (
@@ -1202,6 +1215,7 @@ const LanguageRow = memo(function LanguageRow({
   onResolve: (lang: string, choice: ConflictChoice) => void;
   editor?: EditorExtras;
 }) {
+  const t = useEditorT();
   countRender('LanguageRow');
   const isSource = row.kind === 'source';
   const [draft, setDraft] = useState<string | null>(null);
@@ -1268,11 +1282,11 @@ const LanguageRow = memo(function LanguageRow({
       aria-label={`${rowLabel({
         identifier: keyData.identifier,
         lang: row.lang,
-        sourceLabel: isSource ? NL.sourceLabel : undefined,
-        status: NL.status[status],
+        sourceLabel: isSource ? t('sourceLabel') : undefined,
+        status: t(`status.${status}`),
         value,
-        emptyLabel: NL.emptyValue,
-      })}${selected ? ` (${NL.selectedLabel})` : ''}`}
+        emptyLabel: t('emptyValue'),
+      })}${selected ? ` (${t('selectedLabel')})` : ''}`}
       aria-describedby={keyColumnId(keyData.id)}
       aria-selected={selected}
       onFocus={(e) => {
@@ -1292,21 +1306,21 @@ const LanguageRow = memo(function LanguageRow({
             <span className="font-mono font-medium text-slate-700">{row.lang}</span>
             <span
               className={`inline-block h-2 w-2 rounded-full ${DOT[status]}`}
-              title={NL.status[status]}
-              aria-label={NL.status[status]}
+              title={t(`status.${status}`)}
+              aria-label={t(`status.${status}`)}
               role="img"
             />
             {isSource && (
-              <span className="rounded bg-slate-200 px-1 text-slate-600">{NL.sourceLabel}</span>
+              <span className="rounded bg-slate-200 px-1 text-slate-600">{t('sourceLabel')}</span>
             )}
-            {row.kind === 'outside' && <span className="italic">{NL.outsideLabel}</span>}
+            {row.kind === 'outside' && <span className="italic">{t('outsideLabel')}</span>}
             {others?.map((p) => (
               <span
                 key={p.userId}
                 data-testid="row-presence"
                 role="img"
-                aria-label={NL.rowPresence(p.name)}
-                title={NL.rowPresence(p.name)}
+                aria-label={t('rowPresence', { name: p.name })}
+                title={t('rowPresence', { name: p.name })}
                 className="inline-flex h-4 min-w-4 items-center justify-center rounded-full bg-amber-500 px-1 text-[9px] font-semibold text-white"
               >
                 {initials(p.name)}
@@ -1316,8 +1330,8 @@ const LanguageRow = memo(function LanguageRow({
               <span
                 data-testid="row-comments"
                 role="img"
-                aria-label={NL.rowComments(openComments)}
-                title={NL.rowComments(openComments)}
+                aria-label={t('rowComments', { count: openComments })}
+                title={t('rowComments', { count: openComments })}
                 className="text-sky-700"
               >
                 💬 {openComments}
@@ -1339,8 +1353,8 @@ const LanguageRow = memo(function LanguageRow({
               <span
                 data-testid="placeholder-check"
                 role="img"
-                aria-label={flags.placeholdersOk ? NL.placeholdersOk : NL.placeholdersBad}
-                title={flags.placeholdersOk ? NL.placeholdersOk : NL.placeholdersBad}
+                aria-label={flags.placeholdersOk ? t('placeholdersOk') : t('placeholdersBad')}
+                title={flags.placeholdersOk ? t('placeholdersOk') : t('placeholdersBad')}
                 className={flags.placeholdersOk ? 'text-emerald-600' : 'text-rose-600'}
               >
                 {flags.placeholdersOk ? '{✓}' : '{✗}'}
@@ -1350,8 +1364,8 @@ const LanguageRow = memo(function LanguageRow({
               <span
                 role="img"
                 data-testid="flag-stale"
-                aria-label={NL.flagStale}
-                title={NL.flagStale}
+                aria-label={t('flagStale')}
+                title={t('flagStale')}
               >
                 ↻
               </span>
@@ -1360,8 +1374,8 @@ const LanguageRow = memo(function LanguageRow({
               <span
                 role="img"
                 data-testid="flag-issue"
-                aria-label={NL.flagIssue}
-                title={NL.flagIssue}
+                aria-label={t('flagIssue')}
+                title={t('flagIssue')}
                 className="text-rose-600"
               >
                 ⚠
@@ -1371,8 +1385,8 @@ const LanguageRow = memo(function LanguageRow({
               <span
                 role="img"
                 data-testid="flag-over-length"
-                aria-label={NL.flagOverLength}
-                title={NL.flagOverLength}
+                aria-label={t('flagOverLength')}
+                title={t('flagOverLength')}
                 className="text-rose-600"
               >
                 ⤢
@@ -1383,7 +1397,7 @@ const LanguageRow = memo(function LanguageRow({
         {variant && (
           <div
             role="tablist"
-            aria-label={NL.variantTabs}
+            aria-label={t('variantTabs')}
             data-testid="variant-tabs"
             className="mb-0.5 flex flex-wrap gap-1 text-[11px]"
           >
@@ -1406,7 +1420,7 @@ const LanguageRow = memo(function LanguageRow({
                     on ? 'bg-pink-600 text-white' : 'bg-slate-100 text-slate-700 hover:bg-slate-200'
                   }`}
                 >
-                  {NL.variantLabel(v)}
+                  {variantName(t, v)}
                 </button>
               );
             })}
@@ -1415,7 +1429,7 @@ const LanguageRow = memo(function LanguageRow({
         {plural && (
           <div
             role="tablist"
-            aria-label={NL.pluralTabs}
+            aria-label={t('pluralTabs')}
             data-testid="plural-tabs"
             className="mb-0.5 flex flex-wrap gap-1 text-[11px]"
           >
@@ -1432,7 +1446,7 @@ const LanguageRow = memo(function LanguageRow({
                   aria-selected={on}
                   data-category={cat}
                   data-filled={filled ? 'true' : 'false'}
-                  title={required ? NL.pluralRequired : NL.pluralOptional}
+                  title={required ? t('pluralRequired') : t('pluralOptional')}
                   onMouseDown={(e) => e.preventDefault()}
                   onClick={(e) => {
                     e.stopPropagation();
@@ -1479,7 +1493,7 @@ const LanguageRow = memo(function LanguageRow({
                     <span
                       key={i}
                       data-testid="glossary-term"
-                      title={seg.terms.map(termHint).join('\n')}
+                      title={seg.terms.map((term) => termHint(t, term)).join('\n')}
                       className="underline decoration-sky-500 decoration-dotted decoration-2 underline-offset-2"
                     >
                       {seg.text}
@@ -1498,12 +1512,12 @@ const LanguageRow = memo(function LanguageRow({
           </div>
         ) : (
           <p data-testid="row-placeholder" className="italic text-slate-400">
-            {isSource ? NL.emptySource : NL.emptyTarget}
+            {isSource ? t('emptySource') : t('emptyTarget')}
           </p>
         )}
         {plural && (focused || editing) && (
           <p data-testid="plural-preview" className="mt-1 text-[11px] text-slate-500">
-            {NL.pluralPreview}{' '}
+            {t('pluralPreview')}{' '}
             {pluralPreview(
               row.lang,
               { ...formValues(plural, row.lang), [plural.active[row.lang]]: value },
@@ -1516,12 +1530,12 @@ const LanguageRow = memo(function LanguageRow({
         {hints.length > 0 && (
           <ul
             data-testid="glossary-hints"
-            aria-label={NL.glossaryHints}
+            aria-label={t('glossaryHints')}
             className="mt-1 space-y-0.5 text-[11px] text-sky-800"
           >
-            {hints.map((t) => (
-              <li key={t.id}>
-                <span className="font-medium">{t.sourceTerm}</span> → {termHint(t)}
+            {hints.map((term) => (
+              <li key={term.id}>
+                <span className="font-medium">{term.sourceTerm}</span> → {termHint(t, term)}
               </li>
             ))}
           </ul>
@@ -1536,7 +1550,7 @@ const LanguageRow = memo(function LanguageRow({
                 className={f.severity === 'error' ? 'text-rose-700' : 'text-amber-700'}
               >
                 {f.severity === 'error' ? '✗ ' : '! '}
-                {f.message}
+                {findingMessage(t, f)}
               </li>
             ))}
           </ul>
@@ -1545,13 +1559,13 @@ const LanguageRow = memo(function LanguageRow({
           <div
             data-conflict
             role="group"
-            aria-label={NL.conflictLabel}
+            aria-label={t('conflictLabel')}
             data-testid="conflict-popover"
             className="mt-1 rounded border border-amber-300 bg-amber-50 p-2 text-[12px] text-amber-900"
           >
-            <p role="alert">{NL.conflictTitle(save.conflict.author)}</p>
+            <p role="alert">{conflictTitleText(t, save.conflict.author)}</p>
             <p className="mt-1">
-              <span className="font-medium">{NL.conflictTheirs}:</span>{' '}
+              <span className="font-medium">{t('conflictTheirs')}:</span>{' '}
               <span data-testid="conflict-their-value" className="whitespace-pre-wrap">
                 {save.conflict.theirs}
               </span>
@@ -1559,9 +1573,9 @@ const LanguageRow = memo(function LanguageRow({
             <div className="mt-1.5 flex gap-1.5">
               {(
                 [
-                  ['mine', NL.conflictMine],
-                  ['theirs', NL.conflictTheirs],
-                  ['merge', NL.conflictMerge],
+                  ['mine', t('conflictMine')],
+                  ['theirs', t('conflictTheirs')],
+                  ['merge', t('conflictMerge')],
                 ] as const
               ).map(([choice, label]) => (
                 <button
@@ -1587,10 +1601,10 @@ const LanguageRow = memo(function LanguageRow({
             className={`mt-0.5 text-[11px] ${failed ? 'text-rose-700' : 'text-slate-500'}`}
           >
             {save.state === 'pending'
-              ? NL.saving
+              ? t('saving')
               : save.state === 'saved'
-                ? NL.rowSaved
-                : NL.rowSaveFailed}
+                ? t('rowSaved')
+                : t('rowSaveFailed')}
           </p>
         )}
       </div>
@@ -1625,6 +1639,7 @@ function TextareaEditor({
   onAi,
   command,
 }: CellEditorProps) {
+  const t = useEditorT();
   const [value, setValue] = useState(initial);
   const applied = useRef(command?.n ?? 0);
   useEffect(() => {
@@ -1662,7 +1677,7 @@ function TextareaEditor({
     <textarea
       ref={ref}
       aria-label={label}
-      title={NL.editHint}
+      title={t('editHint')}
       data-testid="row-editor"
       rows={lines}
       value={value}

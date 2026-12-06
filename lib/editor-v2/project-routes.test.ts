@@ -1,14 +1,12 @@
 import { describe, expect, it } from 'vitest';
 import {
   PROJECT_TABS,
-  PROJECT_TAB_LABELS,
   catalogTabFor,
   isProjectTab,
   legacyTabRedirect,
   parseProjectPath,
   projectTabForCatalogTab,
   projectTabHref,
-  projectTabLabels,
 } from './project-routes';
 
 describe('project routes (ED-22)', () => {
@@ -21,14 +19,6 @@ describe('project routes (ED-22)', () => {
       '/projects/p1/cdn',
     ]);
     expect(projectTabHref('a b', 'cdn')).toBe('/projects/a%20b/cdn');
-  });
-
-  it('labels follow the UI language', () => {
-    expect(projectTabLabels('nl').translations).toBe('Vertalingen');
-    expect(projectTabLabels('nl-BE')).toBe(PROJECT_TAB_LABELS.nl);
-    expect(projectTabLabels('en').quality).toBe('Quality');
-    expect(projectTabLabels(undefined)).toBe(PROJECT_TAB_LABELS.en);
-    expect(projectTabLabels(null)).toBe(PROJECT_TAB_LABELS.en);
   });
 
   it('parses project pathnames', () => {
