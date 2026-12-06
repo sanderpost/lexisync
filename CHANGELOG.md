@@ -10,8 +10,24 @@ The app/Docker image and the npm packages (`lexisync`, `lexisync-react`,
 ## [Unreleased]
 
 ### Added
+- Database index `Translation_updatedAt_id_idx` on `Translation(updatedAt, id)` for the
+  Editor v2 live-updates poll (`GET /api/catalog/changes`). Additive migration
+  `20261206200000_translation_updated_at_index` (one index, no data change); take a database
+  snapshot before `prisma migrate deploy`. On 400k translations the steady-state poll drops
+  from ~22 ms (parallel sequential scan) to ~0.2 ms (index scan).
+- Comments (Editor v2, ED-26): authors can edit and delete their own comments; organisation
+  owners and admins can delete any comment (membership role `owner` | `admin` | `member`).
+  Deletion is a hard delete (`DELETE /api/projects/:id/comments?commentId=`) and fires the
+  `comment` webhook with `action: "deleted"`, the comment `body`, and `actorEmail`. No
+  migration (the `KeyComment` row is removed). The Comments tab exposes Verwijderen when
+  `canDelete` is true.
+- Screenshot unlink is available on each thumbnail in the Context tab (as well as in the
+  enlarged view). The existing `DELETE ?keyId&screenshotId` unlink API is unchanged; orphan
+  image cleanup is not in this change.
+- Restoring a source-language revision in History marks the key's target rows stale in the
+  grid immediately, without a reload (the server already did this).
 - Webhook event `comment` (Editor v2 comments per key, ED-17): sent when a comment is created,
-  edited, resolved or reopened, with `action`, `commentId`, `keyId`, `key`, `namespace`,
+  edited, resolved, reopened or deleted, with `action`, `commentId`, `keyId`, `key`, `namespace`,
   `languageCode`, `body` and `actorEmail`. Migration `20261206000000_add_key_comments` adds the
   `KeyComment` table (additive; comments are never published to the CDN and are deleted with
   their key).
@@ -30,6 +46,11 @@ The app/Docker image and the npm packages (`lexisync`, `lexisync-react`,
   goes through the conflict check). An avatar shows who is editing a language row. Presence is
   kept in server memory (no database change); on multi-instance hosting it only covers users
   on the same instance.
+- Editor v2 accessibility and performance audit (ED-20): axe (WCAG A/AA) on the grid, panels
+  and dialogs with zero violations; language rows are ARIA rows named "key · taal · status ·
+  waarde" inside a row group per key, the key column is their description; save results are
+  announced in a polite live region; a perf budget test for 10,000 keys × 10 languages. See
+  `docs/editor-v2-release-readiness.md`. The flag default is unchanged.
 
 ### Removed
 - In-app documentation at `/docs`. Product docs live at [https://lexisync.app](https://lexisync.app).
@@ -46,6 +67,16 @@ The app/Docker image and the npm packages (`lexisync`, `lexisync-react`,
 - **Editor v2 is the default** (`NEXT_PUBLIC_EDITOR_V2` now defaults to on). Set
   `NEXT_PUBLIC_EDITOR_V2=0` (build time) to keep the legacy editor for this release; the legacy
   editor is removed in the next release.
+- Editor v2 keyboard navigation (ED-27): arrow keys on a 10k-key × 10-language catalog no
+  longer re-render the whole visible window or walk every focus stop. Per step (jsdom,
+  local): 13 → 1.1 ms; in the browser (headless Chrome, production build) the keydown work
+  drops from ~8 ms to ~1.6 ms. New per-step perf test (`nav-perf.test.tsx`) with render
+  counts.
+- Editor v2 project routes Releases (`/projects/:id/releases`) and CDN & audit
+  (`/projects/:id/cdn`) render standalone sections (`ProjectReleasesPanel`, `ProjectCdnPanel`)
+  instead of the embedded v1 catalog editor, so they no longer load the catalog first. The
+  v1 editor (flag off) uses the same sections for its tabs; content and actions are unchanged.
+  Prepares removing the v1 editor.
 - Platform admin tab "AI pricing" is now "AI settings" (`/api/admin/ai-settings`).
 - **Behaviour change — drafts are no longer published.** Values with `contentStatus = draft`
   (Editor v2 "Opslaan als concept" and AI batch results on a selection) are left out of every

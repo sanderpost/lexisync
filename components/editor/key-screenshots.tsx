@@ -270,7 +270,7 @@ export function KeyScreenshots({ projectId, keyId }: { projectId: string; keyId:
       ) : (
         <ul className="mt-1 grid grid-cols-2 gap-2">
           {shots.list.map((s) => (
-            <li key={s.id}>
+            <li key={s.id} className="space-y-1">
               <button
                 type="button"
                 data-testid="shot-thumb"
@@ -282,6 +282,15 @@ export function KeyScreenshots({ projectId, keyId }: { projectId: string; keyId:
                 <img src={s.url} alt="" loading="lazy" className="block w-full" />
                 <Highlight rect={s.rect} />
               </button>
+              <button
+                type="button"
+                data-testid="shot-unlink"
+                data-id={s.id}
+                onClick={() => void shots.unlink(s.id).then((ok) => done(ok))}
+                className="w-full rounded border border-lx-line px-2 py-0.5 text-xs text-rose-700 hover:bg-rose-50"
+              >
+                {NL.shotsUnlink}
+              </button>
             </li>
           ))}
         </ul>
@@ -292,6 +301,7 @@ export function KeyScreenshots({ projectId, keyId }: { projectId: string; keyId:
           ref={fileRef}
           type="file"
           data-testid="shot-file"
+          aria-label={NL.shotsUpload}
           accept={SCREENSHOT_TYPES.join(',')}
           className="hidden"
           onChange={(e) => {

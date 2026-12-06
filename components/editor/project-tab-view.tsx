@@ -1,15 +1,15 @@
 'use client';
 
-import { CatalogEditor } from '@/components/catalog-editor';
+import { ProjectCdnPanel } from '@/components/project-cdn-panel';
 import { ProjectIntelligencePanel } from '@/components/project-intelligence-panel';
 import { ProjectQualityPanel } from '@/components/project-quality-panel';
-import { catalogTabFor, type ProjectTab } from '@/lib/editor-v2/project-routes';
+import { ProjectReleasesPanel } from '@/components/project-releases-panel';
+import { type ProjectTab } from '@/lib/editor-v2/project-routes';
 import { ProjectTabHeader } from './project-tabs';
 
 /**
- * ED-22: a project section route (Editor v2). Quality and Intelligence use
- * their panels directly; Releases and CDN & audit reuse the release/stats
- * sections of the catalog editor without its v1 header and tab strip.
+ * ED-22: a project section route (Editor v2). Each section renders its own
+ * standalone panel; the v1 catalog editor uses the same panels for its tabs.
  */
 export function ProjectTabView({
   projectId,
@@ -33,8 +33,10 @@ export function ProjectTabView({
             <ProjectIntelligencePanel projectId={projectId} languages={languages} />
           )}
         </div>
+      ) : tab === 'releases' ? (
+        <ProjectReleasesPanel projectId={projectId} />
       ) : (
-        <CatalogEditor projectId={projectId} initialTab={catalogTabFor(tab)} embedded />
+        <ProjectCdnPanel projectId={projectId} />
       )}
     </div>
   );

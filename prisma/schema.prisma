@@ -207,6 +207,10 @@ model Translation {
   @@unique([keyId, languageCode])
   @@index([keyId])
   @@index([stale])
+  /// ED-19 live updates: GET /api/catalog/changes reads rows in (updatedAt, id)
+  /// order after a cursor. Translation has no projectId; the project filter is
+  /// a join through Key → Namespace.
+  @@index([updatedAt, id])
 }
 
 /// Cooldown / rate-limit markers for AI translate per project + target language.

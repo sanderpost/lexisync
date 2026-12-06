@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import React from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { KeyScreenshots } from './key-screenshots';
@@ -210,12 +210,12 @@ describe('KeyScreenshots (ED-18)', () => {
 
     fireEvent.click(screen.getByTestId('shot-thumb'));
     server.fail = 'DELETE';
-    fireEvent.click(screen.getByTestId('shot-unlink'));
+    fireEvent.click(within(screen.getByTestId('shot-view')).getByTestId('shot-unlink'));
     await waitFor(() =>
       expect(screen.getByRole('alert').textContent).toBe('Screenshot opslaan mislukt.'),
     );
     server.fail = undefined;
-    fireEvent.click(screen.getByTestId('shot-unlink'));
+    fireEvent.click(within(screen.getByTestId('shot-view')).getByTestId('shot-unlink'));
     await waitFor(() => expect(thumbs()).toEqual([]));
     expect(screen.queryByTestId('shot-view')).toBeNull();
     expect(calls.at(-1)!.url).toBe('/api/projects/p1/screenshots?keyId=k1&screenshotId=s1');
@@ -226,6 +226,18 @@ describe('KeyScreenshots (ED-18)', () => {
     fireEvent.click(screen.getByTestId('shot-thumb'));
     fireEvent.click(screen.getByTestId('shot-close'));
     expect(screen.queryByTestId('shot-view')).toBeNull();
+  });
+
+  it('unlinks from the thumbnail list without opening the viewer', async () => {
+    render(<KeyScreenshots projectId="p1" keyId="k1" />);
+    await waitFor(() => expect(thumbs()).toEqual(['s1']));
+    const listUnlink = screen.getByTestId('shot-unlink');
+    expect(listUnlink.textContent).toBe('Ontkoppelen');
+    expect(screen.queryByTestId('shot-view')).toBeNull();
+    fireEvent.click(listUnlink);
+    await waitFor(() => expect(thumbs()).toEqual([]));
+    expect(calls.at(-1)!.url).toBe('/api/projects/p1/screenshots?keyId=k1&screenshotId=s1');
+    expect(calls.at(-1)!.init?.method).toBe('DELETE');
   });
 
   it('is part of the Context tab and follows the focused key', async () => {

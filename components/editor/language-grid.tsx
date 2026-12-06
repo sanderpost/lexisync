@@ -22,7 +22,8 @@ import {
   sameLangInKey,
   buildGridItems,
   enterTarget,
-  focusStops,
+  firstStop,
+  hasStop,
   itemIndexForPos,
   moveFocus,
   posId,
@@ -30,13 +31,16 @@ import {
   shouldPage,
   type FocusPos,
   type GridItem,
+  withKeyRows,
 } from '@/lib/editor-v2/navigation';
+import { countRender } from '@/lib/editor-v2/render-probe';
 import { canApprove, liveChecks, splitTokens } from '@/lib/editor-v2/live-checks';
 import { hasIcu, icuSegments } from '@/lib/editor-v2/icu';
 import { formValues, pluralPreview, type PluralCategory } from '@/lib/editor-v2/plurals';
 import { resolveRow, rowContent, stepFlat } from '@/lib/editor-v2/variants';
 import { rowOpenComments } from '@/lib/editor-v2/comments';
 import { cellId, initials, type PresenceEntry } from '@/lib/editor-v2/live';
+import { rowLabel } from '@/lib/editor-v2/a11y';
 import {
   glossaryFindings,
   glossaryHits,
@@ -195,6 +199,7 @@ export type LanguageGridProps = {
  * Editing here is a plain auto-growing textarea; ED-4 swaps in CodeMirror.
  */
 export function LanguageGrid(props: LanguageGridProps) {
+  countRender('LanguageGrid');
   const { keys, source, visible, hidden, view, hasMore, loadingMore, onEndReached } = props;
   const scrollRef = useRef<HTMLDivElement>(null);
   const [focus, setFocus] = useState<FocusPos | null>(null);
@@ -217,37 +222,42 @@ export function LanguageGrid(props: LanguageGridProps) {
   const activeKeyId = focus?.type === 'cell' ? focus.keyId : null;
   const activeLang = focus?.type === 'cell' ? focus.lang : null;
 
-  const items = useMemo(
+  // ED-27: rows only depend on focus in collapse mode (unfocused keys show the
+  // active language, the focused key shows all). Otherwise a focus move keeps
+  // the same items array, so indexes, row numbers, virtualiser measurements
+  // and memoised key blocks all stay put.
+  const rowsLang = view.collapse ? activeLang : null;
+  const rowsKeyId = view.collapse ? activeKeyId : null;
+  const revealed = props.revealed;
+  const rowsFor = useCallback(
+    (k: CatalogKey, focused: boolean) =>
+      computeKeyRows({
+        source,
+        visible,
+        hidden,
+        view,
+        translations: k.translations,
+        focused,
+        activeLang: rowsLang,
+        revealed: revealed?.[k.id],
+      }),
+    [source, visible, hidden, view, rowsLang, revealed],
+  );
+  const baseItems = useMemo(
     () =>
       buildGridItems(keys, {
         group: view.group,
         collapsed,
         counts: props.namespaceCounts,
-        rowsFor: (k) =>
-          computeKeyRows({
-            source,
-            visible,
-            hidden,
-            view,
-            translations: k.translations,
-            focused: k.id === activeKeyId,
-            activeLang,
-            revealed: props.revealed?.[k.id],
-          }),
+        rowsFor: (k) => rowsFor(k, false),
       }),
-    [
-      keys,
-      view,
-      collapsed,
-      props.namespaceCounts,
-      source,
-      visible,
-      hidden,
-      activeKeyId,
-      activeLang,
-      props.revealed,
-    ],
+    [keys, view.group, collapsed, props.namespaceCounts, rowsFor],
   );
+  const items = useMemo(
+    () => withKeyRows(baseItems, rowsKeyId, (k) => rowsFor(k, true)),
+    [baseItems, rowsKeyId, rowsFor],
+  );
+  const keyById = useMemo(() => new Map(keys.map((k) => [k.id, k])), [keys]);
 
   // ED-11: selected languages per key (a stable string keeps KeyBlock memoised).
   const selectedByKey = useMemo(() => {
@@ -265,17 +275,27 @@ export function LanguageGrid(props: LanguageGridProps) {
   );
 
   const rowHeight = view.density === 'comfortable' ? 64 : 48;
-  const virtualizer = useVirtualizer({
-    count: items.length,
-    getScrollElement: () => scrollRef.current,
-    estimateSize: (i) => {
+  // Stable per items array: the virtualiser recomputes all measurements when
+  // getItemKey changes identity.
+  const estimateSize = useCallback(
+    (i: number) => {
       const it = items[i];
       return !it || it.type === 'group' ? GROUP_HEIGHT : Math.max(1, it.rows.length) * rowHeight;
     },
-    getItemKey: (i) => {
+    [items, rowHeight],
+  );
+  const getItemKey = useCallback(
+    (i: number) => {
       const it = items[i];
       return it.type === 'group' ? `g:${it.name}` : `k:${it.key.id}`;
     },
+    [items],
+  );
+  const virtualizer = useVirtualizer({
+    count: items.length,
+    getScrollElement: () => scrollRef.current,
+    estimateSize,
+    getItemKey,
     overscan: 6,
     scrollPaddingStart: GRID_HEADER_HEIGHT,
   });
@@ -299,8 +319,8 @@ export function LanguageGrid(props: LanguageGridProps) {
   // Report the active key (Context panel).
   const onActiveChange = props.onActiveChange;
   const activeKey = useMemo(
-    () => keys.find((k) => k.id === activeKeyId) ?? null,
-    [keys, activeKeyId],
+    () => (activeKeyId ? (keyById.get(activeKeyId) ?? null) : null),
+    [keyById, activeKeyId],
   );
   useEffect(() => {
     onActiveChange?.(activeKey, activeLang);
@@ -309,8 +329,8 @@ export function LanguageGrid(props: LanguageGridProps) {
   // ED-19: report the edited cell (live updates leave it alone; presence).
   const onEditingChange = props.onEditingChange;
   const editingKey = useMemo(
-    () => (editing ? (keys.find((k) => k.id === editing.keyId) ?? null) : null),
-    [keys, editing],
+    () => (editing ? (keyById.get(editing.keyId) ?? null) : null),
+    [keyById, editing],
   );
   const editingLang = editing?.lang ?? null;
   useEffect(() => {
@@ -372,6 +392,29 @@ export function LanguageGrid(props: LanguageGridProps) {
 
   const [announcement, setAnnouncement] = useState('');
 
+  // ED-27: stable callbacks for key blocks and rows (memo stays effective).
+  // A row's onFocus after a keyboard move reports the position we already
+  // have; keeping the same state object skips a second grid render.
+  const focusRef = useRef(focus);
+  focusRef.current = focus;
+  const focusCell = useCallback((keyId: string, lang: string) => {
+    const f = focusRef.current;
+    if (f?.type === 'cell' && f.keyId === keyId && f.lang === lang) return;
+    setFocus({ type: 'cell', keyId, lang });
+  }, []);
+  const focusGroup = useCallback((name: string) => {
+    const f = focusRef.current;
+    if (f?.type === 'group' && f.name === name) return;
+    setFocus({ type: 'group', name });
+  }, []);
+  const startEdit = useCallback(
+    (keyId: string, lang: string) => {
+      focusCell(keyId, lang);
+      setEditing({ keyId, lang });
+    },
+    [focusCell],
+  );
+
   const onGridKeyDown = (e: ReactKeyboardEvent<HTMLDivElement>) => {
     if (editing || (e.target as HTMLElement).tagName === 'TEXTAREA') return;
     // Buttons in a conflict popover handle their own keys.
@@ -385,7 +428,7 @@ export function LanguageGrid(props: LanguageGridProps) {
       }
       return;
     }
-    const cellKey = focus?.type === 'cell' ? keys.find((k) => k.id === focus.keyId) : undefined;
+    const cellKey = focus?.type === 'cell' ? keyById.get(focus.keyId) : undefined;
     let next: FocusPos | null = null;
     const selectable = (pos: FocusPos | null) =>
       pos?.type === 'cell' && pos.lang !== source ? [pairId(pos.keyId, pos.lang)] : [];
@@ -596,6 +639,14 @@ export function LanguageGrid(props: LanguageGridProps) {
               conflict: { theirs: result.theirs, author: result.author },
             }
           : { value, status, state: result ? 'saved' : 'failed' };
+      // ED-20: save results go to the polite live region.
+      setAnnouncement(
+        next.state === 'conflict'
+          ? NL.saveConflictSaid(key.identifier, lang)
+          : next.state === 'saved'
+            ? NL.savedSaid(key.identifier, lang)
+            : NL.saveFailedSaid(key.identifier, lang),
+      );
       // A newer edit of the same row wins.
       setSaves((m) =>
         m[id]?.value !== value || m[id]?.status !== status ? m : { ...m, [id]: next },
@@ -679,6 +730,20 @@ export function LanguageGrid(props: LanguageGridProps) {
     },
     [saves, persist, go],
   );
+  const finishRef = useRef(finishEdit);
+  finishRef.current = finishEdit;
+  const resolveRef = useRef(resolveConflict);
+  resolveRef.current = resolveConflict;
+  const onRowFinish = useCallback(
+    (key: CatalogKey, lang: string, value: string, how: FinishHow) =>
+      finishRef.current(key, lang, value, how),
+    [],
+  );
+  const onRowResolve = useCallback(
+    (key: CatalogKey, lang: string, choice: ConflictChoice) =>
+      resolveRef.current(key, lang, choice),
+    [],
+  );
 
   // ED-14/15: switch a plural/variant tab of a row. A row with an unsettled save keeps its tab.
   const onPluralTab = props.onPluralTab;
@@ -720,8 +785,10 @@ export function LanguageGrid(props: LanguageGridProps) {
     if (focus) void loadCm();
   }, [focus]);
 
-  const stops = useMemo(() => focusStops(items), [items]);
-  const tabStop = focus && stops.some((s) => samePos(s, focus)) ? focus : (stops[0] ?? null);
+  // ED-20: ARIA row numbers: header 1, a group row is one row, a key block
+  // one row per language sub-row.
+  const rowStarts = useMemo(() => gridRowStarts(items), [items]);
+  const tabStop = hasStop(items, focus) ? focus : firstStop(items);
 
   return (
     <PluralTabContext.Provider value={switchTab}>
@@ -732,7 +799,7 @@ export function LanguageGrid(props: LanguageGridProps) {
             role="grid"
             aria-label={NL.gridLabel}
             aria-colcount={2}
-            aria-rowcount={items.length + 1}
+            aria-rowcount={rowStarts.total}
             data-testid="language-grid"
             data-scroll-region="grid"
             onKeyDown={onGridKeyDown}
@@ -778,15 +845,15 @@ export function LanguageGrid(props: LanguageGridProps) {
                     {it.type === 'group' ? (
                       <GroupRow
                         item={it}
-                        rowIndex={vi.index + 2}
+                        rowIndex={rowStarts.starts[vi.index]}
                         tabbable={samePos(tabStop, { type: 'group', name: it.name })}
-                        onFocusRow={() => setFocus({ type: 'group', name: it.name })}
+                        onFocusRow={() => focusGroup(it.name)}
                         onToggle={() => toggleGroup(it.name)}
                       />
                     ) : (
                       <KeyBlock
                         item={it}
-                        rowIndex={vi.index + 2}
+                        rowIndex={rowStarts.starts[vi.index]}
                         source={source}
                         view={view}
                         keyColumnWidth={props.keyColumnWidth}
@@ -809,14 +876,11 @@ export function LanguageGrid(props: LanguageGridProps) {
                               }
                             : undefined
                         }
-                        onFocusRow={(lang) => setFocus({ type: 'cell', keyId: it.key.id, lang })}
-                        onStartEdit={(lang) => {
-                          setFocus({ type: 'cell', keyId: it.key.id, lang });
-                          setEditing({ keyId: it.key.id, lang });
-                        }}
+                        onFocusRow={focusCell}
+                        onStartEdit={startEdit}
                         saves={saves}
-                        onFinish={(lang, value, how) => finishEdit(it.key, lang, value, how)}
-                        onResolve={(lang, choice) => resolveConflict(it.key, lang, choice)}
+                        onFinish={onRowFinish}
+                        onResolve={onRowResolve}
                       />
                     )}
                   </div>
@@ -824,13 +888,15 @@ export function LanguageGrid(props: LanguageGridProps) {
               })}
             </div>
             {loadingMore && (
-              <p role="status" className="px-3 py-2 text-xs text-slate-500">
+              // Visual only: a grid may only hold rows (ED-20).
+              <p aria-hidden="true" className="px-3 py-2 text-xs text-slate-500">
                 {NL.loadMore}
               </p>
             )}
-            <div aria-live="polite" data-testid="grid-announcer" className="sr-only">
-              {announcement}
-            </div>
+          </div>
+          {/* Outside the grid (only rows allowed there); polite: save results, hints. */}
+          <div aria-live="polite" data-testid="grid-announcer" className="sr-only">
+            {announcement}
           </div>
         </PresenceContext.Provider>
       </GlossaryContext.Provider>
@@ -888,6 +954,20 @@ function pluralOf(key: CatalogKey) {
   return v?.variants.map((x) => v.members[x].plural).find(Boolean);
 }
 
+/** ED-20: DOM id of a key block's (visual) key column, the rows' description. */
+const keyColumnId = (keyId: string) => `kcol-${keyId}`;
+
+/** ARIA row numbers per grid item (header row is 1). */
+function gridRowStarts(items: GridItem<CatalogKey>[]): { starts: number[]; total: number } {
+  const starts: number[] = [];
+  let n = 2;
+  for (const it of items) {
+    starts.push(n);
+    n += it.type === 'group' ? 1 : Math.max(1, it.rows.length);
+  }
+  return { starts, total: n - 1 };
+}
+
 function GroupRow({
   item,
   rowIndex,
@@ -905,7 +985,7 @@ function GroupRow({
     <div
       role="row"
       aria-rowindex={rowIndex}
-      aria-expanded={!item.collapsed}
+      aria-label={`${item.name} · ${NL.groupKeys(item.count)}`}
       tabIndex={tabbable ? 0 : -1}
       data-row-id={posId({ type: 'group', name: item.name })}
       data-testid="namespace-group"
@@ -914,19 +994,20 @@ function GroupRow({
       className="flex items-center gap-2 border-b border-lx-line bg-slate-100 px-2 text-xs font-medium text-slate-700 outline-none focus:ring-2 focus:ring-inset focus:ring-sky-500"
       style={{ height: GROUP_HEIGHT }}
     >
-      <button
-        type="button"
-        tabIndex={-1}
-        aria-label={item.name}
-        onClick={onToggle}
-        className="w-4 text-slate-500"
-      >
-        {item.collapsed ? '▸' : '▾'}
-      </button>
-      <span role="gridcell" className="font-mono">
-        {item.name}
-      </span>
-      <span className="text-slate-500">{NL.groupKeys(item.count)}</span>
+      <div role="gridcell" aria-colindex={1} aria-colspan={2} className="flex items-center gap-2">
+        <button
+          type="button"
+          tabIndex={-1}
+          aria-label={item.name}
+          aria-expanded={!item.collapsed}
+          onClick={onToggle}
+          className="w-4 text-slate-500"
+        >
+          {item.collapsed ? '▸' : '▾'}
+        </button>
+        <span className="font-mono">{item.name}</span>
+        <span className="text-slate-500">{NL.groupKeys(item.count)}</span>
+      </div>
     </div>
   );
 }
@@ -941,10 +1022,10 @@ type KeyBlockProps = {
   tabLang: string | null;
   editingLang: string | null;
   saves: Record<string, SaveEntry>;
-  onFocusRow: (lang: string) => void;
-  onStartEdit: (lang: string) => void;
-  onFinish: (lang: string, value: string, how: FinishHow) => void;
-  onResolve: (lang: string, choice: ConflictChoice) => void;
+  onFocusRow: (keyId: string, lang: string) => void;
+  onStartEdit: (keyId: string, lang: string) => void;
+  onFinish: (key: CatalogKey, lang: string, value: string, how: FinishHow) => void;
+  onResolve: (key: CatalogKey, lang: string, choice: ConflictChoice) => void;
   /** Only for the key being edited. */
   editor?: EditorExtras;
   /** ED-11: comma-joined selected languages of this key. */
@@ -960,7 +1041,19 @@ type EditorExtras = {
 };
 
 const KeyBlock = memo(function KeyBlock(p: KeyBlockProps) {
+  countRender('KeyBlock');
   const { key, rows } = p.item;
+  const { onFocusRow, onStartEdit, onFinish, onResolve } = p;
+  const focusRow = useCallback((lang: string) => onFocusRow(key.id, lang), [onFocusRow, key.id]);
+  const startEdit = useCallback((lang: string) => onStartEdit(key.id, lang), [onStartEdit, key.id]);
+  const finish = useCallback(
+    (lang: string, value: string, how: FinishHow) => onFinish(key, lang, value, how),
+    [onFinish, key],
+  );
+  const resolve = useCallback(
+    (lang: string, choice: ConflictChoice) => onResolve(key, lang, choice),
+    [onResolve, key],
+  );
   const showMeta =
     p.view.meta && (!!key.description || !!key.maxLength || (key.tags?.length ?? 0) > 0);
   const selected = new Set(p.selectedLangs ? p.selectedLangs.split(',') : []);
@@ -968,14 +1061,20 @@ const KeyBlock = memo(function KeyBlock(p: KeyBlockProps) {
   const state = checkState(new Set([...selected].map((l) => pairId(key.id, l))), ownIds);
   return (
     <div
-      role="row"
-      aria-rowindex={p.rowIndex}
+      role="rowgroup"
+      aria-label={key.identifier}
       data-testid="key-block"
       data-key-id={key.id}
       className="grid border-b border-slate-200"
       style={{ gridTemplateColumns: `${p.keyColumnWidth}px 1fr` }}
     >
-      <div role="rowheader" className="sticky left-0 z-10 border-r border-slate-200 bg-white">
+      {/* ED-20: the key column is visual (a "rowspan" over the language rows);
+          every language row names the key itself and is described by it. */}
+      <div
+        id={keyColumnId(key.id)}
+        aria-hidden="true"
+        className="sticky left-0 z-10 border-r border-slate-200 bg-white"
+      >
         <div className="sticky px-3 py-1.5" style={{ top: GRID_HEADER_HEIGHT }}>
           <div className="flex items-start gap-1.5">
             {p.onToggleKey && ownIds.length > 0 && (
@@ -1044,10 +1143,11 @@ const KeyBlock = memo(function KeyBlock(p: KeyBlockProps) {
           )}
         </div>
       </div>
-      <div role="gridcell" className="min-w-0">
-        {rows.map((r) => (
+      <div className="min-w-0">
+        {rows.map((r, i) => (
           <LanguageRow
             key={r.lang}
+            rowIndex={p.rowIndex + i}
             row={r}
             keyData={key}
             source={p.source}
@@ -1056,10 +1156,10 @@ const KeyBlock = memo(function KeyBlock(p: KeyBlockProps) {
             tabbable={p.tabLang === r.lang}
             editing={p.editingLang === r.lang}
             save={p.saves[posId({ type: 'cell', keyId: key.id, lang: r.lang })]}
-            onFocusRow={p.onFocusRow}
-            onStartEdit={p.onStartEdit}
-            onFinish={p.onFinish}
-            onResolve={p.onResolve}
+            onFocusRow={focusRow}
+            onStartEdit={startEdit}
+            onFinish={finish}
+            onResolve={resolve}
             editor={p.editingLang === r.lang ? p.editor : undefined}
             selected={selected.has(r.lang)}
           />
@@ -1069,7 +1169,8 @@ const KeyBlock = memo(function KeyBlock(p: KeyBlockProps) {
   );
 });
 
-function LanguageRow({
+const LanguageRow = memo(function LanguageRow({
+  rowIndex,
   row,
   keyData,
   source,
@@ -1085,6 +1186,7 @@ function LanguageRow({
   editor,
   selected,
 }: {
+  rowIndex: number;
   selected: boolean;
   row: KeyRow;
   keyData: CatalogKey;
@@ -1100,6 +1202,7 @@ function LanguageRow({
   onResolve: (lang: string, choice: ConflictChoice) => void;
   editor?: EditorExtras;
 }) {
+  countRender('LanguageRow');
   const isSource = row.kind === 'source';
   const [draft, setDraft] = useState<string | null>(null);
   useEffect(() => {
@@ -1160,10 +1263,18 @@ function LanguageRow({
       data-clamped={clamped ? 'true' : 'false'}
       data-save={save?.state ?? 'idle'}
       data-selected={selected ? 'true' : undefined}
-      aria-label={`${keyData.identifier} · ${row.lang}${isSource ? ` (${NL.sourceLabel})` : ''}${
-        selected ? ` (${NL.selectedLabel})` : ''
-      }`}
-      aria-selected={focused}
+      role="row"
+      aria-rowindex={rowIndex}
+      aria-label={`${rowLabel({
+        identifier: keyData.identifier,
+        lang: row.lang,
+        sourceLabel: isSource ? NL.sourceLabel : undefined,
+        status: NL.status[status],
+        value,
+        emptyLabel: NL.emptyValue,
+      })}${selected ? ` (${NL.selectedLabel})` : ''}`}
+      aria-describedby={keyColumnId(keyData.id)}
+      aria-selected={selected}
       onFocus={(e) => {
         if (e.target === e.currentTarget) onFocusRow(row.lang);
       }}
@@ -1172,316 +1283,320 @@ function LanguageRow({
         failed ? 'bg-rose-50' : selected ? 'bg-sky-50' : isSource ? 'bg-slate-50' : 'bg-white'
       } ${row.kind === 'outside' ? 'opacity-75' : ''} border-b border-b-slate-100 last:border-b-0`}
     >
-      {view.chrome && (
-        <div
-          className="mb-0.5 flex items-center gap-2 text-[11px] text-slate-500"
-          data-testid="row-chrome"
-        >
-          <span className="font-mono font-medium text-slate-700">{row.lang}</span>
-          <span
-            className={`inline-block h-2 w-2 rounded-full ${DOT[status]}`}
-            title={NL.status[status]}
-            aria-label={NL.status[status]}
-            role="img"
-          />
-          {isSource && (
-            <span className="rounded bg-slate-200 px-1 text-slate-600">{NL.sourceLabel}</span>
-          )}
-          {row.kind === 'outside' && <span className="italic">{NL.outsideLabel}</span>}
-          {others?.map((p) => (
-            <span
-              key={p.userId}
-              data-testid="row-presence"
-              role="img"
-              aria-label={NL.rowPresence(p.name)}
-              title={NL.rowPresence(p.name)}
-              className="inline-flex h-4 min-w-4 items-center justify-center rounded-full bg-amber-500 px-1 text-[9px] font-semibold text-white"
-            >
-              {initials(p.name)}
-            </span>
-          ))}
-          {openComments > 0 && (
-            <span
-              data-testid="row-comments"
-              role="img"
-              aria-label={NL.rowComments(openComments)}
-              title={NL.rowComments(openComments)}
-              className="text-sky-700"
-            >
-              💬 {openComments}
-            </span>
-          )}
-          <span
-            data-testid="char-count"
-            className={
-              flags.lengthState === 'over'
-                ? 'text-rose-600'
-                : flags.lengthState === 'warn'
-                  ? 'text-amber-600'
-                  : ''
-            }
+      <div role="gridcell" aria-colindex={2}>
+        {view.chrome && (
+          <div
+            className="mb-0.5 flex items-center gap-2 text-[11px] text-slate-500"
+            data-testid="row-chrome"
           >
-            {keyData.maxLength ? `${flags.length} / ${keyData.maxLength}` : flags.length}
-          </span>
-          {flags.placeholdersOk !== null && (
+            <span className="font-mono font-medium text-slate-700">{row.lang}</span>
             <span
-              data-testid="placeholder-check"
+              className={`inline-block h-2 w-2 rounded-full ${DOT[status]}`}
+              title={NL.status[status]}
+              aria-label={NL.status[status]}
               role="img"
-              aria-label={flags.placeholdersOk ? NL.placeholdersOk : NL.placeholdersBad}
-              title={flags.placeholdersOk ? NL.placeholdersOk : NL.placeholdersBad}
-              className={flags.placeholdersOk ? 'text-emerald-600' : 'text-rose-600'}
-            >
-              {flags.placeholdersOk ? '{✓}' : '{✗}'}
-            </span>
-          )}
-          {flags.stale && (
-            <span
-              role="img"
-              data-testid="flag-stale"
-              aria-label={NL.flagStale}
-              title={NL.flagStale}
-            >
-              ↻
-            </span>
-          )}
-          {flags.issue && (
-            <span
-              role="img"
-              data-testid="flag-issue"
-              aria-label={NL.flagIssue}
-              title={NL.flagIssue}
-              className="text-rose-600"
-            >
-              ⚠
-            </span>
-          )}
-          {flags.lengthState === 'over' && (
-            <span
-              role="img"
-              data-testid="flag-over-length"
-              aria-label={NL.flagOverLength}
-              title={NL.flagOverLength}
-              className="text-rose-600"
-            >
-              ⤢
-            </span>
-          )}
-        </div>
-      )}
-      {variant && (
-        <div
-          role="tablist"
-          aria-label={NL.variantTabs}
-          data-testid="variant-tabs"
-          className="mb-0.5 flex flex-wrap gap-1 text-[11px]"
-        >
-          {variant.variants.map((v) => {
-            const on = variant.active[row.lang] === v;
-            return (
-              <button
-                key={v}
-                type="button"
-                role="tab"
-                tabIndex={-1}
-                aria-selected={on}
-                data-variant={v}
-                onMouseDown={(e) => e.preventDefault()}
-                onClick={(e) => {
-                  e.stopPropagation();
-                  switchTab(keyData.id, row.lang, { variant: v });
-                }}
-                className={`rounded px-1.5 ${
-                  on ? 'bg-pink-600 text-white' : 'bg-slate-100 text-slate-700 hover:bg-slate-200'
-                }`}
-              >
-                {NL.variantLabel(v)}
-              </button>
-            );
-          })}
-        </div>
-      )}
-      {plural && (
-        <div
-          role="tablist"
-          aria-label={NL.pluralTabs}
-          data-testid="plural-tabs"
-          className="mb-0.5 flex flex-wrap gap-1 text-[11px]"
-        >
-          {plural.tabs[row.lang].map((cat) => {
-            const on = plural.active[row.lang] === cat;
-            const filled = !!(on ? value : plural.group.forms[cat]?.translations[row.lang]);
-            const required = plural.required[row.lang].includes(cat);
-            return (
-              <button
-                key={cat}
-                type="button"
-                role="tab"
-                tabIndex={-1}
-                aria-selected={on}
-                data-category={cat}
-                data-filled={filled ? 'true' : 'false'}
-                title={required ? NL.pluralRequired : NL.pluralOptional}
-                onMouseDown={(e) => e.preventDefault()}
-                onClick={(e) => {
-                  e.stopPropagation();
-                  switchTab(keyData.id, row.lang, { pluralId: content.id, cat });
-                }}
-                className={`rounded px-1.5 font-mono ${
-                  on ? 'bg-violet-600 text-white' : 'bg-slate-100 text-slate-700 hover:bg-slate-200'
-                } ${!filled && required && !on ? 'ring-1 ring-inset ring-amber-400' : ''} ${
-                  required ? '' : 'italic'
-                }`}
-              >
-                {cat}
-              </button>
-            );
-          })}
-        </div>
-      )}
-      {editing ? (
-        <CellEditor
-          initial={editor?.initial ?? value}
-          label={`${keyData.identifier} · ${row.lang}`}
-          source={sourceText}
-          onChange={setDraft}
-          onFinish={(v, how) => onFinish(row.lang, v, how)}
-          onAssist={editor?.onAssist}
-          onAi={editor?.onAi}
-          command={editor?.command}
-        />
-      ) : value ? (
-        <div className="relative">
-          <p
-            data-testid="row-value"
-            className={`whitespace-pre-wrap break-words ${isSource ? 'text-slate-600' : 'text-slate-900'} ${
-              clamped ? 'line-clamp-3' : ''
-            }`}
-          >
-            {hasIcu(value) ? (
-              <IcuText text={value} />
-            ) : isSource && glossary.length > 0 ? (
-              glossarySegments(value, glossary).map((seg, i) =>
-                seg.terms.length > 0 ? (
-                  <span
-                    key={i}
-                    data-testid="glossary-term"
-                    title={seg.terms.map(termHint).join('\n')}
-                    className="underline decoration-sky-500 decoration-dotted decoration-2 underline-offset-2"
-                  >
-                    {seg.text}
-                  </span>
-                ) : (
-                  <Chips key={i} text={seg.text} />
-                ),
-              )
-            ) : (
-              <Chips text={value} />
+            />
+            {isSource && (
+              <span className="rounded bg-slate-200 px-1 text-slate-600">{NL.sourceLabel}</span>
             )}
-          </p>
-          {clamped && likelyOverflows(value) && (
-            <div className="pointer-events-none absolute inset-x-0 bottom-0 h-4 bg-gradient-to-t from-white" />
-          )}
-        </div>
-      ) : (
-        <p data-testid="row-placeholder" className="italic text-slate-400">
-          {isSource ? NL.emptySource : NL.emptyTarget}
-        </p>
-      )}
-      {plural && (focused || editing) && (
-        <p data-testid="plural-preview" className="mt-1 text-[11px] text-slate-500">
-          {NL.pluralPreview}{' '}
-          {pluralPreview(
-            row.lang,
-            { ...formValues(plural, row.lang), [plural.active[row.lang]]: value },
-            plural.group.ordinal,
-          )
-            .map((p) => `${p.count}: ${p.text || '—'}`)
-            .join(' · ')}
-        </p>
-      )}
-      {hints.length > 0 && (
-        <ul
-          data-testid="glossary-hints"
-          aria-label={NL.glossaryHints}
-          className="mt-1 space-y-0.5 text-[11px] text-sky-800"
-        >
-          {hints.map((t) => (
-            <li key={t.id}>
-              <span className="font-medium">{t.sourceTerm}</span> → {termHint(t)}
-            </li>
-          ))}
-        </ul>
-      )}
-      {findings.length > 0 && (
-        <ul data-testid="row-findings" className="mt-1 space-y-0.5 text-[11px]">
-          {findings.map((f, i) => (
-            <li
-              key={`${f.code}-${i}`}
-              data-code={f.code}
-              data-severity={f.severity}
-              className={f.severity === 'error' ? 'text-rose-700' : 'text-amber-700'}
-            >
-              {f.severity === 'error' ? '✗ ' : '! '}
-              {f.message}
-            </li>
-          ))}
-        </ul>
-      )}
-      {save?.state === 'conflict' && save.conflict && (
-        <div
-          data-conflict
-          role="group"
-          aria-label={NL.conflictLabel}
-          data-testid="conflict-popover"
-          className="mt-1 rounded border border-amber-300 bg-amber-50 p-2 text-[12px] text-amber-900"
-        >
-          <p role="alert">{NL.conflictTitle(save.conflict.author)}</p>
-          <p className="mt-1">
-            <span className="font-medium">{NL.conflictTheirs}:</span>{' '}
-            <span data-testid="conflict-their-value" className="whitespace-pre-wrap">
-              {save.conflict.theirs}
-            </span>
-          </p>
-          <div className="mt-1.5 flex gap-1.5">
-            {(
-              [
-                ['mine', NL.conflictMine],
-                ['theirs', NL.conflictTheirs],
-                ['merge', NL.conflictMerge],
-              ] as const
-            ).map(([choice, label]) => (
-              <button
-                key={choice}
-                type="button"
-                data-testid={`conflict-${choice}`}
-                className="rounded border border-amber-400 bg-white px-2 py-0.5 hover:bg-amber-100"
-                onClick={(e) => {
-                  e.stopPropagation();
-                  onResolve(row.lang, choice);
-                }}
+            {row.kind === 'outside' && <span className="italic">{NL.outsideLabel}</span>}
+            {others?.map((p) => (
+              <span
+                key={p.userId}
+                data-testid="row-presence"
+                role="img"
+                aria-label={NL.rowPresence(p.name)}
+                title={NL.rowPresence(p.name)}
+                className="inline-flex h-4 min-w-4 items-center justify-center rounded-full bg-amber-500 px-1 text-[9px] font-semibold text-white"
               >
-                {label}
-              </button>
+                {initials(p.name)}
+              </span>
             ))}
+            {openComments > 0 && (
+              <span
+                data-testid="row-comments"
+                role="img"
+                aria-label={NL.rowComments(openComments)}
+                title={NL.rowComments(openComments)}
+                className="text-sky-700"
+              >
+                💬 {openComments}
+              </span>
+            )}
+            <span
+              data-testid="char-count"
+              className={
+                flags.lengthState === 'over'
+                  ? 'text-rose-600'
+                  : flags.lengthState === 'warn'
+                    ? 'text-amber-600'
+                    : ''
+              }
+            >
+              {keyData.maxLength ? `${flags.length} / ${keyData.maxLength}` : flags.length}
+            </span>
+            {flags.placeholdersOk !== null && (
+              <span
+                data-testid="placeholder-check"
+                role="img"
+                aria-label={flags.placeholdersOk ? NL.placeholdersOk : NL.placeholdersBad}
+                title={flags.placeholdersOk ? NL.placeholdersOk : NL.placeholdersBad}
+                className={flags.placeholdersOk ? 'text-emerald-600' : 'text-rose-600'}
+              >
+                {flags.placeholdersOk ? '{✓}' : '{✗}'}
+              </span>
+            )}
+            {flags.stale && (
+              <span
+                role="img"
+                data-testid="flag-stale"
+                aria-label={NL.flagStale}
+                title={NL.flagStale}
+              >
+                ↻
+              </span>
+            )}
+            {flags.issue && (
+              <span
+                role="img"
+                data-testid="flag-issue"
+                aria-label={NL.flagIssue}
+                title={NL.flagIssue}
+                className="text-rose-600"
+              >
+                ⚠
+              </span>
+            )}
+            {flags.lengthState === 'over' && (
+              <span
+                role="img"
+                data-testid="flag-over-length"
+                aria-label={NL.flagOverLength}
+                title={NL.flagOverLength}
+                className="text-rose-600"
+              >
+                ⤢
+              </span>
+            )}
           </div>
-        </div>
-      )}
-      {save && save.state !== 'conflict' && (
-        <p
-          data-testid="save-indicator"
-          role={failed ? 'alert' : undefined}
-          className={`mt-0.5 text-[11px] ${failed ? 'text-rose-700' : 'text-slate-500'}`}
-        >
-          {save.state === 'pending'
-            ? NL.saving
-            : save.state === 'saved'
-              ? NL.rowSaved
-              : NL.rowSaveFailed}
-        </p>
-      )}
+        )}
+        {variant && (
+          <div
+            role="tablist"
+            aria-label={NL.variantTabs}
+            data-testid="variant-tabs"
+            className="mb-0.5 flex flex-wrap gap-1 text-[11px]"
+          >
+            {variant.variants.map((v) => {
+              const on = variant.active[row.lang] === v;
+              return (
+                <button
+                  key={v}
+                  type="button"
+                  role="tab"
+                  tabIndex={-1}
+                  aria-selected={on}
+                  data-variant={v}
+                  onMouseDown={(e) => e.preventDefault()}
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    switchTab(keyData.id, row.lang, { variant: v });
+                  }}
+                  className={`rounded px-1.5 ${
+                    on ? 'bg-pink-600 text-white' : 'bg-slate-100 text-slate-700 hover:bg-slate-200'
+                  }`}
+                >
+                  {NL.variantLabel(v)}
+                </button>
+              );
+            })}
+          </div>
+        )}
+        {plural && (
+          <div
+            role="tablist"
+            aria-label={NL.pluralTabs}
+            data-testid="plural-tabs"
+            className="mb-0.5 flex flex-wrap gap-1 text-[11px]"
+          >
+            {plural.tabs[row.lang].map((cat) => {
+              const on = plural.active[row.lang] === cat;
+              const filled = !!(on ? value : plural.group.forms[cat]?.translations[row.lang]);
+              const required = plural.required[row.lang].includes(cat);
+              return (
+                <button
+                  key={cat}
+                  type="button"
+                  role="tab"
+                  tabIndex={-1}
+                  aria-selected={on}
+                  data-category={cat}
+                  data-filled={filled ? 'true' : 'false'}
+                  title={required ? NL.pluralRequired : NL.pluralOptional}
+                  onMouseDown={(e) => e.preventDefault()}
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    switchTab(keyData.id, row.lang, { pluralId: content.id, cat });
+                  }}
+                  className={`rounded px-1.5 font-mono ${
+                    on
+                      ? 'bg-violet-600 text-white'
+                      : 'bg-slate-100 text-slate-700 hover:bg-slate-200'
+                  } ${!filled && required && !on ? 'ring-1 ring-inset ring-amber-400' : ''} ${
+                    required ? '' : 'italic'
+                  }`}
+                >
+                  {cat}
+                </button>
+              );
+            })}
+          </div>
+        )}
+        {editing ? (
+          <CellEditor
+            initial={editor?.initial ?? value}
+            label={`${keyData.identifier} · ${row.lang}`}
+            source={sourceText}
+            onChange={setDraft}
+            onFinish={(v, how) => onFinish(row.lang, v, how)}
+            onAssist={editor?.onAssist}
+            onAi={editor?.onAi}
+            command={editor?.command}
+          />
+        ) : value ? (
+          <div className="relative">
+            <p
+              data-testid="row-value"
+              className={`whitespace-pre-wrap break-words ${isSource ? 'text-slate-600' : 'text-slate-900'} ${
+                clamped ? 'line-clamp-3' : ''
+              }`}
+            >
+              {hasIcu(value) ? (
+                <IcuText text={value} />
+              ) : isSource && glossary.length > 0 ? (
+                glossarySegments(value, glossary).map((seg, i) =>
+                  seg.terms.length > 0 ? (
+                    <span
+                      key={i}
+                      data-testid="glossary-term"
+                      title={seg.terms.map(termHint).join('\n')}
+                      className="underline decoration-sky-500 decoration-dotted decoration-2 underline-offset-2"
+                    >
+                      {seg.text}
+                    </span>
+                  ) : (
+                    <Chips key={i} text={seg.text} />
+                  ),
+                )
+              ) : (
+                <Chips text={value} />
+              )}
+            </p>
+            {clamped && likelyOverflows(value) && (
+              <div className="pointer-events-none absolute inset-x-0 bottom-0 h-4 bg-gradient-to-t from-white" />
+            )}
+          </div>
+        ) : (
+          <p data-testid="row-placeholder" className="italic text-slate-400">
+            {isSource ? NL.emptySource : NL.emptyTarget}
+          </p>
+        )}
+        {plural && (focused || editing) && (
+          <p data-testid="plural-preview" className="mt-1 text-[11px] text-slate-500">
+            {NL.pluralPreview}{' '}
+            {pluralPreview(
+              row.lang,
+              { ...formValues(plural, row.lang), [plural.active[row.lang]]: value },
+              plural.group.ordinal,
+            )
+              .map((p) => `${p.count}: ${p.text || '—'}`)
+              .join(' · ')}
+          </p>
+        )}
+        {hints.length > 0 && (
+          <ul
+            data-testid="glossary-hints"
+            aria-label={NL.glossaryHints}
+            className="mt-1 space-y-0.5 text-[11px] text-sky-800"
+          >
+            {hints.map((t) => (
+              <li key={t.id}>
+                <span className="font-medium">{t.sourceTerm}</span> → {termHint(t)}
+              </li>
+            ))}
+          </ul>
+        )}
+        {findings.length > 0 && (
+          <ul data-testid="row-findings" className="mt-1 space-y-0.5 text-[11px]">
+            {findings.map((f, i) => (
+              <li
+                key={`${f.code}-${i}`}
+                data-code={f.code}
+                data-severity={f.severity}
+                className={f.severity === 'error' ? 'text-rose-700' : 'text-amber-700'}
+              >
+                {f.severity === 'error' ? '✗ ' : '! '}
+                {f.message}
+              </li>
+            ))}
+          </ul>
+        )}
+        {save?.state === 'conflict' && save.conflict && (
+          <div
+            data-conflict
+            role="group"
+            aria-label={NL.conflictLabel}
+            data-testid="conflict-popover"
+            className="mt-1 rounded border border-amber-300 bg-amber-50 p-2 text-[12px] text-amber-900"
+          >
+            <p role="alert">{NL.conflictTitle(save.conflict.author)}</p>
+            <p className="mt-1">
+              <span className="font-medium">{NL.conflictTheirs}:</span>{' '}
+              <span data-testid="conflict-their-value" className="whitespace-pre-wrap">
+                {save.conflict.theirs}
+              </span>
+            </p>
+            <div className="mt-1.5 flex gap-1.5">
+              {(
+                [
+                  ['mine', NL.conflictMine],
+                  ['theirs', NL.conflictTheirs],
+                  ['merge', NL.conflictMerge],
+                ] as const
+              ).map(([choice, label]) => (
+                <button
+                  key={choice}
+                  type="button"
+                  data-testid={`conflict-${choice}`}
+                  className="rounded border border-amber-400 bg-white px-2 py-0.5 hover:bg-amber-100"
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    onResolve(row.lang, choice);
+                  }}
+                >
+                  {label}
+                </button>
+              ))}
+            </div>
+          </div>
+        )}
+        {save && save.state !== 'conflict' && (
+          <p
+            data-testid="save-indicator"
+            role={failed ? 'alert' : undefined}
+            className={`mt-0.5 text-[11px] ${failed ? 'text-rose-700' : 'text-slate-500'}`}
+          >
+            {save.state === 'pending'
+              ? NL.saving
+              : save.state === 'saved'
+                ? NL.rowSaved
+                : NL.rowSaveFailed}
+          </p>
+        )}
+      </div>
     </div>
   );
-}
+});
 
 /**
  * The active row's editor: CodeMirror (lazy chunk), with a plain textarea

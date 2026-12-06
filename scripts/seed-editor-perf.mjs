@@ -1,12 +1,12 @@
 #!/usr/bin/env node
 // Editor v2 perf seed (ED-2): fills an existing project with a large catalog
-// to check the grid by hand (5,000 keys × 8 languages by default, a mix of
+// to check the grid by hand (10,000 keys × 10 languages by default (ED-20 budget), a mix of
 // short, empty, multi-line, 400-character and placeholder values, plus key
 // metadata). Writes only to the project you name, into `perf-*` namespaces.
 //
 // Usage:
 //   DATABASE_URL=... PERF_PROJECT_ID=<project id> node scripts/seed-editor-perf.mjs
-//   Optional: PERF_KEYS=5000 PERF_LANGS=en,nl,de,fr,es,it,pt,pl PERF_NAMESPACES=20
+//   Optional: PERF_KEYS=10000 PERF_LANGS=en,nl,de,fr,es,it,pt,pl,sv,da PERF_NAMESPACES=20
 // Re-running is safe (existing keys/translations are skipped).
 // Measure in the browser: open /projects/<id> with NEXT_PUBLIC_EDITOR_V2=1,
 // record a Performance profile while scrolling the grid; FPS should stay above 50.
@@ -25,8 +25,10 @@ if (!projectId) {
   console.error('PERF_PROJECT_ID must be set to an existing project id.');
   process.exit(1);
 }
-const KEYS = Number(process.env.PERF_KEYS || 5000);
-const LANGS = (process.env.PERF_LANGS || 'en,nl,de,fr,es,it,pt,pl').split(',').map((s) => s.trim());
+const KEYS = Number(process.env.PERF_KEYS || 10000);
+const LANGS = (process.env.PERF_LANGS || 'en,nl,de,fr,es,it,pt,pl,sv,da')
+  .split(',')
+  .map((s) => s.trim());
 const NAMESPACES = Number(process.env.PERF_NAMESPACES || 20);
 const LONG = 'Lorem ipsum dolor sit amet, consectetur adipiscing elit. '.repeat(7).slice(0, 400);
 
