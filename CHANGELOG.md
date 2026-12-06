@@ -9,6 +9,13 @@ The app/Docker image and the npm packages (`lexisync`, `lexisync-react`,
 
 ## [Unreleased]
 
+### Added
+- Webhook event `comment` (Editor v2 comments per key, ED-17): sent when a comment is created,
+  edited, resolved or reopened, with `action`, `commentId`, `keyId`, `key`, `namespace`,
+  `languageCode`, `body` and `actorEmail`. Migration `20261206000000_add_key_comments` adds the
+  `KeyComment` table (additive; comments are never published to the CDN and are deleted with
+  their key).
+
 ### Removed
 - In-app documentation at `/docs`. Product docs live at [https://lexisync.app](https://lexisync.app).
   `/docs` and `/docs/*` permanently redirect (308) to the matching page on the docs site, or to the
