@@ -1,5 +1,6 @@
 'use client';
 
+import { storageCopy } from '@/lib/editor-v2/storage-copy';
 import { ProjectQualityPanel } from '@/components/project-quality-panel';
 import { ProjectIntelligencePanel } from '@/components/project-intelligence-panel';
 
@@ -123,7 +124,8 @@ export function CatalogEditor({
   /** Editor v2 opens the legacy quality/releases/stats/intelligence tabs directly. */
   initialTab?: CatalogTab;
 }) {
-  const { t } = useTranslation('dashboard');
+  const { t, i18n } = useTranslation('dashboard');
+  const storage = storageCopy(i18n?.language);
   const [catalog, setCatalog] = useState<Catalog | null>(null);
   const [insights, setInsights] = useState<Insights | null>(null);
   const [error, setError] = useState('');
@@ -763,7 +765,7 @@ export function CatalogEditor({
     const ok = window.confirm(
       `Publish full catalog as “${v}”?\n\n` +
         `• All namespaces × all languages\n` +
-        `• Uploads to CDN (Vercel Blob)\n` +
+        `• ${storage.confirmUpload}\n` +
         `• Floating tag is live immediately (max-age=0)\n` +
         `• Overwrites previous “${v}” if it exists`,
     );
@@ -787,7 +789,7 @@ export function CatalogEditor({
       setLastPublish(body);
       setMsg(
         body.blobOk === false
-          ? `Published “${body.version}” to DB but CDN blob upload had issues: ${body.error || 'unknown'}`
+          ? storage.uploadIssues(body.version, body.error || 'unknown')
           : `Live now: “${body.version}” — ${body.languages?.length || 0} languages × ${body.namespaces?.length || 0} namespaces (${body.slices} CDN slices)`,
       );
       await loadInsights();
@@ -902,10 +904,7 @@ export function CatalogEditor({
       </div>
 
       <p className="text-xs text-slate-500 mb-4 max-w-3xl">
-        {t('editor.publishHint', {
-          defaultValue:
-            'Publish freezes the full catalog to Vercel Blob CDN. Floating tags (e.g. production) revalidate immediately; content-hash URLs stay cached for 1 year.',
-        })}
+        {t('editor.publishHintStorage', { defaultValue: storage.publishHint })}
       </p>
 
       {lastPublish && (
@@ -922,7 +921,7 @@ export function CatalogEditor({
             </p>
             {lastPublish.blobOk === false && (
               <span className="text-xs font-medium text-amber-800 bg-amber-100 px-2 py-0.5 rounded">
-                {t('editor.blobWarning', { defaultValue: 'Blob warning' })}
+                {t('editor.storageWarning', { defaultValue: storage.storageWarning })}
               </span>
             )}
           </div>
