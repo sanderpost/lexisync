@@ -7,6 +7,11 @@ import {
   withAiSuggestion,
 } from './ai-assist';
 import { numberSuggestions } from './assist';
+import { suggestionLabel } from './i18n/format';
+import { makeT } from './test/i18n';
+
+const nl = makeT('nl');
+const en = makeT('en');
 
 describe('pluralCategory', () => {
   it('reads i18next suffixes', () => {
@@ -65,30 +70,32 @@ describe('parseSingleTranslation', () => {
 describe('aiSuggestion', () => {
   it('flags a dropped placeholder as an error', () => {
     const s = aiSuggestion({ text: 'Hallo', source: 'Hello {{name}}', model: 'm' });
-    expect(s.label).toBe('AI (met fout)');
+    expect(suggestionLabel(nl, s)).toBe('AI (met fout)');
+    expect(suggestionLabel(en, s)).toBe('AI (with error)');
     expect(s.findings?.[0]).toMatchObject({ severity: 'error' });
     expect(s.pick).toEqual({ kind: 'ai', model: 'm' });
   });
   it('clean output has no findings', () => {
     const s = aiSuggestion({ text: 'Hallo {{name}}', source: 'Hello {{name}}', model: 'm' });
-    expect(s.label).toBe('AI');
+    expect(suggestionLabel(nl, s)).toBe('AI');
+    expect(suggestionLabel(en, s)).toBe('AI');
     expect(s.findings).toBeUndefined();
   });
   it('warnings only keep the plain label', () => {
     const s = aiSuggestion({ text: 'Veel te lang', source: 'Short', model: 'm', maxLength: 3 });
-    expect(s.label).toBe('AI');
+    expect(suggestionLabel(nl, s)).toBe('AI');
+    expect(suggestionLabel(en, s)).toBe('AI');
     expect(s.findings?.every((f) => f.severity === 'warning')).toBe(true);
   });
 });
 
 describe('withAiSuggestion', () => {
   const base = numberSuggestions([
-    { kind: 'glossary', text: 'g', score: 0, label: 'G', pick: { kind: 'glossary', termId: 'g' } },
+    { kind: 'glossary', text: 'g', score: 0, pick: { kind: 'glossary', termId: 'g' } },
     {
       kind: 'tm',
       text: 't',
       score: 100,
-      label: 'TM',
       pick: { kind: 'tm', entryId: 'e', match: 'exact', score: 100 },
     },
   ]);

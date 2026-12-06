@@ -58,7 +58,6 @@ export async function GET(req: Request, ctx: { params: Promise<{ projectId: stri
           kind: 'tm',
           text: h.targetText,
           score,
-          label: `TM ${score}%`,
           matchSource: h.sourceText,
           diff: h.match === 'fuzzy' ? wordDiff(h.sourceText, source) : undefined,
           pick: { kind: 'tm', entryId: h.id, match: h.match, score },
@@ -95,7 +94,7 @@ export async function GET(req: Request, ctx: { params: Promise<{ projectId: stri
           kind: 'duplicate',
           text: d.value,
           score: 0,
-          label: `Zelfde bron: ${d.identifier}`,
+          ref: d.identifier,
           pick: { kind: 'duplicate', keyId: d.keyId },
         });
       }
@@ -120,7 +119,7 @@ export async function GET(req: Request, ctx: { params: Promise<{ projectId: stri
         kind: 'glossary',
         text: g.targetTerm,
         score: 0,
-        label: `Glossary: ${g.sourceTerm}`,
+        ref: g.sourceTerm,
         pick: { kind: 'glossary', termId: g.id },
       });
     }

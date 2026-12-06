@@ -8,7 +8,7 @@ import {
   type AddKeyForm,
   type AddKeyRequest,
 } from '@/lib/editor-v2/add-key';
-import { NL } from './copy-nl';
+import { useEditorT } from './use-editor-t';
 
 /**
  * ED-21: "Key toevoegen" dialog. Fully keyboard operable: focus starts in
@@ -32,6 +32,7 @@ export function AddKeyDialog({
   onSubmit: (body: AddKeyRequest, source: string) => void;
   onCancel: () => void;
 }) {
+  const t = useEditorT();
   const [form, setForm] = useState<AddKeyForm>(() => emptyAddKeyForm(defaultNamespace));
   const [invalid, setInvalid] = useState<{ field: AddKeyField; message: string } | null>(null);
   const rootRef = useRef<HTMLDivElement>(null);
@@ -48,7 +49,7 @@ export function AddKeyDialog({
     if (busy) return;
     const r = validateAddKey(form);
     if (!r.ok) {
-      setInvalid({ field: r.field, message: NL.addKeyErrors[r.error] });
+      setInvalid({ field: r.field, message: t(`addKeyErrors.${r.error}`) });
       fieldRefs.current[r.field]?.focus();
       return;
     }
@@ -105,10 +106,10 @@ export function AddKeyDialog({
         className="w-full max-w-md space-y-3 rounded-lg border border-lx-line bg-white p-4 shadow-xl"
       >
         <h2 id="ev2-add-key-title" className="text-sm font-semibold text-lx-ink">
-          {NL.addKeyTitle}
+          {t('addKeyTitle')}
         </h2>
         <label className={label}>
-          {NL.addKeyIdentifier}
+          {t('addKeyIdentifier')}
           <input
             ref={(el) => {
               firstRef.current = el;
@@ -126,7 +127,7 @@ export function AddKeyDialog({
           />
         </label>
         <label className={label}>
-          {NL.addKeyNamespace}
+          {t('addKeyNamespace')}
           <input
             ref={(el) => {
               fieldRefs.current.namespace = el;
@@ -147,7 +148,7 @@ export function AddKeyDialog({
           </datalist>
         </label>
         <label className={label}>
-          {NL.addKeyDescription}
+          {t('addKeyDescription')}
           <textarea
             ref={(el) => {
               fieldRefs.current.description = el;
@@ -162,7 +163,7 @@ export function AddKeyDialog({
           />
         </label>
         <label className={label}>
-          {NL.addKeyMaxLength}
+          {t('addKeyMaxLength')}
           <input
             ref={(el) => {
               fieldRefs.current.maxLength = el;
@@ -177,7 +178,7 @@ export function AddKeyDialog({
           />
         </label>
         <label className={label}>
-          {NL.addKeySource(sourceLang)}
+          {t('addKeySource', { lang: sourceLang })}
           <textarea
             value={form.source}
             onChange={(e) => set('source')(e.target.value)}
@@ -192,7 +193,7 @@ export function AddKeyDialog({
           </p>
         )}
         <div className="flex items-center justify-between gap-2 pt-1">
-          <span className="text-[11px] text-slate-500">{NL.addKeyHint}</span>
+          <span className="text-[11px] text-slate-500">{t('addKeyHint')}</span>
           <div className="flex gap-2">
             <button
               type="button"
@@ -200,7 +201,7 @@ export function AddKeyDialog({
               data-testid="add-key-cancel"
               className="h-7 rounded border border-lx-line px-2 text-sm text-slate-700 hover:bg-slate-50"
             >
-              {NL.addKeyCancel}
+              {t('addKeyCancel')}
             </button>
             <button
               type="button"
@@ -210,7 +211,7 @@ export function AddKeyDialog({
               data-testid="add-key-submit"
               className="h-7 rounded bg-lx-accent px-3 text-sm font-medium text-white disabled:opacity-50"
             >
-              {busy ? NL.addKeyBusy : NL.addKeySubmit}
+              {busy ? t('addKeyBusy') : t('addKeySubmit')}
             </button>
           </div>
         </div>

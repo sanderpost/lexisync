@@ -2,19 +2,15 @@
 
 import Link from 'next/link';
 import type { ReactNode } from 'react';
-import {
-  PROJECT_TABS,
-  PROJECT_TAB_LABELS,
-  projectTabHref,
-  type ProjectTab,
-} from '@/lib/editor-v2/project-routes';
-import { NL } from './copy-nl';
+import { PROJECT_TABS, projectTabHref, type ProjectTab } from '@/lib/editor-v2/project-routes';
+import { useEditorT } from './use-editor-t';
 
 /** ED-22: project sections as route tabs next to the breadcrumb. */
 export function ProjectTabsNav({ projectId, active }: { projectId: string; active: ProjectTab }) {
+  const t = useEditorT();
   return (
     <nav
-      aria-label={NL.projectTabsLabel}
+      aria-label={t('projectTabsLabel')}
       data-testid="project-tabs"
       className="flex shrink-0 items-center"
     >
@@ -36,7 +32,7 @@ export function ProjectTabsNav({ projectId, active }: { projectId: string; activ
                   : 'text-slate-600 hover:bg-slate-100 hover:text-lx-ink'
               }`}
             >
-              {PROJECT_TAB_LABELS.nl[tab]}
+              {t(`projectTabs.${tab}`)}
             </Link>
           </li>
         ))}
@@ -55,11 +51,12 @@ export function ProjectBreadcrumbTabs({
   projectName: string;
   active: ProjectTab;
 }) {
+  const t = useEditorT();
   return (
     <div className="flex shrink-0 items-center gap-1 text-slate-500">
-      <nav aria-label="Kruimelpad" className="flex items-center gap-1">
+      <nav aria-label={t('breadcrumbLabel')} className="flex items-center gap-1">
         <Link href="/dashboard" className="hover:text-lx-ink">
-          {NL.breadcrumbProjects}
+          {t('breadcrumbProjects')}
         </Link>
         <span aria-hidden>/</span>
         <span

@@ -1,7 +1,8 @@
 'use client';
 
 import type { Suggestion } from '@/lib/editor-v2/assist';
-import { NL } from './copy-nl';
+import { useEditorT } from './use-editor-t';
+import { findingMessage, suggestionLabel } from '@/lib/editor-v2/i18n/format';
 import type { AiError, AssistData } from './use-assist';
 
 /** Assist tab (ED-9): numbered suggestions; Alt+n or a click takes one over. */
@@ -21,9 +22,11 @@ export function AssistPanel({
   /** ED-10: AI action; hidden when the platform toggle is off. */
   ai?: { loading: boolean; error: AiError | null; onRequest: () => void };
 }) {
-  if (isSource) return <p className="text-slate-500">{NL.assistSource}</p>;
-  if (error) return <p className="text-rose-600">{NL.assistFailed}</p>;
-  if (!data) return <p className="text-slate-500">{loading ? NL.assistLoading : NL.assistPick}</p>;
+  const t = useEditorT();
+  if (isSource) return <p className="text-slate-500">{t('assistSource')}</p>;
+  if (error) return <p className="text-rose-600">{t('assistFailed')}</p>;
+  if (!data)
+    return <p className="text-slate-500">{loading ? t('assistLoading') : t('assistPick')}</p>;
   const { suggestions, glossary } = data;
   return (
     <div data-testid="assist-panel" className="space-y-3">
@@ -36,17 +39,17 @@ export function AssistPanel({
             onClick={ai.onRequest}
             className="rounded border border-lx-line px-2 py-1 text-[12px] hover:border-lx-accent disabled:opacity-60"
           >
-            {ai.loading ? NL.aiLoading : NL.aiRequest}
+            {ai.loading ? t('aiLoading') : t('aiRequest')}
           </button>
           {ai.error && (
             <span data-testid="assist-ai-error" className="text-[11px] text-rose-700">
-              {NL.aiError[ai.error]}
+              {t(`aiError.${ai.error}`)}
             </span>
           )}
         </div>
       )}
       {suggestions.length === 0 ? (
-        <p className="text-slate-500">{NL.assistNone}</p>
+        <p className="text-slate-500">{t('assistNone')}</p>
       ) : (
         <ol className="space-y-1.5">
           {suggestions.map((s, i) => (
@@ -62,7 +65,7 @@ export function AssistPanel({
                   {s.n !== null && (
                     <kbd className="rounded border border-slate-300 px-1 font-mono">{s.n}</kbd>
                   )}
-                  <span>{s.label}</span>
+                  <span>{suggestionLabel(t, s)}</span>
                 </span>
                 <span className="mt-0.5 block whitespace-pre-wrap break-words text-slate-900">
                   {s.text}
@@ -71,7 +74,7 @@ export function AssistPanel({
                   <span
                     data-testid="assist-diff"
                     className="mt-1 block text-[11px] text-slate-500"
-                    title={NL.assistDiff}
+                    title={t('assistDiff')}
                   >
                     {s.diff.map((d, j) =>
                       d.op === 'eq' ? (
@@ -95,7 +98,7 @@ export function AssistPanel({
                     className={`mt-1 block text-[11px] ${f.severity === 'error' ? 'text-rose-700' : 'text-amber-700'}`}
                   >
                     {f.severity === 'error' ? '✗ ' : '! '}
-                    {f.message}
+                    {findingMessage(t, f)}
                   </span>
                 ))}
               </button>
@@ -105,13 +108,13 @@ export function AssistPanel({
       )}
       {!data.fuzzyAvailable && (
         <p data-testid="assist-no-fuzzy" className="text-[11px] text-slate-500">
-          {NL.assistNoFuzzy}
+          {t('assistNoFuzzy')}
         </p>
       )}
       {(data.duplicates?.length ?? 0) > 0 && (
-        <section aria-label={NL.assistDuplicates}>
+        <section aria-label={t('assistDuplicates')}>
           <h3 className="pb-1 text-[11px] font-semibold uppercase tracking-wide text-slate-500">
-            {NL.assistDuplicates}
+            {t('assistDuplicates')}
           </h3>
           <ul className="space-y-0.5 text-[12px]" data-testid="assist-duplicates">
             {data.duplicates!.map((d) => (
@@ -120,7 +123,7 @@ export function AssistPanel({
                   {d.namespace}:{d.identifier}
                 </span>{' '}
                 <span className={d.value ? 'text-slate-800' : 'text-slate-400'}>
-                  {d.value || NL.assistDupEmpty}
+                  {d.value || t('assistDupEmpty')}
                 </span>
               </li>
             ))}
@@ -128,21 +131,21 @@ export function AssistPanel({
         </section>
       )}
       {glossary.length > 0 && (
-        <section aria-label={NL.assistGlossary}>
+        <section aria-label={t('assistGlossary')}>
           <h3 className="pb-1 text-[11px] font-semibold uppercase tracking-wide text-slate-500">
-            {NL.assistGlossary}
+            {t('assistGlossary')}
           </h3>
           <ul className="space-y-0.5 text-[12px]" data-testid="assist-glossary">
             {glossary.map((g) => (
               <li key={g.id}>
                 <span className="font-medium">{g.sourceTerm}</span>{' '}
                 {g.kind === 'forbidden' ? (
-                  <span className="text-rose-700">{NL.glossaryForbidden}</span>
+                  <span className="text-rose-700">{t('glossaryForbidden')}</span>
                 ) : (
                   <>
                     → <span>{g.targetTerm}</span>{' '}
                     <span className="text-slate-500">
-                      ({g.kind === 'required' ? NL.glossaryRequired : NL.glossaryPreferred})
+                      ({g.kind === 'required' ? t('glossaryRequired') : t('glossaryPreferred')})
                     </span>
                   </>
                 )}

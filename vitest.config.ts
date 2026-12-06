@@ -30,6 +30,7 @@ export default defineConfig({
       'packages/lexisync-react/src/**/*.test.ts',
     ],
     exclude: ['node_modules', '.next', 'dist', 'examples'],
+    setupFiles: ['lib/editor-v2/test/setup-i18n.ts'],
     coverage: {
       provider: 'v8',
       reporter: ['text', 'text-summary', 'json-summary', 'lcov', 'html'],

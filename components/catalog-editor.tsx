@@ -1,6 +1,6 @@
 'use client';
 
-import { storageCopy } from '@/lib/editor-v2/storage-copy';
+import { useEditorT } from '@/components/editor/use-editor-t';
 import { ProjectQualityPanel } from '@/components/project-quality-panel';
 import { ProjectIntelligencePanel } from '@/components/project-intelligence-panel';
 
@@ -81,8 +81,8 @@ export function CatalogEditor({
   /** Opens a section directly (Editor v2 project routes, v1 deep links). */
   initialTab?: CatalogTab;
 }) {
-  const { t, i18n } = useTranslation('dashboard');
-  const storage = storageCopy(i18n?.language);
+  const { t } = useTranslation('dashboard');
+  const et = useEditorT();
   const [catalog, setCatalog] = useState<Catalog | null>(null);
   const { insights, loadInsights } = useInsights(projectId);
   const [error, setError] = useState('');
@@ -640,7 +640,7 @@ export function CatalogEditor({
     const ok = window.confirm(
       `Publish full catalog as “${v}”?\n\n` +
         `• All namespaces × all languages\n` +
-        `• ${storage.confirmUpload}\n` +
+        `• ${et('storage.confirmUpload')}\n` +
         `• Floating tag is live immediately (max-age=0)\n` +
         `• Overwrites previous “${v}” if it exists`,
     );
@@ -664,7 +664,7 @@ export function CatalogEditor({
       setLastPublish(body);
       setMsg(
         body.blobOk === false
-          ? storage.uploadIssues(body.version, body.error || 'unknown')
+          ? et('storage.uploadIssues', { version: body.version, error: body.error || 'unknown' })
           : `Live now: “${body.version}” — ${body.languages?.length || 0} languages × ${body.namespaces?.length || 0} namespaces (${body.slices} CDN slices)`,
       );
       await loadInsights();
