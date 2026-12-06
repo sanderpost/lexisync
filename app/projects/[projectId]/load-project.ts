@@ -1,10 +1,11 @@
 import { redirect } from 'next/navigation';
 import prisma from '@/lib/prisma';
 import { getSession } from '@/lib/session';
+import { isEditorV2On } from '@/lib/editor-v2/flag';
 
-/** Editor v2 (incl. the ED-22 project routes) is on. */
+/** Editor v2 (incl. the ED-22 project routes) is on — default since ED-20; `NEXT_PUBLIC_EDITOR_V2=0` turns it off. */
 export function editorV2Enabled(): boolean {
-  return process.env.NEXT_PUBLIC_EDITOR_V2 === '1';
+  return isEditorV2On();
 }
 
 /**

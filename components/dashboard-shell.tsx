@@ -1,6 +1,7 @@
 'use client';
 
 import Link from 'next/link';
+import { isEditorV2On } from '@/lib/editor-v2/flag';
 import { usePathname, useRouter } from 'next/navigation';
 import { useEffect, useState } from 'react';
 import { docsSiteUrl } from '@/lib/docs-redirects';
@@ -97,7 +98,7 @@ export function DashboardShell({
     href === '/'
       ? isProjectsSection(pathname)
       : pathname === href || pathname.startsWith(href + '/');
-  const projectTree = process.env.NEXT_PUBLIC_EDITOR_V2 === '1';
+  const projectTree = isEditorV2On();
   const [projectsOpen, setProjectsOpen] = useState(true);
 
   const nav = [

@@ -14,7 +14,7 @@ const { redirect, loadProjectPage, projectLanguageCodes } = vi.hoisted(() => ({
 vi.mock('next/navigation', () => ({ redirect }));
 
 vi.mock('./load-project', () => ({
-  editorV2Enabled: () => process.env.NEXT_PUBLIC_EDITOR_V2 === '1',
+  editorV2Enabled: () => process.env.NEXT_PUBLIC_EDITOR_V2 !== '0',
   loadProjectPage,
   projectLanguageCodes,
 }));
@@ -89,7 +89,7 @@ describe('project routes (ED-22), Editor v2 on', () => {
 
 describe('project routes (ED-22), Editor v2 off: v1 unchanged', () => {
   beforeEach(() => {
-    delete process.env.NEXT_PUBLIC_EDITOR_V2;
+    process.env.NEXT_PUBLIC_EDITOR_V2 = '0';
   });
 
   it('keeps ?view= / ?tab= on the v1 catalog editor (no redirect)', async () => {
