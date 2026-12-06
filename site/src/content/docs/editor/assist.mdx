@@ -16,7 +16,7 @@ the editor and <kbd>Enter</kbd> saves it. Nothing is written until you save.
 | --- | --- | --- |
 | Translation memory | *TM 100%*, *TM 99%*, *TM 7x%* | Entries of the project's translation memory for the same source and target language. 100% is an exact match, 99% matches after normalising case and whitespace, lower scores are fuzzy matches (at most 98%). |
 | AI | model name | One suggestion you ask for explicitly, see [below](#ai-suggestions). |
-| Same source | *Zelfde bron: key* | The value of another key in the project whose source text is identical. Only keys that have a value in this language are offered. |
+| Same source | *Same source: key* (nl: *Zelfde bron: key*) | The value of another key in the project whose source text is identical. Only keys that have a value in this language are offered. |
 | Glossary | *Glossary: term* | The target term of a *required* or *preferred* glossary term found in the source text. *Forbidden* terms are never offered. |
 
 Suggestions are ordered translation memory (best score first), AI, same
@@ -28,8 +28,8 @@ source of your key, so you can see what changed.
 
 <Aside type="note" title="Fuzzy matching needs pg_trgm">
 Fuzzy translation-memory matches use the PostgreSQL `pg_trgm` extension. When
-it is missing, Assist says so (*Vergelijkbare TM-treffers zijn niet
-beschikbaar*) and still offers exact and normalised matches.
+it is missing, Assist says so (*Similar TM matches are not
+available (pg_trgm is missing).*, nl: *Vergelijkbare TM-treffers zijn niet beschikbaar*) and still offers exact and normalised matches.
 </Aside>
 
 ### What an accepted suggestion records
@@ -37,7 +37,7 @@ beschikbaar*) and still offers exact and normalised matches.
 The revision remembers where the text came from:
 
 - Translation-memory or AI text you save **unchanged** gets the origin
-  *vertaalgeheugen* (`memory`) or *AI* (`ai`). Both can fall under your
+  *translation memory* (nl: *vertaalgeheugen*) (`memory`) or *AI* (`ai`). Both can fall under your
   [review policy](/translation-flow/#review-modes).
 - If you edit it first, it counts as your own text (origin `human`), and the
   revision still records the suggestion it started from.
@@ -49,8 +49,8 @@ Glossary terms are managed on the *Intelligence* tab. In the editor they
 help in three ways:
 
 - Terms found in the source are underlined, and the Assist tab lists them
-  (*Glossary in deze bron*) with their kind: *verplicht* (required),
-  *voorkeur* (preferred) or *verboden* (forbidden).
+  (*Glossary in this source* (nl: *Glossary in deze bron*)) with their kind: *required* (nl: *verplicht*) (required),
+  *preferred* (nl: *voorkeur*) (preferred) or *forbidden* (nl: *verboden*) (forbidden).
 - The live checks warn when a required term is missing or a forbidden term is
   used in the translation.
 - <kbd>Ctrl</kbd>/<kbd>⌘</kbd>+<kbd>Shift</kbd>+<kbd>G</kbd> adds a term: select a
@@ -65,7 +65,7 @@ Terms match on word boundaries, so *art* does not match inside *party*.
 ## AI suggestions
 
 Press <kbd>A</kbd> on a focused translation, <kbd>Ctrl</kbd>/<kbd>⌘</kbd>+<kbd>G</kbd>
-while editing, or use *AI-voorstel (A)* in the Assist tab. The suggestion
+while editing, or use *AI suggestion (A)* (nl: *AI-voorstel (A)*) in the Assist tab. The suggestion
 appears in the list as the next number and is **never saved on its own**.
 
 - It uses the platform AI settings: your own provider key, the model, and the
@@ -76,13 +76,13 @@ appears in the list as the next number and is **never saved on its own**.
 - The result is checked like a human translation (placeholders, maximum
   length and so on) and any findings are shown next to it.
 - **Limit: 30 AI suggestions per minute per user.** Past that the editor says
-  *Te veel AI-verzoeken. Probeer het over een minuut opnieuw.* and the next
+  *Too many AI requests. Try again in a minute.* (nl: *Te veel AI-verzoeken. Probeer het over een minuut opnieuw.*) and the next
   request works again after a minute.
 - If the platform administrator has switched AI off, the button is hidden and
-  the editor says *AI staat uit in de platforminstellingen.*
+  the editor says *AI is switched off in the platform settings.* (nl: *AI staat uit in de platforminstellingen.*)
 - A source that is empty, or a request over the character budget, is refused.
 
-The limit applies to single suggestions. Bulk *AI vertalen* runs as a job,
+The limit applies to single suggestions. Bulk *AI translate* (nl: *AI vertalen*) runs as a job,
 see [The translation editor](/editor/#bulk-actions).
 
 ## Copying from another language
@@ -90,4 +90,4 @@ see [The translation editor](/editor/#bulk-actions).
 With the *Context* tab open, <kbd>Alt</kbd>+<kbd>1</kbd>…<kbd>9</kbd> copies the
 value of the *n*-th other language of the key into the editor (also while you
 are editing). The text is not saved until you press <kbd>Enter</kbd>. Hidden
-languages are listed too, and *Toon rij* reveals one for this key only.
+languages are listed too, and *Show row* (nl: *Toon rij*) reveals one for this key only.

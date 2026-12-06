@@ -11,19 +11,22 @@ for keyboard work: one row per language, every action has a shortcut, and
 every save creates a [revision](/revisions/).
 
 <Aside type="note" title="Interface language">
-The editor interface is in Dutch today. This guide gives the label you see on
-screen in *italics* the first time it appears, followed by what it does.
+The editor interface is available in English and Dutch and follows the
+language switcher of the app (the same one as the rest of the dashboard); other
+languages show English. Switching happens in the browser without a reload. This
+guide gives the English label in *italics* the first time it appears, with the
+Dutch one in brackets (*nl: …*) where that helps, followed by what it does.
 </Aside>
 
 ## Layout
 
 | Area | What it holds |
 | --- | --- |
-| **Top bar** | Breadcrumb *Projecten / project name* with the section tabs, a button to show or hide the sidebar, *Key toevoegen*, the publish button *Publiceer* with its counts, and a button to show or hide the right panel. |
-| **Sidebar** (*Filters*) | Search, namespaces, and the status and signal filters. |
-| **Grid** (*Vertalingen per key*) | One block per key. The source language is the first row, followed by one row per visible target language. |
-| **Right panel** (*Details*) | Four tabs: *Context*, *Assist*, *Historie* and *Reacties*. |
-| **Status bar** | Save state (*Alles opgeslagen*, *Opslaan…*, *Opslaan mislukt*), the size of the selection, and a hint for the most useful shortcuts. |
+| **Top bar** | Breadcrumb *Projects* (nl: *Projecten*) */ project name* with the section tabs, a button to show or hide the sidebar, *Add key* (nl: *Key toevoegen*), the publish button *Publish* (nl: *Publiceer*) with its counts, and a button to show or hide the right panel. |
+| **Sidebar** (*Filters*, same in Dutch) | Search, namespaces, and the status and signal filters. |
+| **Grid** (*Translations per key* (nl: *Vertalingen per key*)) | One block per key. The source language is the first row, followed by one row per visible target language. |
+| **Right panel** (*Details*, same in Dutch) | Four tabs: *Context*, *Assist*, *History* (nl: *Historie*) and *Comments* (nl: *Reacties*). |
+| **Status bar** | Save state (*All saved* (nl: *Alles opgeslagen*), *Saving…* (nl: *Opslaan…*), *Saving failed* (nl: *Opslaan mislukt*)), the size of the selection, and a hint for the most useful shortcuts. |
 
 The sidebar, right panel and key column can be resized by dragging their
 splitters, and the sidebar and panel can be collapsed with
@@ -37,8 +40,8 @@ breadcrumb. Each tab has its own URL, so you can bookmark or share it.
 
 | Tab | Path | Contents |
 | --- | --- | --- |
-| *Vertalingen* | `/projects/<id>` | The editor described in this section. |
-| *Kwaliteit* | `/projects/<id>/quality` | Quality checks for the project. |
+| *Translations* (nl: *Vertalingen*) | `/projects/<id>` | The editor described in this section. |
+| *Quality* (nl: *Kwaliteit*) | `/projects/<id>/quality` | Quality checks for the project. |
 | *Intelligence* | `/projects/<id>/intelligence` | Auto-translate policy, style guide, glossary and jobs. See [Auto-translate](/auto-translate/). |
 | *Releases* | `/projects/<id>/releases` | Publication manifests, diff and *Restore to CDN*. See [Revisions](/revisions/). |
 | *CDN & audit* | `/projects/<id>/cdn` | Download statistics and the publish audit trail. |
@@ -49,23 +52,24 @@ Older links of the form `?tab=` or `?view=` redirect to the matching page.
 
 - **Search.** Press <kbd>/</kbd> to jump to the search box. If the sidebar is
   collapsed it opens first.
-- **Namespaces.** Pick one namespace or *Alle namespaces*.
+- **Namespaces.** Pick one namespace or *All namespaces* (nl: *Alle namespaces*).
 - **Progress.** A chip per language shows the percentage translated and,
-  after a dot, the percentage reviewed (hover for *nl: 82% vertaald, 40%
-  gereviewd*). Click the first figure to list the untranslated keys in that
+  after a dot, the percentage reviewed (hover for *nl: 82% translated, 40%
+  reviewed* in English, *82% vertaald, 40% gereviewd* in Dutch). Click the first figure to list the untranslated keys in that
   language, the second to list the keys that still need review.
-- **Status.** Filter on *Niet vertaald*, *Concept*, *Te reviewen* or
-  *Gereviewd*. A row has exactly one status, and the first match wins:
+- **Status.** Filter on *Untranslated* (nl: *Niet vertaald*), *Draft* (nl: *Concept*), *Needs review* (nl: *Te reviewen*) or
+  *Reviewed* (nl: *Gereviewd*). A row has exactly one status, and the first match wins:
   untranslated (no value), draft, needs review (stale, or not yet approved),
   reviewed. See [Drafts and publishing](/editor/drafts-publishing/).
-- **Signals.** Combine any of: *Verouderd* (source changed), *Heeft
-  problemen* (quality checks), *Te lang* (over the maximum length), *Door AI
-  vertaald*, *Dubbele bron* (same source as another key) and *Open
-  reacties*.
+- **Signals.** Combine any of: *Outdated* (nl: *Verouderd*) (source changed), *Has
+  issues* (nl: *Heeft problemen*; quality checks), *Too long* (nl: *Te lang*; over
+  the maximum length), *Translated by AI* (nl: *Door AI vertaald*), *Duplicate
+  source* (nl: *Dubbele bron*; same source as another key) and *Open comments*
+  (nl: *Open reacties*).
 - **Language for status and signals.** Status and signals apply to one
-  language, set with *Taal voor status en signalen*. By default that is the
+  language, set with *Language for status and signals* (nl: *Taal voor status en signalen*). By default that is the
   first visible target language.
-- **Clear.** *Filters wissen* resets everything.
+- **Clear.** *Clear filters* (nl: *Filters wissen*) resets everything.
 
 The filters live in the URL (`status`, `flags`, `flang`), next to the
 [view settings](/editor/view-settings/), so a reload or a shared link shows
@@ -83,7 +87,7 @@ text in the row; press <kbd>Enter</kbd> to retry. The full list is in
 
 ### Adding a key
 
-*Key toevoegen* (or <kbd>Alt</kbd>+<kbd>N</kbd>) opens a form with the key,
+*Add key* (or <kbd>Alt</kbd>+<kbd>N</kbd>) opens a form with the key,
 namespace, an optional description for translators, an optional maximum
 length (1 to 100000 characters) and the source text. Keys cannot contain
 spaces, and namespaces cannot contain spaces or `/`. A key that already
@@ -99,7 +103,7 @@ prompt.
 ### Conflicts and undo
 
 If someone else changed the same translation while you were editing, nothing
-is overwritten. The row offers *Hun versie*, *Mijn versie* or *Samenvoegen*.
+is overwritten. The row offers *Their version* (nl: *Hun versie*), *My version* (nl: *Mijn versie*) or *Merge* (nl: *Samenvoegen*).
 
 <kbd>Ctrl</kbd>/<kbd>⌘</kbd>+<kbd>Z</kbd> undoes your last saved change (up
 to 50 in a session). An undo is itself saved as a new revision, and it is
@@ -117,18 +121,18 @@ approved, and the source language never needs review.
 extends the selection, <kbd>Ctrl</kbd>/<kbd>⌘</kbd>+<kbd>A</kbd> selects every row
 of the current filter (up to 5000). Source rows cannot be selected. The bulk bar offers:
 
-- *Goedkeuren* and *Opnieuw beoordelen*
-- *Bron kopiëren* (copy the source into the targets)
-- *Wissen* (clear the values; asks for confirmation and creates revisions)
-- *AI vertalen*, which runs as a job in segments of 25 with progress in the
-  status bar and a *Annuleren* button. Already translated rows are skipped
+- *Approve* (nl: *Goedkeuren*) and *Reopen for review* (nl: *Opnieuw beoordelen*)
+- *Copy source* (nl: *Bron kopiëren*) (copy the source into the targets)
+- *Clear* (nl: *Wissen*) (clear the values; asks for confirmation and creates revisions)
+- *AI translate* (nl: *AI vertalen*), which runs as a job in segments of 25 with progress in the
+  status bar and a *Cancel* (nl: *Annuleren*) button. Already translated rows are skipped
   and the results are saved as drafts.
-- *Tag toevoegen*
+- *Add tag* (nl: *Tag toevoegen*)
 
 ### Same source, other keys
 
-When several keys have the same source text, a badge shows *n× zelfde
-bron*. After you save one of them, the editor asks *Ook toepassen op n
-andere keys?* Empty keys are always filled. Keys with a different
+When several keys have the same source text, a badge shows *n× same
+source* (nl: *n× zelfde bron*). After you save one of them, the editor asks *Apply to n
+other keys as well?* (nl: *Ook toepassen op n andere keys?*) Empty keys are always filled. Keys with a different
 translation are only overwritten if you tick them. The copy is a normal
 write; the keys are never linked at runtime.

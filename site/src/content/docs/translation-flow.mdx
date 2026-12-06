@@ -47,8 +47,8 @@ publishing.
 
 1. **Push source** for `en` — 100% filled is required for any publish.
 2. **Add target languages** in project settings. They appear as extra rows under every key in the editor.
-3. **Translate all missing**: filter on *Niet vertaald* for a language, select the rows (Ctrl/Cmd+A) and use *AI vertalen* in the bulk bar, or start a fill-missing job on the Intelligence tab.
-4. **Review** the `Unapproved` count — filter on *Te reviewen*, press R on a row or use *Goedkeuren* in the bulk bar, or edit per row.
+3. **Translate all missing**: filter on *Untranslated* (nl: *Niet vertaald*) for a language, select the rows (Ctrl/Cmd+A) and use *AI translate* (nl: *AI vertalen*) in the bulk bar, or start a fill-missing job on the Intelligence tab.
+4. **Review** the `Unapproved` count — filter on *Needs review* (nl: *Te reviewen*), press R on a row or use *Approve* (nl: *Goedkeuren*) in the bulk bar, or edit per row.
 5. **Publish** a version (e.g. `production`). Approved keys ship to the CDN tag.
 6. **Ship** by pointing your app at the tag (`version: production`). Floating tags update on the next reload.
 
@@ -87,11 +87,11 @@ The default `review` policy decides whether a write blocks publishing:
 The editor keeps the blockers in view instead of walking you through a wizard.
 Work through them in this order:
 
-1. **Source ready**: the reference language must be 100% filled. An empty source row reads *Lege bron, druk op Enter om te schrijven*; fill it first.
+1. **Source ready**: the reference language must be 100% filled. An empty source row reads *Empty source, press Enter to write* (nl: *Lege bron, druk op Enter om te schrijven*); fill it first.
 2. **Per target language**: empty rows block publishing; stale rows warn, and block only if your `blockPublishOn` policy says so. The progress chip of each language shows the translated and reviewed percentage, and a click on it lists the missing or unreviewed keys.
-3. **Review pending**: AI writes that the project's review policy requires approval for. Filter on *Te reviewen*, then approve with R or in bulk.
-4. **Drafts**: values saved as a *Concept* are left out of the publish. *Publiceer* shows how many are held back.
-5. **Publish**: *Publiceer* confirms and publishes the catalog as `production`.
+3. **Review pending**: AI writes that the project's review policy requires approval for. Filter on *Needs review*, then approve with R or in bulk.
+4. **Drafts**: values saved as a *Draft* (nl: *Concept*) are left out of the publish. *Publish* (nl: *Publiceer*) shows how many are held back.
+5. **Publish**: *Publish* confirms and publishes the catalog as `production`.
 
 The counts and chips update as you work and when teammates change something
 (see [Live updates](/editor/live/)). See [Drafts, review and publishing](/editor/drafts-publishing/)
