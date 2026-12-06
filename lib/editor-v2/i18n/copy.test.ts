@@ -109,7 +109,8 @@ function usedKeys(): { literal: Map<string, string>; prefixes: Map<string, strin
   const all = files.map((f) => readFileSync(path.join(root, f), 'utf8')).join('\n');
   for (const k of Object.keys(EN)) {
     const base = k.replace(/_(zero|one|two|few|many|other)$/, '');
-    if (!literal.has(base) && new RegExp(`['"\`]${base.replace(/\./g, '\\.')}['"\`]`).test(all)) {
+    const quoted = ["'", '"', '`'].some((q) => all.includes(`${q}${base}${q}`));
+    if (!literal.has(base) && quoted) {
       literal.set(base, 'data');
     }
   }
