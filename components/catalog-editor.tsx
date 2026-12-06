@@ -6,6 +6,12 @@ import { ProjectIntelligencePanel } from '@/components/project-intelligence-pane
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
+import { useRouter } from 'next/navigation';
+import {
+  projectTabForCatalogTab,
+  projectTabHref,
+  type CatalogTab,
+} from '@/lib/editor-v2/project-routes';
 import { useTranslation } from 'react-i18next';
 import { EditorGrid, type EditorRow, type EditorSection } from '@/components/editor/editor-grid';
 import { LanguageMultiSelect } from '@/components/language-multiselect';
@@ -114,15 +120,20 @@ type Insights = {
 function isRealLangCode(code: string): boolean {
   return /^[a-zA-Z]{2,3}(-[a-zA-Z0-9]{2,8})?$/.test(code.trim());
 }
-type CatalogTab = 'editor' | 'stats' | 'releases' | 'quality' | 'intelligence';
 
 export function CatalogEditor({
   projectId,
   initialTab,
+  embedded = false,
 }: {
   projectId: string;
-  /** Editor v2 opens the legacy quality/releases/stats/intelligence tabs directly. */
+  /** Opens a section directly (Editor v2 project routes, v1 deep links). */
   initialTab?: CatalogTab;
+  /**
+   * ED-22: rendered inside an Editor v2 project route. No v1 header or tab
+   * strip, no `cols` URL param; switching section navigates to its route.
+   */
+  embedded?: boolean;
 }) {
   const { t, i18n } = useTranslation('dashboard');
   const storage = storageCopy(i18n?.language);
@@ -171,6 +182,12 @@ export function CatalogEditor({
       ? 'intelligence'
       : 'editor';
   });
+  const router = useRouter();
+  function changeTab(next: CatalogTab) {
+    if (embedded && next !== tab)
+      router.push(projectTabHref(projectId, projectTabForCatalogTab(next)));
+    else setTab(next);
+  }
   useEffect(() => {
     const t = setTimeout(() => setDebouncedSearch(searchInput.trim()), 300);
     return () => clearTimeout(t);
@@ -185,13 +202,14 @@ export function CatalogEditor({
   }, [debouncedSearch]);
 
   useEffect(() => {
+    if (embedded) return;
     try {
       window.localStorage.setItem(`lx-cols-${projectId}`, visibleLangs.join(','));
     } catch {}
     const url = new URL(window.location.href);
     url.searchParams.set('cols', visibleLangs.join(','));
     window.history.replaceState(null, '', url.toString());
-  }, [visibleLangs, projectId]);
+  }, [visibleLangs, projectId, embedded]);
   // Density toggle (Slice 2, UX spec): comfortable (default) vs compact.
   const [addKeyOpen, setAddKeyOpen] = useState(false);
   const [addKeyName, setAddKeyName] = useState('');
@@ -458,12 +476,12 @@ export function CatalogEditor({
                   n: body.itemCount ?? 0,
                 }),
           );
-          setTab('intelligence');
+          changeTab('intelligence');
         } catch (e) {
           setError(e instanceof Error ? e.message : 'Intelligence job failed to start');
         }
       } else if (detail?.intent === 'review') {
-        setTab('editor');
+        changeTab('editor');
         if (lang) setVisibleLangs((prev) => (prev.includes(lang) ? prev : [...prev, lang]));
         // Banner review ALWAYS forces the unapproved filter — even when the
         // dispatch payload has no `target.filter` (banner only sends
@@ -885,23 +903,25 @@ export function CatalogEditor({
 
   return (
     <div className="p-4 sm:p-6 lg:p-8 max-w-7xl mx-auto w-full">
-      <div className="flex flex-wrap items-start justify-between gap-4 mb-6">
-        <div>
-          <Link href="/dashboard" className="text-sm text-lx-accent">
-            {t('editor.backProjects', { defaultValue: '← Projects' })}
-          </Link>
-          <h1 className="text-3xl font-bold text-lx-ink mt-2">{catalog.project.name}</h1>
-          <div className="flex flex-wrap items-center gap-3 mt-2">
-            <p className="text-slate-500 text-sm font-mono">{projectId}</p>
-            <Link
-              href={`/projects/${projectId}/settings`}
-              className="text-sm text-lx-accent hover:underline"
-            >
-              {t('editor.openSettings', { defaultValue: 'Project settings →' })}
+      {!embedded && (
+        <div className="flex flex-wrap items-start justify-between gap-4 mb-6">
+          <div>
+            <Link href="/dashboard" className="text-sm text-lx-accent">
+              {t('editor.backProjects', { defaultValue: '← Projects' })}
             </Link>
+            <h1 className="text-3xl font-bold text-lx-ink mt-2">{catalog.project.name}</h1>
+            <div className="flex flex-wrap items-center gap-3 mt-2">
+              <p className="text-slate-500 text-sm font-mono">{projectId}</p>
+              <Link
+                href={`/projects/${projectId}/settings`}
+                className="text-sm text-lx-accent hover:underline"
+              >
+                {t('editor.openSettings', { defaultValue: 'Project settings →' })}
+              </Link>
+            </div>
           </div>
         </div>
-      </div>
+      )}
 
       <p className="text-xs text-slate-500 mb-4 max-w-3xl">
         {t('editor.publishHintStorage', { defaultValue: storage.publishHint })}
@@ -966,31 +986,33 @@ export function CatalogEditor({
         </div>
       )}
 
-      <div className="flex gap-2 mb-6 border-b border-lx-line overflow-x-auto">
-        {(
-          [
-            ['editor', t('editor.tab.translations', { defaultValue: 'Translations' })],
-            ['quality', t('editor.tab.quality', { defaultValue: 'Quality & review' })],
-            ['intelligence', t('editor.tab.intelligence', { defaultValue: 'Intelligence' })],
-            ['releases', t('editor.tab.releases', { defaultValue: 'Releases & history' })],
-            ['stats', t('editor.tab.stats', { defaultValue: 'CDN stats & audit' })],
-          ] as const
-        ).map(([id, label]) => (
-          <button
-            key={id}
-            type="button"
-            onClick={() => setTab(id)}
-            className={`px-4 py-2 text-sm font-medium border-b-2 -mb-px shrink-0 ${
-              tab === id
-                ? 'border-lx-accent text-lx-accent'
-                : 'border-transparent text-slate-500 hover:text-slate-800'
-            }`}
-          >
-            {label}
-          </button>
-        ))}
-        <div className="ml-auto flex items-center gap-2 pb-2" />
-      </div>
+      {!embedded && (
+        <div className="flex gap-2 mb-6 border-b border-lx-line overflow-x-auto">
+          {(
+            [
+              ['editor', t('editor.tab.translations', { defaultValue: 'Translations' })],
+              ['quality', t('editor.tab.quality', { defaultValue: 'Quality & review' })],
+              ['intelligence', t('editor.tab.intelligence', { defaultValue: 'Intelligence' })],
+              ['releases', t('editor.tab.releases', { defaultValue: 'Releases & history' })],
+              ['stats', t('editor.tab.stats', { defaultValue: 'CDN stats & audit' })],
+            ] as const
+          ).map(([id, label]) => (
+            <button
+              key={id}
+              type="button"
+              onClick={() => changeTab(id)}
+              className={`px-4 py-2 text-sm font-medium border-b-2 -mb-px shrink-0 ${
+                tab === id
+                  ? 'border-lx-accent text-lx-accent'
+                  : 'border-transparent text-slate-500 hover:text-slate-800'
+              }`}
+            >
+              {label}
+            </button>
+          ))}
+          <div className="ml-auto flex items-center gap-2 pb-2" />
+        </div>
+      )}
 
       {(msg || error) && (
         <p className={`mb-4 text-sm ${error ? 'text-red-600' : 'text-emerald-600'}`}>
@@ -1143,7 +1165,7 @@ export function CatalogEditor({
                               type="button"
                               onClick={() => {
                                 setCompareA(m.id);
-                                setTab('releases');
+                                changeTab('releases');
                               }}
                               className="rounded border border-lx-line px-2 py-1 text-xs text-lx-ink-muted"
                             >

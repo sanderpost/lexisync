@@ -1,8 +1,6 @@
 'use client';
 
-import Link from 'next/link';
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
-import { CatalogEditor } from '@/components/catalog-editor';
 import { PANE_LIMITS } from '@/lib/editor-v2/layout';
 import { resolveLanguages, sourcePlusOne } from '@/lib/editor-v2/view-settings';
 import {
@@ -31,7 +29,7 @@ import { NL } from './copy-nl';
 import { EditorRightPanel, type PanelTab } from './editor-right-panel';
 import { EditorSidebar } from './editor-sidebar';
 import { EditorStatusBar, type SaveState } from './editor-statusbar';
-import { EditorTopBar, type LegacyView } from './editor-topbar';
+import { EditorTopBar } from './editor-topbar';
 import { KeyContextPanel } from './key-context-panel';
 import {
   LanguageGrid,
@@ -72,37 +70,16 @@ import { useStatusCounts } from './use-status-counts';
 import { useViewSettings } from './use-view-settings';
 import { PresetLanguagePicker, ViewSettingsPopover } from './view-settings-popover';
 
-const LEGACY_VIEWS: LegacyView[] = ['quality', 'intelligence', 'releases', 'stats'];
-
-function readLegacyView(): LegacyView | null {
-  if (typeof window === 'undefined') return null;
-  const v = new URLSearchParams(window.location.search).get('view');
-  return LEGACY_VIEWS.includes(v as LegacyView) ? (v as LegacyView) : null;
-}
-
 /**
  * Editor v2 shell (ED-1), behind NEXT_PUBLIC_EDITOR_V2. Three panes that fill
  * the viewport below the app header: filter sidebar | grid | right panel,
  * with draggable + keyboard-resizable splitters persisted per user, a
  * compact top bar and a bottom status bar.
  *
- * The quality / intelligence / releases / stats tabs still come from the
- * legacy CatalogEditor (`?view=…`) until they get their own v2 surfaces.
+ * Quality, Intelligence, Releases and CDN & audit are their own routes
+ * (ED-22, /projects/[id]/…); the top bar links to them as tabs.
  */
 export function EditorShell({ projectId, userId }: { projectId: string; userId?: string | null }) {
-  const [legacyView] = useState<LegacyView | null>(readLegacyView);
-  if (legacyView) {
-    return (
-      <div data-testid="editor-v2-legacy-view">
-        <div className="px-4 pt-3 sm:px-6 lg:px-8">
-          <Link href={`/projects/${projectId}`} className="text-sm text-lx-accent">
-            {NL.backToEditor}
-          </Link>
-        </div>
-        <CatalogEditor projectId={projectId} initialTab={legacyView} />
-      </div>
-    );
-  }
   return <EditorWorkspace projectId={projectId} userId={userId} />;
 }
 

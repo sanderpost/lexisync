@@ -1,8 +1,7 @@
-import { redirect } from 'next/navigation';
-import prisma from '@/lib/prisma';
-import { getSession } from '@/lib/session';
 import { DashboardShell } from '@/components/dashboard-shell';
 import { ProjectQualityPanel } from '@/components/project-quality-panel';
+import { editorV2Enabled, loadProjectPage } from '../load-project';
+import { renderProjectTab } from '../project-tab-page';
 
 export default async function ProjectQualityPage({
   params,
@@ -10,30 +9,13 @@ export default async function ProjectQualityPage({
   params: Promise<{ projectId: string }>;
 }) {
   const { projectId } = await params;
-  const session = await getSession();
-  if (!session.isLoggedIn || !session.userId) {
-    redirect(`/login?returnTo=/projects/${projectId}/quality`);
-  }
-  if (!session.organizationId) redirect('/onboarding/1');
-  const [org, user] = await Promise.all([
-    prisma.organization.findUnique({ where: { id: session.organizationId } }),
-    prisma.user.findUnique({ where: { id: session.userId } }),
-  ]);
-  if (!org) redirect('/onboarding/1');
-  const project = await prisma.project.findFirst({
-    where: { id: projectId, organizationId: org.id },
-  });
-  if (!project) redirect('/dashboard');
-  const { resolveIsPlatformAdmin } = await import('@/lib/resolve-admin');
-  const isPlatformAdmin = await resolveIsPlatformAdmin(session.userId);
+  // ED-22: with Editor v2 on this is the "Kwaliteit" project tab.
+  if (editorV2Enabled()) return renderProjectTab(projectId, 'quality');
+  const ctx = await loadProjectPage(projectId, `/projects/${projectId}/quality`);
   return (
-    <DashboardShell
-      orgName={org.name}
-      userName={user?.name || user?.email || session.email}
-      isPlatformAdmin={isPlatformAdmin}
-    >
+    <DashboardShell {...ctx.shell}>
       <div className="p-4" data-testid="quality-page">
-        <ProjectQualityPanel projectId={project.id} languages={[]} />
+        <ProjectQualityPanel projectId={ctx.project.id} languages={[]} />
       </div>
     </DashboardShell>
   );
