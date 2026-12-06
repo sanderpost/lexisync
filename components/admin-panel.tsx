@@ -651,9 +651,9 @@ export function AdminPanel({
                   placeholder="https://api.openai.com/v1"
                 />
                 <span className="mt-1 block text-xs text-slate-400">
-                  {t('admin.ai.baseUrlHint', {
+                  {t('admin.ai.baseUrlHintCompat', {
                     defaultValue:
-                      'Must be OpenAI REST-compatible (/v1). Works with OpenAI, Azure OpenAI (compatible), Vercel AI Gateway, etc.',
+                      'Must be OpenAI REST-compatible (/v1). Works with OpenAI, Azure OpenAI (compatible) and any OpenAI-compatible gateway.',
                   })}
                 </span>
               </label>

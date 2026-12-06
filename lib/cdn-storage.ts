@@ -77,7 +77,7 @@ async function putBlob(
   const token = process.env.BLOB_READ_WRITE_TOKEN;
   if (!token) {
     throw new Error(
-      'BLOB_READ_WRITE_TOKEN is not set — create a Vercel Blob store or set CDN_STORAGE=fs',
+      'BLOB_READ_WRITE_TOKEN is not set — configure blob storage or set CDN_STORAGE=fs',
     );
   }
   const blob = await put(pathname, body, {
