@@ -53,12 +53,11 @@ import { useGlossary } from './use-glossary';
 import {
   expandPairs,
   parsePluralId,
-  pluralIndex,
   projectPlurals,
-  resolveForm,
   viewPairIds,
   type PluralCategory,
 } from '@/lib/editor-v2/plurals';
+import { keyIndex, parseContextId, projectVariants, resolveRow } from '@/lib/editor-v2/variants';
 import { GlossaryQuickAdd, type QuickAddState, type QuickAddValue } from './glossary-quick-add';
 import {
   SELECTION_MAX,
@@ -185,18 +184,19 @@ function EditorWorkspace({ projectId, userId }: { projectId: string; userId?: st
   const refLang = catalog.project?.referenceLng || catalog.languages[0]?.code || 'en';
   // ED-14: plural groups become one view key; tabs choose the form per language.
   const [pluralTabs, setPluralTabs] = useState<Record<string, PluralCategory>>({});
-  const viewKeys = useMemo(
-    () =>
-      projectPlurals(catalog.keys, {
-        languages: catalog.languages.map((l) => l.code),
-        source: refLang,
-        tabs: pluralTabs,
-      }),
-    [catalog.keys, catalog.languages, refLang, pluralTabs],
-  );
-  const plIndex = useMemo(() => pluralIndex(viewKeys), [viewKeys]);
+  // ED-15: gender context keys then become one row key with variant tabs.
+  const [variantTabs, setVariantTabs] = useState<Record<string, string>>({});
+  const viewKeys = useMemo(() => {
+    const languages = catalog.languages.map((l) => l.code);
+    const plurals = projectPlurals(catalog.keys, { languages, source: refLang, tabs: pluralTabs });
+    return projectVariants(plurals, { languages, source: refLang, tabs: variantTabs });
+  }, [catalog.keys, catalog.languages, refLang, pluralTabs, variantTabs]);
+  const plIndex = useMemo(() => keyIndex(viewKeys), [viewKeys]);
   const onPluralTab = useCallback((keyId: string, lang: string, cat: PluralCategory) => {
     setPluralTabs((t) => ({ ...t, [`${keyId}|${lang}`]: cat }));
+  }, []);
+  const onVariantTab = useCallback((rowId: string, lang: string, variant: string) => {
+    setVariantTabs((t) => ({ ...t, [`${rowId}|${lang}`]: variant }));
   }, []);
   const targetLangs = useMemo(
     () =>
@@ -279,6 +279,7 @@ function EditorWorkspace({ projectId, userId }: { projectId: string; userId?: st
 
   // Editor commands in the Cmd/Ctrl+K palette (+ ED-14 "Maak meervoud").
   const makePluralRef = useRef<() => void>(() => {});
+  const makeVariantsRef = useRef<() => void>(() => {});
   useEffect(() => {
     const mac = isMacPlatform();
     return registerPaletteActions('editor-v2', [
@@ -289,6 +290,11 @@ function EditorWorkspace({ projectId, userId }: { projectId: string; userId?: st
         run: () => runCommand(s.id),
       })),
       { id: 'editor-v2:plural.make', label: NL.pluralMake, run: () => makePluralRef.current() },
+      {
+        id: 'editor-v2:variant.make',
+        label: NL.variantMake,
+        run: () => makeVariantsRef.current(),
+      },
     ]);
   }, [runCommand]);
 
@@ -298,7 +304,7 @@ function EditorWorkspace({ projectId, userId }: { projectId: string; userId?: st
   }, []);
   // The grid reports view keys; Assist, AI and the Context panel use the real key.
   const activeView = active ? viewKeys.find((k) => k.id === active.keyId) : undefined;
-  const activeKey = activeView ? resolveForm(activeView, active?.lang ?? refLang) : undefined;
+  const activeKey = activeView ? resolveRow(activeView, active?.lang ?? refLang) : undefined;
   const activeRealId = activeKey && !activeKey.isNew ? activeKey.id : null;
 
   // ED-9 Assist for the active target row.
@@ -468,8 +474,8 @@ function EditorWorkspace({ projectId, userId }: { projectId: string; userId?: st
     status: SaveStatus = 'active',
     assist?: SaveAssist,
   ): Promise<boolean | SaveConflict> {
-    // ED-14: a plural group saves its active form; a missing form is created.
-    const form = resolveForm(viewKey, lang);
+    // ED-14/15: a group saves its active variant/form; a missing form is created.
+    const form = resolveRow(viewKey, lang);
     const { isNew, ...key } = form;
     const known = {
       value: key.translations[lang] ?? '',
@@ -638,7 +644,7 @@ function EditorWorkspace({ projectId, userId }: { projectId: string; userId?: st
     action: 'approve' | 'reopen',
     value: string,
   ): Promise<boolean> {
-    const key = resolveForm(viewKey, lang);
+    const key = resolveRow(viewKey, lang);
     if (key.isNew) return false;
     const res = await fetch('/api/quality', {
       method: 'POST',
@@ -672,7 +678,7 @@ function EditorWorkspace({ projectId, userId }: { projectId: string; userId?: st
    */
   async function makePlural() {
     const key = activeView;
-    if (!key || key.plural || parsePluralId(key.identifier)) {
+    if (!key || key.plural || key.variant || parsePluralId(key.identifier)) {
       return setMessage(NL.pluralMakeNotPlain);
     }
     const writes: { identifier: string; lang: string; value: string }[] = [];
@@ -681,6 +687,48 @@ function EditorWorkspace({ projectId, userId }: { projectId: string; userId?: st
       writes.push({ identifier: `${key.identifier}_other`, lang, value });
       if (lang === refLang) writes.push({ identifier: `${key.identifier}_one`, lang, value });
     }
+    const exists = await guardedWrites(key.namespace, writes);
+    if (exists === null) setMessage(NL.pluralMakeFailed);
+    else setMessage(exists ? NL.pluralMakeExists(key.identifier) : NL.pluralMade(key.identifier));
+    setCountsTick((n) => n + 1);
+    void catalog.reload();
+  }
+  makePluralRef.current = () => void makePlural();
+
+  /**
+   * ED-15 "Gendervarianten maken": the focused key (plain or a plural group)
+   * gets `_male` and `_female` variants of every form, with the source value
+   * only; the translations are then made in the variant tabs.
+   */
+  async function makeVariants() {
+    const key = activeView;
+    if (!key || key.variant || parseContextId(key.identifier)) {
+      return setMessage(NL.variantMakeNotPlain);
+    }
+    const forms = key.plural ? Object.values(key.plural.group.forms).map((f) => f!) : [key];
+    const base = key.plural ? key.plural.group.base : key.identifier;
+    const writes: { identifier: string; lang: string; value: string }[] = [];
+    for (const ctx of ['male', 'female']) {
+      for (const f of forms) {
+        const value = f.translations[refLang];
+        if (!value) continue;
+        const identifier = `${base}_${ctx}${f.identifier.slice(base.length)}`;
+        writes.push({ identifier, lang: refLang, value });
+      }
+    }
+    const exists = await guardedWrites(key.namespace, writes);
+    if (exists === null) setMessage(NL.variantMakeFailed);
+    else setMessage(exists ? NL.variantMakeExists(base) : NL.variantMade(base));
+    setCountsTick((n) => n + 1);
+    void catalog.reload();
+  }
+  makeVariantsRef.current = () => void makeVariants();
+
+  /** First writes that never overwrite: true when something existed, null on failure. */
+  async function guardedWrites(
+    namespace: string,
+    writes: { identifier: string; lang: string; value: string }[],
+  ): Promise<boolean | null> {
     let exists = false;
     try {
       for (const w of writes) {
@@ -689,7 +737,7 @@ function EditorWorkspace({ projectId, userId }: { projectId: string; userId?: st
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({
             projectId,
-            namespace: key.namespace,
+            namespace,
             identifier: w.identifier,
             languageCode: w.lang,
             value: w.value,
@@ -701,14 +749,11 @@ function EditorWorkspace({ projectId, userId }: { projectId: string; userId?: st
         if (res.status === 409) exists = true;
         else if (!res.ok) throw new Error(String(res.status));
       }
-      setMessage(exists ? NL.pluralMakeExists(key.identifier) : NL.pluralMade(key.identifier));
+      return exists;
     } catch {
-      setMessage(NL.pluralMakeFailed);
+      return null;
     }
-    setCountsTick((n) => n + 1);
-    void catalog.reload();
   }
-  makePluralRef.current = () => void makePlural();
 
   async function publish() {
     const drafts = counts?.publish?.draft ?? 0;
@@ -1024,6 +1069,7 @@ function EditorWorkspace({ projectId, userId }: { projectId: string; userId?: st
               <LanguageGrid
                 keys={viewKeys}
                 onPluralTab={onPluralTab}
+                onVariantTab={onVariantTab}
                 source={refLang}
                 visible={visibleTargets}
                 hidden={hiddenTargets}

@@ -469,7 +469,7 @@ const SCENARIOS: Record<ShortcutId, () => Promise<void>> = {
       await mount();
       at(row('k1', 'nl'));
       key('ArrowRight', { altKey: true });
-      expect(announced()).toBe('Deze key heeft geen meervoudsvormen.');
+      expect(announced()).toBe('Deze key heeft geen meervoudsvormen of varianten.');
       const r = () => row('pl:c:files', 'nl');
       at(r());
       expect(activeTab(r())).toBe('one');
