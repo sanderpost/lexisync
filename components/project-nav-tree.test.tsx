@@ -40,6 +40,8 @@ beforeEach(() => {
   nav.lng = 'nl';
   list = projects(3);
   window.localStorage.clear();
+  // v1 unless a test turns Editor v2 on (the default since the flip).
+  process.env.NEXT_PUBLIC_EDITOR_V2 = '0';
   vi.stubGlobal(
     'fetch',
     vi.fn(async () => new Response(JSON.stringify({ projects: list }), { status: 200 })),

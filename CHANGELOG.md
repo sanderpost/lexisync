@@ -43,6 +43,9 @@ The app/Docker image and the npm packages (`lexisync`, `lexisync-react`,
   is now gated only by the platform toggle and per-request limits.
 
 ### Changed
+- **Editor v2 is the default** (`NEXT_PUBLIC_EDITOR_V2` now defaults to on). Set
+  `NEXT_PUBLIC_EDITOR_V2=0` (build time) to keep the legacy editor for this release; the legacy
+  editor is removed in the next release.
 - Platform admin tab "AI pricing" is now "AI settings" (`/api/admin/ai-settings`).
 - **Behaviour change — drafts are no longer published.** Values with `contentStatus = draft`
   (Editor v2 "Opslaan als concept" and AI batch results on a selection) are left out of every
