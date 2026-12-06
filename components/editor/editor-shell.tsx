@@ -43,7 +43,11 @@ import { EditorSidebar } from './editor-sidebar';
 import { EditorStatusBar, type SaveState } from './editor-statusbar';
 import { EditorTopBar } from './editor-topbar';
 import { AddKeyDialog } from './add-key-dialog';
-import { focusLangAfterAdd, type AddKeyRequest } from '@/lib/editor-v2/add-key';
+import {
+  addKeyFilterAdjustments,
+  focusLangAfterAdd,
+  type AddKeyRequest,
+} from '@/lib/editor-v2/add-key';
 import { KeyContextPanel } from './key-context-panel';
 import { KeyScreenshots } from './key-screenshots';
 import { useLiveUpdates } from './use-live-updates';
@@ -1114,11 +1118,36 @@ function EditorWorkspace({ projectId, userId }: { projectId: string; userId?: st
         maxLength: data.maxLength ?? null,
         tags: data.tags ?? [],
       };
+      const hasSourceText = !!source.trim();
+      const adj = addKeyFilterAdjustments(key, {
+        q: searchInput,
+        namespace: query.namespace,
+        status: filters.status,
+        flags: filters.flags,
+        filterLang,
+        sourceLang: refLang,
+        hasSource: hasSourceText,
+      });
+      if (adj.clearSearch) setSearchInput('');
+      if (adj.clearSearch || adj.namespace !== query.namespace) {
+        setQuery((q) => ({
+          ...q,
+          q: adj.clearSearch ? '' : q.q,
+          namespace: adj.namespace,
+        }));
+      }
+      if (adj.clearStatus || adj.clearFlags) {
+        setFilters((f) => ({
+          ...f,
+          status: adj.clearStatus ? null : f.status,
+          flags: adj.clearFlags ? [] : f.flags,
+        }));
+      }
       catalog.addKey(key);
       setAddKeyOpen(false);
       setCountsTick((n) => n + 1);
       let sourceSaved = true;
-      if (source.trim()) {
+      if (hasSourceText) {
         const r = await writeCell(key, refLang, source, 'active', {
           value: '',
           status: 'active',
@@ -1130,12 +1159,13 @@ function EditorWorkspace({ projectId, userId }: { projectId: string; userId?: st
       setFocusRequest((prev) => ({
         keyId: key.id,
         lang: focusLangAfterAdd({
-          hasSource: !!source.trim() && sourceSaved,
+          hasSource: hasSourceText && sourceSaved,
           source: refLang,
           visibleTargets,
           showSource: view.showSource,
         }),
         n: (prev?.n ?? 0) + 1,
+        namespace: key.namespace,
       }));
     } catch {
       setAddKeyError(NL.addKeyFailed);

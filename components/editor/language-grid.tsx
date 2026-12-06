@@ -169,8 +169,8 @@ export type LanguageGridProps = {
   /** E: edit the focused key's description (Context panel). */
   onEditDescription?: (key: CatalogKey) => void;
   onActiveChange?: (key: CatalogKey | null, lang: string | null) => void;
-  /** ED-21: move focus to a row (e.g. a key that was just added); `n` re-triggers. */
-  focusRequest?: { keyId: string; lang: string; n: number } | null;
+  /** ED-21/21b: move focus to a row (e.g. a key that was just added); `n` re-triggers. */
+  focusRequest?: { keyId: string; lang: string; n: number; namespace?: string } | null;
   /** ED-19: others editing a cell, per `realKeyId:lang` (presenceByCell). */
   presence?: Record<string, PresenceEntry[]>;
   /** ED-19: the cell being edited here (view key + language), or null. */
@@ -338,16 +338,27 @@ export function LanguageGrid(props: LanguageGridProps) {
     setFocus(pos);
   }, []);
 
-  // ED-21: focus a requested row once it is in the item list.
+  // ED-21/21b: focus a requested row once it is in the item list; expand its
+  // namespace group first if it was collapsed.
   const focusRequest = props.focusRequest;
   const handledFocus = useRef(0);
   useEffect(() => {
     if (!focusRequest || handledFocus.current === focusRequest.n) return;
+    const ns = focusRequest.namespace;
+    if (ns && collapsed.has(ns)) {
+      setCollapsed((prev) => {
+        if (!prev.has(ns)) return prev;
+        const next = new Set(prev);
+        next.delete(ns);
+        return next;
+      });
+      return;
+    }
     const pos: FocusPos = { type: 'cell', keyId: focusRequest.keyId, lang: focusRequest.lang };
     if (itemIndexForPos(items, pos) < 0) return;
     handledFocus.current = focusRequest.n;
     go(pos);
-  }, [focusRequest, items, go]);
+  }, [focusRequest, items, go, collapsed]);
 
   const toggleGroup = useCallback((name: string, open?: boolean) => {
     setCollapsed((prev) => {
