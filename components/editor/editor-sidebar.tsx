@@ -3,7 +3,7 @@
 import type { ReactNode, Ref } from 'react';
 import { EDITOR_FLAGS, EDITOR_STATUSES } from '@/lib/editor-v2/status-filter';
 import { hasFilters, toggleFlag, type EditorFilters } from '@/lib/editor-v2/filter-url';
-import { NL } from './copy-nl';
+import { useEditorT } from './use-editor-t';
 import type { StatusCounts } from './use-status-counts';
 
 /**
@@ -39,6 +39,7 @@ export function EditorSidebar({
   onNamespaceChange: (ns: string) => void;
   children?: ReactNode;
 }) {
+  const t = useEditorT();
   const total = namespaces.reduce((n, ns) => n + ns.keyCount, 0);
   const item = (active: boolean) =>
     `flex w-full items-center justify-between rounded px-2 py-1 text-left text-sm ${
@@ -53,9 +54,9 @@ export function EditorSidebar({
             type="search"
             value={search ?? ''}
             onChange={(e) => onSearchChange(e.target.value)}
-            placeholder={NL.searchPlaceholder}
-            aria-label={NL.searchLabel}
-            title={`${NL.searchLabel} (/)`}
+            placeholder={t('searchPlaceholder')}
+            aria-label={t('searchLabel')}
+            title={`${t('searchLabel')} (/)`}
             data-testid="editor-v2-search"
             className="h-7 w-full rounded border border-lx-line px-2 text-sm"
           />
@@ -66,7 +67,7 @@ export function EditorSidebar({
           id="ev2-ns-heading"
           className="px-2 pb-1 text-[11px] font-semibold uppercase tracking-wide text-slate-500"
         >
-          {NL.namespaces}
+          {t('namespaces')}
         </h2>
         <ul className="space-y-0.5">
           <li>
@@ -76,7 +77,7 @@ export function EditorSidebar({
               aria-pressed={!namespace}
               onClick={() => onNamespaceChange('')}
             >
-              <span>{NL.allNamespaces}</span>
+              <span>{t('allNamespaces')}</span>
               <span className="text-xs tabular-nums text-slate-500">{total}</span>
             </button>
           </li>
@@ -103,10 +104,10 @@ export function EditorSidebar({
               id="ev2-status-heading"
               className="text-[11px] font-semibold uppercase tracking-wide text-slate-500"
             >
-              {NL.filterStatus}
+              {t('filterStatus')}
             </h2>
             <select
-              aria-label={NL.filterStatusLang}
+              aria-label={t('filterStatusLang')}
               data-testid="filter-lang"
               value={filterLang}
               onChange={(e) => onFiltersChange({ ...filters, lang: e.target.value })}
@@ -127,7 +128,7 @@ export function EditorSidebar({
                 aria-pressed={!filters.status}
                 onClick={() => onFiltersChange({ ...filters, status: null })}
               >
-                <span>{NL.filterAllStatuses}</span>
+                <span>{t('filterAllStatuses')}</span>
                 <span className="text-xs tabular-nums text-slate-500">
                   {counts?.totalKeys ?? ''}
                 </span>
@@ -148,7 +149,7 @@ export function EditorSidebar({
                     })
                   }
                 >
-                  <span>{NL.status[s]}</span>
+                  <span>{t(`status.${s}`)}</span>
                   <span className="text-xs tabular-nums text-slate-500">
                     {counts?.statuses[s] ?? ''}
                   </span>
@@ -157,7 +158,7 @@ export function EditorSidebar({
             ))}
           </ul>
           <h3 className="px-2 pb-1 pt-3 text-[11px] font-semibold uppercase tracking-wide text-slate-500">
-            {NL.filterFlags}
+            {t('filterFlags')}
           </h3>
           <ul className="space-y-0.5">
             {EDITOR_FLAGS.map((f) => (
@@ -175,7 +176,7 @@ export function EditorSidebar({
                     })
                   }
                 >
-                  <span>{NL.flags[f]}</span>
+                  <span>{t(`flags.${f}`)}</span>
                   <span className="text-xs tabular-nums text-slate-500">
                     {counts?.flags[f] ?? ''}
                   </span>
@@ -190,7 +191,7 @@ export function EditorSidebar({
               className="mt-2 px-2 text-xs text-lx-accent hover:underline"
               onClick={() => onFiltersChange({ status: null, flags: [], lang: filters.lang })}
             >
-              {NL.filterClear}
+              {t('filterClear')}
             </button>
           )}
         </section>

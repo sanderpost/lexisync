@@ -76,12 +76,11 @@ export function aiSuggestion(opts: {
     value: opts.text,
     isSource: false,
     maxLength: opts.maxLength,
-  }).map((f) => ({ severity: f.severity, message: f.message }));
+  });
   return {
     kind: 'ai',
     text: opts.text,
     score: 0,
-    label: findings.some((f) => f.severity === 'error') ? 'AI (met fout)' : 'AI',
     findings: findings.length ? findings : undefined,
     pick: { kind: 'ai', model: opts.model },
   };

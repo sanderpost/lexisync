@@ -2,9 +2,9 @@
 
 import Link from 'next/link';
 import { useEffect, useId, useMemo, useRef, useState, type KeyboardEvent } from 'react';
-import { useTranslation } from 'react-i18next';
+import { useEditorT } from '@/components/editor/use-editor-t';
 import { ChevronRight } from 'lucide-react';
-import { PROJECT_TABS, projectTabHref, projectTabLabels } from '@/lib/editor-v2/project-routes';
+import { PROJECT_TABS, projectTabHref } from '@/lib/editor-v2/project-routes';
 import {
   PROJECT_NAV_LIMIT,
   currentProjectRoute,
@@ -12,21 +12,6 @@ import {
   visibleProjects,
   type NavProject,
 } from '@/lib/editor-v2/project-nav';
-
-const COPY = {
-  nl: {
-    filter: 'Filter projecten',
-    all: (n: number) => `Alle projecten (${n})`,
-    toggle: (name: string) => `Onderdelen van ${name}`,
-    none: 'Geen projecten',
-  },
-  en: {
-    filter: 'Filter projects',
-    all: (n: number) => `All projects (${n})`,
-    toggle: (name: string) => `Sections of ${name}`,
-    none: 'No projects',
-  },
-};
 
 /**
  * ED-24 (Editor v2): the projects under "Projects" in the app sidebar. Each
@@ -41,11 +26,7 @@ export function ProjectNavTree({
   pathname: string;
   onNavigate?: () => void;
 }) {
-  const { t, i18n } = useTranslation('dashboard');
-  const lng = i18n?.language;
-  const nl = !!lng && lng.toLowerCase().startsWith('nl');
-  const copy = nl ? COPY.nl : COPY.en;
-  const labels = projectTabLabels(lng);
+  const t = useEditorT();
   const route = currentProjectRoute(pathname);
   const currentId = route?.projectId ?? null;
 
@@ -118,13 +99,15 @@ export function ProjectNavTree({
           type="search"
           value={filter}
           onChange={(e) => setFilter(e.target.value)}
-          placeholder={t('nav.filterProjects', { defaultValue: copy.filter })}
-          aria-label={t('nav.filterProjects', { defaultValue: copy.filter })}
+          placeholder={t('projectNav.filter')}
+          aria-label={t('projectNav.filter')}
           data-testid="project-nav-filter"
           className="mb-1 mt-1 h-7 w-full rounded border border-slate-700 bg-slate-900 px-2 text-xs text-white placeholder:text-slate-500"
         />
       )}
-      {items.length === 0 && <p className="px-2 py-1 text-xs text-slate-500">{copy.none}</p>}
+      {items.length === 0 && (
+        <p className="px-2 py-1 text-xs text-slate-500">{t('projectNav.none')}</p>
+      )}
       <ul className="space-y-0.5">
         {items.map((p) => {
           const isOpen = open.has(p.id);
@@ -139,7 +122,7 @@ export function ProjectNavTree({
                   data-project-id={p.id}
                   aria-expanded={isOpen}
                   aria-controls={groupId}
-                  aria-label={copy.toggle(p.name)}
+                  aria-label={t('projectNav.toggle', { name: p.name })}
                   onClick={() => toggle(p.id)}
                   className="inline-flex h-6 w-6 shrink-0 items-center justify-center rounded text-slate-400 hover:bg-slate-800 hover:text-white"
                 >
@@ -178,7 +161,7 @@ export function ProjectNavTree({
                               : 'text-slate-400 hover:bg-slate-800 hover:text-white'
                           }`}
                         >
-                          {t(`nav.projectTab.${tab}`, { defaultValue: labels[tab] })}
+                          {t(`projectTabs.${tab}`)}
                         </Link>
                       </li>
                     );
@@ -197,7 +180,7 @@ export function ProjectNavTree({
           data-testid="project-nav-all"
           className="mt-1 block rounded px-1.5 py-1 text-xs text-sky-300 hover:text-white"
         >
-          {copy.all(projects.length)}
+          {t('projectNav.all', { total: projects.length })}
         </Link>
       )}
     </div>

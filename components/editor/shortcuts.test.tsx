@@ -17,11 +17,9 @@ vi.mock('next/link', () => ({
   ),
 }));
 vi.mock('next/navigation', () => ({ useRouter: () => ({ push: vi.fn() }) }));
-vi.mock('react-i18next', () => ({
-  useTranslation: () => ({
-    t: (_k: string, o?: { defaultValue?: string }) => o?.defaultValue ?? _k,
-  }),
-}));
+vi.mock('react-i18next', async () =>
+  (await import('@/lib/editor-v2/test/i18n')).reactI18nextMock(() => 'nl'),
+);
 vi.mock('@/components/catalog-editor', () => ({ CatalogEditor: () => null }));
 vi.mock('@tanstack/react-virtual', () => ({
   useVirtualizer: ({ count }: { count: number }) => ({

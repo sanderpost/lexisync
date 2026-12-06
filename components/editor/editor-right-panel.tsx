@@ -1,7 +1,7 @@
 'use client';
 
 import { useState, type ReactNode } from 'react';
-import { NL } from './copy-nl';
+import { useEditorT } from './use-editor-t';
 
 export type PanelTab = 'context' | 'assist' | 'history' | 'comments';
 
@@ -23,6 +23,7 @@ export function EditorRightPanel({
   history?: ReactNode;
   comments?: ReactNode;
 }) {
+  const t = useEditorT();
   const [localTab, setLocalTab] = useState<PanelTab>('context');
   const tab = controlledTab ?? localTab;
   const setTab = (t: PanelTab) => {
@@ -30,16 +31,16 @@ export function EditorRightPanel({
     onTabChange?.(t);
   };
   const body: Record<PanelTab, ReactNode> = {
-    context: context ?? <p className="text-slate-500">{NL.panelEmpty}</p>,
-    assist: assist ?? <p className="text-slate-500">{NL.assistLater}</p>,
-    history: history ?? <p className="text-slate-500">{NL.historyLater}</p>,
-    comments: comments ?? <p className="text-slate-500">{NL.commentsLater}</p>,
+    context: context ?? <p className="text-slate-500">{t('panelEmpty')}</p>,
+    assist: assist ?? <p className="text-slate-500">{t('assistLater')}</p>,
+    history: history ?? <p className="text-slate-500">{t('historyLater')}</p>,
+    comments: comments ?? <p className="text-slate-500">{t('commentsLater')}</p>,
   };
   return (
     <div className="flex h-full flex-col" data-testid="editor-right-panel-content">
       <div
         role="tablist"
-        aria-label={NL.panelLabel}
+        aria-label={t('panelLabel')}
         className="flex shrink-0 gap-1 border-b border-lx-line px-2"
         onKeyDown={(e) => {
           if (e.key !== 'ArrowRight' && e.key !== 'ArrowLeft') return;
@@ -50,23 +51,23 @@ export function EditorRightPanel({
           document.getElementById(`ev2-tab-${next}`)?.focus();
         }}
       >
-        {TABS.map((t) => (
+        {TABS.map((id) => (
           <button
-            key={t}
-            id={`ev2-tab-${t}`}
+            key={id}
+            id={`ev2-tab-${id}`}
             role="tab"
             type="button"
-            aria-selected={tab === t}
-            aria-controls={`ev2-tabpanel-${t}`}
-            tabIndex={tab === t ? 0 : -1}
-            onClick={() => setTab(t)}
+            aria-selected={tab === id}
+            aria-controls={`ev2-tabpanel-${id}`}
+            tabIndex={tab === id ? 0 : -1}
+            onClick={() => setTab(id)}
             className={`-mb-px border-b-2 px-2 py-1.5 text-xs font-medium ${
-              tab === t
+              tab === id
                 ? 'border-lx-accent text-lx-accent'
                 : 'border-transparent text-slate-500 hover:text-slate-800'
             }`}
           >
-            {NL.panelTabs[t]}
+            {t(`panelTabs.${id}`)}
           </button>
         ))}
       </div>

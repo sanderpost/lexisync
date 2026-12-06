@@ -1,4 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { suggestionLabel } from '@/lib/editor-v2/i18n/format';
+import { makeT } from '@/lib/editor-v2/test/i18n';
 
 const db: any = {
   project: { findUniqueOrThrow: vi.fn() },
@@ -82,7 +84,6 @@ describe('POST /api/projects/:id/assist/ai (ED-10)', () => {
     expect(body.suggestion).toMatchObject({
       kind: 'ai',
       text: 'Je hebt {{count}} bestanden',
-      label: 'AI',
       pick: { kind: 'ai', model: 'gpt-x' },
     });
     const { userPrompt, systemExtras } = single.mock.calls[0][0];
@@ -101,7 +102,7 @@ describe('POST /api/projects/:id/assist/ai (ED-10)', () => {
   it('a dropped placeholder is returned with the error', async () => {
     single.mockResolvedValueOnce({ content: '{"translation":"Bestanden"}', usage: { model: 'm' } });
     const body = await (await call({ keyId: 'k1', lng: 'nl' })).json();
-    expect(body.suggestion.label).toBe('AI (met fout)');
+    expect(suggestionLabel(makeT('nl'), body.suggestion)).toBe('AI (met fout)');
     expect(body.suggestion.findings[0].severity).toBe('error');
   });
 

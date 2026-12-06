@@ -167,7 +167,7 @@ export function useCatalog(projectId: string, query: CatalogQuery) {
       }
       setPage(data.page ?? null);
     } catch (e) {
-      if (id === requestId.current) setError(e instanceof Error ? e.message : 'Network error');
+      if (id === requestId.current) setError(e instanceof Error ? e.message : String(e));
     } finally {
       if (id === requestId.current) setLoading(false);
     }

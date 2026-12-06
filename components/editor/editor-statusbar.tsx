@@ -1,7 +1,7 @@
 'use client';
 
 import type { ReactNode } from 'react';
-import { NL } from './copy-nl';
+import { useEditorT } from './use-editor-t';
 
 export type SaveState = 'idle' | 'saving' | 'failed';
 
@@ -20,8 +20,9 @@ export function EditorStatusBar({
   /** ED-11: running AI job progress with cancel. */
   job?: ReactNode;
 }) {
+  const t = useEditorT();
   const save =
-    saveState === 'saving' ? NL.saving : saveState === 'failed' ? NL.saveFailed : NL.saveIdle;
+    saveState === 'saving' ? t('saving') : saveState === 'failed' ? t('saveFailed') : t('saveIdle');
   return (
     <div
       data-testid="editor-statusbar"
@@ -34,7 +35,7 @@ export function EditorStatusBar({
       >
         {save}
       </span>
-      <span data-testid="selection-count">{NL.selection(selectionCount)}</span>
+      <span data-testid="selection-count">{t('selection', { n: selectionCount })}</span>
       {extra ? <span>{extra}</span> : null}
       {job}
       {message ? (
@@ -43,7 +44,7 @@ export function EditorStatusBar({
         </span>
       ) : null}
       <span className="ml-auto hidden truncate sm:inline" data-testid="shortcut-hint">
-        {NL.shortcutHint}
+        {t('shortcutHint')}
       </span>
     </div>
   );

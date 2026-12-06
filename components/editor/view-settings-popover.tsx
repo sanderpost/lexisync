@@ -8,7 +8,7 @@ import {
   toggleLang,
   type ViewSettings,
 } from '@/lib/editor-v2/view-settings';
-import { NL } from './copy-nl';
+import { useEditorT } from './use-editor-t';
 
 type Lang = { code: string; name: string };
 
@@ -34,6 +34,7 @@ export function ViewSettingsPopover({
   /** Currently visible targets in display order. */
   visible: string[];
 }) {
+  const t = useEditorT();
   const ref = useRef<HTMLDivElement>(null);
   const [dragging, setDragging] = useState<string | null>(null);
   const [presetLang, setPresetLang] = useState(visible[0] || targets[0]?.code || '');
@@ -79,7 +80,7 @@ export function ViewSettingsPopover({
       ref={ref}
       role="dialog"
       aria-modal="false"
-      aria-label={NL.view}
+      aria-label={t('view')}
       data-testid="view-settings"
       className="absolute right-0 top-9 z-50 max-h-[80vh] w-80 overflow-y-auto rounded-lg border border-lx-line bg-white p-3 text-sm shadow-xl"
       onKeyDown={(e) => {
@@ -89,12 +90,12 @@ export function ViewSettingsPopover({
         }
       }}
     >
-      <h2 className="mb-1 font-semibold text-lx-ink">{NL.view}</h2>
-      <p className="mb-1 text-xs text-slate-500">{NL.viewLangsHint}</p>
-      <ul className="mb-2 rounded border border-lx-line" aria-label={NL.viewLangs}>
+      <h2 className="mb-1 font-semibold text-lx-ink">{t('view')}</h2>
+      <p className="mb-1 text-xs text-slate-500">{t('viewLangsHint')}</p>
+      <ul className="mb-2 rounded border border-lx-line" aria-label={t('viewLangs')}>
         <li className="flex items-center gap-2 border-b border-lx-line bg-slate-50 px-2 py-1">
           <span className="w-10 font-mono text-xs">{source.code}</span>
-          <span className="flex-1 text-xs text-slate-500">{NL.viewSourcePinned}</span>
+          <span className="flex-1 text-xs text-slate-500">{t('viewSourcePinned')}</span>
         </li>
         {ordered.map((code) => {
           const isVisible = visible.includes(code);
@@ -105,7 +106,7 @@ export function ViewSettingsPopover({
               tabIndex={0}
               data-testid="view-lang-row"
               data-lang={code}
-              aria-label={`${code} ${isVisible ? NL.viewVisible : NL.viewHidden}`}
+              aria-label={`${code} ${isVisible ? t('viewVisible') : t('viewHidden')}`}
               onKeyDown={(e) => onRowKey(e, code)}
               onDragStart={() => setDragging(code)}
               onDragOver={(e) => e.preventDefault()}
@@ -116,7 +117,7 @@ export function ViewSettingsPopover({
                 type="checkbox"
                 checked={isVisible}
                 onChange={() => setLangs(toggleLang(visible, code))}
-                aria-label={`${code} ${NL.viewVisible}`}
+                aria-label={`${code} ${t('viewVisible')}`}
                 data-testid="view-lang-toggle"
               />
               <span className="w-10 font-mono text-xs">{code}</span>
@@ -127,7 +128,7 @@ export function ViewSettingsPopover({
                 <>
                   <button
                     type="button"
-                    aria-label={`${code} ${NL.viewMoveUp}`}
+                    aria-label={`${code} ${t('viewMoveUp')}`}
                     onClick={() => setLangs(moveLang(visible, code, -1))}
                     className="px-1 text-slate-500 hover:text-lx-ink"
                   >
@@ -135,7 +136,7 @@ export function ViewSettingsPopover({
                   </button>
                   <button
                     type="button"
-                    aria-label={`${code} ${NL.viewMoveDown}`}
+                    aria-label={`${code} ${t('viewMoveDown')}`}
                     onClick={() => setLangs(moveLang(visible, code, 1))}
                     className="px-1 text-slate-500 hover:text-lx-ink"
                   >
@@ -148,17 +149,17 @@ export function ViewSettingsPopover({
         })}
       </ul>
       <div className="space-y-0.5">
-        {check('showEmpty', NL.viewShowEmpty, 'view-showEmpty')}
-        {check('showSource', NL.viewShowSource, 'view-showSource')}
-        {check('collapse', NL.viewCollapse, 'view-collapse')}
-        {check('meta', NL.viewMeta, 'view-meta')}
-        {check('clamp', NL.viewClamp, 'view-clamp')}
-        {check('chrome', NL.viewChrome, 'view-chrome')}
-        {check('group', NL.viewGroup, 'view-group')}
-        {check('singleKeys', NL.viewSingleKeys, 'view-singleKeys')}
+        {check('showEmpty', t('viewShowEmpty'), 'view-showEmpty')}
+        {check('showSource', t('viewShowSource'), 'view-showSource')}
+        {check('collapse', t('viewCollapse'), 'view-collapse')}
+        {check('meta', t('viewMeta'), 'view-meta')}
+        {check('clamp', t('viewClamp'), 'view-clamp')}
+        {check('chrome', t('viewChrome'), 'view-chrome')}
+        {check('group', t('viewGroup'), 'view-group')}
+        {check('singleKeys', t('viewSingleKeys'), 'view-singleKeys')}
       </div>
       <fieldset className="mt-2">
-        <legend className="text-xs font-medium text-slate-600">{NL.viewDensity}</legend>
+        <legend className="text-xs font-medium text-slate-600">{t('viewDensity')}</legend>
         <div className="flex gap-3">
           {(['compact', 'comfortable'] as const).map((d) => (
             <label key={d} className="flex items-center gap-1">
@@ -169,13 +170,13 @@ export function ViewSettingsPopover({
                 onChange={() => set('density', d)}
                 data-testid={`view-density-${d}`}
               />
-              {d === 'compact' ? NL.viewCompact : NL.viewComfortable}
+              {d === 'compact' ? t('viewCompact') : t('viewComfortable')}
             </label>
           ))}
         </div>
       </fieldset>
       <fieldset className="mt-2">
-        <legend className="text-xs font-medium text-slate-600">{NL.viewEnter}</legend>
+        <legend className="text-xs font-medium text-slate-600">{t('viewEnter')}</legend>
         {(['nextKey', 'nextRow'] as const).map((v) => (
           <label key={v} className="flex items-center gap-1">
             <input
@@ -185,7 +186,7 @@ export function ViewSettingsPopover({
               onChange={() => set('enter', v)}
               data-testid={`view-enter-${v}`}
             />
-            {v === 'nextKey' ? NL.viewEnterNextKey : NL.viewEnterNextRow}
+            {v === 'nextKey' ? t('viewEnterNextKey') : t('viewEnterNextRow')}
           </label>
         ))}
       </fieldset>
@@ -193,7 +194,7 @@ export function ViewSettingsPopover({
         <select
           value={presetLang}
           onChange={(e) => setPresetLang(e.target.value)}
-          aria-label={NL.presetPickLang}
+          aria-label={t('presetPickLang')}
           className="rounded border border-lx-line px-1 py-1 text-xs"
           data-testid="preset-lang"
         >
@@ -210,7 +211,7 @@ export function ViewSettingsPopover({
           data-testid="preset-apply"
           className="flex-1 rounded border border-lx-line px-2 py-1 text-xs hover:bg-slate-50 disabled:opacity-50"
         >
-          {NL.presetSourcePlusOne}
+          {t('presetSourcePlusOne')}
         </button>
       </div>
     </div>
@@ -229,6 +230,7 @@ export function PresetLanguagePicker({
   onPick: (code: string) => void;
   onClose: () => void;
 }) {
+  const t = useEditorT();
   const ref = useRef<HTMLDivElement>(null);
   useEffect(() => {
     ref.current?.querySelector<HTMLElement>('button')?.focus();
@@ -237,7 +239,7 @@ export function PresetLanguagePicker({
     <div
       ref={ref}
       role="dialog"
-      aria-label={NL.presetPickLang}
+      aria-label={t('presetPickLang')}
       data-testid="preset-picker"
       className="absolute right-0 top-9 z-50 w-56 rounded-lg border border-lx-line bg-white p-2 text-sm shadow-xl"
       onKeyDown={(e) => {
@@ -247,7 +249,7 @@ export function PresetLanguagePicker({
         }
       }}
     >
-      <p className="mb-1 text-xs text-slate-500">{NL.presetPickLang}</p>
+      <p className="mb-1 text-xs text-slate-500">{t('presetPickLang')}</p>
       <ul>
         {targets.map((t) => (
           <li key={t.code}>
