@@ -1,6 +1,7 @@
 import { randomBytes } from 'crypto';
 import prisma from '@/lib/prisma';
 import { authenticateRequest, apiOk, apiError, corsPreflight, requireProject } from '@/lib/api';
+import { WEBHOOK_EVENTS } from '@/lib/webhook-events';
 
 export const runtime = 'nodejs';
 export async function OPTIONS() {
@@ -9,7 +10,7 @@ export async function OPTIONS() {
 
 type Ctx = { params: Promise<{ projectId: string }> };
 
-const EVENTS = ['publish', 'review', 'issue', 'job'] as const;
+const EVENTS = WEBHOOK_EVENTS;
 
 export async function GET(req: Request, ctx: Ctx) {
   const auth = await authenticateRequest(req, 'read');

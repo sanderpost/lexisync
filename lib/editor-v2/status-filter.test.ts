@@ -68,6 +68,11 @@ describe('where builders', () => {
       id: { in: ['k2', 'k3'] },
     });
     expect(flagKeyWhere('duplicate', 'nl')).toEqual({ id: { in: [] } });
+    expect(flagKeyWhere('comments', 'nl')).toEqual({
+      comments: {
+        some: { resolvedAt: null, OR: [{ languageCode: null }, { languageCode: 'nl' }] },
+      },
+    });
     expect(flagKeyWhere('issues', 'nl')).toMatchObject({
       qualityIssues: { some: { status: 'open' } },
     });

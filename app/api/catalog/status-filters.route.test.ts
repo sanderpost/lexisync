@@ -11,6 +11,7 @@ const data = {
   keys: [] as Row[],
   translations: [] as Row[],
   issues: [] as Row[],
+  comments: [] as Row[],
   languages: [] as Row[],
 };
 
@@ -44,7 +45,13 @@ function matchKey(key: Row, w: any): boolean {
       return Object.entries(c).every(([f, v]) => matchValue(ns[f], v));
     }
     const rel =
-      k === 'translations' ? data.translations : k === 'qualityIssues' ? data.issues : null;
+      k === 'translations'
+        ? data.translations
+        : k === 'qualityIssues'
+          ? data.issues
+          : k === 'comments'
+            ? data.comments
+            : null;
     if (rel) {
       const mine = rel.filter((r) => r.keyId === key.id);
       if (c.some) return mine.some((r) => matchTranslation(r, c.some));
@@ -95,6 +102,9 @@ const db = {
           namespace: { name: data.namespaces.find((n) => n.id === k.namespaceId)!.name },
           translations: data.translations.filter(
             (t) => t.keyId === k.id && matchTranslation(t, tw),
+          ),
+          comments: data.comments.filter(
+            (c) => c.keyId === k.id && matchTranslation(c, select?.comments?.where ?? {}),
           ),
         };
       });
@@ -176,6 +186,14 @@ function seed() {
     { keyId: 'k03', languageCode: 'nl', status: 'open', code: 'placeholder_mismatch' },
     { keyId: 'k05', languageCode: 'nl', status: 'resolved', code: 'placeholder_mismatch' },
     { keyId: 'k08', languageCode: 'nl', status: 'open', code: 'stale_target' },
+  ];
+  // ED-17: k01 key-level open, k02 nl open (twice), k03 nl resolved, k04 de open.
+  data.comments = [
+    { keyId: 'k01', languageCode: null, resolvedAt: null },
+    { keyId: 'k02', languageCode: 'nl', resolvedAt: null },
+    { keyId: 'k02', languageCode: 'nl', resolvedAt: null },
+    { keyId: 'k03', languageCode: 'nl', resolvedAt: new Date() },
+    { keyId: 'k04', languageCode: 'de', resolvedAt: null },
   ];
 }
 
@@ -265,7 +283,14 @@ describe('ED-6 status counts and filters', () => {
   it('known numbers for nl', async () => {
     const c = await counts('nl');
     expect(c.statuses).toEqual({ untranslated: 3, draft: 1, needs_review: 4, reviewed: 4 });
-    expect(c.flags).toEqual({ stale: 2, issues: 1, over_length: 2, ai: 1, duplicate: 0 });
+    expect(c.flags).toEqual({
+      stale: 2,
+      issues: 1,
+      over_length: 2,
+      ai: 1,
+      duplicate: 0,
+      comments: 2,
+    });
   });
 
   it('ED-14: a plural group is one progress unit, translated only with all required forms', async () => {
@@ -395,5 +420,20 @@ describe('ED-6 status counts and filters', () => {
     // Without dups=1 the field is absent (other consumers unchanged).
     const plain = await (await GET(get('/api/catalog?projectId=p1&limit=1'))).json();
     expect('duplicates' in plain.namespaces[0].keys[0]).toBe(false);
+  });
+
+  it('ED-17: open comments flag (key-level or this language) and openComments per key', async () => {
+    expect((await counts('de')).flags.comments).toBe(2);
+    const { ids } = await filteredIds('/api/catalog?projectId=p1&language=nl&flags=comments');
+    expect(ids).toEqual(['k01', 'k02']);
+    const { GET } = await import('./route');
+    const body = await (await GET(get('/api/catalog?projectId=p1&limit=200'))).json();
+    const byId = Object.fromEntries(
+      body.namespaces.flatMap((n: any) => n.keys).map((k: any) => [k.id, k.openComments]),
+    );
+    expect(byId.k01).toEqual({ '': 1 });
+    expect(byId.k02).toEqual({ nl: 2 });
+    expect(byId.k03).toBeUndefined();
+    expect(byId.k04).toEqual({ de: 1 });
   });
 });

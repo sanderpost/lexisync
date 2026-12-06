@@ -34,7 +34,8 @@ import {
 import { canApprove, liveChecks, splitTokens } from '@/lib/editor-v2/live-checks';
 import { hasIcu, icuSegments } from '@/lib/editor-v2/icu';
 import { formValues, pluralPreview, type PluralCategory } from '@/lib/editor-v2/plurals';
-import { rowContent, stepFlat } from '@/lib/editor-v2/variants';
+import { resolveRow, rowContent, stepFlat } from '@/lib/editor-v2/variants';
+import { rowOpenComments } from '@/lib/editor-v2/comments';
 import {
   glossaryFindings,
   glossaryHits,
@@ -1078,6 +1079,8 @@ function LanguageRow({
   const sourceText = rowSource(keyData, row.lang, source);
   const plural = content.plural;
   const variant = keyData.variant;
+  // ED-17: open comments of the key this row edits (its language + key-level).
+  const openComments = rowOpenComments(resolveRow(keyData, row.lang).openComments, row.lang);
   const switchTab = useContext(PluralTabContext);
   const meta = save
     ? { ...keyData.meta[row.lang], contentStatus: save.status }
@@ -1150,6 +1153,17 @@ function LanguageRow({
             <span className="rounded bg-slate-200 px-1 text-slate-600">{NL.sourceLabel}</span>
           )}
           {row.kind === 'outside' && <span className="italic">{NL.outsideLabel}</span>}
+          {openComments > 0 && (
+            <span
+              data-testid="row-comments"
+              role="img"
+              aria-label={NL.rowComments(openComments)}
+              title={NL.rowComments(openComments)}
+              className="text-sky-700"
+            >
+              💬 {openComments}
+            </span>
+          )}
           <span
             data-testid="char-count"
             className={

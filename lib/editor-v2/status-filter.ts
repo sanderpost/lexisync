@@ -15,7 +15,14 @@ import type { Prisma } from '@prisma/client';
 export const EDITOR_STATUSES = ['untranslated', 'draft', 'needs_review', 'reviewed'] as const;
 export type EditorStatus = (typeof EDITOR_STATUSES)[number];
 
-export const EDITOR_FLAGS = ['stale', 'issues', 'over_length', 'ai', 'duplicate'] as const;
+export const EDITOR_FLAGS = [
+  'stale',
+  'issues',
+  'over_length',
+  'ai',
+  'duplicate',
+  'comments',
+] as const;
 export type EditorFlag = (typeof EDITOR_FLAGS)[number];
 
 export type StatusRow = {
@@ -115,6 +122,14 @@ export function flagKeyWhere(
   duplicateIds: string[] = [],
 ): Prisma.KeyWhereInput {
   if (flag === 'duplicate') return { id: { in: duplicateIds } };
+  // ED-17: open comments about the key as a whole or about this language.
+  if (flag === 'comments') {
+    return {
+      comments: {
+        some: { resolvedAt: null, OR: [{ languageCode: null }, { languageCode: lang }] },
+      },
+    };
+  }
   if (flag === 'stale') return { translations: { some: { languageCode: lang, stale: true } } };
   if (flag === 'ai') return { translations: { some: { languageCode: lang, origin: 'ai' } } };
   if (flag === 'issues') {

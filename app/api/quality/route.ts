@@ -5,6 +5,7 @@ import { validateProject, languageStatusSummary, diffSincePublication } from '@/
 import { applyReview, type ReviewAction } from '@/lib/review';
 import { runBulk, type BulkAction } from '@/lib/bulk';
 import { parseQualityConfig } from '@/lib/quality-config';
+import { isWebhookEvent } from '@/lib/webhook-events';
 import { randomBytes } from 'crypto';
 
 export async function GET(req: Request) {
@@ -305,7 +306,7 @@ export async function POST(req: Request) {
         return NextResponse.json({ error: 'url must be http(s)' }, { status: 400 });
       }
       const events = Array.isArray(body.events)
-        ? (body.events as string[]).filter((e) => ['publish', 'review', 'issue', 'job'].includes(e))
+        ? (body.events as string[]).filter(isWebhookEvent)
         : ['publish'];
       if (!events.length) {
         return NextResponse.json({ error: 'events required' }, { status: 400 });

@@ -1,3 +1,4 @@
+import { openCommentCounts } from '@/lib/editor-v2/comments';
 import { NextResponse } from 'next/server';
 import { loadDuplicateGroups } from '@/lib/duplicates';
 import { SELECTION_MAX } from '@/lib/editor-v2/selection';
@@ -47,6 +48,12 @@ async function resolveOrgId(req: Request) {
 }
 
 type StatusFilter = 'all' | 'empty' | 'stale' | 'unapproved' | EditorStatus;
+
+/** ED-17: `openComments` only when the key has open comments ('' = key-level). */
+function openCommentsOut(rows: { languageCode: string | null }[] | undefined) {
+  const counts = openCommentCounts(rows ?? []);
+  return Object.keys(counts).length ? { openComments: counts } : {};
+}
 
 function parseLimit(raw: string | null): number {
   const n = Number(raw);
@@ -311,6 +318,8 @@ export async function GET(req: Request) {
         maxLength: true,
         tags: true,
         namespace: { select: { name: true } },
+        // Editor v2 (ED-17): open comment counts per language row.
+        comments: { where: { resolvedAt: null }, select: { languageCode: true } },
         // Only fetch translations if we have a language filter (status===all
         // falls through to an empty select so we don't repaint every cell
         // when the editor is just browsing the key list).
@@ -373,6 +382,7 @@ export async function GET(req: Request) {
         // Editor v2 key metadata (ED-7) — editor-only, never on the CDN.
         ...keyMetadataOut(k),
         ...(withDups ? { duplicates: dupMap!.get(k.id)?.length ?? 0 } : {}),
+        ...openCommentsOut(k.comments),
         translations: Object.fromEntries(k.translations.map((t) => [t.languageCode, t.value])),
         meta: Object.fromEntries(
           k.translations.map((t) => [
