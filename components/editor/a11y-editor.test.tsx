@@ -219,7 +219,7 @@ describe('ED-20 axe (WCAG 2.1/2.2 A + AA) on Editor v2', () => {
     await cmType('Speichern');
     out.push(...(await violations('editing')));
     expect(out).toEqual([]);
-  });
+  }, 30_000);
 
   it('dialogs, popovers and the bulk bar', async () => {
     const out: string[] = [];
@@ -247,7 +247,7 @@ describe('ED-20 axe (WCAG 2.1/2.2 A + AA) on Editor v2', () => {
     await screen.findByTestId('bulk-bar');
     out.push(...(await violations('bulk bar')));
     expect(out).toEqual([]);
-  });
+  }, 30_000);
 
   it('inline offers: glossary quick add, propagate, conflict', async () => {
     const out: string[] = [];
@@ -309,7 +309,7 @@ describe('ED-20 axe (WCAG 2.1/2.2 A + AA) on Editor v2', () => {
     await waitFor(() => expect(row('k1', 'de').getAttribute('data-save')).toBe('conflict'));
     out.push(...(await violations('conflict')));
     expect(out).toEqual([]);
-  });
+  }, 30_000);
 
   it('language rows announce key, language, status and value; saves are announced politely', async () => {
     await mount();
@@ -341,5 +341,5 @@ describe('ED-20 axe (WCAG 2.1/2.2 A + AA) on Editor v2', () => {
       fireEvent.blur(view.contentDOM);
     });
     await waitFor(() => expect(announcer.textContent).toBe('save (de) opgeslagen.'));
-  });
+  }, 30_000);
 });

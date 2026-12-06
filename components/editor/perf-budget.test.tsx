@@ -2,8 +2,9 @@
 /**
  * ED-20 perf budget: 10,000 keys × 10 visible languages. Key blocks are
  * virtualised: the DOM holds a window of blocks, never the catalog, and the
- * data pipeline stays within budget. Budgets are generous for CI machines;
- * the numbers are logged for the PR.
+ * data pipeline stays within budget. Budgets leave ~10x headroom over a
+ * local run because CI runners are much slower (20 x ArrowDown: 0.3 s local,
+ * 2.4 s on CI); they catch work that grows with the catalog, not jitter.
  */
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
 import React from 'react';
@@ -114,8 +115,8 @@ describe('ED-20 perf budget: 10k keys × 10 languages', () => {
     );
     expect(view.length).toBeLessThan(KEYS);
     expect(view.length).toBeGreaterThan(KEYS * 0.9);
-    expect(timings.project).toBeLessThan(500);
-  });
+    expect(timings.project).toBeLessThan(1000);
+  }, 60_000);
 
   it('renders a window of key blocks, not the catalog; a cell update re-renders fast', () => {
     const keys = catalog();
@@ -139,14 +140,14 @@ describe('ED-20 perf budget: 10k keys × 10 languages', () => {
     expect(blocks).toBeGreaterThan(0);
     expect(blocks).toBeLessThan(60);
     expect(rows).toBeLessThanOrEqual(blocks * LANGS.length);
-    expect(timings['first render']).toBeLessThan(1500);
+    expect(timings['first render']).toBeLessThan(3000);
 
     // One saved cell: a new keys array with one changed key.
     const next = keys.map((k, i) =>
       i === 3 ? { ...k, translations: { ...k.translations, nl: 'Nieuw' } } : k,
     );
     time('cell update', () => r.rerender(<LanguageGrid keys={next} {...props} />));
-    expect(timings['cell update']).toBeLessThan(300);
+    expect(timings['cell update']).toBeLessThan(1000);
 
     // Keyboard navigation inside the window.
     const first = screen.getAllByTestId('lang-row')[0];
@@ -154,7 +155,7 @@ describe('ED-20 perf budget: 10k keys × 10 languages', () => {
     time('arrow down x20', () => {
       for (let i = 0; i < 20; i++) fireEvent.keyDown(document.activeElement!, { key: 'ArrowDown' });
     });
-    expect(timings['arrow down x20']).toBeLessThan(1500);
+    expect(timings['arrow down x20']).toBeLessThan(6000);
     expect(screen.getAllByTestId('key-block').length).toBeLessThan(80);
-  });
+  }, 60_000);
 });

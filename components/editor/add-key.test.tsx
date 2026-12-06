@@ -302,12 +302,14 @@ describe('Add key in Editor v2 (ED-21)', () => {
     await mount();
     const group = screen.getByTestId('namespace-group');
     fireEvent.click(within(group).getByRole('button'));
-    expect(group.getAttribute('aria-expanded')).toBe('false');
+    expect(group.querySelector('button')!.getAttribute('aria-expanded')).toBe('false');
     fireEvent.click(screen.getByTestId('editor-add-key'));
     type('identifier', 'mmm');
     fireEvent.keyDown(field('identifier'), { key: 'Enter' });
     await waitFor(() => expect(document.activeElement).toBe(row('k9', 'en')));
-    expect(screen.getByTestId('namespace-group').getAttribute('aria-expanded')).toBe('true');
+    expect(
+      screen.getByTestId('namespace-group').querySelector('button')!.getAttribute('aria-expanded'),
+    ).toBe('true');
     expect(keyOrder()).toEqual(['k0', 'k1', 'k9', 'k2']);
   });
 

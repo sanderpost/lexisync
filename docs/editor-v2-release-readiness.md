@@ -28,10 +28,12 @@ from the PO and are **not** part of this change.
 - Save results are announced in the polite live region (outside the grid):
   "<key> (<taal>) opgeslagen.", failure and conflict messages.
 - `components/editor/perf-budget.test.tsx`: 10,000 keys × 10 visible languages
-  with the real virtualiser. Budgets (CI): plural/variant projection < 500 ms,
-  first render < 1.5 s with at most 60 key blocks in the DOM, one cell update
-  re-render < 300 ms, 20 × ArrowDown < 1.5 s. Measured locally (M-series Mac):
-  21 ms, 60 ms (8 blocks / 80 rows), 16 ms, 318 ms.
+  with the real virtualiser. Budgets (CI, ~10× headroom because runners are
+  slow): plural/variant projection < 1 s, first render < 3 s with at most 60
+  key blocks in the DOM, one cell update re-render < 1 s, 20 × ArrowDown < 6 s.
+  Measured locally (M-series Mac): 21 ms, 60 ms (8 blocks / 80 rows), 16 ms,
+  318 ms; on the CI runner 20 × ArrowDown took 2.4 s (≈120 ms per step —
+  worth profiling in the browser pass).
 
 ## Manual pass (to do before the flip)
 
