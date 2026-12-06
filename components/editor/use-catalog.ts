@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { PluralView } from '@/lib/editor-v2/plurals';
+import type { VariantView } from '@/lib/editor-v2/variants';
 
 export type CatalogLang = { code: string; name: string; isSource: boolean };
 
@@ -28,6 +29,8 @@ export type CatalogKey = {
   duplicates?: number;
   /** ED-14: set on the view key of a plural group (projectPlurals). */
   plural?: PluralView<CatalogKey>;
+  /** ED-15: set on the row key of a gender variant group (projectVariants). */
+  variant?: VariantView<CatalogKey>;
   /** ED-14: a plural form that does not exist yet (created on save). */
   isNew?: boolean;
 };

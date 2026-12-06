@@ -18,6 +18,14 @@ const SLICES: Record<string, Record<string, string>> = {
     'cart.items_few': '{{count}} produkty',
     'cart.items_other': '{{count}} produktu',
   },
+  // ED-15: gender variants are plain context keys (also with plural suffixes).
+  de: {
+    friend: 'Eine Person',
+    friend_male: 'Ein Freund',
+    friend_female: 'Eine Freundin',
+    friends_male_one: '{{count}} Freund',
+    friends_male_other: '{{count}} Freunde',
+  },
 };
 
 vi.mock('lexisync', () => {
@@ -82,5 +90,31 @@ describe('plural CDN output with lexisync-react (i18next JSON v4)', () => {
         ],
       }
     `);
+  });
+});
+
+describe('context variant CDN output (ED-15)', () => {
+  it('t() with context (and count) resolves the plain context keys', async () => {
+    const i18n = await createLexiSyncI18n({
+      projectId: 'p1',
+      apiUrl: 'https://lexisync.example.com',
+      lng: 'de',
+      version: 'production',
+    });
+    expect([
+      i18n.t('friend'),
+      i18n.t('friend', { context: 'male' }),
+      i18n.t('friend', { context: 'female' }),
+      i18n.t('friend', { context: 'other' }),
+      i18n.t('friends', { context: 'male', count: 1 }),
+      i18n.t('friends', { context: 'male', count: 3 }),
+    ]).toEqual([
+      'Eine Person',
+      'Ein Freund',
+      'Eine Freundin',
+      'Eine Person',
+      '1 Freund',
+      '3 Freunde',
+    ]);
   });
 });

@@ -94,4 +94,34 @@ describe('tokens', () => {
     expect(sourcePlaceholder('{a}', 3)).toBeNull();
     expect(sourcePlaceholder(undefined, 1)).toBeNull();
   });
+
+  it('ICU plurals: categories the row language needs (ED-15)', () => {
+    const value = '{n, plural, one {# ding} other {# dingen}}';
+    expect(liveChecks({ source: value, value, isSource: false, lang: 'nl' })).toEqual([]);
+    const pl = liveChecks({ source: value, value, isSource: false, lang: 'pl' });
+    expect(pl).toEqual([
+      {
+        code: 'icu_plural_categories',
+        severity: 'warning',
+        message: 'ICU-meervoud mist categorieën voor pl: few, many',
+      },
+    ]);
+    const ar = '{n, plural, zero {0} one {1} two {2} few {f} many {m} other {o}}';
+    expect(liveChecks({ source: ar, value: ar, isSource: false, lang: 'ar' })).toEqual([]);
+    const ja = liveChecks({
+      source: '',
+      value: '{n, plural, one {x}}',
+      isSource: true,
+      lang: 'ja',
+    });
+    expect(ja.find((f) => f.code === 'icu_plural_categories')?.message).toBe(
+      'ICU-meervoud mist categorie voor ja: other',
+    );
+    // Unbalanced braces stay a blocking syntax error, shown inline.
+    expect(
+      liveChecks({ source: 'a', value: '{n, plural, one {x}', isSource: false, lang: 'nl' }).map(
+        (f) => f.code,
+      ),
+    ).toContain('invalid_message_syntax');
+  });
 });

@@ -32,7 +32,9 @@ import {
   type GridItem,
 } from '@/lib/editor-v2/navigation';
 import { canApprove, liveChecks, splitTokens } from '@/lib/editor-v2/live-checks';
-import { formValues, pluralPreview, stepTab, type PluralCategory } from '@/lib/editor-v2/plurals';
+import { hasIcu, icuSegments } from '@/lib/editor-v2/icu';
+import { formValues, pluralPreview, type PluralCategory } from '@/lib/editor-v2/plurals';
+import { rowContent, stepFlat } from '@/lib/editor-v2/variants';
 import {
   glossaryFindings,
   glossaryHits,
@@ -103,10 +105,17 @@ function likelyOverflows(v: string) {
 /** ED-13: glossary terms for every row, without threading them through KeyBlock. */
 const GlossaryContext = createContext<EditorGlossaryTerm[]>([]);
 const NO_TERMS: EditorGlossaryTerm[] = [];
-/** ED-14: switch a plural tab (view key id, language, category). */
-const PluralTabContext = createContext<(keyId: string, lang: string, cat: PluralCategory) => void>(
+/** ED-14/15: a tab change inside a row: a variant, and/or a plural form of a plural view key. */
+type TabChange = { variant?: string; pluralId?: string; cat?: PluralCategory };
+const PluralTabContext = createContext<(rowId: string, lang: string, change: TabChange) => void>(
   () => {},
 );
+
+/** The source text a language row compares with (active variant, same plural form). */
+function rowSource(key: CatalogKey, lang: string, source: string): string | undefined {
+  const content = rowContent(key, lang);
+  return content.plural?.sourceFor[lang] ?? content.translations[source];
+}
 
 export type LanguageGridProps = {
   keys: CatalogKey[];
@@ -132,6 +141,8 @@ export type LanguageGridProps = {
   onAssistKey?: (n: number) => void;
   /** ED-14: choose the plural form a language row shows (view key id). */
   onPluralTab?: (keyId: string, lang: string, cat: PluralCategory) => void;
+  /** ED-15: choose the gender variant a language row shows (row key id). */
+  onVariantTab?: (rowId: string, lang: string, variant: string) => void;
   /** ED-13: enabled glossary terms (source underlines, cell warnings). */
   glossary?: EditorGlossaryTerm[];
   /** Cmd/Ctrl+Shift+G: add the selected source text as a glossary term. */
@@ -425,14 +436,16 @@ export function LanguageGrid(props: LanguageGridProps) {
       case 'plural.prev': {
         if (focus?.type !== 'cell' || !cellKey) return;
         e.preventDefault();
-        const pl = cellKey.plural;
-        if (!pl) return setAnnouncement(NL.notPlural);
-        const tabs = pl.tabs[focus.lang];
-        switchTab(
-          cellKey.id,
-          focus.lang,
-          stepTab(tabs, pl.active[focus.lang], sc.id === 'plural.next' ? 1 : -1),
-        );
+        // ED-15: walks the variant × plural tabs of the row.
+        const next = stepFlat(cellKey, focus.lang, sc.id === 'plural.next' ? 1 : -1);
+        if (!next) return setAnnouncement(NL.notPlural);
+        const variantNow = cellKey.variant?.active[focus.lang];
+        switchTab(cellKey.id, focus.lang, {
+          ...(next.variant !== null && next.variant !== variantNow
+            ? { variant: next.variant }
+            : {}),
+          ...(next.pluralId ? { pluralId: next.pluralId, cat: next.cat! } : {}),
+        });
         return;
       }
       case 'glossary.quickAdd': {
@@ -485,10 +498,11 @@ export function LanguageGrid(props: LanguageGridProps) {
         return setAnnouncement(NL.approveDraft);
       }
       const findings = liveChecks({
-        source: key.plural?.sourceFor[lang] ?? key.translations[source],
+        source: rowSource(key, lang, source),
         value,
         isSource: false,
         maxLength: key.maxLength,
+        lang,
       });
       if (!canApprove(findings)) {
         const why = findings.filter((f) => f.severity === 'error').map((f) => f.message);
@@ -615,18 +629,27 @@ export function LanguageGrid(props: LanguageGridProps) {
     [saves, persist, go],
   );
 
-  // ED-14: switch the plural tab of a row. A row with an unsettled save keeps its tab.
+  // ED-14/15: switch a plural/variant tab of a row. A row with an unsettled save keeps its tab.
   const onPluralTab = props.onPluralTab;
+  const onVariantTab = props.onVariantTab;
   const switchTab = useCallback(
-    (keyId: string, lang: string, cat: PluralCategory) => {
-      const id = posId({ type: 'cell', keyId, lang });
+    (rowId: string, lang: string, change: TabChange) => {
+      const id = posId({ type: 'cell', keyId: rowId, lang });
       const entry = saves[id];
       if (entry && entry.state !== 'saved') return setAnnouncement(NL.pluralBusy);
       if (entry) setSaves(({ [id]: _drop, ...rest }) => rest);
-      onPluralTab?.(keyId, lang, cat);
-      setAnnouncement(NL.pluralTab(lang, cat));
+      const said: string[] = [];
+      if (change.variant !== undefined) {
+        onVariantTab?.(rowId, lang, change.variant);
+        said.push(NL.variantTab(lang, change.variant));
+      }
+      if (change.pluralId && change.cat) {
+        onPluralTab?.(change.pluralId, lang, change.cat);
+        said.push(NL.pluralTab(lang, change.cat));
+      }
+      setAnnouncement(said.join(' · '));
     },
-    [saves, onPluralTab],
+    [saves, onPluralTab, onVariantTab],
   );
 
   // After an undo the server value is the truth again.
@@ -762,6 +785,28 @@ export function LanguageGrid(props: LanguageGridProps) {
   );
 }
 
+/** ED-15: ICU structure highlighted; the message text keeps placeholder chips. */
+function IcuText({ text }: { text: string }) {
+  return (
+    <>
+      {icuSegments(text).map((seg, i) =>
+        seg.icu ? (
+          <span
+            key={i}
+            data-testid="icu-token"
+            title={NL.icuLegend}
+            className="font-mono text-[12px] text-sky-700"
+          >
+            {seg.text}
+          </span>
+        ) : (
+          <Chips key={i} text={seg.text} />
+        ),
+      )}
+    </>
+  );
+}
+
 /** Plain text with placeholder chips. */
 function Chips({ text }: { text: string }) {
   return (
@@ -781,6 +826,13 @@ function Chips({ text }: { text: string }) {
       )}
     </>
   );
+}
+
+/** The plural view of a row: its own, or the first plural variant (badge only). */
+function pluralOf(key: CatalogKey) {
+  if (key.plural) return key.plural;
+  const v = key.variant;
+  return v?.variants.map((x) => v.members[x].plural).find(Boolean);
 }
 
 function GroupRow({
@@ -894,13 +946,22 @@ const KeyBlock = memo(function KeyBlock(p: KeyBlockProps) {
               {key.identifier}
             </div>
           </div>
-          {key.plural && (
+          {key.variant && (
+            <span
+              data-testid="variant-badge"
+              title={NL.variantBadgeHint}
+              className="mt-0.5 mr-1 inline-block rounded bg-pink-50 px-1 text-[11px] text-pink-800"
+            >
+              {NL.variantBadge}
+            </span>
+          )}
+          {pluralOf(key) && (
             <span
               data-testid="plural-badge"
               title={NL.pluralBadgeHint}
               className="mt-0.5 mr-1 inline-block rounded bg-violet-50 px-1 text-[11px] text-violet-800"
             >
-              {key.plural.group.ordinal ? NL.ordinalBadge : NL.pluralBadge}
+              {pluralOf(key)!.group.ordinal ? NL.ordinalBadge : NL.pluralBadge}
             </span>
           )}
           {(key.duplicates ?? 0) > 1 && (
@@ -993,8 +1054,10 @@ function LanguageRow({
   }, [editing]);
   const stored = save?.value ?? keyData.translations[row.lang] ?? '';
   const value = editing && draft !== null ? draft : stored;
-  const sourceText = keyData.plural?.sourceFor[row.lang] ?? keyData.translations[source];
-  const plural = keyData.plural;
+  const content = rowContent(keyData, row.lang);
+  const sourceText = rowSource(keyData, row.lang, source);
+  const plural = content.plural;
+  const variant = keyData.variant;
   const switchTab = useContext(PluralTabContext);
   const meta = save
     ? { ...keyData.meta[row.lang], contentStatus: save.status }
@@ -1014,7 +1077,13 @@ function LanguageRow({
   const findings =
     focused || editing
       ? [
-          ...liveChecks({ source: sourceText, value, isSource, maxLength: keyData.maxLength }),
+          ...liveChecks({
+            source: sourceText,
+            value,
+            isSource,
+            maxLength: keyData.maxLength,
+            lang: row.lang,
+          }),
           ...termFindings,
         ]
       : termFindings;
@@ -1118,6 +1187,38 @@ function LanguageRow({
           )}
         </div>
       )}
+      {variant && (
+        <div
+          role="tablist"
+          aria-label={NL.variantTabs}
+          data-testid="variant-tabs"
+          className="mb-0.5 flex flex-wrap gap-1 text-[11px]"
+        >
+          {variant.variants.map((v) => {
+            const on = variant.active[row.lang] === v;
+            return (
+              <button
+                key={v}
+                type="button"
+                role="tab"
+                tabIndex={-1}
+                aria-selected={on}
+                data-variant={v}
+                onMouseDown={(e) => e.preventDefault()}
+                onClick={(e) => {
+                  e.stopPropagation();
+                  switchTab(keyData.id, row.lang, { variant: v });
+                }}
+                className={`rounded px-1.5 ${
+                  on ? 'bg-pink-600 text-white' : 'bg-slate-100 text-slate-700 hover:bg-slate-200'
+                }`}
+              >
+                {NL.variantLabel(v)}
+              </button>
+            );
+          })}
+        </div>
+      )}
       {plural && (
         <div
           role="tablist"
@@ -1142,7 +1243,7 @@ function LanguageRow({
                 onMouseDown={(e) => e.preventDefault()}
                 onClick={(e) => {
                   e.stopPropagation();
-                  switchTab(keyData.id, row.lang, cat);
+                  switchTab(keyData.id, row.lang, { pluralId: content.id, cat });
                 }}
                 className={`rounded px-1.5 font-mono ${
                   on ? 'bg-violet-600 text-white' : 'bg-slate-100 text-slate-700 hover:bg-slate-200'
@@ -1175,7 +1276,9 @@ function LanguageRow({
               clamped ? 'line-clamp-3' : ''
             }`}
           >
-            {isSource && glossary.length > 0 ? (
+            {hasIcu(value) ? (
+              <IcuText text={value} />
+            ) : isSource && glossary.length > 0 ? (
               glossarySegments(value, glossary).map((seg, i) =>
                 seg.terms.length > 0 ? (
                   <span

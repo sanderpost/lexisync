@@ -4,12 +4,14 @@
  * Errors block approving (not saving); warnings are informational.
  */
 import { checkTranslationPair, placeholders } from '@/lib/quality-checks';
+import { icuMissingCategories } from './icu';
 import { graphemeLength } from './row-status';
 
 export type LiveCode =
   | 'placeholder_mismatch'
   | 'invalid_message_syntax'
   | 'missing_plural_form'
+  | 'icu_plural_categories'
   | 'markup_mismatch'
   | 'leading_whitespace'
   | 'trailing_whitespace'
@@ -38,6 +40,8 @@ export function liveChecks(opts: {
   value: string;
   isSource: boolean;
   maxLength?: number | null;
+  /** Row language; enables the ICU plural category check (ED-15). */
+  lang?: string;
 }): LiveFinding[] {
   const { value, isSource } = opts;
   const source = opts.source ?? '';
@@ -101,6 +105,16 @@ export function liveChecks(opts: {
         message: sp
           ? `Eindigt niet met "${sp}" zoals de bron`
           : `Eindigt met "${tp}", de bron niet`,
+      });
+    }
+  }
+  if (opts.lang) {
+    const miss = icuMissingCategories(value, opts.lang);
+    if (miss.length) {
+      out.push({
+        code: 'icu_plural_categories',
+        severity: 'warning',
+        message: `ICU-meervoud mist categorie${miss.length === 1 ? '' : 'ën'} voor ${opts.lang}: ${miss.join(', ')}`,
       });
     }
   }
