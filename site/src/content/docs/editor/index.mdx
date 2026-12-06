@@ -1,0 +1,134 @@
+---
+title: The translation editor
+description: Layout, route tabs, filters and saving in the LexiSync translation editor.
+---
+
+import { Aside } from '@astrojs/starlight/components';
+
+The translation editor is where you write, review and publish strings. It
+opens when you pick a project in the dashboard (`/projects/<id>`) and is built
+for keyboard work: one row per language, every action has a shortcut, and
+every save creates a [revision](/revisions/).
+
+<Aside type="note" title="Interface language">
+The editor interface is in Dutch today. This guide gives the label you see on
+screen in *italics* the first time it appears, followed by what it does.
+</Aside>
+
+## Layout
+
+| Area | What it holds |
+| --- | --- |
+| **Top bar** | Breadcrumb *Projecten / project name* with the section tabs, a button to show or hide the sidebar, *Key toevoegen*, the publish button *Publiceer* with its counts, and a button to show or hide the right panel. |
+| **Sidebar** (*Filters*) | Search, namespaces, and the status and signal filters. |
+| **Grid** (*Vertalingen per key*) | One block per key. The source language is the first row, followed by one row per visible target language. |
+| **Right panel** (*Details*) | Four tabs: *Context*, *Assist*, *Historie* and *Reacties*. |
+| **Status bar** | Save state (*Alles opgeslagen*, *Opslaan…*, *Opslaan mislukt*), the size of the selection, and a hint for the most useful shortcuts. |
+
+The sidebar, right panel and key column can be resized by dragging their
+splitters, and the sidebar and panel can be collapsed with
+<kbd>Ctrl</kbd>/<kbd>⌘</kbd>+<kbd>B</kbd> and <kbd>Ctrl</kbd>/<kbd>⌘</kbd>+<kbd>.</kbd>.
+Widths and collapsed state are remembered per user in the browser.
+
+## Route tabs
+
+The sections of a project are separate pages, shown as tabs next to the
+breadcrumb. Each tab has its own URL, so you can bookmark or share it.
+
+| Tab | Path | Contents |
+| --- | --- | --- |
+| *Vertalingen* | `/projects/<id>` | The editor described in this section. |
+| *Kwaliteit* | `/projects/<id>/quality` | Quality checks for the project. |
+| *Intelligence* | `/projects/<id>/intelligence` | Auto-translate policy, style guide, glossary and jobs. See [Auto-translate](/auto-translate/). |
+| *Releases* | `/projects/<id>/releases` | Publication manifests, diff and *Restore to CDN*. See [Revisions](/revisions/). |
+| *CDN & audit* | `/projects/<id>/cdn` | Download statistics and the publish audit trail. |
+
+Older links of the form `?tab=` or `?view=` redirect to the matching page.
+
+## Finding keys
+
+- **Search.** Press <kbd>/</kbd> to jump to the search box. If the sidebar is
+  collapsed it opens first.
+- **Namespaces.** Pick one namespace or *Alle namespaces*.
+- **Progress.** A chip per language shows the percentage translated and,
+  after a dot, the percentage reviewed (hover for *nl: 82% vertaald, 40%
+  gereviewd*). Click the first figure to list the untranslated keys in that
+  language, the second to list the keys that still need review.
+- **Status.** Filter on *Niet vertaald*, *Concept*, *Te reviewen* or
+  *Gereviewd*. A row has exactly one status, and the first match wins:
+  untranslated (no value), draft, needs review (stale, or not yet approved),
+  reviewed. See [Drafts and publishing](/editor/drafts-publishing/).
+- **Signals.** Combine any of: *Verouderd* (source changed), *Heeft
+  problemen* (quality checks), *Te lang* (over the maximum length), *Door AI
+  vertaald*, *Dubbele bron* (same source as another key) and *Open
+  reacties*.
+- **Language for status and signals.** Status and signals apply to one
+  language, set with *Taal voor status en signalen*. By default that is the
+  first visible target language.
+- **Clear.** *Filters wissen* resets everything.
+
+The filters live in the URL (`status`, `flags`, `flang`), next to the
+[view settings](/editor/view-settings/), so a reload or a shared link shows
+the same list.
+
+## Editing
+
+1. Focus a language row and press <kbd>Enter</kbd> (or <kbd>F2</kbd>).
+2. Type. [Live checks](/editor/plurals-variants/#live-checks) run as you type.
+3. Press <kbd>Enter</kbd> to save and move on, <kbd>Esc</kbd> to cancel.
+
+Leaving a row by clicking elsewhere saves it too, without moving the focus. A failed save keeps your
+text in the row; press <kbd>Enter</kbd> to retry. The full list is in
+[Keyboard shortcuts](/editor/shortcuts/).
+
+### Adding a key
+
+*Key toevoegen* (or <kbd>Alt</kbd>+<kbd>N</kbd>) opens a form with the key,
+namespace, an optional description for translators, an optional maximum
+length (1 to 100000 characters) and the source text. Keys cannot contain
+spaces, and namespaces cannot contain spaces or `/`. A key that already
+exists in the namespace is refused. The new key is focused in the grid.
+
+### Description, maximum length and tags
+
+The *Context* tab shows the key, namespace, source text, description, maximum
+length and tags (comma separated). Press <kbd>E</kbd> to jump to the
+description. These feed the maximum-length check and are included in the AI
+prompt.
+
+### Conflicts and undo
+
+If someone else changed the same translation while you were editing, nothing
+is overwritten. The row offers *Hun versie*, *Mijn versie* or *Samenvoegen*.
+
+<kbd>Ctrl</kbd>/<kbd>⌘</kbd>+<kbd>Z</kbd> undoes your last saved change (up
+to 50 in a session). An undo is itself saved as a new revision, and it is
+refused if someone else changed the row since.
+
+### Approving
+
+<kbd>R</kbd> approves the focused translation, <kbd>U</kbd> reopens it. A
+translation with quality errors, an empty value or a draft cannot be
+approved, and the source language never needs review.
+
+### Bulk actions
+
+<kbd>Space</kbd> selects a language row, <kbd>Shift</kbd>+<kbd>↑</kbd>/<kbd>↓</kbd>
+extends the selection, <kbd>Ctrl</kbd>/<kbd>⌘</kbd>+<kbd>A</kbd> selects every row
+of the current filter (up to 5000). Source rows cannot be selected. The bulk bar offers:
+
+- *Goedkeuren* and *Opnieuw beoordelen*
+- *Bron kopiëren* (copy the source into the targets)
+- *Wissen* (clear the values; asks for confirmation and creates revisions)
+- *AI vertalen*, which runs as a job in segments of 25 with progress in the
+  status bar and a *Annuleren* button. Already translated rows are skipped
+  and the results are saved as drafts.
+- *Tag toevoegen*
+
+### Same source, other keys
+
+When several keys have the same source text, a badge shows *n× zelfde
+bron*. After you save one of them, the editor asks *Ook toepassen op n
+andere keys?* Empty keys are always filled. Keys with a different
+translation are only overwritten if you tick them. The copy is a normal
+write; the keys are never linked at runtime.

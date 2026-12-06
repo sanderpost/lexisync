@@ -1,0 +1,60 @@
+---
+title: Drafts, review and publishing
+description: How translation status works in the editor, what a draft is, and what Publiceer sends to the CDN.
+---
+
+import { Aside } from '@astrojs/starlight/components';
+
+## Status of a translation
+
+Every language row of a key has exactly one status. The first rule that
+matches wins:
+
+| Status | Label | When |
+| --- | --- | --- |
+| Untranslated | *Niet vertaald* | No row, or an empty value. |
+| Draft | *Concept* | The value was saved as a draft. |
+| Needs review | *Te reviewen* | A target that is stale (the source changed), or not yet approved. |
+| Reviewed | *Gereviewd* | Everything else. A source row with a value counts as reviewed. |
+
+Translations that came from the source language itself (origin `reference`)
+count as approved. The sidebar filters, the progress chips and the grid all
+use the same definition, so the numbers always agree.
+
+## Drafts versus published values
+
+A **draft** is a value that is saved but not ready to ship.
+
+- <kbd>Enter</kbd> saves a value as **active**: it can be reviewed and
+  published.
+- <kbd>Alt</kbd>+<kbd>Enter</kbd> saves it as a **draft**.
+- Bulk *AI vertalen* saves its results as drafts. An AI suggestion from
+  Assist is not saved at all until you accept and save it.
+- A draft cannot be approved. Save it with <kbd>Enter</kbd> first, which turns
+  it into an active value.
+- Values saved before drafts existed count as active.
+
+**Drafts are never published.** The key is left out of that language's CDN
+file, so i18next falls back to the project's fallback language for it. Drafts
+are still revisions, appear in the history and stay in the editor.
+
+## Publishing
+
+*Publiceer* in the top bar publishes the whole catalog (all namespaces and
+all languages) as `production` after you confirm. The button shows what will
+happen, for example *120 gepubliceerd · 3 concepten niet*, and the
+confirmation repeats how many drafts are held back.
+
+Publishing creates a publication manifest and updates the CDN as described in
+[Revisions](/revisions/), and the review rules still apply: depending on your
+[review policy](/translation-flow/#review-modes), translations that need
+approval do not ship until they are approved.
+
+Rolling back a published version is done on the *Releases* tab and does not
+change what is in the editor.
+
+<Aside type="tip" title="A safe way to work">
+Save work in progress with <kbd>Alt</kbd>+<kbd>Enter</kbd>. Filter on *Concept*
+to find every draft, finish them with <kbd>Enter</kbd>, approve with
+<kbd>R</kbd> and publish when the counts look right.
+</Aside>

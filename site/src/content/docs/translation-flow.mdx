@@ -46,9 +46,9 @@ publishing.
 ## First-time setup checklist
 
 1. **Push source** for `en` — 100% filled is required for any publish.
-2. **Add target languages** in project settings. They appear as empty columns in the editor.
-3. **Translate all missing** from the editor toolbar (per language) or **Translate all languages** for parallel runs.
-4. **Review** the `Unapproved` count — open the Quality tab, bulk-approve AI generations, or edit per cell.
+2. **Add target languages** in project settings. They appear as extra rows under every key in the editor.
+3. **Translate all missing**: filter on *Niet vertaald* for a language, select the rows (Ctrl/Cmd+A) and use *AI vertalen* in the bulk bar, or start a fill-missing job on the Intelligence tab.
+4. **Review** the `Unapproved` count — filter on *Te reviewen*, press R on a row or use *Goedkeuren* in the bulk bar, or edit per row.
 5. **Publish** a version (e.g. `production`). Approved keys ship to the CDN tag.
 6. **Ship** by pointing your app at the tag (`version: production`). Floating tags update on the next reload.
 
@@ -82,36 +82,17 @@ The default `review` policy decides whether a write blocks publishing:
 - **Stale**: source changed since this translation was written; AI or human refresh recommended.
 - **Block**: quality-check failure preventing publish (configurable in project quality settings).
 
-## Get-to-CDN banner
+## Getting to the CDN in the editor
 
-The catalog editor shows a sticky banner above the AI toolbar that lists
-everything still blocking publish, in the exact order you need to fix it.
-The banner has a Next button for the current blocker; Review filters the
-catalog to unapproved keys for that language. Click Next to advance, then
-the banner repaints on the next poll.
+The editor keeps the blockers in view instead of walking you through a wizard.
+Work through them in this order:
 
-### How the steps are ordered
+1. **Source ready**: the reference language must be 100% filled. An empty source row reads *Lege bron, druk op Enter om te schrijven*; fill it first.
+2. **Per target language**: empty rows block publishing; stale rows warn, and block only if your `blockPublishOn` policy says so. The progress chip of each language shows the translated and reviewed percentage, and a click on it lists the missing or unreviewed keys.
+3. **Review pending**: AI writes that the project's review policy requires approval for. Filter on *Te reviewen*, then approve with R or in bulk.
+4. **Drafts**: values saved as a *Concept* are left out of the publish. *Publiceer* shows how many are held back.
+5. **Publish**: *Publiceer* confirms and publishes the catalog as `production`.
 
-1. **Source ready** — is the reference language 100% filled?
-2. **Per target language** — empty keys (block) and stale rows (warn; block only if your `blockPublishOn` policy says so)
-3. **Review pending** — AI writes that the project's review policy requires approval for
-4. **Publish** — aggregate blocker check across every step
-
-### Why a banner, not a wizard
-
-The banner never blocks you. You can keep working in the editor while
-blockers are visible — when you fix something (translate, refresh stale,
-approve) the banner updates on the next poll (5 seconds while blockers
-exist, 30 seconds once ready).
-
-Example: “Get to CDN: 3 step(s) to go” might list empty source keys, a
-target language with empty + stale rows, and unapproved AI writes, each
-with a Fix / Refresh / Approve action.
-
-<Aside type="tip" title="Customising actions">
-The banner dispatches `lexisync:action` CustomEvents on `window` with a
-small payload object. The catalog editor listens and forwards to existing
-flows (`runAiTranslate`, bulk approve, publish). You can install your own
-listener to redirect actions to a different UI without touching the banner
-itself.
-</Aside>
+The counts and chips update as you work and when teammates change something
+(see [Live updates](/editor/live/)). See [Drafts, review and publishing](/editor/drafts-publishing/)
+for how the editor decides what ships.

@@ -1,6 +1,6 @@
 ---
 title: Dashboard UI
-description: Tour of the LexiSync dashboard — projects, catalog editor, publishes, and releases.
+description: Tour of the LexiSync dashboard — projects, the translation editor, publishes, and releases.
 ---
 
 import { Aside } from '@astrojs/starlight/components';
@@ -10,19 +10,25 @@ your self-hosted instance (the app origin you set as `NEXT_PUBLIC_APP_URL`).
 
 ## Projects
 
-- List of projects in your organization; click one to open the catalog editor.
+- List of projects in your organization; click one to open the translation editor.
 - Create a project from the dashboard.
 
-## Translate & publish (catalog editor)
+## Translate & publish (translation editor)
 
-- **Columns to show** — toggle languages (e.g. `en` + `nl`) side by side. Blur a cell to save the working copy (creates a revision).
-- **Add language** — register a new locale code; fill translations then publish.
-- **AI translate** — runs as an Intelligence job and fills only missing/empty targets (or keys where source changed after a prior AI run). Origin tagged `ai`. Requires an AI provider key; see [AI translate](/ai/).
+A project opens in the translation editor, with the project sections as tabs
+next to the breadcrumb: *Vertalingen*, *Kwaliteit*, *Intelligence*, *Releases* and
+*CDN & audit*. The editor has its own guide: see
+[The translation editor](/editor/), [Keyboard shortcuts](/editor/shortcuts/) and the
+pages that follow it.
+
+- **Edit** — one row per language under each key. Press Enter to save (a revision is created), Alt+Enter to save as a [draft](/editor/drafts-publishing/). Choose the languages you see in [Weergave](/editor/view-settings/).
+- **Add key** and **add language** — *Key toevoegen* (Alt+N) creates a key with its source text; register a new locale code in project settings, then fill translations and publish.
+- **AI translate** — bulk *AI vertalen* on a selection runs as an Intelligence job, skips rows that are already translated and saves drafts. A single AI suggestion is available per row in [Assist](/editor/assist/). Both need an AI provider key; see [AI translate](/ai/).
 - **Intelligence tab** — configure auto-translate policy, style guide, glossary; start fill-missing / refresh-stale jobs, retry quarantined segments, and drain the outbox. See [Auto-translate](/auto-translate/).
-- **Publish catalog** — freezes the *entire* catalog (all namespaces × all languages) into a named version such as `production`. Creates a **PublicationManifest** (exact revision IDs + value snapshots) then materializes the CDN via an outbox job.
-- **Releases & history** — list publication manifests, *Restore to CDN* (rollback without editing the working copy), diff two manifests, per-key revision history + restore into the editor.
-- **CDN stats & audit** — download hits per version; who published when.
-- Cell badges: `stale` when source changed after a target was last set; origin (`ai`, `sync`, …).
+- **Publish catalog** — *Publiceer* freezes the *entire* catalog (all namespaces × all languages) into the `production` version. Creates a **PublicationManifest** (exact revision IDs + value snapshots) then materializes the CDN via an outbox job. Drafts are not published.
+- **Releases tab** — list publication manifests, *Restore to CDN* (rollback without editing the working copy) and diff two manifests. Per-key revision history and restore into the editor are in the [history panel](/editor/history/).
+- **CDN & audit tab** — download hits per version; who published when.
+- Row signals: *Verouderd* (stale) when the source changed after a target was last set, and the origin of the last revision (AI, vertaalgeheugen, sync, …).
 
 <Aside type="note" title="Working copy vs published">
 Edits land on the live working copy (conceptually version `latest`). Apps

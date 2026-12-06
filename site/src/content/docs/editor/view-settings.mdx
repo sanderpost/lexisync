@@ -1,0 +1,77 @@
+---
+title: Weergave (view settings)
+description: Choose which languages the editor shows, how rows are stacked and what Enter does.
+---
+
+import { Aside } from '@astrojs/starlight/components';
+
+*Weergave* controls how the grid looks, not what it contains. Open it from
+the toolbar or with <kbd>Ctrl</kbd>/<kbd>⌘</kbd>+<kbd>,</kbd>. Filters (what
+you search for) are separate; see [The translation editor](/editor/).
+
+Settings are stored per user and per project in the browser, and mirrored in
+the URL so a view can be shared. A link that carries view parameters wins
+over what is stored.
+
+## Languages
+
+- **Talen** lists the project's target languages. Tick the ones you want to
+  see. Reorder them by dragging, or with the *omhoog* and *omlaag* buttons
+  (keyboard: <kbd>Alt</kbd>+<kbd>↑</kbd>/<kbd>↓</kbd> on a language).
+- The **source language** is never in this list. It is the first row of every
+  key (*Toon bronrij*), and you can hide it.
+- *Toon lege vertalingen van verborgen talen* adds a row for a hidden
+  language only where its value is missing, so gaps do not go unnoticed.
+
+URL parameter: `langs=nl,de`.
+
+## Presets
+
+*Preset: alleen bron + een doeltaal* shows the source and one target
+language. Press <kbd>1</kbd> to apply it: with a single target language it
+applies at once, with several you pick the language first. The preset sets
+the visible languages to that one language and turns the source row on. All
+other settings stay as they were.
+
+## Rows and density
+
+| Setting | Label | Default |
+| --- | --- | --- |
+| Source row | *Toon bronrij (altijd bovenaan)* | on |
+| Hidden languages with missing values | *Toon lege vertalingen van verborgen talen* | off |
+| Collapse inactive keys to the active language | *Klap inactieve keys in tot de actieve taal* | off |
+| Key metadata below the key | *Toon metadata onder de key (omschrijving, limiet, tags)* | on |
+| Clamp inactive rows to 3 lines | *Klem niet-actieve rijen af op 3 regels* | on |
+| Character count and placeholder check in the row header | *Toon tekenteller en plaatshoudercheck in de rijkop* | on |
+| Group by namespace | *Groepeer op namespace* | on |
+| Density | *Dichtheid*: *Compact* or *Comfortabel* | compact |
+
+The matching URL parameters are `src`, `showEmpty`, `collapse`, `meta`,
+`clamp`, `chrome`, `group` and `density` (`compact` or `comfortable`).
+
+The character counter counts what a person sees (grapheme clusters), so an
+emoji or an accented letter counts once.
+
+## Enter behaviour
+
+*Enter slaat op en gaat naar:* decides where the cursor goes after you save
+with <kbd>Enter</kbd> or <kbd>Alt</kbd>+<kbd>Enter</kbd>.
+
+| Option | Label | What happens |
+| --- | --- | --- |
+| `nextKey` (default) | *Zelfde taal, volgende key* | Stay in the same language and go to the next key. Good for translating one language top to bottom. |
+| `nextRow` | *Volgende zichtbare rij* | Go to the next visible language row, which can be the next language of the same key. Good when you translate one key into every language. |
+
+URL parameter: `enter=nextKey` or `enter=nextRow`. Clicking away from a row
+saves it without moving.
+
+## Single-key shortcuts
+
+*Enkele-lettertoetsen* turns the shortcuts without <kbd>Ctrl</kbd>/<kbd>⌘</kbd> or
+<kbd>Alt</kbd> on or off (URL parameter `keys`). See
+[Keyboard shortcuts](/editor/shortcuts/).
+
+<Aside type="tip">
+Share a view by copying the URL after you set it up. Teammates who open the
+link see the same languages, order and density.
+</Aside>

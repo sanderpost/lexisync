@@ -1,0 +1,114 @@
+---
+title: Keyboard shortcuts
+description: Every shortcut in the LexiSync translation editor, for Windows, Linux and macOS.
+---
+
+import { Aside } from '@astrojs/starlight/components';
+
+Press <kbd>?</kbd> in the editor for the same list with search, or
+<kbd>Ctrl</kbd>/<kbd>⌘</kbd>+<kbd>K</kbd> to open the command palette and run
+a command by name.
+
+<Aside type="note" title="Single-key shortcuts">
+Shortcuts without <kbd>Ctrl</kbd>/<kbd>⌘</kbd> or <kbd>Alt</kbd> (<kbd>N</kbd>,
+<kbd>P</kbd>, <kbd>E</kbd>, <kbd>A</kbd>, <kbd>R</kbd>, <kbd>U</kbd>, <kbd>1</kbd>,
+<kbd>/</kbd>, <kbd>?</kbd>, <kbd>[</kbd>, <kbd>]</kbd> and <kbd>Space</kbd>) never fire
+while you type in a text field. You can switch them off completely in
+<a href="/editor/view-settings/">Weergave</a> (<em>Enkele-lettertoetsen</em>),
+which helps speech-input and one-handed use.
+</Aside>
+
+**Mod** below means <kbd>Ctrl</kbd> on Windows and Linux and <kbd>⌘</kbd> on macOS.
+The editor never takes combinations the browser needs, such as
+<kbd>Mod</kbd>+<kbd>T</kbd>, <kbd>Mod</kbd>+<kbd>W</kbd>, <kbd>Mod</kbd>+<kbd>L</kbd>, <kbd>Mod</kbd>+<kbd>1…9</kbd> or
+<kbd>Tab</kbd>.
+
+## Quick reference
+
+| Shortcut | What it does |
+| --- | --- |
+| <kbd>/</kbd> | Search |
+| <kbd>Mod</kbd>+<kbd>K</kbd> | Command palette |
+| <kbd>Alt</kbd>+<kbd>N</kbd> | Add a key (not while typing in a field) |
+| <kbd>Alt</kbd>+<kbd>1</kbd>…<kbd>9</kbd> | Take Assist suggestion *n*, or copy language *n* from the Context tab |
+| <kbd>Alt</kbd>+<kbd>←</kbd> / <kbd>→</kbd> | Previous or next plural form or variant in the language row |
+| <kbd>Enter</kbd> | Start editing; while editing, save and move on |
+
+## What Enter does
+
+| Where | Key | Result |
+| --- | --- | --- |
+| Grid | <kbd>Enter</kbd> or <kbd>F2</kbd> | Start editing the focused language row. |
+| Editing | <kbd>Enter</kbd> | Save, then move on. Where to is a [view setting](/editor/view-settings/#enter-behaviour): *Zelfde taal, volgende key* (default) or *Volgende zichtbare rij*. |
+| Editing | <kbd>Alt</kbd>+<kbd>Enter</kbd> | Save as a [draft](/editor/drafts-publishing/) and move on in the same way. |
+| Editing | <kbd>Shift</kbd>+<kbd>Enter</kbd> | Insert a new line. |
+| Editing | <kbd>Esc</kbd> | Cancel and keep the previous value. |
+| Editing | Click elsewhere | Saves the row without moving. |
+| Add key and glossary dialogs | <kbd>Enter</kbd> | Confirm. <kbd>Esc</kbd> cancels. |
+| Same-source offer | <kbd>Enter</kbd> / <kbd>Esc</kbd> | Apply to the other keys / skip. |
+
+Saving a value you did not change creates no revision. The one exception is the status: <kbd>Enter</kbd> on an unchanged draft makes it active, and <kbd>Alt</kbd>+<kbd>Enter</kbd> on an unchanged value turns it into a draft.
+
+## Full list
+
+### Navigation
+
+| Windows / Linux | macOS | Works | Action |
+| --- | --- | --- | --- |
+| `↓` | `↓` | Grid | Next language row |
+| `↑` | `↑` | Grid | Previous language row |
+| `Alt+↓` | `⌥↓` | Grid | Same language, next key |
+| `Alt+↑` | `⌥↑` | Grid | Same language, previous key |
+| `Ctrl+↓` or `]` | `⌘↓` or `]` | Grid | Next key |
+| `Ctrl+↑` or `[` | `⌘↑` or `[` | Grid | Previous key |
+| `PageDown` | `PageDown` | Grid | Down 10 rows |
+| `PageUp` | `PageUp` | Grid | Up 10 rows |
+| `Ctrl+Home` | `⌘Home` | Grid | First row |
+| `Ctrl+End` | `⌘End` | Grid | Last loaded row |
+| `N` | `N` | Grid | Next key that needs attention in the active language (anything not yet reviewed) |
+| `P` or `Shift+N` | `P` or `⇧N` | Grid | Previous key that needs attention in the active language |
+| `←` | `←` | Grid | Collapse the namespace (on a group row) |
+| `→` | `→` | Grid | Expand the namespace (on a group row) |
+
+### Editing and review
+
+| Windows / Linux | macOS | Works | Action |
+| --- | --- | --- | --- |
+| `Enter` or `F2` | `Enter` or `F2` | Grid | Edit the focused language row |
+| `Enter` | `Enter` | While editing | Save and move on (where to is set in Weergave) |
+| `Alt+Enter` | `⌥Enter` | While editing | Save as draft and move on |
+| `Shift+Enter` | `⇧Enter` | While editing | New line in the value |
+| `Esc` | `Esc` | While editing | Cancel editing, keep the old value |
+| `Alt+Shift+1…9` | `⌥⇧1…9` | While editing | Insert placeholder *n* from the source |
+| `E` | `E` | Grid | Edit the key description (opens the Context tab) (also in the palette) |
+| `Alt+1…9` | `⌥1…9` | Grid | Take Assist suggestion *n* — or, with the Context tab open, copy language *n* into the editor (also while editing; not saved yet) |
+| `A` | `A` | Grid | Ask for an AI suggestion for this translation (nothing is saved) |
+| `Space` | `Space` | Grid | Select or deselect the language row |
+| `Shift+↓` | `⇧↓` | Grid | Extend the selection to the next language row |
+| `Shift+↑` | `⇧↑` | Grid | Extend the selection to the previous language row |
+| `Ctrl+A` | `⌘A` | Grid | Select every visible language row of the current filter |
+| `Ctrl+G` | `⌘G` | While editing | Ask for an AI suggestion while editing |
+| `Alt+→` | `⌥→` | Grid | Next plural form or variant in this language row |
+| `Alt+←` | `⌥←` | Grid | Previous plural form or variant in this language row |
+| `Ctrl+Shift+G` | `⌘⇧G` | Grid | Add the selected source text as a glossary term |
+| `Ctrl+Z` | `⌘Z` | Grid | Undo the last saved change |
+| `R` | `R` | Grid | Approve (not while the quality checks report errors) |
+| `U` | `U` | Grid | Reopen for review |
+
+### View
+
+| Windows / Linux | macOS | Works | Action |
+| --- | --- | --- | --- |
+| `Ctrl+B` | `⌘B` | Anywhere | Show or hide the filter sidebar (also in the palette) |
+| `Ctrl+.` | `⌘.` | Anywhere | Show or hide the right panel (also in the palette) |
+| `Ctrl+,` | `⌘,` | Anywhere | Open Weergave (view settings) (also in the palette) |
+| `1` | `1` | Anywhere | Preset: source + one target language (also in the palette) |
+
+### General
+
+| Windows / Linux | macOS | Works | Action |
+| --- | --- | --- | --- |
+| `/` | `/` | Anywhere | Search (opens the sidebar if it is collapsed) (also in the palette) |
+| `Alt+N` | `⌥N` | Anywhere | Add key (also in the palette, not while typing) |
+| `?` | `?` | Anywhere | Show all shortcuts (also in the palette) |
+| `Ctrl+K` | `⌘K` | Anywhere | Open the command palette |
