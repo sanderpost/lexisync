@@ -139,8 +139,10 @@ describe('LanguageGrid (ED-2)', () => {
     expect(rows[1].className).toContain('bg-white');
     expect(within(rows[0]).getByText('bron')).toBeTruthy();
     // The key column is sticky and spans the block.
-    const rh = within(block).getByRole('rowheader');
+    // ED-20: visual only (aria-hidden); each language row names the key.
+    const rh = block.querySelector<HTMLElement>('[id^="kcol-"]')!;
     expect(rh.className).toContain('sticky');
+    expect(rh.getAttribute('aria-hidden')).toBe('true');
   });
 
   it('shows the key metadata line when metadata is on, and hides it otherwise', () => {
@@ -262,16 +264,16 @@ describe('LanguageGrid (ED-2)', () => {
     const group = () => screen.getAllByTestId('namespace-group')[0];
     act(() => group().focus());
     press('ArrowLeft');
-    expect(group().getAttribute('aria-expanded')).toBe('false');
+    expect(group().querySelector('button')!.getAttribute('aria-expanded')).toBe('false');
     expect(screen.getAllByTestId('key-block')).toHaveLength(1);
     press('ArrowRight');
     expect(screen.getAllByTestId('key-block')).toHaveLength(3);
     press('Enter');
-    expect(group().getAttribute('aria-expanded')).toBe('false');
+    expect(group().querySelector('button')!.getAttribute('aria-expanded')).toBe('false');
     press(' ');
-    expect(group().getAttribute('aria-expanded')).toBe('true');
+    expect(group().querySelector('button')!.getAttribute('aria-expanded')).toBe('true');
     fireEvent.click(within(group()).getByRole('button'));
-    expect(group().getAttribute('aria-expanded')).toBe('false');
+    expect(group().querySelector('button')!.getAttribute('aria-expanded')).toBe('false');
     expect(group().textContent).toContain('2 keys');
   });
 
@@ -294,7 +296,7 @@ describe('LanguageGrid (ED-2)', () => {
     cleanup();
     const again = setup({ hasMore: true, loadingMore: true });
     expect(again.onEndReached).not.toHaveBeenCalled();
-    expect(screen.getByRole('status').textContent).toBe('Meer laden…');
+    expect(screen.getByText('Meer laden…')).toBeTruthy();
   });
 
   it('Enter edits in CodeMirror; Enter saves and moves to the same language in the next key', async () => {

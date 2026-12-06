@@ -276,7 +276,7 @@ const SCENARIOS: Record<ShortcutId, () => Promise<void>> = {
     await mount();
     at(group('a'));
     key('ArrowLeft');
-    expect(group('a').getAttribute('aria-expanded')).toBe('false');
+    expect(group('a').querySelector('button')!.getAttribute('aria-expanded')).toBe('false');
     expect(row('k1', 'en')).toBeNull();
   },
   'group.expand': async () => {
@@ -288,7 +288,7 @@ const SCENARIOS: Record<ShortcutId, () => Promise<void>> = {
     // Enter and Space toggle too; arrows on a cell do nothing.
     key('Enter');
     key(' ');
-    expect(group('a').getAttribute('aria-expanded')).toBe('true');
+    expect(group('a').querySelector('button')!.getAttribute('aria-expanded')).toBe('true');
     at(row('k1', 'en'));
     key('ArrowLeft');
     expect(active()).toBe(row('k1', 'en'));

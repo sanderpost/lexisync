@@ -30,6 +30,11 @@ The app/Docker image and the npm packages (`lexisync`, `lexisync-react`,
   goes through the conflict check). An avatar shows who is editing a language row. Presence is
   kept in server memory (no database change); on multi-instance hosting it only covers users
   on the same instance.
+- Editor v2 accessibility and performance audit (ED-20): axe (WCAG A/AA) on the grid, panels
+  and dialogs with zero violations; language rows are ARIA rows named "key · taal · status ·
+  waarde" inside a row group per key, the key column is their description; save results are
+  announced in a polite live region; a perf budget test for 10,000 keys × 10 languages. See
+  `docs/editor-v2-release-readiness.md`. The flag default is unchanged.
 
 ### Removed
 - In-app documentation at `/docs`. Product docs live at [https://lexisync.app](https://lexisync.app).
