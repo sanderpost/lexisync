@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect } from 'react';
-import { NL } from './copy-nl';
+import { useEditorT } from './use-editor-t';
 
 export type PropagateOther = {
   keyId: string;
@@ -36,6 +36,7 @@ export function PropagateOffer({
   onYes: () => void;
   onNo: () => void;
 }) {
+  const t = useEditorT();
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       const el = e.target as HTMLElement | null;
@@ -59,30 +60,30 @@ export function PropagateOffer({
   return (
     <div
       role="group"
-      aria-label={NL.propagateQuestion(offer.empty.length)}
+      aria-label={t('propagateQuestion', { count: offer.empty.length })}
       data-testid="propagate-offer"
       className="border-b border-lx-line bg-amber-50 px-3 py-1.5 text-[12px] text-slate-800"
     >
       <div className="flex flex-wrap items-center gap-2">
-        <span className="font-medium">{NL.propagateQuestion(offer.empty.length)}</span>
+        <span className="font-medium">{t('propagateQuestion', { count: offer.empty.length })}</span>
         <button
           type="button"
           onClick={onYes}
           className="rounded border border-lx-line bg-white px-2 py-0.5 hover:border-lx-accent"
         >
-          {NL.propagateYes}
+          {t('propagateYes')}
         </button>
         <button
           type="button"
           onClick={onNo}
           className="rounded border border-lx-line bg-white px-2 py-0.5 hover:border-lx-accent"
         >
-          {NL.propagateNo}
+          {t('propagateNo')}
         </button>
       </div>
       {offer.different.length > 0 && (
         <fieldset className="mt-1">
-          <legend className="text-[11px] text-slate-600">{NL.propagateDifferent}</legend>
+          <legend className="text-[11px] text-slate-600">{t('propagateDifferent')}</legend>
           {offer.different.map((d) => (
             <label key={d.keyId} className="mr-3 inline-flex items-center gap-1">
               <input

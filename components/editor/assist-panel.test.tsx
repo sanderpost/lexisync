@@ -54,7 +54,6 @@ const ASSIST = (keyId: string) => ({
       kind: 'tm',
       text: 'Dit bestand opslaan',
       score: 71,
-      label: 'TM 71%',
       diff: [
         { op: 'eq', text: 'Save ' },
         { op: 'del', text: 'this' },
@@ -67,7 +66,7 @@ const ASSIST = (keyId: string) => ({
       kind: 'glossary',
       text: 'bestand',
       score: 0,
-      label: 'Glossary: file',
+      ref: 'file',
       pick: { kind: 'glossary', termId: 'g1' },
     },
   ],
@@ -127,8 +126,13 @@ beforeEach(() => {
               kind: 'ai',
               text: 'Opslaan',
               score: 0,
-              label: 'AI (met fout)',
-              findings: [{ severity: 'error', message: 'Plaatshouders wijken af' }],
+              findings: [
+                {
+                  code: 'placeholder_mismatch',
+                  severity: 'error',
+                  params: { missing: ['{{n}}'] },
+                },
+              ],
               pick: { kind: 'ai', model: 'm' },
             },
           }),
@@ -254,7 +258,9 @@ describe('ED-10 AI suggestion in Assist', () => {
         'glossary',
       ]),
     );
-    expect(screen.getByText('✗ Plaatshouders wijken af')).toBeTruthy();
+    expect(
+      screen.getByText('✗ Plaatshouders wijken af van de bron (ontbreekt: {{n}})'),
+    ).toBeTruthy();
     expect(screen.getByTestId('editor-statusbar').textContent).toContain(
       'AI-voorstel staat in Assist als 2 (Alt+2).',
     );
@@ -294,11 +300,10 @@ describe('AssistPanel', () => {
                 kind: 'ai',
                 text: 'x',
                 score: 0,
-                label: 'AI',
                 pick: { kind: 'ai' },
                 findings: [
-                  { severity: 'error', message: 'Plaatshouder ontbreekt' },
-                  { severity: 'warning', message: 'Let op' },
+                  { code: 'invalid_message_syntax', severity: 'error' },
+                  { code: 'double_space', severity: 'warning' },
                 ],
               },
             ],
@@ -310,7 +315,7 @@ describe('AssistPanel', () => {
         onAccept={() => {}}
       />,
     );
-    expect(screen.getByText('✗ Plaatshouder ontbreekt')).toBeTruthy();
-    expect(screen.getByText('! Let op')).toBeTruthy();
+    expect(screen.getByText('✗ Accolades of haken zijn niet in balans')).toBeTruthy();
+    expect(screen.getByText('! Dubbele spatie')).toBeTruthy();
   });
 });

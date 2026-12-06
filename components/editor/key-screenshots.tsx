@@ -8,14 +8,14 @@ import {
   type Rect,
   type ScreenshotDto,
 } from '@/lib/editor-v2/screenshots';
-import { NL } from './copy-nl';
+import { useEditorT } from './use-editor-t';
 
 type Msg = '' | 'tooLarge' | 'wrongType' | 'failed';
-const MSG: Record<Exclude<Msg, ''>, string> = {
-  tooLarge: NL.shotsTooLarge,
-  wrongType: NL.shotsWrongType,
-  failed: NL.shotsFailed,
-};
+const MSG_KEY = {
+  tooLarge: 'shotsTooLarge',
+  wrongType: 'shotsWrongType',
+  failed: 'shotsFailed',
+} as const;
 
 /** ED-18: screenshots of one key (list, upload, link existing, highlight, unlink). */
 export function useKeyScreenshots(projectId: string, keyId: string) {
@@ -125,6 +125,7 @@ function ShotView({
   onRect: (rect: Rect | null) => void;
   onUnlink: () => void;
 }) {
+  const t = useEditorT();
   const box = useRef<HTMLDivElement>(null);
   const [start, setStart] = useState<{ x: number; y: number } | null>(null);
   const [draft, setDraft] = useState<Rect | null>(null);
@@ -139,7 +140,7 @@ function ShotView({
     <div
       role="dialog"
       aria-modal="true"
-      aria-label={NL.shots}
+      aria-label={t('shots')}
       data-testid="shot-view"
       className="fixed inset-0 z-50 flex flex-col items-center justify-center gap-2 bg-slate-900/80 p-6"
       onKeyDown={(e) => {
@@ -150,7 +151,7 @@ function ShotView({
       }}
     >
       <div className="flex w-full max-w-5xl items-center gap-2 text-xs text-white">
-        <span className="flex-1">{NL.shotsDrawHint}</span>
+        <span className="flex-1">{t('shotsDrawHint')}</span>
         {shot.rect && (
           <button
             type="button"
@@ -158,7 +159,7 @@ function ShotView({
             onClick={() => onRect(null)}
             className="rounded bg-white/10 px-2 py-1 hover:bg-white/20"
           >
-            {NL.shotsClearRect}
+            {t('shotsClearRect')}
           </button>
         )}
         <button
@@ -167,7 +168,7 @@ function ShotView({
           onClick={onUnlink}
           className="rounded bg-white/10 px-2 py-1 hover:bg-white/20"
         >
-          {NL.shotsUnlink}
+          {t('shotsUnlink')}
         </button>
         <button
           type="button"
@@ -176,7 +177,7 @@ function ShotView({
           onClick={onClose}
           className="rounded bg-white px-2 py-1 text-slate-900"
         >
-          {NL.shotsClose}
+          {t('shotsClose')}
         </button>
       </div>
       <div
@@ -209,6 +210,7 @@ function ShotView({
  * file to upload, or link a screenshot already in the project.
  */
 export function KeyScreenshots({ projectId, keyId }: { projectId: string; keyId: string }) {
+  const t = useEditorT();
   const shots = useKeyScreenshots(projectId, keyId);
   const fileRef = useRef<HTMLInputElement>(null);
   const [busy, setBusy] = useState(false);
@@ -238,7 +240,7 @@ export function KeyScreenshots({ projectId, keyId }: { projectId: string; keyId:
       data-testid="key-screenshots"
       data-drop={over || undefined}
       tabIndex={0}
-      aria-label={NL.shots}
+      aria-label={t('shots')}
       onPaste={(e) => {
         const files = [...e.clipboardData.files];
         if (files.length) {
@@ -258,15 +260,15 @@ export function KeyScreenshots({ projectId, keyId }: { projectId: string; keyId:
       }}
       className={`rounded border border-dashed p-2 outline-none focus:ring-1 focus:ring-lx-accent ${over ? 'border-lx-accent bg-indigo-50' : 'border-lx-line'}`}
     >
-      <h3 className="text-xs text-slate-500" title={NL.shotsHint}>
-        {NL.shots}
+      <h3 className="text-xs text-slate-500" title={t('shotsHint')}>
+        {t('shots')}
       </h3>
       {shots.error ? (
-        <p className="mt-1 text-xs text-rose-700">{NL.shotsError}</p>
+        <p className="mt-1 text-xs text-rose-700">{t('shotsError')}</p>
       ) : shots.list === null ? (
         <p className="mt-1 text-xs text-slate-400">…</p>
       ) : shots.list.length === 0 ? (
-        <p className="mt-1 text-xs text-slate-400">{NL.shotsEmpty}</p>
+        <p className="mt-1 text-xs text-slate-400">{t('shotsEmpty')}</p>
       ) : (
         <ul className="mt-1 grid grid-cols-2 gap-2">
           {shots.list.map((s) => (
@@ -275,7 +277,7 @@ export function KeyScreenshots({ projectId, keyId }: { projectId: string; keyId:
                 type="button"
                 data-testid="shot-thumb"
                 data-id={s.id}
-                title={`${NL.shotsOpen} (${s.width}×${s.height})`}
+                title={`${t('shotsOpen')} (${s.width}×${s.height})`}
                 onClick={() => setOpen(s.id)}
                 className="relative block w-full overflow-hidden rounded border border-lx-line bg-slate-50"
               >
@@ -289,19 +291,19 @@ export function KeyScreenshots({ projectId, keyId }: { projectId: string; keyId:
                 onClick={() => void shots.unlink(s.id).then((ok) => done(ok))}
                 className="w-full rounded border border-lx-line px-2 py-0.5 text-xs text-rose-700 hover:bg-rose-50"
               >
-                {NL.shotsUnlink}
+                {t('shotsUnlink')}
               </button>
             </li>
           ))}
         </ul>
       )}
-      <p className="mt-1 text-[11px] text-slate-400">{NL.shotsHint}</p>
+      <p className="mt-1 text-[11px] text-slate-400">{t('shotsHint')}</p>
       <div className="mt-1 flex flex-wrap items-center gap-2 text-xs">
         <input
           ref={fileRef}
           type="file"
           data-testid="shot-file"
-          aria-label={NL.shotsUpload}
+          aria-label={t('shotsUpload')}
           accept={SCREENSHOT_TYPES.join(',')}
           className="hidden"
           onChange={(e) => {
@@ -316,7 +318,7 @@ export function KeyScreenshots({ projectId, keyId }: { projectId: string; keyId:
           onClick={() => fileRef.current?.click()}
           className="rounded border border-lx-line px-2 py-0.5 hover:bg-slate-50 disabled:opacity-50"
         >
-          {busy ? NL.shotsUploading : NL.shotsUpload}
+          {busy ? t('shotsUploading') : t('shotsUpload')}
         </button>
         <button
           type="button"
@@ -328,19 +330,19 @@ export function KeyScreenshots({ projectId, keyId }: { projectId: string; keyId:
           }}
           className="rounded border border-lx-line px-2 py-0.5 hover:bg-slate-50"
         >
-          {NL.shotsLink}
+          {t('shotsLink')}
         </button>
         {msg && (
           <span role="alert" className="text-rose-700">
-            {MSG[msg]}
+            {t(MSG_KEY[msg])}
           </span>
         )}
       </div>
       {picker && (
         <div data-testid="shot-picker" className="mt-2 rounded border border-lx-line p-2">
-          <p className="mb-1 text-[11px] text-slate-500">{NL.shotsLinkTitle}</p>
+          <p className="mb-1 text-[11px] text-slate-500">{t('shotsLinkTitle')}</p>
           {picker.length === 0 ? (
-            <p className="text-xs text-slate-400">{NL.shotsLinkNone}</p>
+            <p className="text-xs text-slate-400">{t('shotsLinkNone')}</p>
           ) : (
             <ul className="grid grid-cols-3 gap-1">
               {picker.map((s) => (
@@ -349,7 +351,7 @@ export function KeyScreenshots({ projectId, keyId }: { projectId: string; keyId:
                     type="button"
                     data-testid="shot-pick"
                     data-id={s.id}
-                    title={NL.shotsKeyCount(s.keyCount ?? 0)}
+                    title={t('keysCount', { count: s.keyCount ?? 0 })}
                     onClick={async () => {
                       const ok = await shots.link(s.id);
                       done(ok);

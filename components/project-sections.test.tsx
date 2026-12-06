@@ -13,7 +13,12 @@ vi.mock('next/link', () => ({
 const t = (key: string, opts?: any) =>
   String(opts?.defaultValue ?? key).replace(/\{\{(\w+)\}\}/g, (_, k) => String(opts?.[k] ?? ''));
 const i18n = { language: 'en' };
-vi.mock('react-i18next', () => ({ useTranslation: () => ({ t, i18n }) }));
+vi.mock('react-i18next', async () => {
+  const editor = (await import('@/lib/editor-v2/test/i18n')).reactI18nextMock(() => 'en');
+  return {
+    useTranslation: (ns?: string) => (ns === 'editor' ? editor.useTranslation(ns) : { t, i18n }),
+  };
+});
 vi.mock('@/components/project-quality-panel', () => ({ ProjectQualityPanel: () => null }));
 vi.mock('@/components/project-intelligence-panel', () => ({
   ProjectIntelligencePanel: () => null,

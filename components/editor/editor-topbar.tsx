@@ -1,7 +1,9 @@
 'use client';
 
 import type { ReactNode } from 'react';
-import { NL } from './copy-nl';
+import { useEditorT } from './use-editor-t';
+import { withChord } from '@/lib/editor-v2/i18n/format';
+import { publishCountsText } from '@/lib/editor-v2/i18n/format';
 import { ProjectBreadcrumbTabs } from './project-tabs';
 
 /**
@@ -37,6 +39,7 @@ export function EditorTopBar({
   onToggleSidebar: () => void;
   onTogglePanel: () => void;
 }) {
+  const t = useEditorT();
   return (
     <div
       data-testid="editor-topbar"
@@ -46,8 +49,8 @@ export function EditorTopBar({
         type="button"
         onClick={onToggleSidebar}
         aria-pressed={!sidebarCollapsed}
-        aria-label={NL.toggleSidebar}
-        title={`${NL.toggleSidebar} (Ctrl/Cmd+B)`}
+        aria-label={t('toggleSidebar')}
+        title={withChord(t('toggleSidebar'), 'Ctrl/Cmd+B')}
         data-testid="toggle-sidebar"
         className="h-7 rounded px-1.5 text-slate-500 hover:bg-slate-100"
       >
@@ -67,22 +70,22 @@ export function EditorTopBar({
             type="button"
             onClick={onAddKey}
             aria-haspopup="dialog"
-            title={`${NL.addKey} (Alt+N)`}
+            title={withChord(t('addKey'), 'Alt+N')}
             aria-keyshortcuts="Alt+N"
             data-testid="editor-add-key"
             className="h-7 rounded border border-lx-line px-2 text-slate-700 hover:bg-slate-50"
           >
-            + {NL.addKey}
+            + {t('addKey')}
           </button>
         )}
         {viewButton}
         {publishCounts && (
           <span
             data-testid="publish-counts"
-            title={NL.publishCountsHint}
+            title={t('publishCountsHint')}
             className="whitespace-nowrap text-[11px] text-slate-500"
           >
-            {NL.publishCounts(publishCounts.published, publishCounts.draft)}
+            {publishCountsText(t, publishCounts.published, publishCounts.draft)}
           </span>
         )}
         <button
@@ -93,14 +96,14 @@ export function EditorTopBar({
           data-testid="editor-v2-publish"
           className="h-7 rounded bg-lx-accent px-3 font-medium text-white disabled:opacity-50"
         >
-          {publishing ? NL.publishing : NL.publish}
+          {publishing ? t('publishing') : t('publish')}
         </button>
         <button
           type="button"
           onClick={onTogglePanel}
           aria-pressed={!panelCollapsed}
-          aria-label={NL.togglePanel}
-          title={`${NL.togglePanel} (Ctrl/Cmd+.)`}
+          aria-label={t('togglePanel')}
+          title={withChord(t('togglePanel'), 'Ctrl/Cmd+.')}
           data-testid="toggle-panel"
           className="h-7 rounded px-1.5 text-slate-500 hover:bg-slate-100"
         >

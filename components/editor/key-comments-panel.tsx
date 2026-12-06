@@ -2,7 +2,7 @@
 
 import { useEffect, useState, type KeyboardEvent } from 'react';
 import type { CommentDto } from '@/lib/editor-v2/comments';
-import { NL } from './copy-nl';
+import { useEditorLocale, useEditorT } from './use-editor-t';
 
 const isSubmit = (e: KeyboardEvent) => e.key === 'Enter' && (e.metaKey || e.ctrlKey);
 
@@ -32,6 +32,8 @@ export function KeyCommentsPanel({
   onResolve: (id: string, resolved: boolean) => Promise<boolean>;
   onDelete: (id: string) => Promise<boolean>;
 }) {
+  const t = useEditorT();
+  const locale = useEditorLocale();
   const [draft, setDraft] = useState('');
   const [scope, setScope] = useState<'key' | 'lang'>('key');
   const [busy, setBusy] = useState(false);
@@ -42,7 +44,7 @@ export function KeyCommentsPanel({
     setFailed(null);
   }, [keyId]);
 
-  if (!keyId) return <p className="text-slate-500">{NL.commentsPickKey}</p>;
+  if (!keyId) return <p className="text-slate-500">{t('commentsPickKey')}</p>;
   const langScope = lang && lang !== source ? lang : null;
 
   async function post() {
@@ -64,7 +66,7 @@ export function KeyCommentsPanel({
     setFailed((await onResolve(c.id, !c.resolvedAt)) ? null : 'save');
   }
   async function remove(c: CommentDto) {
-    if (!window.confirm(NL.commentsDeleteConfirm)) return;
+    if (!window.confirm(t('commentsDeleteConfirm'))) return;
     const ok = await onDelete(c.id);
     setFailed(ok ? null : 'delete');
     if (ok) setEditing((e) => (e?.id === c.id ? null : e));
@@ -72,8 +74,8 @@ export function KeyCommentsPanel({
 
   return (
     <div data-testid="key-comments" className="space-y-3 text-sm">
-      {error && <p className="text-rose-700">{NL.commentsError}</p>}
-      {comments && comments.length === 0 && <p className="text-slate-500">{NL.commentsEmpty}</p>}
+      {error && <p className="text-rose-700">{t('commentsError')}</p>}
+      {comments && comments.length === 0 && <p className="text-slate-500">{t('commentsEmpty')}</p>}
       {comments && comments.length > 0 && (
         <ol className="space-y-2">
           {comments.map((c) => (
@@ -85,20 +87,20 @@ export function KeyCommentsPanel({
             >
               <div className="flex flex-wrap items-center gap-2 text-[11px] text-slate-500">
                 <span className="font-medium text-slate-700">
-                  {c.author?.name || c.author?.email || NL.historyNoAuthor}
+                  {c.author?.name || c.author?.email || t('historyNoAuthor')}
                 </span>
                 <span className="rounded bg-slate-100 px-1">
-                  {c.languageCode ?? NL.commentsWholeKey}
+                  {c.languageCode ?? t('commentsWholeKey')}
                 </span>
-                <time dateTime={c.createdAt}>{new Date(c.createdAt).toLocaleString('nl-NL')}</time>
-                {c.editedAt && <span>{NL.commentsEdited}</span>}
-                {c.resolvedAt && <span>{NL.commentsResolvedLabel}</span>}
+                <time dateTime={c.createdAt}>{new Date(c.createdAt).toLocaleString(locale)}</time>
+                {c.editedAt && <span>{t('commentsEdited')}</span>}
+                {c.resolvedAt && <span>{t('commentsResolvedLabel')}</span>}
               </div>
               {editing?.id === c.id ? (
                 <div className="mt-1 space-y-1">
                   <textarea
                     data-testid="comment-edit-input"
-                    aria-label={NL.commentsEdit}
+                    aria-label={t('commentsEdit')}
                     value={editing.body}
                     autoFocus
                     rows={3}
@@ -120,7 +122,7 @@ export function KeyCommentsPanel({
                     onClick={() => void saveEdit()}
                     className="rounded bg-lx-accent px-2 py-0.5 text-xs text-white"
                   >
-                    {NL.commentsSave}
+                    {t('commentsSave')}
                   </button>
                 </div>
               ) : (
@@ -134,7 +136,7 @@ export function KeyCommentsPanel({
                     onClick={() => setEditing({ id: c.id, body: c.body })}
                     className="text-lx-accent hover:underline"
                   >
-                    {NL.commentsEdit}
+                    {t('commentsEdit')}
                   </button>
                 )}
                 <button
@@ -143,7 +145,7 @@ export function KeyCommentsPanel({
                   onClick={() => void toggle(c)}
                   className="text-lx-accent hover:underline"
                 >
-                  {c.resolvedAt ? NL.commentsReopen : NL.commentsResolve}
+                  {c.resolvedAt ? t('commentsReopen') : t('commentsResolve')}
                 </button>
                 {c.canDelete && (
                   <button
@@ -152,7 +154,7 @@ export function KeyCommentsPanel({
                     onClick={() => void remove(c)}
                     className="text-rose-700 hover:underline"
                   >
-                    {NL.commentsDelete}
+                    {t('commentsDelete')}
                   </button>
                 )}
               </div>
@@ -169,8 +171,8 @@ export function KeyCommentsPanel({
       >
         <textarea
           data-testid="comment-input"
-          aria-label={NL.commentsNew}
-          placeholder={NL.commentsPlaceholder}
+          aria-label={t('commentsNew')}
+          placeholder={t('commentsPlaceholder')}
           value={draft}
           rows={3}
           onChange={(e) => setDraft(e.target.value)}
@@ -186,13 +188,13 @@ export function KeyCommentsPanel({
           {langScope && (
             <select
               data-testid="comment-scope"
-              aria-label={NL.commentsScope}
+              aria-label={t('commentsScope')}
               value={scope}
               onChange={(e) => setScope(e.target.value as 'key' | 'lang')}
               className="rounded border border-lx-line px-1 py-0.5 text-xs"
             >
-              <option value="key">{NL.commentsWholeKey}</option>
-              <option value="lang">{NL.commentsOnlyLang(langScope)}</option>
+              <option value="key">{t('commentsWholeKey')}</option>
+              <option value="lang">{t('commentsOnlyLang', { lang: langScope })}</option>
             </select>
           )}
           <button
@@ -201,10 +203,10 @@ export function KeyCommentsPanel({
             disabled={busy || !draft.trim()}
             className="rounded bg-lx-accent px-2 py-1 text-xs text-white disabled:opacity-50"
           >
-            {NL.commentsPost}
+            {t('commentsPost')}
           </button>
           <span role="status" className="text-xs text-rose-700">
-            {failed === 'delete' ? NL.commentsDeleteFailed : failed ? NL.commentsFailed : ''}
+            {failed === 'delete' ? t('commentsDeleteFailed') : failed ? t('commentsFailed') : ''}
           </span>
         </div>
       </form>
