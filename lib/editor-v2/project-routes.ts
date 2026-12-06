@@ -42,25 +42,6 @@ export function parseProjectPath(
   return { projectId, tab: isProjectTab(m[2]) && m[2] !== 'translations' ? m[2] : null };
 }
 
-/** Tabs of the legacy CatalogEditor (v1), used inside the v2 routes. */
-export type CatalogTab = 'editor' | 'quality' | 'intelligence' | 'releases' | 'stats';
-
-const FROM_CATALOG: Record<CatalogTab, ProjectTab> = {
-  editor: 'translations',
-  quality: 'quality',
-  intelligence: 'intelligence',
-  releases: 'releases',
-  stats: 'cdn',
-};
-
-export function projectTabForCatalogTab(tab: CatalogTab): ProjectTab {
-  return FROM_CATALOG[tab];
-}
-
-export function catalogTabFor(tab: ProjectTab): CatalogTab {
-  return tab === 'translations' ? 'editor' : tab === 'cdn' ? 'stats' : tab;
-}
-
 type Params = URLSearchParams | Record<string, string | string[] | undefined>;
 
 function toSearchParams(params: Params): URLSearchParams {
@@ -83,12 +64,8 @@ export function legacyTabRedirect(projectId: string, params: Params): string | n
   const p = toSearchParams(params);
   const raw = p.get('view') ?? p.get('tab');
   if (raw === null) return null;
-  const tab =
-    raw === 'stats' || raw === 'editor'
-      ? projectTabForCatalogTab(raw)
-      : isProjectTab(raw)
-        ? raw
-        : 'translations';
+  // v1 section names: `stats` was CDN & audit, `editor` was Translations.
+  const tab = raw === 'stats' ? 'cdn' : isProjectTab(raw) ? raw : 'translations';
   p.delete('view');
   p.delete('tab');
   p.delete('cols');

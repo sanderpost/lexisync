@@ -1,8 +1,7 @@
 # Editor v2 — release readiness (ED-20)
 
-Status of the audit that has to pass before `NEXT_PUBLIC_EDITOR_V2` becomes the
-default. The flag flip and the removal of the legacy editor need an explicit go
-from the PO and are **not** part of this change.
+Status of the audit that has to pass before Editor v2 becomes the default. The
+flag flip and the removal of the legacy editor need an explicit go from the PO.
 
 ## Automated (in CI)
 
@@ -50,7 +49,7 @@ from the PO and are **not** part of this change.
 ## Manual pass (to do before the flip)
 
 Seed: `PERF_PROJECT_ID=<id> node scripts/seed-editor-perf.mjs` (10k × 10 by
-default), open `/projects/<id>` with `NEXT_PUBLIC_EDITOR_V2=1`.
+default), open `/projects/<id>`.
 
 1. Browser axe (axe DevTools extension) on the editor, each right-panel tab and
    each dialog — confirms `color-contrast` and anything layout dependent.
@@ -70,25 +69,15 @@ default), open `/projects/<id>` with `NEXT_PUBLIC_EDITOR_V2=1`.
 3. Performance profile while scrolling the seeded project: ≥ 50 fps, no long
    tasks > 200 ms when typing in a cell.
 
-## Flag flip (prepared, not merged)
+## Flag flip and legacy removal
 
-Draft PR: default on, `NEXT_PUBLIC_EDITOR_V2=0` keeps v1 for one release.
-Touches `editorV2Enabled()` (app/projects/[projectId]/load-project.ts),
-`components/dashboard-shell.tsx` (project tree), their tests, `.env.example`,
-CHANGELOG.
-
-## Legacy editor removal (plan, release after the flip)
-
-The v2 project routes (`components/editor/project-tab-view.tsx`) no longer
-render `components/catalog-editor.tsx`. Steps:
-
-1. Done: the Quality, Intelligence, Releases and CDN sections are standalone
-   components (`project-quality-panel`, `project-intelligence-panel`,
-   `project-releases-panel`, `project-cdn-panel`, shared `publish-notice`);
-   the v1 `CatalogEditor` imports the same sections for its tabs.
-2. Delete the v1 editor grid (`CatalogEditor` editor tab, `components/editor/editor-grid.tsx`
-   if unused, the v1 branches in `page.tsx` / `project-tab-page.tsx`) and the
-   flag itself.
-3. Update `components/a11y.test.tsx` (EditorGrid smoke) and the coverage
-   include list; statements stay at 100 %.
-4. Docs on lexisync.app: editor pages and screenshots (docs-site repo).
+- Flag flip (draft PR #89): Editor v2 is the default; `NEXT_PUBLIC_EDITOR_V2=0`
+  keeps v1 for one release.
+- Legacy removal (stacked draft PR on #89): `components/catalog-editor.tsx`,
+  `components/editor/editor-grid.tsx`, the unused Get-to-CDN banner, the flag
+  (`lib/editor-v2/flag.ts`) and every v1 branch are gone; `NEXT_PUBLIC_EDITOR_V2`
+  is ignored. The Releases and CDN & audit sections live in
+  `project-releases-panel.tsx` / `project-cdn-panel.tsx` (shared
+  `publish-notice.tsx`). Merge it only after the flip PR is merged and v2 has
+  shipped for a release.
+- Docs on lexisync.app: editor pages (separate docs PR; goes live with the flip).

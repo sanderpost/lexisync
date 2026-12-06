@@ -20,7 +20,6 @@ vi.mock('next/navigation', () => ({ useRouter: () => ({ push: vi.fn() }) }));
 vi.mock('react-i18next', async () =>
   (await import('@/lib/editor-v2/test/i18n')).reactI18nextMock(() => 'nl'),
 );
-vi.mock('@/components/catalog-editor', () => ({ CatalogEditor: () => null }));
 vi.mock('@tanstack/react-virtual', () => ({
   useVirtualizer: ({ count }: { count: number }) => ({
     getTotalSize: () => count * 50,

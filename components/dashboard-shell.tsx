@@ -1,7 +1,6 @@
 'use client';
 
 import Link from 'next/link';
-import { isEditorV2On } from '@/lib/editor-v2/flag';
 import { usePathname, useRouter } from 'next/navigation';
 import { useEffect, useState } from 'react';
 import { docsSiteUrl } from '@/lib/docs-redirects';
@@ -92,13 +91,12 @@ export function DashboardShell({
   }, [pinned]);
 
   const expanded = pinned || hovered;
-  // ED-24: Projects is active on every project page; with Editor v2 its
-  // projects and their section routes are listed below it.
+  // ED-24: Projects is active on every project page; its projects and their
+  // section routes are listed below it.
   const isActive = (href: string) =>
     href === '/'
       ? isProjectsSection(pathname)
       : pathname === href || pathname.startsWith(href + '/');
-  const projectTree = isEditorV2On();
   const [projectsOpen, setProjectsOpen] = useState(true);
 
   const nav = [
@@ -186,7 +184,7 @@ export function DashboardShell({
                   <Icon size={18} className="shrink-0" />
                   {expanded && <span className="truncate">{item.label}</span>}
                 </Link>
-                {projectTree && item.href === '/' && expanded && (
+                {item.href === '/' && expanded && (
                   <button
                     type="button"
                     onClick={() => setProjectsOpen((v) => !v)}
@@ -203,8 +201,7 @@ export function DashboardShell({
                   </button>
                 )}
               </div>
-              {projectTree &&
-                item.href === '/' &&
+              {item.href === '/' &&
                 expanded &&
                 projectsOpen &&
                 (variant === 'desktop' || mobileOpen) && (

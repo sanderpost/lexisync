@@ -15,7 +15,6 @@ vi.mock('next/link', () => ({
   ),
 }));
 vi.mock('next/navigation', () => ({ useRouter: () => ({ push: vi.fn() }) }));
-vi.mock('@/components/catalog-editor', () => ({ CatalogEditor: () => null }));
 vi.mock('@tanstack/react-virtual', () => ({
   useVirtualizer: ({ count }: { count: number }) => ({
     getTotalSize: () => count * 50,

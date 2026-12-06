@@ -82,7 +82,6 @@ function usedKeys(): { literal: Map<string, string>; prefixes: Map<string, strin
       .map((f) => `components/editor/${f}`),
     'components/project-nav-tree.tsx',
     'components/publish-notice.tsx',
-    'components/catalog-editor.tsx',
     'lib/editor-v2/i18n/format.ts',
     'lib/editor-v2/shortcuts.ts',
     'lib/editor-v2/live-checks.ts',
@@ -94,9 +93,7 @@ function usedKeys(): { literal: Map<string, string>; prefixes: Map<string, strin
     const text = readFileSync(path.join(root, f), 'utf8');
     const sf = ts.createSourceFile(f, text, ts.ScriptTarget.Latest, true, ts.ScriptKind.TSX);
     const visit = (n: ts.Node) => {
-      // catalog-editor's own `t` is the dashboard namespace; only `et` is the editor's.
-      const callee = f.endsWith('catalog-editor.tsx') ? /^et$/ : /^(t|et)$/;
-      if (ts.isCallExpression(n) && callee.test(n.expression.getText())) {
+      if (ts.isCallExpression(n) && /^(t|et)$/.test(n.expression.getText())) {
         const a = n.arguments[0];
         if (a && ts.isStringLiteralLike(a)) literal.set(a.text, f);
         else if (a && ts.isTemplateExpression(a)) prefixes.set(a.head.text, f);

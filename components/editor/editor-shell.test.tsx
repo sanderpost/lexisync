@@ -10,11 +10,6 @@ vi.mock('next/link', () => ({
     </a>
   ),
 }));
-vi.mock('@/components/catalog-editor', () => ({
-  CatalogEditor: ({ initialTab }: { initialTab?: string }) => (
-    <div data-testid="legacy-catalog-editor" data-tab={initialTab} />
-  ),
-}));
 vi.mock('@tanstack/react-virtual', () => ({
   useVirtualizer: ({ count }: { count: number }) => ({
     getTotalSize: () => count * 50,
@@ -316,7 +311,6 @@ describe('EditorShell (ED-1)', () => {
   it('never renders a v1 view for an old ?view= URL (ED-22)', async () => {
     window.history.replaceState(null, '', '/projects/p1?view=releases&cols=en');
     await mount();
-    expect(screen.queryByTestId('legacy-catalog-editor')).toBeNull();
     expect(screen.queryByText(/Terug naar de editor/)).toBeNull();
   });
 

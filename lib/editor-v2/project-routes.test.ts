@@ -1,11 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import {
   PROJECT_TABS,
-  catalogTabFor,
   isProjectTab,
   legacyTabRedirect,
   parseProjectPath,
-  projectTabForCatalogTab,
   projectTabHref,
 } from './project-routes';
 
@@ -38,13 +36,7 @@ describe('project routes (ED-22)', () => {
     expect(parseProjectPath('/projects/p1/quality/x')).toBeNull();
   });
 
-  it('maps legacy catalog tabs both ways', () => {
-    expect(projectTabForCatalogTab('editor')).toBe('translations');
-    expect(projectTabForCatalogTab('stats')).toBe('cdn');
-    expect(projectTabForCatalogTab('releases')).toBe('releases');
-    expect(catalogTabFor('translations')).toBe('editor');
-    expect(catalogTabFor('cdn')).toBe('stats');
-    expect(catalogTabFor('quality')).toBe('quality');
+  it('knows the project tabs', () => {
     expect(isProjectTab('quality')).toBe(true);
     expect(isProjectTab('stats')).toBe(false);
     expect(isProjectTab(3)).toBe(false);

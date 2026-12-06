@@ -5,7 +5,7 @@
  *
  * Why a module-scope `Set` + `window.__lex_operations` mirror:
  *
- * - `catalog-editor.tsx` and `project-intelligence-panel.tsx` already
+ * - `project-intelligence-panel.tsx` already
  *   maintain a `useRef<Set<string>>` to gate Cancel-button visibility on
  *   jobs THIS tab started. With slice I, `operations-center.tsx` becomes
  *   the third reader (and the third writer would have been a TDZ /

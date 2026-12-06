@@ -8,7 +8,7 @@
 //   DATABASE_URL=... PERF_PROJECT_ID=<project id> node scripts/seed-editor-perf.mjs
 //   Optional: PERF_KEYS=10000 PERF_LANGS=en,nl,de,fr,es,it,pt,pl,sv,da PERF_NAMESPACES=20
 // Re-running is safe (existing keys/translations are skipped).
-// Measure in the browser: open /projects/<id> with NEXT_PUBLIC_EDITOR_V2=1,
+// Measure in the browser: open /projects/<id>,
 // record a Performance profile while scrolling the grid; FPS should stay above 50.
 
 import { PrismaClient } from '@prisma/client';

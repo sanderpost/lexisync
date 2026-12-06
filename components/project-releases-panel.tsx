@@ -40,21 +40,18 @@ export type ComparePayload = {
   }[];
 };
 
-/** Host callbacks: the v1 catalog editor shares its busy flag, messages and CDN banner. */
+/** Host callbacks: the route owns the busy flag, messages and CDN banner. */
 export type ReleaseActions = {
   setBusy: (busy: boolean) => void;
   setError: (error: string) => void;
   setMsg: (msg: string) => void;
   /** A rollback succeeded; `body` is the publish result for the CDN banner. */
   onRestored: (body: LastPublish) => void;
-  /** Called after a rollback so CDN stats / audit can refresh. */
-  reloadInsights?: () => Promise<void>;
 };
 
 /**
  * Publication manifests, rollback to CDN and diff of two publications.
- * State lives in the host (v1 keeps it across tab switches); the section
- * below only renders it.
+ * State lives in the hook; the section below only renders it.
  */
 export function useReleases(projectId: string, host: ReleaseActions) {
   const { t } = useTranslation('dashboard');
@@ -111,7 +108,6 @@ export function useReleases(projectId: string, host: ReleaseActions) {
       );
       actions.current.onRestored(body);
       await loadManifests();
-      await actions.current.reloadInsights?.();
     } catch (e) {
       actions.current.setError(e instanceof Error ? e.message : 'Rollback failed');
     } finally {
@@ -153,7 +149,7 @@ export function useReleases(projectId: string, host: ReleaseActions) {
 
 export type Releases = ReturnType<typeof useReleases>;
 
-/** The Releases & history section (v1 tab and Editor v2 route). */
+/** The Releases & history section. */
 export function ReleasesSection({ releases, busy }: { releases: Releases; busy: boolean }) {
   const { t } = useTranslation('dashboard');
   const {

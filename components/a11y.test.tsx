@@ -32,7 +32,6 @@ vi.mock('@tanstack/react-virtual', () => ({
 }));
 
 import { DashboardShell } from './dashboard-shell';
-import { EditorGrid } from './editor/editor-grid';
 import { ReadinessBadge } from './status/readiness-badge';
 import { SettingsView } from './settings-view';
 import { ProjectSettingsView } from './project-settings-view';
@@ -48,15 +47,6 @@ async function runAxe(container: HTMLElement) {
 describe('a11y smoke', () => {
   it('DashboardShell has no critical/serious axe violations', async () => {
     const { container } = render(<DashboardShell orgName="Acme">{null}</DashboardShell>);
-    const violations = await runAxe(container);
-    expect(violations).toEqual([]);
-  });
-
-  it('EditorGrid has no critical/serious axe violations', async () => {
-    const rows = [{ id: 'k1', identifier: 'hello.world', translations: { en: 'Hello' } }];
-    const { container } = render(
-      <EditorGrid rows={rows} visibleLangs={['en']} refLang="en" density="comfortable" />,
-    );
     const violations = await runAxe(container);
     expect(violations).toEqual([]);
   });

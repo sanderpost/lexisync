@@ -17,9 +17,6 @@ vi.mock('next/link', () => ({
     </a>
   ),
 }));
-vi.mock('@/components/catalog-editor', () => ({
-  CatalogEditor: () => <div data-testid="legacy-catalog-editor" />,
-}));
 vi.mock('@tanstack/react-virtual', () => ({
   useVirtualizer: ({ count }: { count: number }) => ({
     getTotalSize: () => count * 50,

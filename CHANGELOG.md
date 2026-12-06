@@ -64,6 +64,11 @@ The app/Docker image and the npm packages (`lexisync`, `lexisync-react`,
   is now gated only by the platform toggle and per-request limits.
 
 ### Changed
+- **Removed the legacy (v1) catalog editor.** Editor v2 is unconditional: `NEXT_PUBLIC_EDITOR_V2`
+  is no longer read (setting it has no effect), `CatalogEditor`, its v1 grid and the unused
+  Get-to-CDN banner component are deleted, and every project route (`/projects/:id`, `quality`,
+  `intelligence`, `releases`, `cdn`) renders Editor v2. Old `?view=` / `?tab=` / `cols` URLs still
+  redirect to the section routes. No API, database or CDN output changes.
 - **Editor v2 is the default** (`NEXT_PUBLIC_EDITOR_V2` now defaults to on). Set
   `NEXT_PUBLIC_EDITOR_V2=0` (build time) to keep the legacy editor for this release; the legacy
   editor is removed in the next release.

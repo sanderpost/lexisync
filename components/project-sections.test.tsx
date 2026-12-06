@@ -23,9 +23,7 @@ vi.mock('@/components/project-quality-panel', () => ({ ProjectQualityPanel: () =
 vi.mock('@/components/project-intelligence-panel', () => ({
   ProjectIntelligencePanel: () => null,
 }));
-vi.mock('@/components/editor/editor-grid', () => ({ EditorGrid: () => null }));
 
-import { CatalogEditor } from './catalog-editor';
 import { ProjectCdnPanel } from './project-cdn-panel';
 import { ProjectReleasesPanel } from './project-releases-panel';
 
@@ -176,30 +174,5 @@ describe('CDN stats & audit section (standalone, Editor v2 route)', () => {
     expect(screen.getByText('2026-12-01: 7')).toBeTruthy();
     expect(screen.getByText('Ann')).toBeTruthy();
     expect(calls).toEqual(['GET /api/projects/p1/insights?days=30']);
-  });
-});
-
-describe('v1 CatalogEditor (flag off) uses the same sections', () => {
-  it('keeps the v1 header and tab strip, shared state and a refresh after rollback', async () => {
-    render(<CatalogEditor projectId="p1" initialTab="releases" />);
-    expect(await screen.findByRole('heading', { name: 'My App' })).toBeTruthy();
-    const strip = screen.getByRole('button', { name: 'Releases & history' }).parentElement!;
-    expect(within(strip).getAllByRole('button')).toHaveLength(5);
-    await screen.findAllByRole('button', { name: 'Restore to CDN' });
-    fireEvent.click(screen.getAllByRole('button', { name: 'Use as A' })[0]);
-
-    fireEvent.click(screen.getByRole('button', { name: 'CDN stats & audit' }));
-    expect(await screen.findByText('1,234')).toBeTruthy();
-    fireEvent.click(screen.getByRole('button', { name: 'Releases & history' }));
-    await screen.findAllByRole('button', { name: 'Restore to CDN' });
-    const [a] = screen.getAllByRole('combobox') as HTMLSelectElement[];
-    expect(a.value).toBe('m2-newer-0000');
-
-    const insightsBefore = calls.filter((c) => c.includes('/insights')).length;
-    fireEvent.click(screen.getAllByRole('button', { name: 'Restore to CDN' })[0]);
-    expect(await screen.findByText(/CDN live — version/)).toBeTruthy();
-    await waitFor(() =>
-      expect(calls.filter((c) => c.includes('/insights')).length).toBe(insightsBefore + 1),
-    );
   });
 });

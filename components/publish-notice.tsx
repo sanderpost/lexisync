@@ -17,8 +17,8 @@ export type LastPublish = {
 };
 
 /**
- * Shared by the v1 catalog editor and the Editor v2 project section routes
- * (Releases, CDN & audit): storage hint, last publish result, status line.
+ * Shared by the Editor v2 project section routes (Releases, CDN & audit):
+ * storage hint, last publish result, status line.
  */
 export function PublishHint() {
   const t = useEditorT();

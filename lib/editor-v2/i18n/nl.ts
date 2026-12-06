@@ -499,9 +499,6 @@ export const nl: EditorCopyShape<typeof en> = {
   storage: {
     publishHint:
       'Publiceren bevriest de volledige catalogus in de CDN-opslag (bestandssysteem of blob-opslag, zoals ingesteld). Zwevende tags (bijv. production) zijn direct live; content-hash-URL’s blijven 1 jaar in de cache.',
-    confirmUpload: 'Uploadt naar de CDN-opslag',
-    uploadIssues:
-      '“{{version}}” is in de database gepubliceerd, maar het uploaden naar de CDN-opslag gaf problemen: {{error}}',
     storageWarning: 'Waarschuwing CDN-opslag',
     cdnLive: '✓ CDN live — versie',
     slicesLine: '{{slices}} slices · {{languages}} · ns: {{namespaces}}',
