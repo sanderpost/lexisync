@@ -297,25 +297,27 @@ describe('EditorShell (ED-1)', () => {
     expect((await screen.findByRole('alert')).textContent).toContain('nope');
   });
 
-  it('opens legacy views (quality, releases, …) via ?view=', async () => {
-    window.history.replaceState(null, '', '/projects/p1?view=releases');
-    render(<EditorShell projectId="p1" />);
-    expect(screen.getByTestId('legacy-catalog-editor').getAttribute('data-tab')).toBe('releases');
-    expect(screen.getByText('← Terug naar de editor').getAttribute('href')).toBe('/projects/p1');
+  it('top bar has project route tabs instead of the Meer menu (ED-22)', async () => {
+    await mount();
+    const tabs = screen.getByRole('navigation', { name: 'Projectonderdelen' });
+    const links = within(tabs).getAllByRole('link');
+    expect(links.map((l) => l.getAttribute('href'))).toEqual([
+      '/projects/p1',
+      '/projects/p1/quality',
+      '/projects/p1/intelligence',
+      '/projects/p1/releases',
+      '/projects/p1/cdn',
+    ]);
+    expect(links[0].getAttribute('aria-current')).toBe('page');
+    expect(screen.queryByTestId('editor-more')).toBeNull();
+    expect(screen.queryByText('Meer')).toBeNull();
   });
 
-  it('More menu links to the legacy views', async () => {
+  it('never renders a v1 view for an old ?view= URL (ED-22)', async () => {
+    window.history.replaceState(null, '', '/projects/p1?view=releases&cols=en');
     await mount();
-    fireEvent.click(screen.getByTestId('editor-more'));
-    const items = screen.getAllByRole('menuitem');
-    expect(items.map((i) => i.getAttribute('href'))).toEqual([
-      '/projects/p1?view=quality',
-      '/projects/p1?view=intelligence',
-      '/projects/p1?view=releases',
-      '/projects/p1?view=stats',
-    ]);
-    fireEvent.click(items[0]);
-    expect(screen.queryAllByRole('menuitem')).toHaveLength(0);
+    expect(screen.queryByTestId('legacy-catalog-editor')).toBeNull();
+    expect(screen.queryByText(/Terug naar de editor/)).toBeNull();
   });
 
   it('right panel tabs switch with click and arrow keys', async () => {

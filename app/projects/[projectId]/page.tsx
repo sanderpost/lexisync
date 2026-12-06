@@ -1,48 +1,31 @@
 import { redirect } from 'next/navigation';
-import prisma from '@/lib/prisma';
-import { getSession } from '@/lib/session';
 import { DashboardShell } from '@/components/dashboard-shell';
 import { CatalogEditor } from '@/components/catalog-editor';
 import { EditorShell } from '@/components/editor/editor-shell';
+import { legacyTabRedirect } from '@/lib/editor-v2/project-routes';
+import { editorV2Enabled, loadProjectPage } from './load-project';
 
 export default async function ProjectCatalogPage({
   params,
+  searchParams,
 }: {
   params: Promise<{ projectId: string }>;
+  searchParams?: Promise<Record<string, string | string[] | undefined>>;
 }) {
   const { projectId } = await params;
-  const session = await getSession();
-  if (!session.isLoggedIn || !session.userId) {
-    redirect(`/login?returnTo=/projects/${projectId}`);
+  const v2 = editorV2Enabled();
+  // ED-22: old ?view= / ?tab= URLs move to the project section routes.
+  if (v2) {
+    const target = legacyTabRedirect(projectId, (await searchParams) ?? {});
+    if (target) redirect(target);
   }
-  if (!session.organizationId) redirect('/onboarding/1');
-
-  const [org, user] = await Promise.all([
-    prisma.organization.findUnique({
-      where: { id: session.organizationId },
-    }),
-    prisma.user.findUnique({ where: { id: session.userId } }),
-  ]);
-  if (!org) redirect('/onboarding/1');
-
-  const project = await prisma.project.findFirst({
-    where: { id: projectId, organizationId: org.id },
-  });
-  if (!project) redirect('/dashboard');
-
-  const { resolveIsPlatformAdmin } = await import('@/lib/resolve-admin');
-  const isPlatformAdmin = await resolveIsPlatformAdmin(session.userId);
-
+  const ctx = await loadProjectPage(projectId, `/projects/${projectId}`);
   return (
-    <DashboardShell
-      orgName={org.name}
-      userName={user?.name || user?.email || session.email}
-      isPlatformAdmin={isPlatformAdmin}
-    >
-      {process.env.NEXT_PUBLIC_EDITOR_V2 === '1' ? (
-        <EditorShell projectId={project.id} userId={session.userId} />
+    <DashboardShell {...ctx.shell}>
+      {v2 ? (
+        <EditorShell projectId={ctx.project.id} userId={ctx.userId} />
       ) : (
-        <CatalogEditor projectId={project.id} />
+        <CatalogEditor projectId={ctx.project.id} />
       )}
     </DashboardShell>
   );

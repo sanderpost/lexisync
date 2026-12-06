@@ -1,14 +1,12 @@
 'use client';
 
-import Link from 'next/link';
-import { useState, type ReactNode } from 'react';
+import type { ReactNode } from 'react';
 import { NL } from './copy-nl';
-
-export type LegacyView = 'quality' | 'intelligence' | 'releases' | 'stats';
+import { ProjectBreadcrumbTabs } from './project-tabs';
 
 /**
- * Compact Editor v2 top bar (ED-1): breadcrumb, search, language progress
- * chips, Weergave (ED-5) and publish.
+ * Compact Editor v2 top bar (ED-1): breadcrumb + project route tabs (ED-22),
+ * search, language progress chips, Weergave (ED-5) and publish.
  */
 export function EditorTopBar({
   projectId,
@@ -42,7 +40,6 @@ export function EditorTopBar({
   onToggleSidebar: () => void;
   onTogglePanel: () => void;
 }) {
-  const [moreOpen, setMoreOpen] = useState(false);
   return (
     <div
       data-testid="editor-topbar"
@@ -59,17 +56,11 @@ export function EditorTopBar({
       >
         ▤
       </button>
-      <nav aria-label="Kruimelpad" className="flex min-w-0 items-center gap-1 text-slate-500">
-        <Link href="/dashboard" className="hover:text-lx-ink">
-          {NL.breadcrumbProjects}
-        </Link>
-        <span aria-hidden>/</span>
-        <span className="truncate font-medium text-lx-ink" data-testid="editor-project-name">
-          {projectName}
-        </span>
-        <span aria-hidden>/</span>
-        <span aria-current="page">{NL.breadcrumbTranslations}</span>
-      </nav>
+      <ProjectBreadcrumbTabs
+        projectId={projectId}
+        projectName={projectName}
+        active="translations"
+      />
       <input
         ref={searchRef}
         type="search"
@@ -85,37 +76,6 @@ export function EditorTopBar({
       </div>
       <div className="ml-auto flex shrink-0 items-center gap-1">
         {viewButton}
-        <div className="relative">
-          <button
-            type="button"
-            aria-haspopup="menu"
-            aria-expanded={moreOpen}
-            onClick={() => setMoreOpen((v) => !v)}
-            data-testid="editor-more"
-            className="h-7 rounded border border-lx-line px-2 text-slate-700 hover:bg-slate-50"
-          >
-            {NL.more}
-          </button>
-          {moreOpen && (
-            <ul
-              role="menu"
-              className="absolute right-0 top-8 z-40 w-56 rounded-md border border-lx-line bg-white py-1 shadow-lg"
-            >
-              {(Object.keys(NL.legacyViews) as LegacyView[]).map((v) => (
-                <li key={v} role="none">
-                  <Link
-                    role="menuitem"
-                    href={`/projects/${projectId}?view=${v}`}
-                    className="block px-3 py-1.5 hover:bg-slate-50"
-                    onClick={() => setMoreOpen(false)}
-                  >
-                    {NL.legacyViews[v]}
-                  </Link>
-                </li>
-              ))}
-            </ul>
-          )}
-        </div>
         {publishCounts && (
           <span
             data-testid="publish-counts"
