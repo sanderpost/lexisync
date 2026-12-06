@@ -12,6 +12,7 @@ import {
 import i18next, { type i18n as I18n } from 'i18next';
 import { I18nextProvider, useTranslation } from 'react-i18next';
 import LexiSyncBackend from 'lexisync';
+import { EDITOR_NS, editorResources } from '@/lib/editor-v2/i18n';
 
 /**
  * App i18n — LexiSync dogfoods itself.
@@ -33,6 +34,20 @@ import LexiSyncBackend from 'lexisync';
  */
 
 const NS = ['common', 'marketing', 'auth', 'dashboard'] as const;
+
+/**
+ * ED-28: the Editor v2 UI copy ships with the app (EN + NL, bundled, checked at
+ * compile time and by tests) as the i18next namespace `editor`. It is registered
+ * as bundled `resources` next to the CDN-backed namespaces, so the editor
+ * follows the same language switcher and works offline / on self-hosted
+ * instances without a published catalog. `partialBundledLanguages` lets the
+ * LexiSync backend keep loading the other namespaces.
+ */
+const BUNDLED = {
+  ns: [...NS, EDITOR_NS],
+  resources: editorResources,
+  partialBundledLanguages: true,
+};
 
 /** Self-hosted: default to this instance (the app serves catalogs at /cdn). */
 function currentOrigin(): string {
@@ -137,7 +152,7 @@ export function I18nInit({
     void stub.init({
       lng: detectLng(SUPPORTED_LANGS.map((l) => l.code)),
       fallbackLng: 'en',
-      ns: [...NS],
+      ...BUNDLED,
       defaultNS: 'common',
       interpolation: { escapeValue: false },
       // No backend — stub t() returns defaultValue or the key.
@@ -171,7 +186,7 @@ export function I18nInit({
       .init({
         lng,
         fallbackLng: 'en',
-        ns: [...NS],
+        ...BUNDLED,
         defaultNS: 'common',
         interpolation: { escapeValue: false },
         backend: {

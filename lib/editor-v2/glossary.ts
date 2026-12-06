@@ -3,6 +3,7 @@
  * Terms match on word boundaries (letters/digits around them stop a match);
  * the caseSensitive flag is honoured.
  */
+import type { EditorT } from './i18n';
 import type { LiveFinding } from './live-checks';
 
 export type EditorGlossaryTerm = {
@@ -100,16 +101,16 @@ export function glossarySegments(text: string, terms: EditorGlossaryTerm[]): Glo
   return out;
 }
 
-/** Dutch hint for one term: what the translation must (not) use. */
-export function termHint(term: EditorGlossaryTerm): string {
-  const lang = term.languageCode ?? 'alle talen';
-  const notes = term.notes ? ` (${term.notes})` : '';
+/** Hint for one term (what the translation must or must not use), in the UI language. */
+export function termHint(t: EditorT, term: EditorGlossaryTerm): string {
+  const lang = term.languageCode ?? t('glossaryHint.allLanguages');
+  const notes = term.notes ? t('glossaryHint.notes', { notes: term.notes }) : '';
   if (term.kind === 'forbidden') {
-    const alt = term.targetTerm ? `, gebruik "${term.targetTerm}"` : '';
-    return `${lang}: "${term.sourceTerm}" niet gebruiken in de vertaling${alt}${notes}`;
+    const alt = term.targetTerm ? t('glossaryHint.forbiddenAlt', { target: term.targetTerm }) : '';
+    return t('glossaryHint.forbidden', { lang, source: term.sourceTerm, alt, notes });
   }
-  const label = term.kind === 'required' ? 'verplicht' : 'voorkeur';
-  return `${lang}: "${term.targetTerm ?? ''}" (${label})${notes}`;
+  const kind = term.kind === 'required' ? t('glossaryRequired') : t('glossaryPreferred');
+  return t('glossaryHint.term', { lang, target: term.targetTerm ?? '', kind, notes });
 }
 
 /**
@@ -133,17 +134,27 @@ export function glossaryFindings(
       const inSource = findOccurrences(source ?? '', t.sourceTerm, t.caseSensitive).length > 0;
       const used = findOccurrences(value, t.targetTerm, t.caseSensitive).length > 0;
       if (inSource && !used) {
-        const message = `Glossary: "${t.sourceTerm}" vertalen als "${t.targetTerm}"`;
-        if (!seen.has(message))
-          out.push({ code: 'glossary_required', severity: 'warning', message });
-        seen.add(message);
+        const id = `required|${t.sourceTerm}|${t.targetTerm}`;
+        if (!seen.has(id)) {
+          out.push({
+            code: 'glossary_required',
+            severity: 'warning',
+            params: { source: t.sourceTerm, target: t.targetTerm },
+          });
+        }
+        seen.add(id);
       }
     } else if (t.kind === 'forbidden') {
       if (findOccurrences(value, t.sourceTerm, t.caseSensitive).length > 0) {
-        const message = `Glossary: "${t.sourceTerm}" niet gebruiken${t.targetTerm ? `, gebruik "${t.targetTerm}"` : ''}`;
-        if (!seen.has(message))
-          out.push({ code: 'glossary_forbidden', severity: 'warning', message });
-        seen.add(message);
+        const id = `forbidden|${t.sourceTerm}|${t.targetTerm ?? ''}`;
+        if (!seen.has(id)) {
+          out.push({
+            code: 'glossary_forbidden',
+            severity: 'warning',
+            params: { source: t.sourceTerm, target: t.targetTerm ?? undefined },
+          });
+        }
+        seen.add(id);
       }
     }
   }

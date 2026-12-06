@@ -15,12 +15,9 @@ vi.mock('next/link', () => ({
     </a>
   ),
 }));
-vi.mock('react-i18next', () => ({
-  useTranslation: () => ({
-    t: (key: string, o?: { defaultValue?: string }) => o?.defaultValue ?? key,
-    i18n: { language: nav.lng },
-  }),
-}));
+vi.mock('react-i18next', async () =>
+  (await import('@/lib/editor-v2/test/i18n')).reactI18nextMock(() => nav.lng),
+);
 vi.mock('@/components/i18n-provider', () => ({ LanguageSwitcher: () => null }));
 vi.mock('@/components/command-palette', () => ({ CommandPalette: () => null }));
 vi.mock('@/components/operations-center', () => ({ OperationsCenter: () => null }));

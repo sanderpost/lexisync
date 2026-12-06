@@ -1,4 +1,8 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { suggestionLabel } from '@/lib/editor-v2/i18n/format';
+import { makeT } from '@/lib/editor-v2/test/i18n';
+
+const nl = makeT('nl');
 
 const db: any = {
   project: { findUniqueOrThrow: vi.fn() },
@@ -88,7 +92,7 @@ describe('GET /api/projects/:id/assist (ED-9)', () => {
     const body = await res.json();
     expect(body.fuzzyAvailable).toBe(true);
     expect(body.aiEnabled).toBe(true);
-    expect(body.suggestions.map((s: any) => [s.n, s.label, s.text])).toEqual([
+    expect(body.suggestions.map((s: any) => [s.n, suggestionLabel(nl, s), s.text])).toEqual([
       [1, 'TM 100%', 'Bestand opslaan'],
       [2, 'TM 99%', 'Bestand opslaan (org)'],
       [3, 'TM 71%', 'Dit bestand opslaan'],
@@ -176,9 +180,11 @@ describe('GET /api/projects/:id/assist (ED-9)', () => {
       { keyId: 'k3', identifier: 'c.save', namespace: 'c', value: '' },
     ]);
     const dup = body.suggestions.find((s: any) => s.kind === 'duplicate');
+    expect(suggestionLabel(nl, dup)).toBe('Zelfde bron: b.save');
+    expect(suggestionLabel(makeT('en'), dup)).toBe('Same source: b.save');
     expect(dup).toMatchObject({
       text: 'Opslaan',
-      label: 'Zelfde bron: b.save',
+      ref: 'b.save',
       pick: { kind: 'duplicate', keyId: 'k2' },
     });
     expect(db.key.findMany.mock.calls[0][0].where.id.in).toEqual(['k2', 'k3']);

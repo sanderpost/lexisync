@@ -55,12 +55,13 @@ export type ShortcutId =
   | 'help.open'
   | 'palette.open';
 
+export type ShortcutGroup = 'navigation' | 'editing' | 'view' | 'general';
+
 export type ShortcutDef = {
   id: ShortcutId;
   keys: string[];
   mode: ShortcutMode;
-  group: 'Navigatie' | 'Bewerken' | 'Weergave' | 'Algemeen';
-  label: string;
+  group: ShortcutGroup;
   /** Listed as a command in the Cmd/Ctrl+K palette. */
   palette?: boolean;
   /** Handled by a component outside the registry dispatch (documented only). */
@@ -78,256 +79,220 @@ export const SHORTCUTS: ShortcutDef[] = [
     id: 'nav.down',
     keys: ['ArrowDown'],
     mode: 'grid',
-    group: 'Navigatie',
-    label: 'Volgende taalrij',
+    group: 'navigation',
   },
-  { id: 'nav.up', keys: ['ArrowUp'], mode: 'grid', group: 'Navigatie', label: 'Vorige taalrij' },
+  { id: 'nav.up', keys: ['ArrowUp'], mode: 'grid', group: 'navigation' },
   {
     id: 'nav.sameLangNext',
     keys: ['Alt+ArrowDown'],
     mode: 'grid',
-    group: 'Navigatie',
-    label: 'Zelfde taal, volgende key',
+    group: 'navigation',
   },
   {
     id: 'nav.sameLangPrev',
     keys: ['Alt+ArrowUp'],
     mode: 'grid',
-    group: 'Navigatie',
-    label: 'Zelfde taal, vorige key',
+    group: 'navigation',
   },
   {
     id: 'nav.nextKey',
     keys: ['Mod+ArrowDown', ']'],
     mode: 'grid',
-    group: 'Navigatie',
-    label: 'Volgende key',
+    group: 'navigation',
   },
   {
     id: 'nav.prevKey',
     keys: ['Mod+ArrowUp', '['],
     mode: 'grid',
-    group: 'Navigatie',
-    label: 'Vorige key',
+    group: 'navigation',
   },
   {
     id: 'nav.pageDown',
     keys: ['PageDown'],
     mode: 'grid',
-    group: 'Navigatie',
-    label: '10 rijen omlaag',
+    group: 'navigation',
   },
   {
     id: 'nav.pageUp',
     keys: ['PageUp'],
     mode: 'grid',
-    group: 'Navigatie',
-    label: '10 rijen omhoog',
+    group: 'navigation',
   },
-  { id: 'nav.first', keys: ['Mod+Home'], mode: 'grid', group: 'Navigatie', label: 'Eerste rij' },
+  { id: 'nav.first', keys: ['Mod+Home'], mode: 'grid', group: 'navigation' },
   {
     id: 'nav.last',
     keys: ['Mod+End'],
     mode: 'grid',
-    group: 'Navigatie',
-    label: 'Laatste geladen rij',
+    group: 'navigation',
   },
   {
     id: 'nav.nextAttention',
     keys: ['N'],
     mode: 'grid',
-    group: 'Navigatie',
-    label: 'Volgende die aandacht nodig heeft (actieve taal)',
+    group: 'navigation',
   },
   {
     id: 'nav.prevAttention',
     keys: ['P', 'Shift+N'],
     mode: 'grid',
-    group: 'Navigatie',
-    label: 'Vorige die aandacht nodig heeft (actieve taal)',
+    group: 'navigation',
   },
   {
     id: 'group.collapse',
     keys: ['ArrowLeft'],
     mode: 'grid',
-    group: 'Navigatie',
-    label: 'Namespace inklappen (op een groepsrij)',
+    group: 'navigation',
   },
   {
     id: 'group.expand',
     keys: ['ArrowRight'],
     mode: 'grid',
-    group: 'Navigatie',
-    label: 'Namespace uitklappen (op een groepsrij)',
+    group: 'navigation',
   },
   // Editing
   {
     id: 'edit.start',
     keys: ['Enter', 'F2'],
     mode: 'grid',
-    group: 'Bewerken',
-    label: 'Rij bewerken',
+    group: 'editing',
   },
   {
     id: 'edit.save',
     keys: ['Enter'],
     mode: 'edit',
-    group: 'Bewerken',
-    label: 'Opslaan en verder (zie Weergave)',
+    group: 'editing',
   },
   {
     id: 'edit.saveDraft',
     keys: ['Alt+Enter'],
     mode: 'edit',
-    group: 'Bewerken',
-    label: 'Opslaan als concept',
+    group: 'editing',
   },
   {
     id: 'edit.newline',
     keys: ['Shift+Enter'],
     mode: 'edit',
-    group: 'Bewerken',
-    label: 'Nieuwe regel',
+    group: 'editing',
   },
-  { id: 'edit.cancel', keys: ['Escape'], mode: 'edit', group: 'Bewerken', label: 'Annuleren' },
+  { id: 'edit.cancel', keys: ['Escape'], mode: 'edit', group: 'editing' },
   {
     id: 'edit.insertPlaceholder',
     keys: ['Alt+Shift+Digit1-9'],
     mode: 'edit',
-    group: 'Bewerken',
-    label: 'Plaatshouder n uit de bron invoegen',
+    group: 'editing',
   },
   {
     id: 'meta.description',
     keys: ['E'],
     mode: 'grid',
-    group: 'Bewerken',
-    label: 'Omschrijving van de key bewerken',
+    group: 'editing',
     palette: true,
   },
   {
     id: 'assist.accept',
     keys: ['Alt+Digit1-9'],
     mode: 'grid',
-    group: 'Bewerken',
-    label:
-      'Assist-voorstel n overnemen, of met de Context-tab open taal n kopiëren (ook tijdens bewerken; nog niet opgeslagen)',
+    group: 'editing',
   },
   {
     id: 'assist.ai',
     keys: ['A'],
     mode: 'grid',
-    group: 'Bewerken',
-    label: 'AI-voorstel vragen voor deze vertaling (wordt niet opgeslagen)',
+    group: 'editing',
   },
   {
     id: 'select.toggle',
     keys: ['Space'],
     mode: 'grid',
-    group: 'Bewerken',
-    label: 'Taalrij selecteren of deselecteren',
+    group: 'editing',
   },
   {
     id: 'select.extendDown',
     keys: ['Shift+ArrowDown'],
     mode: 'grid',
-    group: 'Bewerken',
-    label: 'Selectie uitbreiden naar de volgende taalrij',
+    group: 'editing',
   },
   {
     id: 'select.extendUp',
     keys: ['Shift+ArrowUp'],
     mode: 'grid',
-    group: 'Bewerken',
-    label: 'Selectie uitbreiden naar de vorige taalrij',
+    group: 'editing',
   },
   {
     id: 'select.all',
     keys: ['Mod+A'],
     mode: 'grid',
-    group: 'Bewerken',
-    label: 'Alle zichtbare taalrijen van het filter selecteren',
+    group: 'editing',
   },
   {
     id: 'assist.aiEdit',
     keys: ['Mod+G'],
     mode: 'edit',
-    group: 'Bewerken',
-    label: 'AI-voorstel vragen tijdens bewerken',
+    group: 'editing',
   },
   {
     id: 'plural.next',
     keys: ['Alt+ArrowRight'],
     mode: 'grid',
-    group: 'Bewerken',
-    label: 'Volgende meervoudsvorm in deze taalrij',
+    group: 'editing',
   },
   {
     id: 'plural.prev',
     keys: ['Alt+ArrowLeft'],
     mode: 'grid',
-    group: 'Bewerken',
-    label: 'Vorige meervoudsvorm in deze taalrij',
+    group: 'editing',
   },
   {
     id: 'glossary.quickAdd',
     keys: ['Mod+Shift+G'],
     mode: 'grid',
-    group: 'Bewerken',
-    label: 'Geselecteerde brontekst als glossaryterm toevoegen',
+    group: 'editing',
   },
   {
     id: 'edit.undo',
     keys: ['Mod+Z'],
     mode: 'grid',
-    group: 'Bewerken',
-    label: 'Laatste opgeslagen wijziging ongedaan maken',
+    group: 'editing',
   },
   {
     id: 'review.approve',
     keys: ['R'],
     mode: 'grid',
-    group: 'Bewerken',
-    label: 'Goedkeuren (niet bij fouten)',
+    group: 'editing',
   },
   {
     id: 'review.reopen',
     keys: ['U'],
     mode: 'grid',
-    group: 'Bewerken',
-    label: 'Opnieuw openen voor review',
+    group: 'editing',
   },
   // View (global)
   {
     id: 'view.toggleSidebar',
     keys: ['Mod+B'],
     mode: 'global',
-    group: 'Weergave',
-    label: 'Zijbalk tonen of verbergen',
+    group: 'view',
     palette: true,
   },
   {
     id: 'view.togglePanel',
     keys: ['Mod+.'],
     mode: 'global',
-    group: 'Weergave',
-    label: 'Rechterpaneel tonen of verbergen',
+    group: 'view',
     palette: true,
   },
   {
     id: 'view.settings',
     keys: ['Mod+,'],
     mode: 'global',
-    group: 'Weergave',
-    label: 'Weergave-instellingen',
+    group: 'view',
     palette: true,
   },
   {
     id: 'view.presetSourcePlusOne',
     keys: ['1'],
     mode: 'global',
-    group: 'Weergave',
-    label: 'Alleen bron + een doeltaal',
+    group: 'view',
     palette: true,
   },
   // General
@@ -335,16 +300,14 @@ export const SHORTCUTS: ShortcutDef[] = [
     id: 'search.focus',
     keys: ['/'],
     mode: 'global',
-    group: 'Algemeen',
-    label: 'Zoeken',
+    group: 'general',
     palette: true,
   },
   {
     id: 'key.add',
     keys: ['Alt+N'],
     mode: 'global',
-    group: 'Algemeen',
-    label: 'Key toevoegen',
+    group: 'general',
     palette: true,
     notWhileTyping: true,
   },
@@ -352,16 +315,14 @@ export const SHORTCUTS: ShortcutDef[] = [
     id: 'help.open',
     keys: ['?'],
     mode: 'global',
-    group: 'Algemeen',
-    label: 'Alle sneltoetsen',
+    group: 'general',
     palette: true,
   },
   {
     id: 'palette.open',
     keys: ['Mod+K'],
     mode: 'global',
-    group: 'Algemeen',
-    label: 'Opdrachtenpalet',
+    group: 'general',
     external: true,
   },
 ];
@@ -460,7 +421,8 @@ export function findShortcut(
 }
 
 /** Human-readable combo for the help overlay and the palette. */
-export function formatCombo(combo: string, mac: boolean): string {
+/** `spaceName`: how the Space key is called in the UI language (default "Space"). */
+export function formatCombo(combo: string, mac: boolean, spaceName = 'Space'): string {
   const c = parseCombo(combo);
   const names: Record<string, string> = {
     ArrowDown: '↓',
@@ -469,7 +431,7 @@ export function formatCombo(combo: string, mac: boolean): string {
     ArrowRight: '→',
     Escape: 'Esc',
     'Digit1-9': '1…9',
-    Space: 'Spatie',
+    Space: spaceName,
   };
   const key = names[c.key] ?? c.key;
   const mods = [
@@ -480,14 +442,21 @@ export function formatCombo(combo: string, mac: boolean): string {
   return mac ? [...mods, key].join('') : [...mods, key].join('+');
 }
 
-/** Help overlay search: label, group, id or a key name. */
-export function searchShortcuts(query: string, defs: ShortcutDef[] = SHORTCUTS): ShortcutDef[] {
+/**
+ * Help overlay search: label, group, id or a key name. `text` gives the label
+ * and group name in the UI language.
+ */
+export function searchShortcuts(
+  query: string,
+  text: { label: (d: ShortcutDef) => string; group: (g: ShortcutGroup) => string },
+  defs: ShortcutDef[] = SHORTCUTS,
+): ShortcutDef[] {
   const q = query.trim().toLowerCase();
   if (!q) return defs;
   return defs.filter(
     (d) =>
-      d.label.toLowerCase().includes(q) ||
-      d.group.toLowerCase().includes(q) ||
+      text.label(d).toLowerCase().includes(q) ||
+      text.group(d.group).toLowerCase().includes(q) ||
       d.id.toLowerCase().includes(q) ||
       d.keys.some((k) => k.toLowerCase().includes(q)),
   );

@@ -14,6 +14,16 @@ import {
   searchShortcuts,
   type KeyEventLike,
 } from './shortcuts';
+import { shortcutGroupLabel, shortcutLabel, spaceKeyName } from './i18n/format';
+import { makeT } from './test/i18n';
+
+const nl = makeT('nl');
+const en = makeT('en');
+const textFor = (t: typeof nl) => ({
+  label: (d: { id: Parameters<typeof shortcutLabel>[1] }) => shortcutLabel(t, d.id),
+  group: (g: Parameters<typeof shortcutGroupLabel>[1]) => shortcutGroupLabel(t, g),
+});
+const names = textFor(nl);
 
 const ev = (key: string, m: Partial<KeyEventLike> = {}): KeyEventLike => ({
   key,
@@ -47,8 +57,7 @@ describe('shortcut registry', () => {
           id: 'help.open',
           keys: ['Mod+t', 'Mod+5'],
           mode: 'global',
-          group: 'Algemeen',
-          label: 'x',
+          group: 'general',
         },
       ]),
     ).toEqual(['help.open: Mod+t', 'help.open: Mod+5']);
@@ -79,7 +88,7 @@ describe('shortcut registry', () => {
     expect(matchCombo(ev(' '), 'Space')).toBe(true);
     expect(matchCombo(ev(' ', { shiftKey: true }), 'Space')).toBe(false);
     expect(matchCombo(ev('a'), 'Space')).toBe(false);
-    expect(formatCombo('Space', false)).toBe('Spatie');
+    expect(formatCombo('Space', false)).toBe('Space');
   });
 
   it('matches events: Mod is Cmd or Ctrl; Alt and Shift must agree', () => {
@@ -127,14 +136,22 @@ describe('shortcut registry', () => {
     expect(formatCombo('ArrowLeft', false)).toBe('←');
     expect(formatCombo('ArrowRight', false)).toBe('→');
     expect(formatCombo('Shift+Enter', true)).toBe('⇧Enter');
+    expect(formatCombo('Space', false)).toBe('Space');
+    expect(formatCombo('Space', false, spaceKeyName(nl))).toBe('Spatie');
+    expect(formatCombo('Space', false, spaceKeyName(en))).toBe('Space');
   });
 
   it('searches by label, group, id or key', () => {
-    expect(searchShortcuts('')).toBe(SHORTCUTS);
-    expect(searchShortcuts('concept').map((s) => s.id)).toEqual(['edit.saveDraft']);
-    expect(searchShortcuts('weergave').length).toBeGreaterThan(2);
-    expect(searchShortcuts('help.').map((s) => s.id)).toEqual(['help.open']);
-    expect(searchShortcuts('f2').map((s) => s.id)).toEqual(['edit.start']);
+    expect(searchShortcuts('', names)).toBe(SHORTCUTS);
+    expect(searchShortcuts('concept', names).map((s) => s.id)).toEqual(['edit.saveDraft']);
+    expect(searchShortcuts('weergave', names).length).toBeGreaterThan(2);
+    expect(searchShortcuts('help.', names).map((s) => s.id)).toEqual(['help.open']);
+    expect(searchShortcuts('f2', names).map((s) => s.id)).toEqual(['edit.start']);
+    // English: label and group names come from the English copy.
+    const names_en = textFor(en);
+    expect(searchShortcuts('draft', names_en).map((s) => s.id)).toEqual(['edit.saveDraft']);
+    expect(searchShortcuts('view', names_en).length).toBeGreaterThan(2);
+    expect(searchShortcuts('concept', names_en)).toEqual([]);
   });
 
   it('detects typing targets', () => {

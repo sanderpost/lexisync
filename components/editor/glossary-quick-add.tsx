@@ -3,7 +3,7 @@
 import { useState, type FormEvent } from 'react';
 import type { EditorGlossaryTerm } from '@/lib/editor-v2/glossary';
 import { termHint } from '@/lib/editor-v2/glossary';
-import { NL } from './copy-nl';
+import { useEditorT } from './use-editor-t';
 
 /** The entry an upsert would overwrite: same source term (exact) and language. */
 export function existingEntry(
@@ -42,6 +42,7 @@ export function GlossaryQuickAdd({
   onSubmit: (v: QuickAddValue) => void;
   onCancel: () => void;
 }) {
+  const t = useEditorT();
   const [targetTerm, setTargetTerm] = useState('');
   const [kind, setKind] = useState<QuickAddValue['kind']>('required');
   const [lang, setLang] = useState(state.lang ?? '');
@@ -53,7 +54,7 @@ export function GlossaryQuickAdd({
   const submit = (e: FormEvent) => {
     e.preventDefault();
     const target = targetTerm.trim();
-    if (kind !== 'forbidden' && !target) return setError(NL.glossaryNeedTarget);
+    if (kind !== 'forbidden' && !target) return setError(t('glossaryNeedTarget'));
     if (existing && confirmed !== existing) {
       setError('');
       return setConfirmed(existing);
@@ -70,7 +71,7 @@ export function GlossaryQuickAdd({
   return (
     <form
       role="dialog"
-      aria-label={NL.glossaryAddTitle(state.sourceTerm)}
+      aria-label={t('glossaryAddTitle', { term: state.sourceTerm })}
       data-testid="glossary-quick-add"
       onSubmit={submit}
       onKeyDown={(e) => {
@@ -82,10 +83,10 @@ export function GlossaryQuickAdd({
       }}
       className="border-b border-lx-line bg-sky-50 px-3 py-1.5 text-[12px] text-slate-800"
     >
-      <p className="font-medium">{NL.glossaryAddTitle(state.sourceTerm)}</p>
+      <p className="font-medium">{t('glossaryAddTitle', { term: state.sourceTerm })}</p>
       <div className="mt-1 flex flex-wrap items-center gap-2">
         <label className="inline-flex items-center gap-1">
-          {NL.glossaryTarget}
+          {t('glossaryTarget')}
           <input
             autoFocus
             data-testid="glossary-target"
@@ -95,20 +96,20 @@ export function GlossaryQuickAdd({
           />
         </label>
         <label className="inline-flex items-center gap-1">
-          {NL.glossaryKind}
+          {t('glossaryKind')}
           <select
             data-testid="glossary-kind"
             className={field}
             value={kind}
             onChange={(e) => setKind(e.target.value as QuickAddValue['kind'])}
           >
-            <option value="required">{NL.glossaryRequired}</option>
-            <option value="preferred">{NL.glossaryPreferred}</option>
-            <option value="forbidden">{NL.glossaryForbidden}</option>
+            <option value="required">{t('glossaryRequired')}</option>
+            <option value="preferred">{t('glossaryPreferred')}</option>
+            <option value="forbidden">{t('glossaryForbidden')}</option>
           </select>
         </label>
         <label className="inline-flex items-center gap-1">
-          {NL.glossaryLang}
+          {t('glossaryLang')}
           <select
             data-testid="glossary-lang"
             className={field}
@@ -118,7 +119,7 @@ export function GlossaryQuickAdd({
               setConfirmed(null);
             }}
           >
-            <option value="">{NL.glossaryAllLangs}</option>
+            <option value="">{t('glossaryAllLangs')}</option>
             {languages.map((l) => (
               <option key={l} value={l}>
                 {l}
@@ -133,21 +134,21 @@ export function GlossaryQuickAdd({
             checked={caseSensitive}
             onChange={(e) => setCaseSensitive(e.target.checked)}
           />
-          {NL.glossaryCase}
+          {t('glossaryCase')}
         </label>
         <button
           type="submit"
           disabled={busy}
           className="rounded border border-lx-line bg-white px-2 py-0.5 hover:border-lx-accent"
         >
-          {existing && confirmed === existing ? NL.glossaryOverwrite : NL.glossaryAdd}
+          {existing && confirmed === existing ? t('glossaryOverwrite') : t('glossaryAdd')}
         </button>
         <button
           type="button"
           onClick={onCancel}
           className="rounded border border-lx-line bg-white px-2 py-0.5 hover:border-lx-accent"
         >
-          {NL.glossaryCancel}
+          {t('glossaryCancel')}
         </button>
       </div>
       {existing && (
@@ -157,8 +158,8 @@ export function GlossaryQuickAdd({
           className="mt-1 text-amber-800"
         >
           {confirmed === existing
-            ? NL.glossaryConfirmOverwrite(termHint(existing))
-            : NL.glossaryExists(termHint(existing))}
+            ? t('glossaryConfirmOverwrite', { hint: termHint(t, existing) })
+            : t('glossaryExists', { hint: termHint(t, existing) })}
         </p>
       )}
       {error && (

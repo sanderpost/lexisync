@@ -25,7 +25,9 @@ import {
   writeFilters,
   type EditorFilters,
 } from '@/lib/editor-v2/filter-url';
-import { NL } from './copy-nl';
+import { useEditorT } from './use-editor-t';
+import { shortcutLabel, spaceKeyName, withChord } from '@/lib/editor-v2/i18n/format';
+import { aiReadyText, bulkResultText, jobStartedText } from '@/lib/editor-v2/i18n/format';
 import { EditorRightPanel, type PanelTab } from './editor-right-panel';
 import { KeyHistoryPanel } from './key-history-panel';
 import { KeyCommentsPanel } from './key-comments-panel';
@@ -112,6 +114,7 @@ export function EditorShell({ projectId, userId }: { projectId: string; userId?:
 }
 
 function EditorWorkspace({ projectId, userId }: { projectId: string; userId?: string | null }) {
+  const t = useEditorT();
   const rootRef = useRef<HTMLDivElement>(null);
   const searchRef = useRef<HTMLInputElement>(null);
   const [top, setTop] = useState(0);
@@ -329,18 +332,18 @@ function EditorWorkspace({ projectId, userId }: { projectId: string; userId?: st
     return registerPaletteActions('editor-v2', [
       ...SHORTCUTS.filter((s) => s.palette).map((s) => ({
         id: `editor-v2:${s.id}`,
-        label: s.label,
-        hint: formatCombo(s.keys[0], mac),
+        label: shortcutLabel(t, s.id),
+        hint: formatCombo(s.keys[0], mac, spaceKeyName(t)),
         run: () => runCommand(s.id),
       })),
-      { id: 'editor-v2:plural.make', label: NL.pluralMake, run: () => makePluralRef.current() },
+      { id: 'editor-v2:plural.make', label: t('pluralMake'), run: () => makePluralRef.current() },
       {
         id: 'editor-v2:variant.make',
-        label: NL.variantMake,
+        label: t('variantMake'),
         run: () => makeVariantsRef.current(),
       },
     ]);
-  }, [runCommand]);
+  }, [runCommand, t]);
 
   const [active, setActive] = useState<{ keyId: string; lang: string | null } | null>(null);
   const onActiveChange = useCallback((key: CatalogKey | null, lang: string | null) => {
@@ -414,18 +417,18 @@ function EditorWorkspace({ projectId, userId }: { projectId: string; userId?: st
   const aiEnabled = !!assist.data?.aiEnabled;
   const requestAi = useCallback(async () => {
     if (!aiEnabled) {
-      setMessage(NL.aiUnavailable);
+      setMessage(t('aiUnavailable'));
       return;
     }
     setPanelTab('assist');
-    setMessage(NL.aiLoading);
+    setMessage(t('aiLoading'));
     const r = await aiRequest();
     if (typeof r === 'string') {
-      setMessage(NL.aiError[r]);
+      setMessage(t(`aiError.${r}`));
       return;
     }
     const merged = withAiSuggestion(assist.data!.suggestions, r);
-    setMessage(NL.aiReady(merged.find((s) => s.kind === 'ai')!.n));
+    setMessage(aiReadyText(t, merged.find((s) => s.kind === 'ai')!.n));
   }, [aiEnabled, aiRequest, assist.data]);
   const acceptSuggestion = useCallback(
     (s: Suggestion) => {
@@ -438,7 +441,7 @@ function EditorWorkspace({ projectId, userId }: { projectId: string; userId?: st
         pick: s.pick,
         n: (prev?.n ?? 0) + 1,
       }));
-      setMessage(s.n !== null ? NL.assistTaken(s.n) : '');
+      setMessage(s.n !== null ? t('assistTaken', { n: s.n }) : '');
     },
     [active],
   );
@@ -452,7 +455,7 @@ function EditorWorkspace({ projectId, userId }: { projectId: string; userId?: st
         text: o.value,
         n: (prev?.n ?? 0) + 1,
       }));
-      setMessage(NL.ctxCopied(o.code));
+      setMessage(t('ctxCopied', { code: o.code }));
     },
     [active],
   );
@@ -461,12 +464,12 @@ function EditorWorkspace({ projectId, userId }: { projectId: string; userId?: st
       // ED-16: with the Context tab open, Alt+n copies language n from the panel.
       if (panelTab === 'context' && !layout.panelCollapsed) {
         const o = others.find((x) => x.n === n);
-        if (!o) return setMessage(NL.ctxNoOther(n));
+        if (!o) return setMessage(t('ctxNoOther', { n }));
         return copyOther(o);
       }
       const s = suggestions.find((x) => x.n === n);
       if (!s) {
-        setMessage(NL.assistNoSuggestion(n));
+        setMessage(t('assistNoSuggestion', { n }));
         return;
       }
       acceptSuggestion(s);
@@ -672,7 +675,7 @@ function EditorWorkspace({ projectId, userId }: { projectId: string; userId?: st
           revisionId: r.rev,
         }),
       );
-      showToast(NL.savedToast, true);
+      showToast(t('savedToast'), true);
     }
     // ED-12: offer to copy the new value to keys with the same source.
     if (lang !== refLang && status === 'active' && value.trim() && (key.duplicates ?? 0) > 1) {
@@ -722,10 +725,10 @@ function EditorWorkspace({ projectId, userId }: { projectId: string; userId?: st
           contentStatus: 'active',
         });
       }
-      setMessage(NL.propagated(body.written.length));
+      setMessage(t('propagated', { count: body.written.length }));
       setCountsTick((n) => n + 1);
     } catch {
-      setMessage(NL.propagateFailed);
+      setMessage(t('propagateFailed'));
     }
   }, [projectId, patchCell]);
   const dismissOffer = useCallback(() => setOffer(null), []);
@@ -753,11 +756,11 @@ function EditorWorkspace({ projectId, userId }: { projectId: string; userId?: st
       });
       const body = (await res.json().catch(() => ({}))) as { error?: string };
       if (!res.ok) throw new Error(body.error || String(res.status));
-      setMessage(NL.glossaryAdded(v.sourceTerm));
+      setMessage(t('glossaryAdded', { term: v.sourceTerm }));
       glossary.reload();
       closeQuickAdd();
     } catch (err) {
-      setMessage(NL.glossaryAddFailed(err instanceof Error ? err.message : String(err)));
+      setMessage(t('glossaryAddFailed', { why: err instanceof Error ? err.message : String(err) }));
     } finally {
       setQuickBusy(false);
     }
@@ -767,7 +770,7 @@ function EditorWorkspace({ projectId, userId }: { projectId: string; userId?: st
   undoRef.current = undoStack;
   async function undoLast() {
     const popped = popUndo(undoRef.current);
-    if (!popped) return showToast(NL.undoEmpty);
+    if (!popped) return showToast(t('undoEmpty'));
     const { entry, rest } = popped;
     undoRef.current = rest;
     setUndoStack(rest);
@@ -784,11 +787,11 @@ function EditorWorkspace({ projectId, userId }: { projectId: string; userId?: st
       lang: entry.lang,
       n: (u?.n ?? 0) + 1,
     }));
-    if (r.ok) return showToast(NL.undone);
-    if (r.conflict) return showToast(NL.undoConflict);
+    if (r.ok) return showToast(t('undone'));
+    if (r.conflict) return showToast(t('undoConflict'));
     // Keep it for another try.
     setUndoStack((s) => pushUndo(s, entry));
-    showToast(NL.undoFailed);
+    showToast(t('undoFailed'));
   }
 
   // Leaving with saves in flight asks first.
@@ -844,7 +847,7 @@ function EditorWorkspace({ projectId, userId }: { projectId: string; userId?: st
   async function makePlural() {
     const key = activeView;
     if (!key || key.plural || key.variant || parsePluralId(key.identifier)) {
-      return setMessage(NL.pluralMakeNotPlain);
+      return setMessage(t('pluralMakeNotPlain'));
     }
     const writes: { identifier: string; lang: string; value: string }[] = [];
     for (const [lang, value] of Object.entries(key.translations)) {
@@ -853,8 +856,13 @@ function EditorWorkspace({ projectId, userId }: { projectId: string; userId?: st
       if (lang === refLang) writes.push({ identifier: `${key.identifier}_one`, lang, value });
     }
     const exists = await guardedWrites(key.namespace, writes);
-    if (exists === null) setMessage(NL.pluralMakeFailed);
-    else setMessage(exists ? NL.pluralMakeExists(key.identifier) : NL.pluralMade(key.identifier));
+    if (exists === null) setMessage(t('pluralMakeFailed'));
+    else
+      setMessage(
+        exists
+          ? t('pluralMakeExists', { id: key.identifier })
+          : t('pluralMade', { id: key.identifier }),
+      );
     setCountsTick((n) => n + 1);
     void catalog.reload();
   }
@@ -868,7 +876,7 @@ function EditorWorkspace({ projectId, userId }: { projectId: string; userId?: st
   async function makeVariants() {
     const key = activeView;
     if (!key || key.variant || parseContextId(key.identifier)) {
-      return setMessage(NL.variantMakeNotPlain);
+      return setMessage(t('variantMakeNotPlain'));
     }
     const forms = key.plural ? Object.values(key.plural.group.forms).map((f) => f!) : [key];
     const base = key.plural ? key.plural.group.base : key.identifier;
@@ -882,8 +890,8 @@ function EditorWorkspace({ projectId, userId }: { projectId: string; userId?: st
       }
     }
     const exists = await guardedWrites(key.namespace, writes);
-    if (exists === null) setMessage(NL.variantMakeFailed);
-    else setMessage(exists ? NL.variantMakeExists(base) : NL.variantMade(base));
+    if (exists === null) setMessage(t('variantMakeFailed'));
+    else setMessage(exists ? t('variantMakeExists', { id: base }) : t('variantMade', { id: base }));
     setCountsTick((n) => n + 1);
     void catalog.reload();
   }
@@ -926,19 +934,20 @@ function EditorWorkspace({ projectId, userId }: { projectId: string; userId?: st
     const rowId = activeView.id;
     setRevealed((m) => ({ ...m, [rowId]: [...new Set([...(m[rowId] ?? []), code])] }));
     setFocusRequest((prev) => ({ keyId: rowId, lang: code, n: (prev?.n ?? 0) + 1 }));
-    setMessage(NL.ctxRevealed(code));
+    setMessage(t('ctxRevealed', { code }));
   }
 
   /** ED-16: restore a revision (asks first); the server writes a new revision. */
   async function restoreRevision(e: TimelineEntry) {
     if (!activeKey || !activeView) return;
-    if (!window.confirm(NL.historyRestoreConfirm(e.revision, e.languageCode))) return;
+    if (!window.confirm(t('historyRestoreConfirm', { rev: e.revision, lang: e.languageCode })))
+      return;
     const res = await fetch('/api/history', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ action: 'restore', revisionId: e.id }),
     }).catch(() => null);
-    if (!res?.ok) return setMessage(NL.historyRestoreFailed);
+    if (!res?.ok) return setMessage(t('historyRestoreFailed'));
     const data = (await res.json().catch(() => ({}))) as { revisionId?: string | null };
     const keyId = activeKey.id;
     const key = catalog.keys.find((k) => k.id === keyId);
@@ -956,14 +965,19 @@ function EditorWorkspace({ projectId, userId }: { projectId: string; userId?: st
     }
     cells.current.delete(`${keyId}:${e.languageCode}`);
     setUndone((u) => ({ keyId: activeView.id, lang: e.languageCode, n: (u?.n ?? 0) + 1 }));
-    setMessage(NL.historyRestored(e.revision));
+    setMessage(t('historyRestored', { rev: e.revision }));
     setCountsTick((n) => n + 1);
     keyHistory.reload();
   }
 
   async function publish() {
     const drafts = counts?.publish?.draft ?? 0;
-    if (!window.confirm(NL.publishConfirm + (drafts ? NL.publishDraftsNote(drafts) : ''))) return;
+    if (
+      !window.confirm(
+        t('publishConfirm') + (drafts ? t('publishDraftsNote', { count: drafts }) : ''),
+      )
+    )
+      return;
     setPublishing(true);
     setMessage('');
     try {
@@ -973,10 +987,10 @@ function EditorWorkspace({ projectId, userId }: { projectId: string; userId?: st
         body: JSON.stringify({ projectId, version: 'production' }),
       });
       const body = (await res.json().catch(() => ({}))) as { version?: string; error?: string };
-      if (!res.ok) throw new Error(body.error || NL.publishFailed);
-      setMessage(NL.published(body.version || 'production'));
+      if (!res.ok) throw new Error(body.error || t('publishFailed'));
+      setMessage(t('published', { version: body.version || 'production' }));
     } catch (e) {
-      setMessage(e instanceof Error ? e.message : NL.publishFailed);
+      setMessage(e instanceof Error ? e.message : t('publishFailed'));
     } finally {
       setPublishing(false);
     }
@@ -1001,7 +1015,7 @@ function EditorWorkspace({ projectId, userId }: { projectId: string; userId?: st
     );
   }, [visibleTargets, hiddenTargets, view.showEmpty]);
   const selectAll = useCallback(async () => {
-    setMessage(NL.selectAllLoading);
+    setMessage(t('selectAllLoading'));
     try {
       const params = buildCatalogParams(projectId, catalogQuery);
       params.set('select', 'pairs');
@@ -1021,21 +1035,21 @@ function EditorWorkspace({ projectId, userId }: { projectId: string; userId?: st
       setSelected(new Set(viewPairIds(ids, plIndex).slice(0, SELECTION_MAX)));
       setMessage(
         body.truncated || ids.length > SELECTION_MAX
-          ? NL.selectAllTruncated(SELECTION_MAX)
-          : NL.selectAllDone(ids.length, body.total),
+          ? t('selectAllTruncated', { max: SELECTION_MAX })
+          : t('selectAllDone', { pairs: ids.length, total: body.total }),
       );
     } catch {
-      setMessage(NL.selectAllFailed);
+      setMessage(t('selectAllFailed'));
     }
   }, [projectId, catalogQuery, refLang, visibleTargets, hiddenTargets, view.showEmpty, plIndex]);
   const summary = selectionSummary(selected);
   const translateJob = useTranslateJob(projectId, (status, done, jobTotal) => {
     setMessage(
       status === 'cancelled'
-        ? NL.jobCancelled
+        ? t('jobCancelled')
         : status === 'failed'
-          ? NL.jobFailed(done, jobTotal)
-          : NL.jobDone(done, jobTotal),
+          ? t('jobFailed', { done, total: jobTotal })
+          : t('jobDone', { done, total: jobTotal }),
     );
     setCountsTick((n) => n + 1);
     void catalog.reload();
@@ -1053,12 +1067,12 @@ function EditorWorkspace({ projectId, userId }: { projectId: string; userId?: st
           pairs: expandPairs([...selected].map(parsePairId), plIndex),
         }),
       });
-      if (res.status === 403) return setMessage(NL.bulkAiDisabled);
-      if (!res.ok) return setMessage(NL.bulkFailed);
+      if (res.status === 403) return setMessage(t('bulkAiDisabled'));
+      if (!res.ok) return setMessage(t('bulkFailed'));
       const body = await res.json();
       const byId = new Map(catalog.keys.map((k) => [k.id, k]));
       if (action === 'ai') {
-        setMessage(NL.jobStarted(body.itemCount, body.skipped));
+        setMessage(jobStartedText(t, body.itemCount, body.skipped));
         if (body.itemCount > 0) void translateJob.start(body.jobId, body.itemCount);
         return;
       }
@@ -1067,7 +1081,7 @@ function EditorWorkspace({ projectId, userId }: { projectId: string; userId?: st
           const k = byId.get(id);
           if (k) catalog.patchKey(id, { tags: [...(k.tags ?? []), tag!] });
         }
-        return setMessage(NL.bulkTagged(body.done, tag!));
+        return setMessage(t('bulkTagged', { n: body.done, tag: tag! }));
       }
       for (const p of body.pairs as { keyId: string; lang: string; value?: string }[]) {
         const k = byId.get(p.keyId);
@@ -1084,10 +1098,10 @@ function EditorWorkspace({ projectId, userId }: { projectId: string; userId?: st
               : { origin: 'human', reviewStatus: 'unreviewed', contentStatus: 'active' },
         );
       }
-      setMessage(NL.bulkResult(body.done, body.skipped, body.skippedErrors));
+      setMessage(bulkResultText(t, body.done, body.skipped, body.skippedErrors));
       setCountsTick((n) => n + 1);
     } catch {
-      setMessage(NL.bulkFailed);
+      setMessage(t('bulkFailed'));
     } finally {
       setBulkBusy(false);
     }
@@ -1113,7 +1127,9 @@ function EditorWorkspace({ projectId, userId }: { projectId: string; userId?: st
       };
       if (!res.ok || !data.id) {
         setAddKeyError(
-          res.status === 409 ? NL.addKeyDuplicate(body.namespace) : data.error || NL.addKeyFailed,
+          res.status === 409
+            ? t('addKeyDuplicate', { namespace: body.namespace })
+            : data.error || t('addKeyFailed'),
         );
         return;
       }
@@ -1164,7 +1180,7 @@ function EditorWorkspace({ projectId, userId }: { projectId: string; userId?: st
         });
         sourceSaved = r.ok;
       }
-      showToast(sourceSaved ? NL.keyAdded(key.identifier) : NL.addKeySourceFailed);
+      showToast(sourceSaved ? t('keyAdded', { id: key.identifier }) : t('addKeySourceFailed'));
       setFocusRequest((prev) => ({
         keyId: key.id,
         lang: focusLangAfterAdd({
@@ -1177,7 +1193,7 @@ function EditorWorkspace({ projectId, userId }: { projectId: string; userId?: st
         namespace: key.namespace,
       }));
     } catch {
-      setAddKeyError(NL.addKeyFailed);
+      setAddKeyError(t('addKeyFailed'));
     } finally {
       setAddKeyBusy(false);
     }
@@ -1201,11 +1217,11 @@ function EditorWorkspace({ projectId, userId }: { projectId: string; userId?: st
               aria-haspopup="dialog"
               aria-expanded={popover === 'view'}
               onClick={() => setPopover((p) => (p === 'view' ? null : 'view'))}
-              title={`${NL.view} (Ctrl/Cmd+,)`}
+              title={withChord(t('view'), 'Ctrl/Cmd+,')}
               data-testid="view-button"
               className="h-7 rounded border border-lx-line px-2 text-slate-700 hover:bg-slate-50"
             >
-              {NL.view}
+              {t('view')}
             </button>
             {popover === 'view' && (
               <ViewSettingsPopover
@@ -1229,31 +1245,31 @@ function EditorWorkspace({ projectId, userId }: { projectId: string; userId?: st
         chips={visibleTargets.map((c) => {
           const p = counts?.progress[c];
           const units = counts?.units ?? counts?.totalKeys ?? 0;
-          const t = p ? percent(p.translated, units) : null;
+          const tp = p ? percent(p.translated, units) : null;
           const r = p ? percent(p.reviewed, units) : null;
           return (
             <span
               key={c}
               data-testid={`progress-chip-${c}`}
-              title={t === null ? c : NL.progressChip(c, t, r!)}
+              title={tp === null ? c : t('progressChip', { lang: c, translated: tp, reviewed: r! })}
               className="inline-flex items-center gap-1 rounded border border-lx-line px-1.5 py-0.5 font-mono text-[11px] text-slate-600"
             >
               {c}
-              {t !== null && (
+              {tp !== null && (
                 <>
                   <button
                     type="button"
-                    aria-label={NL.progressTranslated(c)}
+                    aria-label={t('progressTranslated', { lang: c })}
                     data-testid={`progress-translated-${c}`}
                     className="tabular-nums hover:text-lx-accent"
                     onClick={() => setFilters({ status: 'untranslated', flags: [], lang: c })}
                   >
-                    {t}%
+                    {tp}%
                   </button>
                   <span aria-hidden>·</span>
                   <button
                     type="button"
-                    aria-label={NL.progressReviewed(c)}
+                    aria-label={t('progressReviewed', { lang: c })}
                     data-testid={`progress-reviewed-${c}`}
                     className="tabular-nums text-emerald-700 hover:text-lx-accent"
                     onClick={() => setFilters({ status: 'needs_review', flags: [], lang: c })}
@@ -1278,7 +1294,7 @@ function EditorWorkspace({ projectId, userId }: { projectId: string; userId?: st
           <>
             <aside
               id="ev2-sidebar"
-              aria-label={NL.sidebarLabel}
+              aria-label={t('sidebarLabel')}
               data-testid="editor-v2-sidebar"
               data-scroll-region="sidebar"
               className="shrink-0 overflow-y-auto border-r border-lx-line bg-white"
@@ -1299,7 +1315,7 @@ function EditorWorkspace({ projectId, userId }: { projectId: string; userId?: st
               />
             </aside>
             <PaneSplitter
-              label={NL.resizeSidebar}
+              label={t('resizeSidebar')}
               value={layout.sidebarWidth}
               limits={PANE_LIMITS.sidebar}
               onChange={(w) => update({ sidebarWidth: w })}
@@ -1310,21 +1326,21 @@ function EditorWorkspace({ projectId, userId }: { projectId: string; userId?: st
         )}
         <section
           id="editor-main"
-          aria-label="Editor"
+          aria-label={t('editorRegion')}
           tabIndex={-1}
           data-testid="editor-v2-grid-area"
           className="flex min-h-0 min-w-0 flex-1 flex-col bg-white outline-none"
         >
           {catalog.error && !catalog.project ? (
             <p role="alert" className="p-4 text-sm text-rose-600">
-              {NL.loadFailed}: {catalog.error}
+              {t('loadFailed')}: {catalog.error}
             </p>
           ) : catalog.loading && !catalog.project ? (
             <p role="status" className="p-4 text-sm text-slate-500">
-              {NL.loading}
+              {t('loading')}
             </p>
           ) : catalog.keys.length === 0 ? (
-            <p className="p-4 text-sm text-slate-500">{NL.noKeys}</p>
+            <p className="p-4 text-sm text-slate-500">{t('noKeys')}</p>
           ) : (
             <>
               {quickAdd && (
@@ -1402,7 +1418,7 @@ function EditorWorkspace({ projectId, userId }: { projectId: string; userId?: st
         {!layout.panelCollapsed && (
           <>
             <PaneSplitter
-              label={NL.resizePanel}
+              label={t('resizePanel')}
               value={layout.panelWidth}
               limits={PANE_LIMITS.panel}
               onChange={(w) => update({ panelWidth: w })}
@@ -1412,7 +1428,7 @@ function EditorWorkspace({ projectId, userId }: { projectId: string; userId?: st
             />
             <aside
               id="ev2-panel"
-              aria-label={NL.panelLabel}
+              aria-label={t('panelLabel')}
               data-testid="editor-v2-panel"
               data-scroll-region="panel"
               className="shrink-0 overflow-y-auto border-l border-lx-line bg-white"
@@ -1513,7 +1529,7 @@ function EditorWorkspace({ projectId, userId }: { projectId: string; userId?: st
                 void undoLast();
               }}
             >
-              {NL.undo}
+              {t('undo')}
             </button>
           )}
         </div>
@@ -1534,18 +1550,18 @@ function EditorWorkspace({ projectId, userId }: { projectId: string; userId?: st
         saveState={saveState}
         selectionCount={selected.size}
         message={message}
-        extra={NL.keysShown(catalog.keys.length, total)}
+        extra={t('keysShown', { shown: catalog.keys.length, total })}
         job={
           translateJob.job ? (
             <span data-testid="job-progress" className="flex items-center gap-2 text-slate-700">
-              {NL.jobProgress(translateJob.job.done, translateJob.job.total)}
+              {t('jobProgress', { done: translateJob.job.done, total: translateJob.job.total })}
               <button
                 type="button"
                 data-testid="job-cancel"
                 className="text-sky-700 hover:underline"
                 onClick={() => void translateJob.cancel()}
               >
-                {NL.jobCancel}
+                {t('jobCancel')}
               </button>
             </span>
           ) : undefined

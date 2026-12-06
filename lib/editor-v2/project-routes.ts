@@ -19,30 +19,6 @@ export const PROJECT_TABS: readonly ProjectTab[] = [
   'cdn',
 ];
 
-export const PROJECT_TAB_LABELS: Record<'en' | 'nl', Record<ProjectTab, string>> = {
-  nl: {
-    translations: 'Vertalingen',
-    quality: 'Kwaliteit',
-    intelligence: 'Intelligence',
-    releases: 'Releases',
-    cdn: 'CDN & audit',
-  },
-  en: {
-    translations: 'Translations',
-    quality: 'Quality',
-    intelligence: 'Intelligence',
-    releases: 'Releases',
-    cdn: 'CDN & audit',
-  },
-};
-
-/** Labels for the UI language (`nl`, `nl-BE` → Dutch; everything else English). */
-export function projectTabLabels(lng?: string | null): Record<ProjectTab, string> {
-  return lng && lng.toLowerCase().split('-')[0] === 'nl'
-    ? PROJECT_TAB_LABELS.nl
-    : PROJECT_TAB_LABELS.en;
-}
-
 export function isProjectTab(v: unknown): v is ProjectTab {
   return typeof v === 'string' && (PROJECT_TABS as readonly string[]).includes(v);
 }

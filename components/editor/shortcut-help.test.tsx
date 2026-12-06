@@ -15,7 +15,7 @@ describe('ShortcutHelp', () => {
     render(<ShortcutHelp onClose={() => {}} singleKeys />);
     const rows = screen.getAllByTestId('shortcut-help-row');
     expect(rows.map((r) => r.dataset.id)).toEqual(
-      ['Navigatie', 'Bewerken', 'Weergave', 'Algemeen'].flatMap((g) =>
+      ['navigation', 'editing', 'view', 'general'].flatMap((g) =>
         SHORTCUTS.filter((s) => s.group === g).map((s) => s.id),
       ),
     );

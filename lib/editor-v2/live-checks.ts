@@ -1,6 +1,6 @@
 /**
  * Editor v2 live checks (ED-4): the deterministic quality checks from
- * lib/quality-checks.ts plus cheap typing-time checks, with Dutch messages.
+ * lib/quality-checks.ts plus cheap typing-time checks, as data (the UI words them per language).
  * Errors block approving (not saving); warnings are informational.
  */
 import { checkTranslationPair, placeholders } from '@/lib/quality-checks';
@@ -22,7 +22,35 @@ export type LiveCode =
   | 'glossary_required'
   | 'glossary_forbidden';
 
-export type LiveFinding = { code: LiveCode; severity: 'error' | 'warning'; message: string };
+/**
+ * What a finding is about, as data. The UI turns it into a sentence in the
+ * current language with `findingMessage` (./i18n/format).
+ */
+export type FindingParams = {
+  /** placeholder_mismatch */
+  missing?: string[];
+  extra?: string[];
+  /** line_breaks: counts; glossary_*: the source term. */
+  source?: number | string;
+  /** line_breaks: translation count; end_punctuation: the translation's ending. */
+  value?: number | string;
+  /** end_punctuation: the ending of the source ('' = the source has none). */
+  sourceEnd?: string;
+  /** glossary_*: the target term. */
+  target?: string;
+  /** icu_plural_categories */
+  lang?: string;
+  categories?: string[];
+  /** over_length */
+  over?: number;
+  max?: number;
+};
+
+export type LiveFinding = {
+  code: LiveCode;
+  severity: 'error' | 'warning';
+  params?: FindingParams;
+};
 
 const END_PUNCT = /[.!?:;…。！？]$/u;
 
@@ -52,39 +80,27 @@ export function liveChecks(opts: {
     const severity = f.severity === 'error' ? 'error' : 'warning';
     if (f.code === 'placeholder_mismatch') {
       const meta = f.meta as { missing: string[]; extra: string[] };
-      const parts = [
-        meta.missing.length ? `ontbreekt: ${meta.missing.join(', ')}` : '',
-        meta.extra.length ? `extra: ${meta.extra.join(', ')}` : '',
-      ].filter(Boolean);
       out.push({
         code: f.code,
         severity,
-        message: `Plaatshouders wijken af van de bron (${parts.join('; ')})`,
+        params: { missing: meta.missing, extra: meta.extra },
       });
     } else if (f.code === 'invalid_message_syntax') {
-      out.push({ code: f.code, severity, message: 'Accolades of haken zijn niet in balans' });
+      out.push({ code: f.code, severity });
     } else if (f.code === 'missing_plural_form') {
-      out.push({
-        code: f.code,
-        severity,
-        message: 'Meervoudsvorm ontbreekt ten opzichte van de bron',
-      });
+      out.push({ code: f.code, severity });
     } else {
-      out.push({ code: 'markup_mismatch', severity, message: 'HTML-tags wijken af van de bron' });
+      out.push({ code: 'markup_mismatch', severity });
     }
   }
   if (/^\s/.test(value) && !(source && /^\s/.test(source))) {
-    out.push({ code: 'leading_whitespace', severity: 'warning', message: 'Begint met een spatie' });
+    out.push({ code: 'leading_whitespace', severity: 'warning' });
   }
   if (/\s$/.test(value) && !(source && /\s$/.test(source))) {
-    out.push({
-      code: 'trailing_whitespace',
-      severity: 'warning',
-      message: 'Eindigt met een spatie',
-    });
+    out.push({ code: 'trailing_whitespace', severity: 'warning' });
   }
   if (/\S {2,}\S/.test(value) && !/\S {2,}\S/.test(source)) {
-    out.push({ code: 'double_space', severity: 'warning', message: 'Dubbele spatie' });
+    out.push({ code: 'double_space', severity: 'warning' });
   }
   if (!isSource && source.trim()) {
     const a = lineBreaks(source);
@@ -93,7 +109,7 @@ export function liveChecks(opts: {
       out.push({
         code: 'line_breaks',
         severity: 'warning',
-        message: `Aantal regelafbrekingen wijkt af (bron ${a}, vertaling ${b})`,
+        params: { source: a, value: b },
       });
     }
     const sp = endPunct(source);
@@ -102,9 +118,7 @@ export function liveChecks(opts: {
       out.push({
         code: 'end_punctuation',
         severity: 'warning',
-        message: sp
-          ? `Eindigt niet met "${sp}" zoals de bron`
-          : `Eindigt met "${tp}", de bron niet`,
+        params: { sourceEnd: sp, value: tp },
       });
     }
   }
@@ -114,7 +128,7 @@ export function liveChecks(opts: {
       out.push({
         code: 'icu_plural_categories',
         severity: 'warning',
-        message: `ICU-meervoud mist categorie${miss.length === 1 ? '' : 'ën'} voor ${opts.lang}: ${miss.join(', ')}`,
+        params: { lang: opts.lang, categories: miss },
       });
     }
   }
@@ -124,7 +138,7 @@ export function liveChecks(opts: {
       out.push({
         code: 'over_length',
         severity: 'warning',
-        message: `${n - opts.maxLength} ${n - opts.maxLength === 1 ? 'teken' : 'tekens'} te lang (max ${opts.maxLength})`,
+        params: { over: n - opts.maxLength, max: opts.maxLength },
       });
     }
   }

@@ -3,6 +3,7 @@
  * a word diff between the key's source and a TM match's source, and the
  * provenance an accepted suggestion leaves on the revision. Pure helpers.
  */
+import type { LiveFinding } from './live-checks';
 
 export type DiffOp = { op: 'eq' | 'del' | 'ins'; text: string };
 
@@ -80,10 +81,10 @@ export type Suggestion = {
   /** Source text of the match (TM, duplicate), for the diff. */
   matchSource?: string;
   diff?: DiffOp[];
-  /** Short Dutch label, e.g. "TM 100%". */
-  label: string;
+  /** Name of the other key (kind 'duplicate') or the term (kind 'glossary'). */
+  ref?: string;
   /** Checks on the suggestion (ED-10: AI output is validated before showing). */
-  findings?: { severity: 'error' | 'warning'; message: string }[];
+  findings?: LiveFinding[];
   pick: AssistPick;
 };
 

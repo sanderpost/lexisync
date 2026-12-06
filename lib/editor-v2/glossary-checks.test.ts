@@ -6,7 +6,11 @@ import {
   termHint,
   type EditorGlossaryTerm,
 } from './glossary';
+import { findingMessage } from './i18n/format';
+import { makeT } from './test/i18n';
 
+const nl = makeT('nl');
+const en = makeT('en');
 const t = (id: string, sourceTerm: string, extra: Partial<EditorGlossaryTerm> = {}) =>
   ({
     id,
@@ -25,7 +29,7 @@ describe('ED-13 glossary checks', () => {
       {
         code: 'glossary_required',
         severity: 'warning',
-        message: 'Glossary: "cart" vertalen als "winkelwagen"',
+        params: { source: 'cart', target: 'winkelwagen' },
       },
     ]);
     expect(glossaryFindings('Open cart', 'Open Winkelwagen', terms)).toEqual([]);
@@ -54,14 +58,16 @@ describe('ED-13 glossary checks', () => {
       {
         code: 'glossary_forbidden',
         severity: 'warning',
-        message: 'Glossary: "Checkout" niet gebruiken',
+        params: { source: 'Checkout' },
       },
     ]);
     expect(glossaryFindings('', 'Naar checkout', f)).toEqual([]);
     const ci = [t('1', 'checkout', { kind: 'forbidden', targetTerm: 'afrekenen' })];
-    expect(glossaryFindings('', 'Naar CHECKOUT', ci)[0].message).toBe(
+    const [alt] = glossaryFindings('', 'Naar CHECKOUT', ci);
+    expect(findingMessage(nl, alt)).toBe(
       'Glossary: "checkout" niet gebruiken, gebruik "afrekenen"',
     );
+    expect(findingMessage(en, alt)).toBe('Glossary: do not use "checkout", use "afrekenen"');
   });
 
   it('ignores preferred terms, required without target, and dedupes equal warnings', () => {
@@ -99,21 +105,33 @@ describe('ED-13 glossary checks', () => {
     expect(glossarySegments('none', terms)).toEqual([{ text: 'none', terms: [] }]);
   });
 
-  it('describes a term in Dutch', () => {
-    expect(termHint(t('1', 'cart', { targetTerm: 'winkelwagen', languageCode: 'nl' }))).toBe(
+  it('describes a term in the UI language', () => {
+    expect(termHint(nl, t('1', 'cart', { targetTerm: 'winkelwagen', languageCode: 'nl' }))).toBe(
       'nl: "winkelwagen" (verplicht)',
     );
-    expect(termHint(t('1', 'cart', { kind: 'preferred', notes: 'UI' }))).toBe(
+    expect(termHint(nl, t('1', 'cart', { kind: 'preferred', notes: 'UI' }))).toBe(
       'alle talen: "cart-nl" (voorkeur) (UI)',
     );
-    expect(termHint(t('1', 'cart', { kind: 'preferred', targetTerm: null }))).toBe(
+    expect(termHint(nl, t('1', 'cart', { kind: 'preferred', targetTerm: null }))).toBe(
       'alle talen: "" (voorkeur)',
     );
-    expect(termHint(t('1', 'Checkout', { kind: 'forbidden', targetTerm: null }))).toBe(
+    expect(termHint(nl, t('1', 'Checkout', { kind: 'forbidden', targetTerm: null }))).toBe(
       'alle talen: "Checkout" niet gebruiken in de vertaling',
     );
-    expect(termHint(t('1', 'Checkout', { kind: 'forbidden', targetTerm: 'Afrekenen' }))).toBe(
+    expect(termHint(nl, t('1', 'Checkout', { kind: 'forbidden', targetTerm: 'Afrekenen' }))).toBe(
       'alle talen: "Checkout" niet gebruiken in de vertaling, gebruik "Afrekenen"',
+    );
+  });
+
+  it('describes a term in English', () => {
+    expect(termHint(en, t('1', 'cart', { targetTerm: 'winkelwagen', languageCode: 'nl' }))).toBe(
+      'nl: "winkelwagen" (required)',
+    );
+    expect(termHint(en, t('1', 'cart', { kind: 'preferred', notes: 'UI' }))).toBe(
+      'all languages: "cart-nl" (preferred) (UI)',
+    );
+    expect(termHint(en, t('1', 'Checkout', { kind: 'forbidden', targetTerm: 'Afrekenen' }))).toBe(
+      'all languages: do not use "Checkout" in the translation, use "Afrekenen"',
     );
   });
 
