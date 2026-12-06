@@ -14,6 +14,8 @@ export type CommentDto = {
   body: string;
   author: { id: string; name: string | null; email: string } | null;
   mine: boolean;
+  /** Author, or an org owner/admin (ED-26). */
+  canDelete: boolean;
   resolvedAt: string | null;
   editedAt: string | null;
   createdAt: string;
@@ -83,7 +85,7 @@ export function rowOpenComments(counts: Record<string, number> | undefined, lang
   return (counts?.[lang] ?? 0) + (counts?.[''] ?? 0);
 }
 
-export type CommentAction = 'created' | 'edited' | 'resolved' | 'reopened';
+export type CommentAction = 'created' | 'edited' | 'resolved' | 'reopened' | 'deleted';
 
 /** Data of the 'comment' webhook event. */
 export function commentWebhookData(

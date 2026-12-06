@@ -85,3 +85,48 @@ export function otherLanguages(opts: {
       return { code, value, hidden: hidden.has(code), n: numbered ? n : null };
     });
 }
+
+/** One catalog cell to patch after a History restore, so the grid updates without a reload. */
+export type RestoreCellPatch = {
+  lang: string;
+  /** Set only on the restored language (keep the current value for others). */
+  value?: string;
+  meta: {
+    currentRevisionId?: string | null;
+    reviewStatus?: 'unreviewed';
+    stale?: boolean;
+  };
+};
+
+/**
+ * After a successful restore (ED-16 / ED-26): the restored cell gets the new
+ * revision; restoring a target clears stale; restoring the source marks every
+ * existing target language stale immediately (the server already did).
+ */
+export function catalogPatchesAfterRestore(opts: {
+  restoredLang: string;
+  restoredValue: string;
+  sourceLang: string;
+  revisionId: string | null;
+  /** Languages that already have a translation or meta on this key. */
+  keyLangs: string[];
+}): RestoreCellPatch[] {
+  const patches: RestoreCellPatch[] = [
+    {
+      lang: opts.restoredLang,
+      value: opts.restoredValue,
+      meta: {
+        currentRevisionId: opts.revisionId,
+        reviewStatus: 'unreviewed',
+        ...(opts.restoredLang !== opts.sourceLang ? { stale: false } : {}),
+      },
+    },
+  ];
+  if (opts.restoredLang === opts.sourceLang) {
+    for (const lang of opts.keyLangs) {
+      if (lang === opts.sourceLang) continue;
+      patches.push({ lang, meta: { stale: true } });
+    }
+  }
+  return patches;
+}

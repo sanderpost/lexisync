@@ -10,8 +10,19 @@ The app/Docker image and the npm packages (`lexisync`, `lexisync-react`,
 ## [Unreleased]
 
 ### Added
+- Comments (Editor v2, ED-26): authors can edit and delete their own comments; organisation
+  owners and admins can delete any comment (membership role `owner` | `admin` | `member`).
+  Deletion is a hard delete (`DELETE /api/projects/:id/comments?commentId=`) and fires the
+  `comment` webhook with `action: "deleted"`, the comment `body`, and `actorEmail`. No
+  migration (the `KeyComment` row is removed). The Comments tab exposes Verwijderen when
+  `canDelete` is true.
+- Screenshot unlink is available on each thumbnail in the Context tab (as well as in the
+  enlarged view). The existing `DELETE ?keyId&screenshotId` unlink API is unchanged; orphan
+  image cleanup is not in this change.
+- Restoring a source-language revision in History marks the key's target rows stale in the
+  grid immediately, without a reload (the server already did this).
 - Webhook event `comment` (Editor v2 comments per key, ED-17): sent when a comment is created,
-  edited, resolved or reopened, with `action`, `commentId`, `keyId`, `key`, `namespace`,
+  edited, resolved, reopened or deleted, with `action`, `commentId`, `keyId`, `key`, `namespace`,
   `languageCode`, `body` and `actorEmail`. Migration `20261206000000_add_key_comments` adds the
   `KeyComment` table (additive; comments are never published to the CDN and are deleted with
   their key).

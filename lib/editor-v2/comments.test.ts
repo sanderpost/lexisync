@@ -88,5 +88,13 @@ describe('comments (ED-17)', () => {
       body: 'Hoi',
       actorEmail: 'a@x.nl',
     });
+    expect(
+      commentWebhookData(
+        'deleted',
+        { id: 'c1', keyId: 'k1', languageCode: 'nl', body: 'Hoi' },
+        { identifier: 'title', namespace: 'common' },
+        { userId: 'u1', email: 'a@x.nl' },
+      ).action,
+    ).toBe('deleted');
   });
 });
