@@ -1,13 +1,18 @@
 'use client';
 
 import { useEffect, useRef, useState } from 'react';
+import type { DiffSegment } from '@/lib/editor-v2/diff';
+import type { OtherLanguage } from '@/lib/editor-v2/history';
 import { NL } from './copy-nl';
+import { DiffText } from './key-history-panel';
 import type { CatalogKey, KeyMetaPatch } from './use-catalog';
 
 /**
  * Context tab of the right panel (ED-2 / ED-7): the focused key, its source
  * text and editable metadata (description, max length, tags), saved through
- * PATCH /api/catalog/key.
+ * PATCH /api/catalog/key. ED-16: the key in the other languages (hidden
+ * ones too: copy into the editor, or reveal the row for this key) and, for a
+ * stale row, the source diff since the revision it was based on.
  */
 export function KeyContextPanel({
   projectId,
@@ -16,6 +21,10 @@ export function KeyContextPanel({
   lang,
   onSaved,
   focusDescription = 0,
+  others,
+  onCopy,
+  onReveal,
+  stale,
 }: {
   projectId: string;
   keyData: CatalogKey;
@@ -24,6 +33,11 @@ export function KeyContextPanel({
   onSaved: (keyId: string, patch: KeyMetaPatch) => void;
   /** Bumped by the E shortcut: focus the description field. */
   focusDescription?: number;
+  others?: OtherLanguage[];
+  onCopy?: (o: OtherLanguage) => void;
+  onReveal?: (code: string) => void;
+  /** Set for a stale target row; diff null = base revision unknown (or loading). */
+  stale?: { loading: boolean; diff: { revision: number; diff: DiffSegment[] } | null };
 }) {
   const descRef = useRef<HTMLTextAreaElement>(null);
   useEffect(() => {
@@ -92,6 +106,70 @@ export function KeyContextPanel({
           {sourceText || <span className="italic text-slate-400">{NL.emptySource}</span>}
         </dd>
       </dl>
+      {stale && (
+        <section
+          data-testid="ctx-stale"
+          className="rounded border border-amber-200 bg-amber-50 p-2"
+        >
+          <h3 className="text-xs font-medium text-amber-900">{NL.ctxStale}</h3>
+          {stale.diff ? (
+            <p className="mt-1 text-sm">
+              <span className="block text-[11px] text-slate-500">
+                {NL.ctxStaleFrom(stale.diff.revision)}
+              </span>
+              <DiffText diff={stale.diff.diff} />
+            </p>
+          ) : (
+            <p className="mt-1 text-xs text-slate-600">
+              {stale.loading ? '…' : NL.ctxStaleUnknown}
+            </p>
+          )}
+        </section>
+      )}
+      {others && others.length > 0 && (
+        <section data-testid="ctx-others">
+          <h3 className="text-xs text-slate-500" title={NL.ctxOthersHint}>
+            {NL.ctxOthers}
+          </h3>
+          <ul className="mt-1 space-y-1">
+            {others.map((o) => (
+              <li key={o.code} data-testid="ctx-other" data-lang={o.code} className="flex gap-2">
+                <span className="w-10 shrink-0 font-mono text-[11px] text-slate-500">
+                  {o.n !== null ? `${o.n} ` : ''}
+                  {o.code}
+                </span>
+                {o.value ? (
+                  <button
+                    type="button"
+                    data-testid="ctx-copy"
+                    title={NL.ctxCopy(o.code)}
+                    onClick={() => onCopy?.(o)}
+                    className="min-w-0 flex-1 whitespace-pre-wrap break-words rounded px-1 text-left hover:bg-slate-100"
+                  >
+                    {o.value}
+                  </button>
+                ) : (
+                  <span className="flex-1 italic text-slate-400">{NL.ctxEmpty}</span>
+                )}
+                {o.hidden && (
+                  <span className="shrink-0 text-[11px]">
+                    <span className="mr-1 text-slate-400">{NL.ctxHiddenLang}</span>
+                    <button
+                      type="button"
+                      data-testid="ctx-reveal"
+                      title={NL.ctxRevealHint}
+                      onClick={() => onReveal?.(o.code)}
+                      className="text-lx-accent hover:underline"
+                    >
+                      {NL.ctxReveal}
+                    </button>
+                  </span>
+                )}
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
       <form
         className="space-y-2"
         onSubmit={(e) => {

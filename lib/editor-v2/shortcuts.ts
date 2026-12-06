@@ -210,7 +210,8 @@ export const SHORTCUTS: ShortcutDef[] = [
     keys: ['Alt+Digit1-9'],
     mode: 'grid',
     group: 'Bewerken',
-    label: 'Assist-voorstel n overnemen (ook tijdens bewerken; nog niet opgeslagen)',
+    label:
+      'Assist-voorstel n overnemen, of met de Context-tab open taal n kopiëren (ook tijdens bewerken; nog niet opgeslagen)',
   },
   {
     id: 'assist.ai',

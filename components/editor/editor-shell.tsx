@@ -27,6 +27,15 @@ import {
 } from '@/lib/editor-v2/filter-url';
 import { NL } from './copy-nl';
 import { EditorRightPanel, type PanelTab } from './editor-right-panel';
+import { KeyHistoryPanel } from './key-history-panel';
+import { useKeyHistory } from './use-key-history';
+import {
+  otherLanguages,
+  staleSourceDiff,
+  timeline,
+  type OtherLanguage,
+  type TimelineEntry,
+} from '@/lib/editor-v2/history';
 import { EditorSidebar } from './editor-sidebar';
 import { EditorStatusBar, type SaveState } from './editor-statusbar';
 import { EditorTopBar } from './editor-topbar';
@@ -325,6 +334,41 @@ function EditorWorkspace({ projectId, userId }: { projectId: string; userId?: st
   const activeKey = activeView ? resolveRow(activeView, active?.lang ?? refLang) : undefined;
   const activeRealId = activeKey && !activeKey.isNew ? activeKey.id : null;
 
+  // ED-16: Context panel (other languages, stale source diff) and History tab.
+  const activeLang = active?.lang ?? null;
+  const activeStale =
+    !!activeKey && !!activeLang && activeLang !== refLang && !!activeKey.meta[activeLang]?.stale;
+  const keyHistory = useKeyHistory(
+    projectId,
+    activeRealId,
+    !layout.panelCollapsed && (panelTab === 'history' || (panelTab === 'context' && activeStale)),
+  );
+  const historyEntries = useMemo(
+    () =>
+      keyHistory.data && activeLang
+        ? timeline(
+            keyHistory.data.translationRevisions,
+            activeLang,
+            activeKey?.meta[activeLang]?.currentRevisionId,
+          )
+        : null,
+    [keyHistory.data, activeLang, activeKey],
+  );
+  const others = useMemo(
+    () =>
+      activeKey
+        ? otherLanguages({
+            languages: allLangs,
+            source: refLang,
+            active: activeLang,
+            hidden: hiddenTargets,
+            translations: activeKey.translations,
+          })
+        : [],
+    [activeKey, allLangs, refLang, activeLang, hiddenTargets],
+  );
+  const [revealed, setRevealed] = useState<Record<string, string[]>>({});
+
   // ED-9 Assist for the active target row.
   const assistLang = active?.lang && active.lang !== refLang ? active.lang : null;
   const assist = useAssist(projectId, assistLang ? activeRealId : null, assistLang);
@@ -367,8 +411,28 @@ function EditorWorkspace({ projectId, userId }: { projectId: string; userId?: st
     },
     [active],
   );
+  const copyOther = useCallback(
+    (o: OtherLanguage) => {
+      if (!active?.lang) return;
+      setAssistCmd((prev) => ({
+        keyId: active.keyId,
+        lang: active.lang!,
+        mode: 'replace',
+        text: o.value,
+        n: (prev?.n ?? 0) + 1,
+      }));
+      setMessage(NL.ctxCopied(o.code));
+    },
+    [active],
+  );
   const onAssistKey = useCallback(
     (n: number) => {
+      // ED-16: with the Context tab open, Alt+n copies language n from the panel.
+      if (panelTab === 'context' && !layout.panelCollapsed) {
+        const o = others.find((x) => x.n === n);
+        if (!o) return setMessage(NL.ctxNoOther(n));
+        return copyOther(o);
+      }
       const s = suggestions.find((x) => x.n === n);
       if (!s) {
         setMessage(NL.assistNoSuggestion(n));
@@ -376,7 +440,7 @@ function EditorWorkspace({ projectId, userId }: { projectId: string; userId?: st
       }
       acceptSuggestion(s);
     },
-    [suggestions, acceptSuggestion],
+    [suggestions, acceptSuggestion, panelTab, layout.panelCollapsed, others, copyOther],
   );
   const namespaceCounts = useMemo(
     () => Object.fromEntries(catalog.namespaceSummary.map((n) => [n.name, n.keyCount])),
@@ -771,6 +835,39 @@ function EditorWorkspace({ projectId, userId }: { projectId: string; userId?: st
     } catch {
       return null;
     }
+  }
+
+  /** ED-16: show a hidden language row for the focused key only, and focus it. */
+  function revealLang(code: string) {
+    if (!activeView) return;
+    const rowId = activeView.id;
+    setRevealed((m) => ({ ...m, [rowId]: [...new Set([...(m[rowId] ?? []), code])] }));
+    setFocusRequest((prev) => ({ keyId: rowId, lang: code, n: (prev?.n ?? 0) + 1 }));
+    setMessage(NL.ctxRevealed(code));
+  }
+
+  /** ED-16: restore a revision (asks first); the server writes a new revision. */
+  async function restoreRevision(e: TimelineEntry) {
+    if (!activeKey || !activeView) return;
+    if (!window.confirm(NL.historyRestoreConfirm(e.revision, e.languageCode))) return;
+    const res = await fetch('/api/history', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ action: 'restore', revisionId: e.id }),
+    }).catch(() => null);
+    if (!res?.ok) return setMessage(NL.historyRestoreFailed);
+    const data = (await res.json().catch(() => ({}))) as { revisionId?: string | null };
+    const keyId = activeKey.id;
+    catalog.patchCell(keyId, e.languageCode, e.value, {
+      currentRevisionId: data.revisionId ?? null,
+      reviewStatus: 'unreviewed',
+      ...(e.languageCode !== refLang ? { stale: false } : {}),
+    });
+    cells.current.delete(`${keyId}:${e.languageCode}`);
+    setUndone((u) => ({ keyId: activeView.id, lang: e.languageCode, n: (u?.n ?? 0) + 1 }));
+    setMessage(NL.historyRestored(e.revision));
+    setCountsTick((n) => n + 1);
+    keyHistory.reload();
   }
 
   async function publish() {
@@ -1176,6 +1273,7 @@ function EditorWorkspace({ projectId, userId }: { projectId: string; userId?: st
                 onSelect={onSelect}
                 onSelectAll={() => void selectAll()}
                 focusRequest={focusRequest}
+                revealed={revealed}
                 glossary={glossary.terms}
                 onGlossaryAdd={openQuickAdd}
               />
@@ -1218,6 +1316,15 @@ function EditorWorkspace({ projectId, userId }: { projectId: string; userId?: st
                     }}
                   />
                 }
+                history={
+                  <KeyHistoryPanel
+                    lang={activeRealId ? activeLang : null}
+                    entries={historyEntries}
+                    loading={keyHistory.loading}
+                    error={keyHistory.error}
+                    onRestore={(e) => void restoreRevision(e)}
+                  />
+                }
                 context={
                   activeKey ? (
                     <KeyContextPanel
@@ -1227,6 +1334,23 @@ function EditorWorkspace({ projectId, userId }: { projectId: string; userId?: st
                       lang={active?.lang ?? null}
                       onSaved={catalog.patchKey}
                       focusDescription={describeTick}
+                      others={others}
+                      onCopy={copyOther}
+                      onReveal={revealLang}
+                      stale={
+                        activeStale
+                          ? {
+                              loading: keyHistory.loading,
+                              diff: keyHistory.data
+                                ? staleSourceDiff(
+                                    keyHistory.data.sourceRevisions,
+                                    activeKey.meta[activeLang!]?.basedOnSourceRevisionId,
+                                    activeKey.translations[refLang] ?? '',
+                                  )
+                                : null,
+                            }
+                          : undefined
+                      }
                     />
                   ) : undefined
                 }

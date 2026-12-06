@@ -23,7 +23,7 @@ exports[`ShortcutHelp > lists exactly the registry entries (snapshot) 1`] = `
   "Annuleren | bewerken | Esc",
   "Plaatshouder n uit de bron invoegen | bewerken | Alt+Shift+1…9",
   "Omschrijving van de key bewerken | raster | E",
-  "Assist-voorstel n overnemen (ook tijdens bewerken; nog niet opgeslagen) | raster | Alt+1…9",
+  "Assist-voorstel n overnemen, of met de Context-tab open taal n kopiëren (ook tijdens bewerken; nog niet opgeslagen) | raster | Alt+1…9",
   "AI-voorstel vragen voor deze vertaling (wordt niet opgeslagen) | raster | A",
   "Taalrij selecteren of deselecteren | raster | Spatie",
   "Selectie uitbreiden naar de volgende taalrij | raster | Shift+↓",
