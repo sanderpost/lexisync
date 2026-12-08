@@ -1,6 +1,6 @@
 {
   "name": "lexisync-mcp",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "description": "MCP server for LexiSync — tool definitions + stdio/HTTP transports; embed it with your own data context",
   "license": "MIT",
   "type": "module",
