@@ -9,6 +9,14 @@ from git tags `vX.Y.Z`. `lexisync-mcp` is versioned and published separately.
 
 ## [Unreleased]
 
+### Changed
+- `lexisync-mcp` 1.0.1: publish via trusted publishing (OIDC, `release.yml`). No code changes.
+- Release workflow: `lexisync-mcp` is published again by `release.yml`. A `v*` tag publishes it
+  only when its npm version equals the tag (it is versioned separately); otherwise it is skipped.
+  `workflow_dispatch` gets a `packages` input (`all`, `lexisync`, `lexisync-react`, `lexisync-mcp`)
+  to publish a single package from `main`, and a `confirm` input that must be `publish`. Every npm
+  publish skips a package whose exact version is already on npm.
+
 ## [1.1.0] - 2026-12-06
 
 Minor release: the new **translation editor (Editor v2)** replaces the old catalog editor, drafts

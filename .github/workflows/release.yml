@@ -2,7 +2,10 @@
 # npm packages (lexisync, lexisync-react, lexisync-mcp) with provenance once
 # the repository is public.
 #
-# PRs and workflow_dispatch (dry-run) build and pack but do not publish.
+# PRs and workflow_dispatch (dry-run, the default) build and pack but do not publish.
+# workflow_dispatch with dry_run=false publishes npm packages only (no image);
+# the `packages` input limits it to one package. lexisync-mcp is versioned
+# separately: a v* tag publishes it only when its version equals the tag.
 # npm publish uses Trusted Publishing (OIDC). Do not set NODE_AUTH_TOKEN on the
 # publish step — a token in .npmrc can override OIDC and fail with 2FA/403.
 # Requires npm >= 11.5.1 (Node 24).
@@ -24,6 +27,15 @@ on:
         description: 'npm dist-tag'
         type: string
         default: 'latest'
+      packages:
+        description: 'Which npm package(s) to publish'
+        type: choice
+        options: [all, lexisync, lexisync-react, lexisync-mcp]
+        default: all
+      confirm:
+        description: 'Type "publish" to allow publishing when dry_run is false'
+        type: string
+        default: ''
 
 concurrency:
   group: release-${{ github.ref }}
@@ -64,11 +76,15 @@ jobs:
             VER=$(node -p "require('./packages/$NAME/package.json').version")
             VERSIONS="${VERSIONS}${VERSIONS:+, }${NAME}@${VER}"
             echo "$NAME=$VER" >> "$GITHUB_OUTPUT"
-            # lexisync-mcp is not published by this workflow (no trusted publisher
-            # yet), so its version is reported but does not have to match the tag.
-            if [ "$EVENT" = "push" ] && [ "$NAME" != "lexisync-mcp" ] && [ "${REF_NAME#v}" != "$VER" ]; then
-              echo "::error::$NAME@$VER does not match tag $REF_NAME"
-              exit 1
+            if [ "$EVENT" = "push" ] && [ "${REF_NAME#v}" != "$VER" ]; then
+              if [ "$NAME" = "lexisync-mcp" ]; then
+                # Independently versioned: a mismatch is not an error, the tag
+                # simply does not publish lexisync-mcp.
+                echo "::notice::lexisync-mcp@$VER differs from tag $REF_NAME — not published by this tag"
+              else
+                echo "::error::$NAME@$VER does not match tag $REF_NAME"
+                exit 1
+              fi
             fi
           done
           echo "version=$(node -p "require('./packages/lexisync/package.json').version")" >> "$GITHUB_OUTPUT"
@@ -233,7 +249,10 @@ jobs:
   npm-publish:
     name: Publish npm packages
     needs: [packages, docker-smoke]
-    if: github.event_name == 'push' || (github.event_name == 'workflow_dispatch' && inputs.dry_run == false)
+    if: >-
+      (github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')) ||
+      (github.event_name == 'workflow_dispatch' && inputs.dry_run == false &&
+       github.ref == 'refs/heads/main' && inputs.confirm == 'publish')
     runs-on: ubuntu-latest
     timeout-minutes: 20
     permissions:
@@ -266,6 +285,9 @@ jobs:
         env:
           DIST_TAG: ${{ inputs.tag || 'latest' }}
           PROVENANCE: ${{ github.event.repository.private == false && '--provenance' || '' }}
+          EVENT: ${{ github.event_name }}
+          REF_NAME: ${{ github.ref_name }}
+          SELECTED: ${{ inputs.packages || 'all' }}
         run: |
           set -euo pipefail
           # Do not set NODE_AUTH_TOKEN. setup-node@v7 writes
@@ -285,10 +307,19 @@ jobs:
             echo "::error::npm >= 11.5.1 is required for trusted publishing, got $NPM_VER"
             exit 1
           fi
-          # lexisync-mcp has no trusted publisher yet; do not block the others.
-          for NAME in lexisync lexisync-react; do
+          for NAME in lexisync lexisync-react lexisync-mcp; do
             VER=$(node -p "require('./packages/$NAME/package.json').version")
-            if curl -fsS "https://registry.npmjs.org/${NAME}/${VER}" >/dev/null 2>&1; then
+            if [ "$SELECTED" != "all" ] && [ "$SELECTED" != "$NAME" ]; then
+              echo "::notice::${NAME}: not selected (${SELECTED}) — skipping"
+              continue
+            fi
+            # Tag push: lexisync-mcp is only published when its version equals the tag.
+            if [ "$EVENT" = "push" ] && [ "$NAME" = "lexisync-mcp" ] && [ "${REF_NAME#v}" != "$VER" ]; then
+              echo "::notice::lexisync-mcp@${VER} does not match tag ${REF_NAME} — skipping"
+              continue
+            fi
+            # Idempotent: skip when this exact version is already on npm.
+            if npm view "${NAME}@${VER}" version >/dev/null 2>&1; then
               echo "::notice::${NAME}@${VER} already published — skipping"
               continue
             fi
