@@ -51,7 +51,8 @@
     "@codemirror/state": "^6.7.6",
     "@codemirror/view": "^6.44.2",
     "@modelcontextprotocol/sdk": "^1.30.0",
-    "@prisma/client": "^6.9.0",
+    "@prisma/adapter-pg": "^7.10.1",
+    "@prisma/client": "^7.10.1",
     "@tanstack/react-virtual": "^3.14.32",
     "@vercel/blob": "^2.4.0",
     "@vercel/functions": "^3.12.1",
@@ -63,6 +64,7 @@
     "lucide-react": "^1.88.0",
     "next": "^16.5.0",
     "openai": "^7.71.0",
+    "pg": "^8.23.1",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
     "react-i18next": "^15.4.1",
@@ -71,6 +73,7 @@
   },
   "devDependencies": {
     "@types/node": "^22.15.21",
+    "@types/pg": "^8.23.1",
     "@types/react": "^19.0.0",
     "@types/react-dom": "^19.0.0",
     "@vitest/coverage-v8": "^5.1.2",
@@ -79,7 +82,7 @@
     "canvas": "^3.2.3",
     "postcss": "^8.5.23",
     "prettier": "^3.10.2",
-    "prisma": "^6.9.0",
+    "prisma": "^7.10.1",
     "tailwindcss": "^3.4.16",
     "typescript": "^5.8.3",
     "vitest": "^5.1.2"
@@ -96,6 +99,6 @@
     "url": "https://github.com/sanderpost/lexisync/issues"
   },
   "engines": {
-    "node": ">=22.0.0"
+    "node": ">=22.18.0"
   }
 }

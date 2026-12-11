@@ -1,6 +1,6 @@
 import prisma from '@/lib/prisma';
 import { writeAuditLog, type AuditAction } from '@/lib/audit-log';
-import type { Prisma } from '@prisma/client';
+import type { Prisma } from '@/generated/prisma/client';
 
 export type DeleteAuditContext = {
   action: Extract<AuditAction, 'account.delete.self' | 'account.delete.admin'>;

@@ -1,6 +1,6 @@
 import { createHash } from 'crypto';
 import prisma from '@/lib/prisma';
-import type { Prisma } from '@prisma/client';
+import type { Prisma } from '@/generated/prisma/client';
 
 export type ContentOrigin = 'human' | 'ai' | 'memory' | 'sync' | 'import' | 'restore' | 'system';
 

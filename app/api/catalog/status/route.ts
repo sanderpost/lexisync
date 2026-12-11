@@ -1,7 +1,7 @@
 import { NextResponse } from 'next/server';
 import { loadDuplicateGroups } from '@/lib/duplicates';
 import { findPluralGroups, pluralUnits } from '@/lib/editor-v2/plurals';
-import type { Prisma } from '@prisma/client';
+import type { Prisma } from '@/generated/prisma/client';
 import prisma from '@/lib/prisma';
 import { getSession } from '@/lib/session';
 import { requireOrgFromApiKey } from '@/lib/auth';

@@ -2,7 +2,7 @@ export const dynamic = 'force-dynamic';
 export const runtime = 'nodejs';
 import { randomUUID } from 'crypto';
 import { NextResponse } from 'next/server';
-import { Prisma } from '@prisma/client';
+import { Prisma } from '@/generated/prisma/client';
 import prisma from '@/lib/prisma';
 import { requireSessionProject } from '@/lib/dashboard-auth';
 import { putScreenshot } from '@/lib/screenshot-storage';

@@ -8,3 +8,4 @@ data
 !.env.docker.example
 .vercel
 .tmp*
+generated

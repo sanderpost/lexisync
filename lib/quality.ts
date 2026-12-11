@@ -6,7 +6,7 @@ import {
   type IssueCode,
   type QualityConfig,
 } from '@/lib/quality-config';
-import type { Prisma } from '@prisma/client';
+import type { Prisma } from '@/generated/prisma/client';
 
 export type ValidationIssue = {
   keyId: string;
