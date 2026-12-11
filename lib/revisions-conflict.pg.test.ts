@@ -4,14 +4,15 @@
  * write is lost. Run with LEXISYNC_PG_TEST_URL pointing at a throwaway,
  * migrated database; skipped otherwise (CI unit job).
  */
-import { PrismaClient } from '@prisma/client';
+import { PrismaPg } from '@prisma/adapter-pg';
+import { PrismaClient } from '@/generated/prisma/client';
 import { afterAll, describe, expect, it } from 'vitest';
 import { RevisionConflictError, writeTranslationValue } from './revisions';
 
 const url = process.env.LEXISYNC_PG_TEST_URL;
 
 describe.skipIf(!url)('ED-8 conflicts on Postgres', () => {
-  const db = new PrismaClient({ datasourceUrl: url });
+  const db = new PrismaClient({ adapter: new PrismaPg({ connectionString: url }) });
   afterAll(async () => {
     await db.$disconnect();
   });

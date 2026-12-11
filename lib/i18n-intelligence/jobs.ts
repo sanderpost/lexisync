@@ -35,7 +35,7 @@ import { lookupTm, bumpTmHitCount, upsertTmFromApproved } from './tm-store';
 import { getProvider } from './providers/registry';
 import { getAiSettings } from '@/lib/ai-settings';
 import type { AutoTranslateConfig, StyleGuide, GlossaryTerm, ProviderId } from './types';
-import type { Prisma } from '@prisma/client';
+import type { Prisma } from '@/generated/prisma/client';
 
 // ─── Types ───────────────────────────────────────────────────────────────
 

@@ -38,6 +38,7 @@ RUN mkdir -p public && npm run build:packages && npx prisma generate && npm run 
 
 # Self-contained Prisma CLI for `prisma migrate deploy` at container start. Installed on its
 # own (with its full dependency tree) instead of cherry-picking hoisted node_modules.
+# It reads /app/prisma.config.ts (schema, migrations, URL from the environment).
 FROM ${NODE_IMAGE} AS prisma-cli
 WORKDIR /opt/prisma-cli
 RUN apt-get update -y \
@@ -87,9 +88,10 @@ ENV NODE_ENV=production \
 COPY --from=builder /app/public ./public
 COPY --from=builder /app/prisma ./prisma
 COPY --from=builder /app/package.json ./package.json
+COPY --from=builder /app/prisma.config.ts ./prisma.config.ts
+# Prisma 7: the generated client is bundled into the Next.js build and the
+# standalone output traces @prisma/client (query compiler) and pg itself.
 COPY --from=builder /app/.next/standalone ./
-COPY --from=builder /app/node_modules/.prisma ./node_modules/.prisma
-COPY --from=builder /app/node_modules/@prisma/client ./node_modules/@prisma/client
 COPY --from=prisma-cli /opt/prisma-cli /opt/prisma-cli
 COPY --from=builder /app/.next/static ./.next/static
 COPY --chmod=755 docker/entrypoint.sh /entrypoint.sh

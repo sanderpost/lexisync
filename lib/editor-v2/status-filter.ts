@@ -10,7 +10,7 @@
  *                 counts as approved, matching qualityStatusSummaryFast)
  *   reviewed      everything else (source rows with a value are reviewed)
  */
-import type { Prisma } from '@prisma/client';
+import type { Prisma } from '@/generated/prisma/client';
 
 export const EDITOR_STATUSES = ['untranslated', 'draft', 'needs_review', 'reviewed'] as const;
 export type EditorStatus = (typeof EDITOR_STATUSES)[number];

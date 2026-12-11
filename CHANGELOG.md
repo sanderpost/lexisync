@@ -16,6 +16,20 @@ from git tags `vX.Y.Z`. `lexisync-mcp` is versioned and published separately.
   `workflow_dispatch` gets a `packages` input (`all`, `lexisync`, `lexisync-react`, `lexisync-mcp`)
   to publish a single package from `main`, and a `confirm` input that must be `publish`. Every npm
   publish skips a package whose exact version is already on npm.
+- **Prisma 7** (`prisma` / `@prisma/client` 6.19 → 7.10). The app now connects through the
+  `pg` driver adapter (`@prisma/adapter-pg`); the client is generated to `generated/prisma`
+  (git-ignored). Connection settings move from `schema.prisma` to `prisma.config.ts` (CLI and
+  migrations: `POSTGRES_URL_NON_POOLING`, else `POSTGRES_PRISMA_URL`, else `DATABASE_URL`) and
+  `lib/prisma.ts` (runtime: `POSTGRES_PRISMA_URL`, else `DATABASE_URL`). Same environment
+  variables as before; no schema or migration changes. The image still runs
+  `prisma migrate deploy` on start. Development needs Node ≥ 22.18 (the seed scripts import the
+  generated TypeScript client directly). Note: node-pg validates TLS certificates strictly; a
+  `sslmode=require` URL against a server with a self-signed certificate now fails instead of
+  connecting unverified.
+- Dependency updates: Next.js 16.5, `openai` 7.71, `@vercel/functions` 3.12, `lucide-react` 1.88,
+  GitHub Actions majors (`setup-node` v7, `build-push-action` v7, `login-action` v4,
+  `metadata-action` v6). `@vercel/blob` stays at 2.4.0 (2.9.0 pulls a `zod` affected by
+  GHSA-mrhx-c7xc-m3w5).
 
 ## [1.1.0] - 2026-12-06
 

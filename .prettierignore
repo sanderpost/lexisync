@@ -13,3 +13,4 @@ badges
 *.md
 vercel.json
 next-env.d.ts
+generated

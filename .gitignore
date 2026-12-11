@@ -72,3 +72,6 @@ scripts/_diag*.js
 scripts/_clear_stuck.js
 .env.docker
 data/
+
+# Prisma 7 generated client (prisma generate)
+/generated/
