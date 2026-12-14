@@ -142,7 +142,7 @@ Example app: `cd examples/basic-app && npm run dev:web`.
               ┌────────────────────┐   ┌─────────────────────┐
               │  Postgres          │   │  CDN storage        │
               │  revisions,        │   │  (fs volume or      │
-              │  manifests,        │   │   Vercel Blob)      │
+              │  manifests,        │   │   blob storage)     │
               │  outbox events     │   │  versioned JSON     │
               └────────┬───────────┘   └────────▲────────────┘
                        │                        │

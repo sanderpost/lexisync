@@ -2,15 +2,15 @@
  * Provider registry (Phase 3).
  *
  * Single point that maps `ProviderId` → `TranslationProvider`. Defaults to
- * the AI Gateway adapter for unknown ids; future MT providers register
+ * the OpenAI-compatible adapter for unknown ids; future MT providers register
  * here without callers caring about the lookup.
  */
-import { AiGatewayProvider, AI_GATEWAY_PROVIDER_ID } from './ai-gateway';
+import { OpenAiCompatibleProvider, OPENAI_COMPATIBLE_PROVIDER_ID } from './openai-compatible';
 import type { TranslationProvider } from '../provider';
 import type { ProviderId } from '../types';
 
 const REGISTRY: Record<string, TranslationProvider> = {
-  [AI_GATEWAY_PROVIDER_ID]: AiGatewayProvider,
+  [OPENAI_COMPATIBLE_PROVIDER_ID]: OpenAiCompatibleProvider,
 };
 
 export function registerProvider(provider: TranslationProvider): void {
@@ -18,19 +18,21 @@ export function registerProvider(provider: TranslationProvider): void {
 }
 
 /**
- * Look up a translation provider by id. Falls back to the AI Gateway
+ * Look up a translation provider by id. Falls back to the OpenAI-compatible
  * adapter when the id is unknown — keeps callers from having to handle
  * null returns on every call site, and is a safe default for the
  * outbox-driven job runner (it logs an error to make misconfiguration
  * visible).
  */
 export function getProvider(id: ProviderId | string | null | undefined): TranslationProvider {
-  const key = id || AI_GATEWAY_PROVIDER_ID;
+  const key = id || OPENAI_COMPATIBLE_PROVIDER_ID;
   const hit = REGISTRY[key];
   if (hit) return hit;
   // eslint-disable-next-line no-console
-  console.error(`[i18n-intelligence] unknown provider "${key}", falling back to ai-gateway`);
-  return AiGatewayProvider;
+  console.error(
+    `[i18n-intelligence] unknown provider "${key}", falling back to the OpenAI-compatible provider`,
+  );
+  return OpenAiCompatibleProvider;
 }
 
-export { AI_GATEWAY_PROVIDER_ID } from './ai-gateway';
+export { OPENAI_COMPATIBLE_PROVIDER_ID, AI_GATEWAY_PROVIDER_ID } from './openai-compatible';

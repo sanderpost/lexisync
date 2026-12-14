@@ -15,7 +15,7 @@ vi.mock('@/lib/ai-translate', async (orig) => {
   return { ...real, aiTranslateBatch: (o: unknown) => aiTranslateBatch(o) };
 });
 
-import { AiGatewayProvider } from './ai-gateway';
+import { OpenAiCompatibleProvider as AiGatewayProvider } from './openai-compatible';
 
 const req = (n: number, source = 'Hello') => ({
   items: Array.from({ length: n }, (_, i) => ({ id: `i${i}`, source: `${source} ${i}` })),

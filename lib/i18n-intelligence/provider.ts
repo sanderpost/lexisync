@@ -1,7 +1,7 @@
 /**
  * Translation provider abstraction (Phase 3).
  *
- * Pure interface + transient-error heuristic so adapters (ai-gateway, MT, …)
+ * Pure interface + transient-error heuristic so adapters (OpenAI-compatible, MT, …)
  * can be tested without spinning up Prisma.
  */
 import type { ProviderId, Confidence } from './types';

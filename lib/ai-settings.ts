@@ -3,6 +3,7 @@
  * platform-wide AI translate toggle, and per-request safety limits.
  */
 import prisma from '@/lib/prisma';
+import { envAiApiKey, envAiBaseUrl, hasEnvAiApiKey } from '@/lib/ai-env';
 
 export const AI_SETTINGS_KEY = 'ai.settings';
 
@@ -11,7 +12,7 @@ export type AiSettings = {
   model: string;
   /**
    * OpenAI-compatible API base URL (must include /v1).
-   * Examples: https://api.openai.com/v1 , https://ai-gateway.vercel.sh/v1
+   * Examples: https://api.openai.com/v1 , http://localhost:11434/v1
    */
   baseUrl: string;
   /** Max keys in one provider request (safety limit). */
@@ -31,8 +32,7 @@ export type AiSettings = {
 
 export const DEFAULT_AI_SETTINGS: AiSettings = {
   model: process.env.AI_TRANSLATE_MODEL || 'gpt-4.1-nano',
-  baseUrl:
-    process.env.OPENAI_BASE_URL || process.env.AI_GATEWAY_BASE_URL || 'https://api.openai.com/v1',
+  baseUrl: envAiBaseUrl() || 'https://api.openai.com/v1',
   maxKeysPerRequest: Number(process.env.AI_TRANSLATE_MAX_KEYS || 400) || 400,
   charBudgetPerRequest: Number(process.env.AI_TRANSLATE_CHAR_BUDGET || 90_000) || 90_000,
   enabled: true,
@@ -117,7 +117,7 @@ export function __resetAiSettingsCache() {
 type AiSecrets = { apiKeyEnc?: string };
 
 export async function getAiApiKey(): Promise<string | null> {
-  // Prefer platform BYOK, then env (OpenAI / Vercel AI Gateway).
+  // Prefer platform BYOK, then env (OPENAI_API_KEY, or the deprecated AI_GATEWAY_API_KEY alias).
   try {
     const row = await prisma.platformSetting.findUnique({
       where: { key: AI_SECRETS_SETTING_KEY },
@@ -130,12 +130,7 @@ export async function getAiApiKey(): Promise<string | null> {
   } catch {
     /* fall through to env */
   }
-  return (
-    process.env.OPENAI_API_KEY ||
-    process.env.AI_GATEWAY_API_KEY ||
-    process.env.VERCEL_OIDC_TOKEN ||
-    null
-  );
+  return envAiApiKey() || process.env.VERCEL_OIDC_TOKEN || null;
 }
 
 export async function setAiApiKey(
@@ -180,7 +175,7 @@ export async function getAiSettingsForAdmin(): Promise<AiSettings> {
       apiKeyConfigured = true;
       const { decryptSecret, maskSecret } = await import('@/lib/secrets-crypto');
       apiKeyMasked = maskSecret(decryptSecret(val.apiKeyEnc));
-    } else if (process.env.OPENAI_API_KEY || process.env.AI_GATEWAY_API_KEY) {
+    } else if (hasEnvAiApiKey()) {
       apiKeyConfigured = true;
       apiKeyMasked = 'env:••••';
     }

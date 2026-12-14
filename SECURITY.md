@@ -31,7 +31,7 @@ In scope:
 
 Out of scope:
 
-- Third-party integrations you configure yourself (S3/Vercel Blob storage, OAuth providers, AI providers)
+- Third-party integrations you configure yourself (S3/blob storage, OAuth providers, AI providers)
 - Vulnerabilities in dependencies — please report upstream, then let us know
   so we can bump
 
