@@ -30,6 +30,7 @@ export function __setMaxKeysForTests(n: number) {
 /** @internal test-only */
 export function __resetRateLimitForTests() {
   buckets.clear();
+  lastCleanup = 0;
   MAX_KEYS = 20_000;
 }
 

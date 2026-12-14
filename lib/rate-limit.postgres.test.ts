@@ -9,7 +9,8 @@ vi.mock('@/lib/prisma', () => ({
   },
 }));
 
-const { rateLimit, __resetRateLimitForTests } = await import('./rate-limit');
+const { rateLimit, rateLimitPostgres, __resetRateLimitForTests } =
+  await import('./rate-limit');
 
 beforeEach(() => {
   vi.clearAllMocks();
@@ -41,10 +42,11 @@ describe('postgres rate limit store (P1-07)', () => {
     const resetAt = new Date();
     queryRaw.mockResolvedValue([{ count: 1, resetAt }]);
     deleteMany.mockRejectedValueOnce(new Error('x'));
-    await rateLimit({ key: 'k', limit: 2, windowMs: 60_000 });
-    await rateLimit({ key: 'k', limit: 2, windowMs: 60_000 });
-    await new Promise((r) => setTimeout(r, 0));
-    expect(deleteMany.mock.calls.length).toBeLessThanOrEqual(1);
+    const now = Date.now();
+    await rateLimitPostgres({ key: 'k', limit: 2, windowMs: 60_000 }, now);
+    // Within 10 minutes: no second cleanup.
+    await rateLimitPostgres({ key: 'k', limit: 2, windowMs: 60_000 }, now + 60_000);
+    await vi.waitFor(() => expect(deleteMany).toHaveBeenCalledTimes(1));
   });
 
   it('falls back to memory when the database fails', async () => {
