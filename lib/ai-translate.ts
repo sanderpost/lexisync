@@ -1,5 +1,6 @@
 import { createHash } from 'crypto';
 import OpenAI from 'openai';
+import { envAiBaseUrl } from '@/lib/ai-env';
 
 export const AI_TRANSLATE_COOLDOWN_MS = 60_000;
 
@@ -28,15 +29,13 @@ async function getOpenAIClient(settings: { baseUrl: string }) {
   const apiKey = await getAiApiKey();
   if (!apiKey) {
     throw new Error(
-      'No OpenAI-compatible API key configured. Set one in Platform admin → AI settings (BYOK), or set OPENAI_API_KEY / AI_GATEWAY_API_KEY.',
+      'No OpenAI-compatible API key configured. Set one in Platform admin → AI settings (BYOK), or set OPENAI_API_KEY.',
     );
   }
-  const baseURL = (
-    settings.baseUrl ||
-    process.env.OPENAI_BASE_URL ||
-    process.env.AI_GATEWAY_BASE_URL ||
-    'https://api.openai.com/v1'
-  ).replace(/\/$/, '');
+  const baseURL = (settings.baseUrl || envAiBaseUrl() || 'https://api.openai.com/v1').replace(
+    /\/$/,
+    '',
+  );
   return new OpenAI({ apiKey, baseURL });
 }
 
@@ -203,8 +202,9 @@ async function gatewayChat(
 }
 
 /**
- * Batch-translate flat key→source map into ONE target language via Vercel AI Gateway.
- * Does NOT send `response_format` (gateway rejects it on several models).
+ * Batch-translate flat key→source map into ONE target language via the
+ * OpenAI-compatible provider.
+ * Does NOT send `response_format` (some providers reject it on several models).
  */
 export async function aiTranslateBatch(opts: {
   items: TranslateItem[];

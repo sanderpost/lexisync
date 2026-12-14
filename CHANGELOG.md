@@ -22,6 +22,18 @@ from git tags `vX.Y.Z`. `lexisync-mcp` is versioned and published separately.
   `PasswordResetToken`, `PasswordResetAttempt`).
 
 ### Changed
+- **AI gateway and vendor remnants removed (P1-02).** The admin AI settings no longer mention
+  `AI_GATEWAY_API_KEY`, and UI copy no longer says "gateway"; `no-vendor-copy.test.ts` now fails on
+  "Vercel" or "gateway" in UI copy and locale bundles. The provider adapter moved from
+  `lib/i18n-intelligence/providers/ai-gateway.ts` to `providers/openai-compatible.ts` (the stored
+  provider id stays `ai-gateway` for existing job rows and provenance). Docs outside the self-hosting
+  section no longer name Vercel Blob; it stays documented there as an optional CDN storage driver.
+
+### Deprecated
+- `AI_GATEWAY_API_KEY` and `AI_GATEWAY_BASE_URL` still work as aliases of `OPENAI_API_KEY` and
+  `OPENAI_BASE_URL`, but each logs a deprecation warning the first time it is used. Switch to the
+  `OPENAI_*` names.
+
 - `lexisync-mcp` 1.0.1: publish via trusted publishing (OIDC, `release.yml`). No code changes.
 - Release workflow: `lexisync-mcp` is published again by `release.yml`. A `v*` tag publishes it
   only when its npm version equals the tag (it is versioned separately); otherwise it is skipped.

@@ -10,6 +10,7 @@ import {
   type AiSettings,
 } from '@/lib/ai-settings';
 import { writeAuditLog } from '@/lib/audit-log';
+import { hasEnvAiApiKey } from '@/lib/ai-env';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -22,7 +23,7 @@ export async function GET() {
     settings,
     defaults: DEFAULT_AI_SETTINGS,
     envHints: {
-      hasEnvOpenAIKey: Boolean(process.env.OPENAI_API_KEY || process.env.AI_GATEWAY_API_KEY),
+      hasEnvOpenAIKey: hasEnvAiApiKey(),
       nodeEnv: process.env.NODE_ENV,
       cdnStorage: process.env.CDN_STORAGE || (process.env.BLOB_READ_WRITE_TOKEN ? 'blob' : 'fs'),
     },

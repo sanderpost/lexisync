@@ -747,7 +747,7 @@ export function AdminPanel({
                 <span className="mt-1 block text-xs text-slate-400">
                   {t('admin.ai.baseUrlHintCompat', {
                     defaultValue:
-                      'Must be OpenAI REST-compatible (/v1). Works with OpenAI, Azure OpenAI (compatible) and any OpenAI-compatible gateway.',
+                      'Must be OpenAI REST-compatible (/v1). Works with OpenAI, Azure OpenAI (compatible) and any other OpenAI-compatible endpoint.',
                   })}
                 </span>
               </label>
@@ -774,7 +774,7 @@ export function AdminPanel({
                       })
                     : t('admin.ai.apiKeyEnv', {
                         defaultValue:
-                          'No BYOK key yet — falls back to OPENAI_API_KEY / AI_GATEWAY_API_KEY env if set.',
+                          'No BYOK key yet — falls back to the OPENAI_API_KEY env variable if set.',
                       })}
                 </span>
               </label>

@@ -1,12 +1,18 @@
 /**
- * AI Gateway provider: large JSON batches, chunked by the platform per-request limits.
+ * OpenAI-compatible provider: large JSON batches, chunked by the platform per-request limits.
  */
 import { AI_MODEL, aiTranslateBatch, chunkTranslateItems, type AiUsage } from '@/lib/ai-translate';
 import { getAiSettings } from '@/lib/ai-settings';
 import type { TranslateRequest, TranslateResult, TranslationProvider } from '../provider';
 import { isTransientError } from '../provider';
 
-export const AI_GATEWAY_PROVIDER_ID = 'ai-gateway' as const;
+/**
+ * Stored provider id. Kept as `ai-gateway` because existing job rows and
+ * translation provenance already carry this value.
+ */
+export const OPENAI_COMPATIBLE_PROVIDER_ID = 'ai-gateway' as const;
+/** @deprecated Use OPENAI_COMPATIBLE_PROVIDER_ID. */
+export const AI_GATEWAY_PROVIDER_ID = OPENAI_COMPATIBLE_PROVIDER_ID;
 
 function emptyUsage(model = AI_MODEL): AiUsage {
   return { inputTokens: 0, outputTokens: 0, model };
@@ -20,8 +26,8 @@ function addUsage(a: AiUsage, b: AiUsage): AiUsage {
   };
 }
 
-export const AiGatewayProvider: TranslationProvider = {
-  id: AI_GATEWAY_PROVIDER_ID,
+export const OpenAiCompatibleProvider: TranslationProvider = {
+  id: OPENAI_COMPATIBLE_PROVIDER_ID,
 
   async translate(req: TranslateRequest): Promise<TranslateResult> {
     if (!req.items.length) {
@@ -76,3 +82,6 @@ export const AiGatewayProvider: TranslationProvider = {
 
   isTransientError,
 };
+
+/** @deprecated Use OpenAiCompatibleProvider. */
+export const AiGatewayProvider = OpenAiCompatibleProvider;

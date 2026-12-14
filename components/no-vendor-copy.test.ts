@@ -3,8 +3,9 @@ import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 
 /**
- * ED-25: user-facing UI copy is storage-neutral. No component or page may
- * mention Vercel in a string (code comments and imports are fine).
+ * ED-25 / P1-02: user-facing UI copy is vendor-neutral. No component or page
+ * may mention "Vercel" or "gateway" in a string (code comments and imports are
+ * fine). Locale bundles are checked too.
  */
 function tsxFiles(dir: string): string[] {
   return readdirSync(dir).flatMap((name) => {
@@ -13,6 +14,16 @@ function tsxFiles(dir: string): string[] {
     return full.endsWith('.tsx') && !full.includes('.test.') ? [full] : [];
   });
 }
+
+function localeFiles(dir: string): string[] {
+  return readdirSync(dir).flatMap((name) => {
+    const full = path.join(dir, name);
+    if (statSync(full).isDirectory()) return localeFiles(full);
+    return /^(en|nl)\.(ts|json)$/.test(name) && /i18n|locales/.test(full) ? [full] : [];
+  });
+}
+
+const VENDOR = /vercel|gateway/i;
 
 function stripCode(src: string): string {
   return src
@@ -23,14 +34,19 @@ function stripCode(src: string): string {
     .join('\n');
 }
 
-describe('no vendor names in UI copy (ED-25)', () => {
-  it('components/ and app/ have no "Vercel" in strings', () => {
+describe('no vendor names in UI copy (ED-25, P1-02)', () => {
+  it('components/, app/ and locale bundles have no "Vercel" or "gateway" in strings', () => {
     const root = path.resolve(__dirname, '..');
     const offenders = [
       ...tsxFiles(path.join(root, 'components')),
       ...tsxFiles(path.join(root, 'app')),
+      ...localeFiles(path.join(root, 'lib')),
     ]
-      .filter((f) => /vercel/i.test(stripCode(readFileSync(f, 'utf8'))))
+      .filter((f) =>
+        VENDOR.test(
+          f.endsWith('.json') ? readFileSync(f, 'utf8') : stripCode(readFileSync(f, 'utf8')),
+        ),
+      )
       .map((f) => path.relative(root, f));
     expect(offenders).toEqual([]);
   });
