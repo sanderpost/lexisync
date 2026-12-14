@@ -1,0 +1,90 @@
+# LexiSync 2.0 — release notes (draft)
+
+> Running draft for the single 2.0 release. Everything merged since 1.1.0 ships
+> together as 2.0; there is no 1.2.0. The full list of changes is in
+> [`CHANGELOG.md`](../CHANGELOG.md) under **Unreleased**.
+
+LexiSync 2.0 is the first production-ready release for self-hosted, multi-organization
+instances.
+
+## Breaking changes
+
+- **API keys are stored hashed.** Migration `20261214000000_hash_api_keys` replaces every
+  stored API key (the organization secret key, the public key and scoped credentials) with
+  its SHA-256 hash (`sha256$…`).
+  - **Existing keys keep working**: lookups hash the key you present, so CLI, apps, CDN
+    clients and MCP clients need no new keys.
+  - **Full keys are no longer retrievable.** A key is shown in full only once, when it is
+    created or rotated. Key lists show a short preview (`sk_abc…wxyz`): `GET /api/org/keys`
+    and `GET /api/org` return previews. `POST /api/organizations` returns `null` keys when it
+    reuses an existing organization.
+  - The migration **cannot be reversed**. **Take a database snapshot before upgrading.**
+- **Stricter TLS for `sslmode=require`** (Prisma 7 / node-pg): see below.
+
+## Upgrade from 1.1.0
+
+1. **Snapshot the database** (for example `pg_dump`) and keep the `/data` volume backup.
+   The API-key hashing migration cannot be undone.
+2. Pull the 2.0 image and start it. The container runs `prisma migrate deploy` on start:
+
+   ```bash
+   docker compose -f docker-compose.ghcr.yml --env-file .env.docker pull
+   docker compose -f docker-compose.ghcr.yml --env-file .env.docker --profile postgres up -d
+   ```
+
+3. Check `GET /api/health` and sign in. Existing API keys and sessions keep working.
+
+### Database migrations in 2.0
+
+| Migration | Kind |
+| --------- | ---- |
+| `20261214000000_hash_api_keys` | Adds preview columns and **rewrites existing API keys to hashes**; irreversible |
+| `20261214100000_add_password_reset` | Additive (`User.sessionsValidAfter`, `PasswordResetToken`, `PasswordResetAttempt`) |
+
+### Prisma 7
+
+- The app uses Prisma 7 (`prisma` / `@prisma/client` 7.10) with the `pg` driver adapter.
+  The generated client lives in `generated/prisma` (git-ignored).
+- The Prisma CLI and migrations read the database URL from `prisma.config.ts`:
+  `POSTGRES_URL_NON_POOLING`, else `POSTGRES_PRISMA_URL`, else `DATABASE_URL`. The runtime
+  uses `POSTGRES_PRISMA_URL`, else `DATABASE_URL`. The environment variables are the same as
+  in 1.1.0.
+- Only relevant when developing from source: see **Node.js** below.
+
+### Node.js ≥ 22.18 (development and scripts)
+
+Running LexiSync from the Docker image needs no Node.js on the host. When you develop from
+source or run the seed scripts (`scripts/seed-ux-review.mjs`, `scripts/seed-editor-perf.mjs`),
+use **Node.js ≥ 22.18**: the scripts import the generated TypeScript Prisma client directly
+(`engines.node` is `>=22.18.0`).
+
+### `sslmode=require`
+
+node-pg (used by Prisma 7) treats `sslmode=require` like `verify-full`: it validates the
+server certificate. A database URL with `sslmode=require` against a server that uses a
+self-signed or otherwise untrusted certificate now fails instead of connecting without
+verification. Use a certificate trusted by the container, or configure TLS verification
+explicitly for that database. Connections without TLS (for example the bundled Postgres
+service in `docker-compose.ghcr.yml`) are not affected.
+
+### SMTP and password reset (optional)
+
+- Set both `SMTP_URL` (for example `smtp://user:password@mail.example.com:587`) and
+  `SMTP_FROM` to enable "Forgot password" on `/login`. Users then request a single-use reset
+  link by email, valid for 60 minutes.
+- Without SMTP, a platform admin creates a copyable reset link in
+  **Platform admin → Accounts → Resetlink**.
+- A completed reset signs out all sessions of that user.
+
+### Deprecated: `AI_GATEWAY_API_KEY` / `AI_GATEWAY_BASE_URL`
+
+`AI_GATEWAY_API_KEY` and `AI_GATEWAY_BASE_URL` still work as aliases of `OPENAI_API_KEY` and
+`OPENAI_BASE_URL`, but log a deprecation warning the first time they are used. Rename them to
+the `OPENAI_*` variables before a future release removes the aliases.
+
+### Security changes
+
+- Login and registration are limited to 10 attempts per 15 minutes per client IP and email
+  address (`429` with `Retry-After`).
+- Every login, OAuth callback and registration starts a fresh session.
+- Registration after the first admin stays closed unless `ALLOW_PUBLIC_SIGNUP=true`.

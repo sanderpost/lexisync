@@ -46,12 +46,6 @@ from git tags `vX.Y.Z`. `lexisync-mcp` is versioned and published separately.
   `lib/i18n-intelligence/providers/ai-gateway.ts` to `providers/openai-compatible.ts` (the stored
   provider id stays `ai-gateway` for existing job rows and provenance). Docs outside the self-hosting
   section no longer name Vercel Blob; it stays documented there as an optional CDN storage driver.
-
-### Deprecated
-- `AI_GATEWAY_API_KEY` and `AI_GATEWAY_BASE_URL` still work as aliases of `OPENAI_API_KEY` and
-  `OPENAI_BASE_URL`, but each logs a deprecation warning the first time it is used. Switch to the
-  `OPENAI_*` names.
-
 - `lexisync-mcp` 1.0.1: publish via trusted publishing (OIDC, `release.yml`). No code changes.
 - Release workflow: `lexisync-mcp` is published again by `release.yml`. A `v*` tag publishes it
   only when its npm version equals the tag (it is versioned separately); otherwise it is skipped.
@@ -72,6 +66,16 @@ from git tags `vX.Y.Z`. `lexisync-mcp` is versioned and published separately.
   GitHub Actions majors (`setup-node` v7, `build-push-action` v7, `login-action` v4,
   `metadata-action` v6). `@vercel/blob` stays at 2.4.0 (2.9.0 pulls a `zod` affected by
   GHSA-mrhx-c7xc-m3w5).
+- Docs (P1-11, P1-12): the README shows a screenshot of the translation editor;
+  `docs/mcp.md` lists all 11 MCP tools and the required `mcp` scope;
+  `docs/editor-v2-release-readiness.md` marks the flag flip (#89) and legacy removal (#94)
+  as done; new draft `docs/release-2.0-notes.md` with the breaking changes and upgrade steps
+  for 2.0.
+
+### Deprecated
+- `AI_GATEWAY_API_KEY` and `AI_GATEWAY_BASE_URL` still work as aliases of `OPENAI_API_KEY` and
+  `OPENAI_BASE_URL`, but each logs a deprecation warning the first time it is used. Switch to the
+  `OPENAI_*` names.
 
 ## [1.1.0] - 2026-12-06
 
