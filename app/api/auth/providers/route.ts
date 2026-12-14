@@ -3,6 +3,7 @@ import { listConfiguredProviders } from '@/lib/oauth';
 import { getSession } from '@/lib/session';
 import { isLocalAuthEnabled, isBootstrapOpen, isPublicSignupEnabled } from '@/lib/local-auth';
 import { isSelfHosted } from '@/lib/deploy-mode';
+import { isSmtpConfigured } from '@/lib/smtp';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -53,6 +54,8 @@ export async function GET() {
       bootstrap,
       publicSignup: isPublicSignupEnabled(),
       selfHosted: isSelfHosted(),
+      // P1-06: "Wachtwoord vergeten" only when mail can be sent.
+      passwordResetByEmail: isSmtpConfigured(),
     },
     {
       headers: {

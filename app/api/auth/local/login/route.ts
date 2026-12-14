@@ -1,6 +1,6 @@
 import { NextResponse } from 'next/server';
 import { loginLocalUser } from '@/lib/local-auth';
-import { getSession } from '@/lib/session';
+import { getSession, stampSessionIssued } from '@/lib/session';
 import { recordLoginEvent } from '@/lib/audit-log';
 import { clientIp } from '@/lib/rate-limit';
 
@@ -25,6 +25,7 @@ export async function POST(req: Request) {
     session.image = result.user.image || undefined;
     session.organizationId = result.organizationId;
     session.isLoggedIn = true;
+    stampSessionIssued(session);
     await session.save();
 
     await recordLoginEvent({
