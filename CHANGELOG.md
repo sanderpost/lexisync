@@ -9,6 +9,13 @@ from git tags `vX.Y.Z`. `lexisync-mcp` is versioned and published separately.
 
 ## [Unreleased]
 
+### Changed
+- Upgrade test always reports (for making it a required check). The `upgrade-test` workflow no longer
+  filters PRs and pushes by path, so the check "Upgrade from 1.1.0 + backup restore" always runs and
+  reports. The path check now happens inside the job: the image build and `scripts/upgrade-test.sh`
+  run only when `prisma/`, `Dockerfile`, `docker/` or the upgrade test changed. Otherwise the job
+  reports success without them. Nightly and on-demand runs always run the test.
+
 ### Added
 - Upgrade + backup test in CI (P1-10). `scripts/upgrade-test.sh` starts `ghcr.io/sanderpost/lexisync:1.1.0`
   on an empty Postgres and seeds it through the API (admin, project, translations, published version,

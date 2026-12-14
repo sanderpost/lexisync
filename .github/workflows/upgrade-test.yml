@@ -2,23 +2,16 @@ name: Upgrade test
 
 # P1-10: upgrade from the released image 1.1.0 to the image built from this commit,
 # and restore a backup into an empty database. See scripts/upgrade-test.sh.
+#
+# The job "Upgrade from 1.1.0 + backup restore" is a required check on main, so the
+# workflow always runs and always reports under that name. Path filtering happens
+# inside the job: the build and the test only run when prisma/, Dockerfile, docker/
+# or the test itself changed. Otherwise the job reports success without them.
 on:
   pull_request:
     branches: [main]
-    paths:
-      - 'prisma/**'
-      - 'Dockerfile'
-      - 'docker/**'
-      - 'scripts/upgrade-test.sh'
-      - '.github/workflows/upgrade-test.yml'
   push:
     branches: [main]
-    paths:
-      - 'prisma/**'
-      - 'Dockerfile'
-      - 'docker/**'
-      - 'scripts/upgrade-test.sh'
-      - '.github/workflows/upgrade-test.yml'
   schedule:
     # Nightly at 03:17 UTC.
     - cron: '17 3 * * *'
@@ -38,11 +31,51 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+
+      - name: Detect relevant changes
+        id: changes
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          PR_BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          PUSH_BEFORE: ${{ github.event.before }}
+        run: |
+          set -euo pipefail
+          relevant='^(prisma/|Dockerfile$|docker/|scripts/upgrade-test\.sh$|\.github/workflows/upgrade-test\.yml$)'
+          case "$EVENT_NAME" in
+            pull_request)
+              base=$(git merge-base "$PR_BASE_SHA" HEAD)
+              changed=$(git diff --name-only "$base" HEAD)
+              ;;
+            push)
+              if [ -n "$PUSH_BEFORE" ] && git cat-file -e "$PUSH_BEFORE^{commit}" 2>/dev/null; then
+                changed=$(git diff --name-only "$PUSH_BEFORE" HEAD)
+              else
+                changed="prisma/unknown-base"
+              fi
+              ;;
+            *)
+              # Nightly and on-demand runs always run the test.
+              changed="prisma/scheduled"
+              ;;
+          esac
+          echo "Changed files:"
+          echo "$changed"
+          if echo "$changed" | grep -Eq "$relevant"; then
+            echo "run=true" >> "$GITHUB_OUTPUT"
+            echo "Relevant changes found: running the upgrade test."
+          else
+            echo "run=false" >> "$GITHUB_OUTPUT"
+            echo "No relevant changes: skipping the upgrade test (check still reports success)."
+          fi
 
       - name: Set up Docker Buildx
+        if: steps.changes.outputs.run == 'true'
         uses: docker/setup-buildx-action@v4
 
       - name: Build image (amd64, load)
+        if: steps.changes.outputs.run == 'true'
         uses: docker/build-push-action@v7
         with:
           context: .
@@ -54,7 +87,12 @@ jobs:
           provenance: false
 
       - name: Upgrade and restore
+        if: steps.changes.outputs.run == 'true'
         env:
           NEW_IMAGE: lexisync:upgrade-test
           UPGRADE_TEST_PREFIX: lxupgrade
         run: bash scripts/upgrade-test.sh
+
+      - name: Report skip
+        if: steps.changes.outputs.run != 'true'
+        run: echo "Upgrade test skipped: no changes to prisma/, Dockerfile, docker/ or the upgrade test."
