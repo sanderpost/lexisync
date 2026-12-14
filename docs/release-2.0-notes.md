@@ -40,6 +40,7 @@ instances.
 | --------- | ---- |
 | `20261214000000_hash_api_keys` | Adds preview columns and **rewrites existing API keys to hashes**; irreversible |
 | `20261214100000_add_password_reset` | Additive (`User.sessionsValidAfter`, `PasswordResetToken`, `PasswordResetAttempt`) |
+| `20261214200000_add_replica_stores` | Additive (`RateLimitBucket`, `PresenceEntry`) |
 
 ### Prisma 7
 
@@ -81,6 +82,13 @@ service in `docker-compose.ghcr.yml`) are not affected.
 `AI_GATEWAY_API_KEY` and `AI_GATEWAY_BASE_URL` still work as aliases of `OPENAI_API_KEY` and
 `OPENAI_BASE_URL`, but log a deprecation warning the first time they are used. Rename them to
 the `OPENAI_*` variables before a future release removes the aliases.
+
+### Multiple replicas (optional)
+
+- `RATE_LIMIT_STORE=postgres` and `PRESENCE_STORE=postgres` (both default to `memory`) share
+  rate limits and editor presence between app replicas through the database. With `postgres`,
+  the login/registration limit also applies across all replicas. See the **Scaling** page in
+  the self-hosting docs.
 
 ### Security changes
 
