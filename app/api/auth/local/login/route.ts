@@ -1,8 +1,9 @@
 import { NextResponse } from 'next/server';
 import { loginLocalUser } from '@/lib/local-auth';
-import { getSession, stampSessionIssued } from '@/lib/session';
 import { recordLoginEvent } from '@/lib/audit-log';
 import { clientIp } from '@/lib/rate-limit';
+import { checkAuthRateLimit } from '@/lib/auth-rate-limit';
+import { startLoginSession } from '@/lib/session';
 
 export const runtime = 'nodejs';
 
@@ -13,20 +14,25 @@ export async function POST(req: Request) {
   } catch {
     return NextResponse.json({ error: 'Invalid JSON' }, { status: 400 });
   }
+  const limit = checkAuthRateLimit('login', req, body.email);
+  if (!limit.ok) {
+    return NextResponse.json(
+      { error: 'rate_limited' },
+      { status: 429, headers: { 'Retry-After': String(limit.retryAfterSec) } },
+    );
+  }
   try {
     const result = await loginLocalUser({
       email: body.email || '',
       password: body.password || '',
     });
-    const session = await getSession();
-    session.userId = result.user.id;
-    session.email = result.user.email;
-    session.name = result.user.name || undefined;
-    session.image = result.user.image || undefined;
-    session.organizationId = result.organizationId;
-    session.isLoggedIn = true;
-    stampSessionIssued(session);
-    await session.save();
+    await startLoginSession({
+      userId: result.user.id,
+      email: result.user.email,
+      name: result.user.name || undefined,
+      image: result.user.image || undefined,
+      organizationId: result.organizationId,
+    });
 
     await recordLoginEvent({
       userId: result.user.id,

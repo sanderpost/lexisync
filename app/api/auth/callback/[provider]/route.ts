@@ -1,6 +1,6 @@
 import { NextResponse } from 'next/server';
 import { fetchProviderProfile, upsertUserFromOAuth, type OAuthProvider } from '@/lib/oauth';
-import { getSession, stampSessionIssued } from '@/lib/session';
+import { getSession, startLoginSession } from '@/lib/session';
 import prisma from '@/lib/prisma';
 import { recordLoginEvent } from '@/lib/audit-log';
 
@@ -61,14 +61,13 @@ export async function GET(req: Request, ctx: Ctx) {
     session.oauthState = undefined;
     session.oauthProvider = undefined;
     session.oauthReturnTo = undefined;
-    session.userId = user.id;
-    session.email = user.email;
-    session.name = user.name || profile.name || undefined;
-    session.image = user.image || profile.image || undefined;
-    session.organizationId = organizationId;
-    session.isLoggedIn = true;
-    stampSessionIssued(session);
-    await session.save();
+    await startLoginSession({
+      userId: user.id,
+      email: user.email,
+      name: user.name || profile.name || undefined,
+      image: user.image || profile.image || undefined,
+      organizationId,
+    });
 
     await recordLoginEvent({
       userId: user.id,

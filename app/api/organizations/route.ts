@@ -32,12 +32,13 @@ export async function POST(req: Request) {
         session.organizationId = org.id;
         session.isLoggedIn = true;
         await session.save();
+        // Existing org: its keys are stored hashed and cannot be shown again.
         return NextResponse.json({
           id: org.id,
           name: org.name,
           slug: org.slug,
-          apiKey: org.apiKey,
-          publicApiKey: org.publicApiKey,
+          apiKey: null,
+          publicApiKey: null,
           onboardingStep: org.onboardingStep,
           reused: true,
         });

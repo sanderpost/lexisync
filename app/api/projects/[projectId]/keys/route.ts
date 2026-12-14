@@ -40,7 +40,7 @@ export async function GET(_req: Request, ctx: { params: Promise<{ projectId: str
       expiresAt: true,
       lastUsedAt: true,
       createdAt: true,
-      key: true,
+      keyPreview: true,
     },
   });
 
@@ -54,7 +54,7 @@ export async function GET(_req: Request, ctx: { params: Promise<{ projectId: str
       expiresAt: c.expiresAt,
       lastUsedAt: c.lastUsedAt,
       createdAt: c.createdAt,
-      keyPreview: c.key ? `${c.key.slice(0, 6)}…${c.key.slice(-4)}` : null,
+      keyPreview: c.keyPreview,
     })),
   });
 }
