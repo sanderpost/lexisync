@@ -95,4 +95,4 @@ jobs:
 
       - name: Report skip
         if: steps.changes.outputs.run != 'true'
-        run: echo "Upgrade test skipped: no changes to prisma/, Dockerfile, docker/ or the upgrade test."
+        run: echo "Upgrade test skipped (no changes to prisma/, Dockerfile, docker/ or the upgrade test)."
