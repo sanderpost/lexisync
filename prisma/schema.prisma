@@ -22,14 +22,47 @@ model User {
   /// Platform-wide superuser (LexiSync ops), not org role
   isPlatformAdmin Boolean      @default(false)
   disabledAt      DateTime?
+  /// P1-06: sessions issued before this moment are rejected (set on password reset).
+  sessionsValidAfter DateTime?
   lastLoginAt     DateTime?
   createdAt       DateTime     @default(now())
   updatedAt       DateTime     @updatedAt
   accounts        Account[]
   memberships     Membership[]
   keyComments     KeyComment[]
+  passwordResetTokens PasswordResetToken[]
 
   @@map("User")
+}
+
+/// P1-06: single-use password reset token. Only the SHA-256 of the token is stored.
+model PasswordResetToken {
+  id          String    @id @default(cuid())
+  userId      String
+  user        User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  tokenHash   String    @unique
+  expiresAt   DateTime
+  usedAt      DateTime?
+  /// self (forgot password) | admin (platform admin generated link)
+  createdVia  String    @default("self")
+  createdById String?
+  createdAt   DateTime  @default(now())
+
+  @@index([userId])
+  @@map("PasswordResetToken")
+}
+
+/// P1-06: password reset requests, for the limit of 5 per hour per email and per IP.
+/// Recorded for unknown emails too, so the limit does not reveal accounts.
+model PasswordResetAttempt {
+  id        String   @id @default(cuid())
+  email     String
+  ip        String
+  createdAt DateTime @default(now())
+
+  @@index([email, createdAt])
+  @@index([ip, createdAt])
+  @@map("PasswordResetAttempt")
 }
 
 model Account {

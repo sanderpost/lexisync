@@ -41,6 +41,14 @@ Generate secrets with `openssl rand -hex 32`.
 | `GOOGLE_CLIENT_ID` / `GOOGLE_CLIENT_SECRET` | empty | Optional Google OAuth. |
 | `MICROSOFT_CLIENT_ID` / `MICROSOFT_CLIENT_SECRET` | empty | Optional Microsoft OAuth. |
 | `MICROSOFT_TENANT_ID` | `common` | Azure tenant (`common` or a specific id). |
+| `SMTP_URL` | empty | Optional mail server for password reset, e.g. `smtp://user:pass@mail.example.com:587` or `smtps://…:465`. |
+| `SMTP_FROM` | empty | Sender address for those emails, e.g. `LexiSync <noreply@example.com>`. Both `SMTP_URL` and `SMTP_FROM` must be set to enable mail. |
+
+Password reset: with SMTP configured, **Wachtwoord vergeten?** on `/login` emails a
+single-use link that is valid for 60 minutes. Without SMTP, a platform admin creates a
+copyable reset link in **Platform admin → Accounts → Resetlink**. Links use
+`NEXT_PUBLIC_APP_URL`. At most 5 requests per hour are accepted per email address and per
+IP; the response is always the same. After a reset, all sessions of that user are logged out.
 
 OAuth callback URLs:
 

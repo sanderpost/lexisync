@@ -1,5 +1,7 @@
-import { getIronSession, SessionOptions } from 'iron-session';
+import { getIronSession, SessionOptions, type IronSession } from 'iron-session';
 import { cookies } from 'next/headers';
+import prisma from '@/lib/prisma';
+import { sessionInvalidated } from '@/lib/password-reset';
 
 export interface SessionData {
   /** Authenticated user id (social login) */
@@ -16,6 +18,8 @@ export interface SessionData {
    * always gets a new id instead of continuing a pre-login session.
    */
   sessionId?: string;
+  /** P1-06: when this session was issued (ms); compared with User.sessionsValidAfter. */
+  issuedAt?: number;
   /** CSRF/state for OAuth round-trip */
   oauthState?: string;
   oauthProvider?: string;
@@ -33,8 +37,34 @@ export const sessionOptions: SessionOptions = {
   },
 };
 
+/** Call right before saving a session that logs a user in. */
+export function stampSessionIssued(session: { issuedAt?: number }, now = Date.now()) {
+  session.issuedAt = now;
+}
+
+/**
+ * P1-06: a password reset sets User.sessionsValidAfter. Sessions issued before
+ * that moment are treated as logged out (the cookie itself stays until it
+ * expires or is overwritten by a new login).
+ */
+async function rejectInvalidatedSession(session: IronSession<SessionData>) {
+  if (!session.isLoggedIn || !session.userId) return;
+  const user = await prisma.user.findUnique({
+    where: { id: session.userId },
+    select: { sessionsValidAfter: true },
+  });
+  // Unknown user, or a reset after this session was issued → logged out.
+  if (!user || sessionInvalidated(user.sessionsValidAfter, session.issuedAt)) {
+    session.isLoggedIn = false;
+    session.userId = undefined;
+    session.organizationId = undefined;
+  }
+}
+
 export async function getSession() {
-  return getIronSession<SessionData>(await cookies(), sessionOptions);
+  const session = await getIronSession<SessionData>(await cookies(), sessionOptions);
+  await rejectInvalidatedSession(session);
+  return session;
 }
 
 export type LoginIdentity = {
@@ -57,6 +87,8 @@ export async function startLoginSession(identity: LoginIdentity) {
     delete (session as unknown as Record<string, unknown>)[k];
   }
   session.sessionId = crypto.randomUUID();
+  // P1-06: record when this session was issued (password-reset invalidation).
+  stampSessionIssued(session);
   session.userId = identity.userId;
   session.email = identity.email;
   session.name = identity.name;

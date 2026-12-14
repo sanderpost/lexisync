@@ -259,6 +259,40 @@ describe('P1-09 session cookie and session id', () => {
   });
 });
 
+describe('P1-09 session rotation builds on P1-06 (sessionsValidAfter)', () => {
+  it('a new login is stamped with issuedAt, so it stays valid after an earlier password reset', async () => {
+    const passwordHash = hashPassword('correct-horse-battery');
+    const resetAt = new Date(Date.now() - 60_000);
+    db.user.findUnique.mockImplementation(async (args: { select?: Record<string, boolean> }) =>
+      args?.select?.sessionsValidAfter
+        ? { sessionsValidAfter: resetAt }
+        : {
+            id: 'u1',
+            email: 'a@example.test',
+            name: 'A',
+            image: null,
+            isPlatformAdmin: false,
+            passwordHash,
+            disabledAt: null,
+          },
+    );
+    db.user.update.mockResolvedValue({});
+    db.membership.findFirst.mockResolvedValue({ organizationId: 'o1' });
+    const res = await login(
+      post('/api/auth/local/login', { email: 'a@example.test', password: 'correct-horse-battery' }),
+    );
+    expect(res.status).toBe(200);
+    const s = await unsealData<{ issuedAt?: number; sessionId?: string; isLoggedIn?: boolean }>(
+      h.jar.get('lexisync_session')!,
+      { password: SECRET },
+    );
+    expect(s.issuedAt).toBeGreaterThan(resetAt.getTime());
+    expect(s.sessionId).toMatch(/^[0-9a-f-]{36}$/);
+    const { getSession } = await import('@/lib/session');
+    expect((await getSession()).isLoggedIn).toBe(true);
+  });
+});
+
 describe('P1-09 API keys stored hashed only', () => {
   it('new organization keys are stored as sha256$ hashes, plaintext returned once', async () => {
     db.organization.findUnique.mockResolvedValue(null);

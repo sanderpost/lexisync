@@ -27,6 +27,18 @@ from git tags `vX.Y.Z`. `lexisync-mcp` is versioned and published separately.
     return previews, and `POST /api/organizations` returns `null` keys when it reuses an
     existing organization.
 
+### Added
+- Password reset (P1-06). Optional `SMTP_URL` + `SMTP_FROM`: when both are set, `/login`
+  shows **Wachtwoord vergeten?**, and `/forgot-password` emails a single-use reset link that
+  is valid for 60 minutes. The response is always the same, so it does not reveal whether an
+  account exists. Without SMTP, a platform admin creates a copyable reset link in
+  **Platform admin → Accounts → Resetlink**. Only the SHA-256 of a token is stored. At most
+  5 requests per hour are accepted per email address and per IP (counted in the database).
+  A reset logs out all sessions of that user. Requests, admin links and completed resets are
+  written to the audit log. New dependency: `nodemailer`. Migration
+  `20261214100000_add_password_reset` is additive (`User.sessionsValidAfter`,
+  `PasswordResetToken`, `PasswordResetAttempt`).
+
 ### Changed
 - **AI gateway and vendor remnants removed (P1-02).** The admin AI settings no longer mention
   `AI_GATEWAY_API_KEY`, and UI copy no longer says "gateway"; `no-vendor-copy.test.ts` now fails on

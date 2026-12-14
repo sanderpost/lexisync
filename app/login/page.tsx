@@ -47,6 +47,7 @@ function LoginInner() {
   const [providersError, setProvidersError] = useState('');
   const [alreadyIn, setAlreadyIn] = useState(false);
   const [localAuth, setLocalAuth] = useState(false);
+  const [resetByEmail, setResetByEmail] = useState(false);
   const [bootstrap, setBootstrap] = useState(false);
   const [publicSignup, setPublicSignup] = useState(false);
   const [mode, setMode] = useState<'login' | 'register'>('login');
@@ -72,6 +73,7 @@ function LoginInner() {
           loggedIn?: boolean;
           error?: string;
           localAuth?: boolean;
+          passwordResetByEmail?: boolean;
           bootstrap?: boolean;
           publicSignup?: boolean;
         };
@@ -88,6 +90,7 @@ function LoginInner() {
         }
         setProviders((d.providers || []) as Provider[]);
         setLocalAuth(Boolean(d.localAuth));
+        setResetByEmail(Boolean(d.passwordResetByEmail));
         setBootstrap(Boolean(d.bootstrap));
         setPublicSignup(Boolean(d.publicSignup));
         if (d.bootstrap) setMode('register');
@@ -213,6 +216,7 @@ function LoginInner() {
                       const d = await r.json();
                       setProviders((d.providers || []) as Provider[]);
                       setLocalAuth(Boolean(d.localAuth));
+                      setResetByEmail(Boolean(d.passwordResetByEmail));
                       setBootstrap(Boolean(d.bootstrap));
                       if (d.loggedIn) window.location.href = returnTo;
                     })
@@ -280,6 +284,15 @@ function LoginInner() {
                           ? t('createAccount', { defaultValue: 'Create account' })
                           : t('signIn', { defaultValue: 'Sign in' })}
                   </button>
+                  {!bootstrap && mode === 'login' && resetByEmail && (
+                    <Link
+                      href="/forgot-password"
+                      data-testid="forgot-password-link"
+                      className="block w-full text-center text-xs text-slate-400 hover:text-sky-400"
+                    >
+                      {t('forgotPassword', { defaultValue: 'Wachtwoord vergeten?' })}
+                    </Link>
+                  )}
                   {!bootstrap && publicSignup && (
                     <button
                       type="button"
