@@ -1,0 +1,40 @@
+# End-to-end tests (Playwright)
+
+P1-03: browser tests against a **production build** and a Postgres database seeded with
+`scripts/seed-ux-review.mjs`. CI runs them in `.github/workflows/e2e.yml` on Chromium and
+WebKit; on failure, traces, screenshots and the HTML report are uploaded as the
+`playwright-report` artifact.
+
+## Layout
+
+- `playwright.config.ts`: projects `chromium` and `webkit`, `trace: 'retain-on-failure'`,
+  `screenshot: 'only-on-failure'`.
+- `start-standalone.mjs`: starts `.next/standalone/server.js` behind a local HTTPS proxy with a
+  throwaway self-signed certificate. HTTPS is needed because the production session cookie is
+  `Secure`, and WebKit does not store Secure cookies sent over plain http.
+- `fixtures.ts`: the seeded accounts.
+- `tests/`: the specs. P1-03 adds a smoke suite (health, login page, sign in, wrong password,
+  anonymous redirect); the scenario suites follow in P1-04 and P1-05.
+
+## Run locally
+
+```bash
+# 1. A Postgres database (example: a throwaway container on port 55433)
+docker run -d --name lexisync-e2e-pg -p 127.0.0.1:55433:5432 \
+  -e POSTGRES_USER=lexisync -e POSTGRES_PASSWORD=lexisync -e POSTGRES_DB=lexisync postgres:16
+
+export DATABASE_URL=postgresql://lexisync:lexisync@127.0.0.1:55433/lexisync
+export SESSION_SECRET=$(openssl rand -hex 32)
+export SEED_ADMIN_PASSWORD=<a password of at least 12 characters>
+
+# 2. Schema, seed, production build
+npx prisma migrate deploy
+node scripts/seed-ux-review.mjs
+npm run build
+
+# 3. Browsers (once) and tests
+npx playwright install chromium webkit
+npm run test:e2e
+```
+
+Set `E2E_BASE_URL` to test an already running instance instead of starting the build.

@@ -25,6 +25,13 @@ from git tags `vX.Y.Z`. `lexisync-mcp` is versioned and published separately.
   It also restores the backup into an empty database and repeats the checks. The workflow
   `upgrade-test.yml` runs it on changes to `prisma/`, `Dockerfile` or `docker/`, and nightly.
 
+- Playwright e2e base in CI (P1-03). `@playwright/test` and `e2e/`: a production build
+  (Next standalone) served over local HTTPS, against a Postgres database seeded with
+  `scripts/seed-ux-review.mjs`. Runs on Chromium and WebKit; traces, screenshots and the HTML
+  report are uploaded when a test fails. New workflow `.github/workflows/e2e.yml` and
+  `npm run test:e2e`. The first suite is a smoke test (health, login page, sign in, wrong
+  password, anonymous redirect).
+
 ### Security
 - **Auth hardening (P1-09).**
   - Login and registration are limited to 10 attempts per 15 minutes per client IP + email

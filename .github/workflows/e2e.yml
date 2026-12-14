@@ -1,0 +1,87 @@
+name: E2E
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+concurrency:
+  group: e2e-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  e2e:
+    name: E2E (Playwright, Chromium + WebKit)
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: lexisync
+          POSTGRES_PASSWORD: lexisync
+          POSTGRES_DB: lexisync
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U lexisync"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      DATABASE_URL: postgresql://lexisync:lexisync@127.0.0.1:5432/lexisync
+      # Throwaway values for the CI database only.
+      SESSION_SECRET: e2e-ci-session-secret-0123456789abcdef
+      SEED_ADMIN_PASSWORD: e2e-ci-seed-password-0123
+      LOCAL_AUTH: 'true'
+      CI: 'true'
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Setup Node
+        uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+
+      - name: Install
+        run: npm ci
+
+      - name: Cache Playwright browsers
+        uses: actions/cache@v5
+        id: playwright-cache
+        with:
+          path: ~/.cache/ms-playwright
+          key: playwright-${{ runner.os }}-${{ hashFiles('package-lock.json') }}
+
+      - name: Install Playwright browsers (Chromium + WebKit)
+        run: npx playwright install --with-deps chromium webkit
+
+      - name: Apply migrations
+        run: npx prisma migrate deploy
+
+      - name: Seed
+        run: node scripts/seed-ux-review.mjs > /dev/null
+
+      - name: Production build
+        run: npm run build
+
+      - name: Run e2e tests
+        run: npx playwright test --config e2e/playwright.config.ts
+
+      - name: Upload traces, screenshots and report
+        if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: playwright-report
+          path: |
+            e2e/test-results/
+            e2e/playwright-report/
+          if-no-files-found: ignore
+          retention-days: 7

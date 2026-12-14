@@ -75,3 +75,7 @@ data/
 
 # Prisma 7 generated client (prisma generate)
 /generated/
+
+# Playwright e2e output
+e2e/test-results/
+e2e/playwright-report/
