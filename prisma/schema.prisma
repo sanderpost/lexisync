@@ -68,23 +68,29 @@ model Membership {
 }
 
 model Organization {
-  id                 String                   @id @default(cuid())
-  name               String
-  slug               String                   @unique
-  apiKey             String?                  @unique
-  publicApiKey       String?                  @unique
-  onboardingStep     Int                      @default(1)
-  onboardingComplete Boolean                  @default(false)
+  id                  String                   @id @default(cuid())
+  name                String
+  slug                String                   @unique
+  /// SHA-256 of the legacy org secret (`sha256$…`, P1-09); the plaintext is never stored.
+  apiKey              String?                  @unique
+  /// SHA-256 of the public read-only key (`sha256$…`, P1-09).
+  publicApiKey        String?                  @unique
+  /// Display preview of the legacy org secret, e.g. `sk_abc…wxyz`.
+  apiKeyPreview       String?
+  /// Display preview of the public key.
+  publicApiKeyPreview String?
+  onboardingStep      Int                      @default(1)
+  onboardingComplete  Boolean                  @default(false)
   // ── Phase 3 AI concurrency ─────────────────────────────────────────────
   /// Maximum concurrent AI provider calls for this org.
-  aiConcurrency      Int                      @default(2)
-  createdAt          DateTime                 @default(now())
-  updatedAt          DateTime                 @updatedAt
-  projects           Project[]
-  memberships        Membership[]
-  apiCredentials     ApiCredential[]
-  translationMemory  TranslationMemoryEntry[]
-  translateJobs      TranslateJob[]
+  aiConcurrency       Int                      @default(2)
+  createdAt           DateTime                 @default(now())
+  updatedAt           DateTime                 @updatedAt
+  projects            Project[]
+  memberships         Membership[]
+  apiCredentials      ApiCredential[]
+  translationMemory   TranslationMemoryEntry[]
+  translateJobs       TranslateJob[]
 
   @@map("Organization")
 }
@@ -437,8 +443,10 @@ model ApiCredential {
   projectId      String?
   project        Project?     @relation(fields: [projectId], references: [id], onDelete: Cascade)
   name           String
-  /// sk_… secret shown once at creation
+  /// SHA-256 of the sk_… secret (`sha256$…`, P1-09); the secret is shown once at creation
   key            String       @unique
+  /// Display preview of the secret, e.g. `sk_abc…wxyz`
+  keyPreview     String?
   /// space-separated or stored as array: source:write translation:write publish read
   scopes         String[]     @default([])
   /// Pinned at creation. /api/translations rejects mismatched saveMissing writes.

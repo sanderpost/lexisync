@@ -10,6 +10,12 @@ export interface SessionData {
   /** Active organization context */
   organizationId?: string;
   isLoggedIn: boolean;
+  /**
+   * P1-09: random id issued on every login (and registration). Sessions are
+   * stateless sealed cookies, so this id identifies one login; a new login
+   * always gets a new id instead of continuing a pre-login session.
+   */
+  sessionId?: string;
   /** CSRF/state for OAuth round-trip */
   oauthState?: string;
   oauthProvider?: string;
@@ -29,6 +35,36 @@ export const sessionOptions: SessionOptions = {
 
 export async function getSession() {
   return getIronSession<SessionData>(await cookies(), sessionOptions);
+}
+
+export type LoginIdentity = {
+  userId: string;
+  email?: string;
+  name?: string;
+  image?: string;
+  organizationId?: string;
+};
+
+/**
+ * Start a fresh logged-in session: drop whatever the previous cookie held
+ * (pre-login state, another account) and issue a new session id.
+ */
+export async function startLoginSession(identity: LoginIdentity) {
+  const session = await getSession();
+  // Clear previous contents without destroy(), which would also queue a
+  // cookie-deletion header before the new cookie.
+  for (const k of Object.keys(session)) {
+    delete (session as unknown as Record<string, unknown>)[k];
+  }
+  session.sessionId = crypto.randomUUID();
+  session.userId = identity.userId;
+  session.email = identity.email;
+  session.name = identity.name;
+  session.image = identity.image;
+  session.organizationId = identity.organizationId;
+  session.isLoggedIn = true;
+  await session.save();
+  return session;
 }
 
 export async function requireUserSession() {

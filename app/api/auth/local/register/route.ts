@@ -1,8 +1,9 @@
 import { NextResponse } from 'next/server';
 import { registerLocalUser, isBootstrapOpen, isPublicSignupEnabled } from '@/lib/local-auth';
-import { getSession } from '@/lib/session';
 import { recordLoginEvent } from '@/lib/audit-log';
 import { clientIp } from '@/lib/rate-limit';
+import { checkAuthRateLimit } from '@/lib/auth-rate-limit';
+import { startLoginSession } from '@/lib/session';
 import { writeAuditLog } from '@/lib/audit-log';
 
 export const runtime = 'nodejs';
@@ -13,6 +14,14 @@ export async function POST(req: Request) {
     body = await req.json();
   } catch {
     return NextResponse.json({ error: 'Invalid JSON' }, { status: 400 });
+  }
+
+  const limit = checkAuthRateLimit('register', req, body.email);
+  if (!limit.ok) {
+    return NextResponse.json(
+      { error: 'rate_limited' },
+      { status: 429, headers: { 'Retry-After': String(limit.retryAfterSec) } },
+    );
   }
 
   try {
@@ -34,13 +43,12 @@ export async function POST(req: Request) {
       makePlatformAdmin: bootstrap,
     });
 
-    const session = await getSession();
-    session.userId = result.user.id;
-    session.email = result.user.email;
-    session.name = result.user.name || undefined;
-    session.organizationId = result.organizationId;
-    session.isLoggedIn = true;
-    await session.save();
+    await startLoginSession({
+      userId: result.user.id,
+      email: result.user.email,
+      name: result.user.name || undefined,
+      organizationId: result.organizationId,
+    });
 
     await writeAuditLog({
       action: bootstrap ? 'auth.bootstrap_admin' : 'auth.register.local',

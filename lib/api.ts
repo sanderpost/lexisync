@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server';
 import prisma from '@/lib/prisma';
+import { hashApiKey } from '@/lib/api-key-hash';
 import { scopeAllows, type AuthScope } from '@/lib/api-scopes';
 import type { ApiScope } from '@/lib/auth';
 
@@ -106,7 +107,9 @@ export async function authenticateRequest(
     };
   }
 
-  const byPublic = await prisma.organization.findFirst({ where: { publicApiKey: key } });
+  const byPublic = await prisma.organization.findFirst({
+    where: { publicApiKey: hashApiKey(key) },
+  });
   if (byPublic) {
     if (!scopeAllows(need, ['read'])) {
       return {

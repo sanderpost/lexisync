@@ -22,8 +22,6 @@ export default async function SettingsPage() {
         id: true,
         name: true,
         slug: true,
-        apiKey: true,
-        publicApiKey: true,
       },
     }),
   ]);

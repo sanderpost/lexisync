@@ -3,6 +3,7 @@ import prisma from '@/lib/prisma';
 import { getSession } from '@/lib/session';
 import { createScopedCredential, ALL_SCOPES, parseScopes } from '@/lib/auth';
 import { generateApiKey } from '@/lib/utils';
+import { apiKeyPreview, hashApiKey } from '@/lib/api-key-hash';
 import { writeAuditLog } from '@/lib/audit-log';
 import { clientIp } from '@/lib/rate-limit';
 
@@ -22,7 +23,7 @@ export async function GET() {
   const [org, credentials] = await Promise.all([
     prisma.organization.findUnique({
       where: { id: session.organizationId },
-      select: { apiKey: true, publicApiKey: true, id: true },
+      select: { apiKeyPreview: true, publicApiKeyPreview: true, id: true },
     }),
     prisma.apiCredential.findMany({
       where: { organizationId: session.organizationId },
@@ -34,14 +35,17 @@ export async function GET() {
         revokedAt: true,
         lastUsedAt: true,
         createdAt: true,
-        key: true,
+        keyPreview: true,
       },
     }),
   ]);
   if (!org) return NextResponse.json({ error: 'Not found' }, { status: 404 });
 
+  // Keys are stored hashed (P1-09): only previews are returned.
   return NextResponse.json({
-    ...org,
+    id: org.id,
+    apiKey: org.apiKeyPreview,
+    publicApiKey: org.publicApiKeyPreview,
     availableScopes: ALL_SCOPES,
     credentials: credentials.map((c) => ({
       id: c.id,
@@ -50,7 +54,7 @@ export async function GET() {
       revokedAt: c.revokedAt,
       lastUsedAt: c.lastUsedAt,
       createdAt: c.createdAt,
-      keyPreview: c.key ? `${c.key.slice(0, 6)}…${c.key.slice(-4)}` : null,
+      keyPreview: c.keyPreview,
     })),
   });
 }
@@ -77,14 +81,29 @@ export async function POST(req: Request) {
       return NextResponse.json({ error: 'which must be secret | public | both' }, { status: 400 });
     }
 
-    const data: { apiKey?: string; publicApiKey?: string } = {};
-    if (which === 'secret' || which === 'both') data.apiKey = generateApiKey('sk');
-    if (which === 'public' || which === 'both') data.publicApiKey = generateApiKey('pub');
+    const data: {
+      apiKey?: string;
+      apiKeyPreview?: string;
+      publicApiKey?: string;
+      publicApiKeyPreview?: string;
+    } = {};
+    let newSecret: string | undefined;
+    let newPublic: string | undefined;
+    if (which === 'secret' || which === 'both') {
+      newSecret = generateApiKey('sk');
+      data.apiKey = hashApiKey(newSecret);
+      data.apiKeyPreview = apiKeyPreview(newSecret);
+    }
+    if (which === 'public' || which === 'both') {
+      newPublic = generateApiKey('pub');
+      data.publicApiKey = hashApiKey(newPublic);
+      data.publicApiKeyPreview = apiKeyPreview(newPublic);
+    }
 
     const org = await prisma.organization.update({
       where: { id: session.organizationId },
       data,
-      select: { id: true, apiKey: true, publicApiKey: true },
+      select: { id: true },
     });
 
     await writeAuditLog({
@@ -106,8 +125,9 @@ export async function POST(req: Request) {
     return NextResponse.json({
       ok: true,
       which,
-      apiKey: org.apiKey,
-      publicApiKey: org.publicApiKey,
+      // Plaintext shown once, in this response only.
+      apiKey: newSecret ?? null,
+      publicApiKey: newPublic ?? null,
       note:
         which === 'secret' || which === 'both'
           ? 'Update CLI/CI env vars (LEXISYNC_API_KEY). Old secret stops working immediately.'
