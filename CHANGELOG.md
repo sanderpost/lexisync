@@ -36,6 +36,9 @@ from git tags `vX.Y.Z`. `lexisync-mcp` is versioned and published separately.
   `20261214200000_add_replica_stores` is additive. `docker-compose.replica-test.yml` and
   `scripts/replica-test.sh` check two replicas; a CI job runs them. The self-hosting docs have a
   new **Scaling** page.
+  The login/registration limits from P1-09 use the same limiter, so with `postgres` the
+  10-per-15-minutes limit per IP + email also applies across all replicas. The 2-replica test
+  checks this for login and registration.
 - Password reset (P1-06). Optional `SMTP_URL` + `SMTP_FROM`: when both are set, `/login`
   shows **Wachtwoord vergeten?**, and `/forgot-password` emails a single-use reset link that
   is valid for 60 minutes. The response is always the same, so it does not reveal whether an

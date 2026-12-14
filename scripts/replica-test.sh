@@ -71,3 +71,43 @@ last=$(echo "$codes" | awk '{print $NF}')
 [ "$last" = "429" ] || fail "limit not enforced across replicas"
 [ "$n429" -eq 2 ] || fail "expected 2 limited responses, got $n429"
 echo "rate limit shared across replicas: ok"
+
+# ── Login limit (P1-09): 10 per 15 min per IP + email, shared across replicas. ──
+codes=""
+for i in $(seq 1 12); do
+  if [ $((i % 2)) -eq 1 ]; then url=$A; else url=$B; fi
+  code=$(curl -s -o /dev/null -w '%{http_code}' -H "$json" -H 'x-forwarded-for: 203.0.113.8' \
+    -d '{"email":"nobody@replica.test","password":"wrong-password"}' \
+    "$url/api/auth/local/login")
+  codes="$codes $code"
+done
+echo "login status codes alternating replicas:$codes"
+n429=$(echo "$codes" | tr ' ' '\n' | grep -c '^429$' || true)
+first=$(echo "$codes" | awk '{print $1}')
+last=$(echo "$codes" | awk '{print $NF}')
+[ "$first" = "401" ] || fail "first login attempt should be 401, got $first"
+[ "$last" = "429" ] || fail "login limit not enforced across replicas"
+[ "$n429" -eq 2 ] || fail "expected 2 limited login responses, got $n429"
+# Same IP, other email is counted separately.
+code=$(curl -s -o /dev/null -w '%{http_code}' -H "$json" -H 'x-forwarded-for: 203.0.113.8' \
+  -d '{"email":"other@replica.test","password":"wrong-password"}' "$A/api/auth/local/login")
+[ "$code" = "401" ] || fail "other email from same IP should not be limited, got $code"
+echo "login limit shared across replicas: ok"
+
+# ── Registration limit (P1-09): 10 per 15 min per IP + email, shared. ──
+codes=""
+for i in $(seq 1 12); do
+  if [ $((i % 2)) -eq 1 ]; then url=$A; else url=$B; fi
+  code=$(curl -s -o /dev/null -w '%{http_code}' -H "$json" -H 'x-forwarded-for: 203.0.113.9' \
+    -d '{"email":"new@replica.test","password":"long-enough-password","name":"New"}' \
+    "$url/api/auth/local/register")
+  codes="$codes $code"
+done
+echo "register status codes alternating replicas:$codes"
+n429=$(echo "$codes" | tr ' ' '\n' | grep -c '^429$' || true)
+first=$(echo "$codes" | awk '{print $1}')
+last=$(echo "$codes" | awk '{print $NF}')
+[ "$first" != "429" ] || fail "first registration attempt was limited"
+[ "$last" = "429" ] || fail "registration limit not enforced across replicas"
+[ "$n429" -eq 2 ] || fail "expected 2 limited registration responses, got $n429"
+echo "registration limit shared across replicas: ok"
