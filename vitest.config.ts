@@ -57,6 +57,8 @@ export default defineConfig({
         // Editor v2 pure logic (layout, view settings, navigation, checks…).
         'lib/editor-v2/**/*.ts',
         'lib/key-metadata.ts',
+        'lib/password-reset.ts',
+        'lib/smtp.ts',
         'packages/lexisync/lib/**/*.js',
         'packages/lexisync-react/src/createI18n.ts',
         'packages/lexisync-react/src/index.ts',
