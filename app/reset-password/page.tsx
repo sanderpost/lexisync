@@ -3,24 +3,28 @@
 import Link from 'next/link';
 import { Suspense, useState } from 'react';
 import { useSearchParams } from 'next/navigation';
+import { useTranslation } from 'react-i18next';
+import { LanguageSwitcher } from '@/components/i18n-provider';
 
-const ERRORS: Record<string, string> = {
-  invalid_token: 'Deze resetlink is ongeldig, verlopen of al gebruikt. Vraag een nieuwe link aan.',
-  password_invalid: 'Kies een wachtwoord van 8 tot 200 tekens.',
+const ERROR_KEYS: Record<string, string> = {
+  invalid_token: 'reset.invalidToken',
+  password_invalid: 'reset.passwordInvalid',
 };
 
 function ResetInner() {
+  const { t } = useTranslation('auth');
   const token = useSearchParams().get('token') || '';
   const [password, setPassword] = useState('');
   const [confirm, setConfirm] = useState('');
   const [busy, setBusy] = useState(false);
+  /** Copy key of the current error. */
   const [error, setError] = useState('');
   const [done, setDone] = useState(false);
 
   async function submit(e: React.FormEvent) {
     e.preventDefault();
     if (password !== confirm) {
-      setError('De wachtwoorden zijn niet gelijk.');
+      setError('reset.mismatch');
       return;
     }
     setBusy(true);
@@ -33,26 +37,28 @@ function ResetInner() {
     setBusy(false);
     if (res?.ok) return setDone(true);
     const data = res ? await res.json().catch(() => ({})) : {};
-    setError(ERRORS[data.error] || 'Opslaan is mislukt. Probeer het opnieuw.');
+    setError(ERROR_KEYS[data.error] || 'reset.failed');
   }
 
   return (
     <main className="flex min-h-screen items-center justify-center bg-slate-950 px-4 text-slate-100">
       <div className="w-full max-w-sm rounded-2xl border border-slate-800 bg-slate-900 p-6">
-        <h1 className="text-lg font-semibold">Nieuw wachtwoord instellen</h1>
+        <div className="flex items-start justify-between gap-3">
+          <h1 className="text-lg font-semibold">{t('reset.title')}</h1>
+          <LanguageSwitcher variant="dark" />
+        </div>
         {done ? (
           <p role="status" data-testid="reset-done" className="mt-3 text-sm text-emerald-300">
-            Je wachtwoord is gewijzigd. Je bent overal uitgelogd; log opnieuw in met je nieuwe
-            wachtwoord.
+            {t('reset.done')}
           </p>
         ) : !token ? (
           <p role="alert" className="mt-3 text-sm text-red-300">
-            {ERRORS.invalid_token}
+            {t('reset.invalidToken')}
           </p>
         ) : (
           <form onSubmit={(e) => void submit(e)} className="mt-4 space-y-3">
             <label className="block text-sm">
-              <span className="text-slate-400">Nieuw wachtwoord</span>
+              <span className="text-slate-400">{t('reset.newPassword')}</span>
               <input
                 type="password"
                 required
@@ -65,7 +71,7 @@ function ResetInner() {
               />
             </label>
             <label className="block text-sm">
-              <span className="text-slate-400">Herhaal nieuw wachtwoord</span>
+              <span className="text-slate-400">{t('reset.confirmPassword')}</span>
               <input
                 type="password"
                 required
@@ -79,7 +85,7 @@ function ResetInner() {
             </label>
             {error && (
               <p role="alert" data-testid="reset-error" className="text-sm text-red-300">
-                {error}
+                {t(error)}
               </p>
             )}
             <button
@@ -88,12 +94,12 @@ function ResetInner() {
               disabled={busy}
               className="w-full rounded-xl bg-sky-500 px-4 py-3 text-sm font-semibold text-white hover:bg-sky-400 disabled:opacity-50"
             >
-              {busy ? 'Even geduld…' : 'Wachtwoord opslaan'}
+              {busy ? t('working') : t('reset.submit')}
             </button>
           </form>
         )}
         <Link href="/login" className="mt-4 inline-block text-xs text-sky-400 hover:underline">
-          Naar inloggen
+          {t('reset.toLogin')}
         </Link>
       </div>
     </main>

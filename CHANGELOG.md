@@ -58,6 +58,17 @@ from git tags `vX.Y.Z`. `lexisync-mcp` is versioned and published separately.
   `--api-key <key>` option is given; then it stores that key and exits with code 0.
 
 ### Changed
+- Auth pages and reset emails use the app's i18n (PO condition on P1-06/P1-09). `/login`,
+  `/forgot-password` and `/reset-password` read the bundled `auth` namespace (English source,
+  Dutch translation) and follow the user's language, like the editor. The reset pages were
+  hardcoded Dutch and the "Forgot password?" link on `/login` had a Dutch default; both now
+  follow the language. `/forgot-password` and `/reset-password` get the language switcher.
+  Login errors are shown as translated messages for the server's error codes instead of raw
+  codes or server text. The reset email and the forgot-password response use the stored
+  language choice (the `lexisync.lng` cookie set by the language switcher), then
+  `Accept-Language`, then English. A test fails when an auth key is missing in EN or NL.
+
+### Changed
 - **AI gateway and vendor remnants removed (P1-02).** The admin AI settings no longer mention
   `AI_GATEWAY_API_KEY`, and UI copy no longer says "gateway"; `no-vendor-copy.test.ts` now fails on
   "Vercel" or "gateway" in UI copy and locale bundles. The provider adapter moved from
