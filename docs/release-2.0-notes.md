@@ -41,6 +41,7 @@ instances.
 | `20261214000000_hash_api_keys` | Adds preview columns and **rewrites existing API keys to hashes**; irreversible |
 | `20261214100000_add_password_reset` | Additive (`User.sessionsValidAfter`, `PasswordResetToken`, `PasswordResetAttempt`) |
 | `20261214200000_add_replica_stores` | Additive (`RateLimitBucket`, `PresenceEntry`) |
+| `20261215000000_add_user_locale` | Additive, nullable (`User.locale`) |
 
 ### Prisma 7
 

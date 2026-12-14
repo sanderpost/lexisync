@@ -24,6 +24,12 @@ from git tags `vX.Y.Z`. `lexisync-mcp` is versioned and published separately.
   reports success without them. Nightly and on-demand runs always run the test.
 
 ### Added
+- Stored user language (follow-up to the auth i18n change). New nullable `User.locale`, set by
+  the language switcher when the user is signed in (`PUT /api/account/locale`). The password
+  reset email uses `User.locale`, then the `lexisync.lng` cookie, then `Accept-Language`, then
+  English. The forgot-password response keeps using the cookie, then `Accept-Language`, then
+  English, so it cannot reveal whether an account exists. Migration
+  `20261215000000_add_user_locale` is additive and nullable; existing users stay unset.
 - Upgrade + backup test in CI (P1-10). `scripts/upgrade-test.sh` starts `ghcr.io/sanderpost/lexisync:1.1.0`
   on an empty Postgres and seeds it through the API (admin, project, translations, published version,
   API keys). It takes a `pg_dump` and a copy of the CDN volume, then starts the new image on the same

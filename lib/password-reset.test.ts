@@ -238,3 +238,68 @@ describe('reset password (P1-06)', () => {
     expect(db.user.update).not.toHaveBeenCalled();
   });
 });
+
+describe('reset email language (User.locale)', () => {
+  const subjectOf = () => sendMail.mock.calls[0][0].subject as string;
+
+  it('prefers the stored User.locale over cookie and Accept-Language', async () => {
+    db.user.findUnique.mockResolvedValue({ ...USER, locale: 'nl' });
+    await pr.requestPasswordReset({
+      email: 'a@x.nl',
+      ip: 'i',
+      baseUrl: 'b',
+      cookieLocale: 'en',
+      acceptLanguage: 'en-US',
+    });
+    expect(subjectOf()).toBe(pr.resetMailText('x', 'nl').subject);
+
+    sendMail.mockClear();
+    db.user.findUnique.mockResolvedValue({ ...USER, locale: 'en' });
+    await pr.requestPasswordReset({
+      email: 'a@x.nl',
+      ip: 'i',
+      baseUrl: 'b',
+      cookieLocale: 'nl',
+      acceptLanguage: 'nl',
+    });
+    expect(subjectOf()).toBe(pr.resetMailText('x', 'en').subject);
+  });
+
+  it('falls back to the cookie, then Accept-Language, then English when User.locale is null', async () => {
+    db.user.findUnique.mockResolvedValue({ ...USER, locale: null });
+    await pr.requestPasswordReset({
+      email: 'a@x.nl',
+      ip: 'i',
+      baseUrl: 'b',
+      cookieLocale: 'nl',
+      acceptLanguage: 'en',
+    });
+    expect(subjectOf()).toBe(pr.resetMailText('x', 'nl').subject);
+
+    sendMail.mockClear();
+    await pr.requestPasswordReset({
+      email: 'a@x.nl',
+      ip: 'i',
+      baseUrl: 'b',
+      cookieLocale: null,
+      acceptLanguage: 'nl-NL,nl;q=0.9',
+    });
+    expect(subjectOf()).toBe(pr.resetMailText('x', 'nl').subject);
+
+    sendMail.mockClear();
+    await pr.requestPasswordReset({
+      email: 'a@x.nl',
+      ip: 'i',
+      baseUrl: 'b',
+      cookieLocale: null,
+      acceptLanguage: null,
+    });
+    expect(subjectOf()).toBe(pr.resetMailText('x', 'en').subject);
+  });
+
+  it('resetMailLang keeps an explicit lng when no request hints are given', () => {
+    expect(pr.resetMailLang(null, { lng: 'nl' })).toBe('nl');
+    expect(pr.resetMailLang(null, {})).toBe('en');
+    expect(pr.resetMailLang('nl', {})).toBe('nl');
+  });
+});

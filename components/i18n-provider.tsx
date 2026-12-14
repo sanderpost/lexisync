@@ -292,6 +292,14 @@ export function I18nInit({
     } catch {
       /* ignore */
     }
+    // Signed-in users: remember the choice on the account (User.locale). Anonymous
+    // visitors get 401, which is ignored.
+    void fetch('/api/account/locale', {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json' },
+      credentials: 'same-origin',
+      body: JSON.stringify({ locale: next }),
+    }).catch(() => undefined);
     // Mirror the choice in a cookie so server responses and emails can follow it.
     if (typeof document !== 'undefined') {
       document.documentElement.lang = next;
