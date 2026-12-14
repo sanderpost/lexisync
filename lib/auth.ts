@@ -1,5 +1,6 @@
 import prisma from '@/lib/prisma';
 import { generateApiKey } from '@/lib/utils';
+import { apiKeyPreview, hashApiKey } from '@/lib/api-key-hash';
 
 export type ApiScope = 'read' | 'source:write' | 'translation:write' | 'publish' | 'mcp';
 
@@ -49,9 +50,11 @@ export function assertScope(org: AuthOrg, scope: ApiScope) {
 }
 
 export async function getOrganizationByKey(apiKey: string): Promise<AuthOrg | null> {
+  // Stored keys are SHA-256 hashes (P1-09): compare hashes, never plaintext.
+  const keyHash = hashApiKey(apiKey);
   // Scoped credential first
   const cred = await prisma.apiCredential.findFirst({
-    where: { key: apiKey, revokedAt: null },
+    where: { key: keyHash, revokedAt: null },
     include: {
       organization: {
         select: {
@@ -83,7 +86,7 @@ export async function getOrganizationByKey(apiKey: string): Promise<AuthOrg | nu
   }
 
   const org = await prisma.organization.findFirst({
-    where: { apiKey },
+    where: { apiKey: keyHash },
     select: {
       id: true,
       apiKey: true,
@@ -117,15 +120,19 @@ export async function createOrganization(name: string) {
   const apiKey = generateApiKey('sk');
   const publicApiKey = generateApiKey('pub');
 
-  return prisma.organization.create({
+  const org = await prisma.organization.create({
     data: {
       name,
       slug,
-      apiKey,
-      publicApiKey,
+      apiKey: hashApiKey(apiKey),
+      publicApiKey: hashApiKey(publicApiKey),
+      apiKeyPreview: apiKeyPreview(apiKey),
+      publicApiKeyPreview: apiKeyPreview(publicApiKey),
       onboardingStep: 1,
     },
   });
+  // Return the plaintext keys once, for the creation response only.
+  return { ...org, apiKey, publicApiKey };
 }
 
 export async function requireOrgFromApiKey(req: Request): Promise<AuthOrg | null> {
@@ -153,11 +160,13 @@ export async function createScopedCredential(opts: {
       organizationId: opts.organizationId,
       projectId: opts.projectId ?? null,
       name: opts.name.trim() || 'API key',
-      key,
+      key: hashApiKey(key),
+      keyPreview: apiKeyPreview(key),
       scopes,
       sourceLanguage: (opts.sourceLanguage || 'en').toLowerCase(),
       expiresAt: opts.expiresAt ?? null,
     },
   });
-  return row;
+  // The plaintext secret is returned once, for the creation response only.
+  return { ...row, key };
 }

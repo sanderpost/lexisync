@@ -9,6 +9,24 @@ from git tags `vX.Y.Z`. `lexisync-mcp` is versioned and published separately.
 
 ## [Unreleased]
 
+### Security
+- **Auth hardening (P1-09).**
+  - Login and registration are limited to 10 attempts per 15 minutes per client IP + email
+    address; further attempts get `429 rate_limited` with a `Retry-After` header.
+  - Registration after the first admin was already closed by default and can be opened with
+    `ALLOW_PUBLIC_SIGNUP=true` (unchanged; now covered by tests).
+  - The session cookie was already `HttpOnly`, `SameSite=Lax`, and `Secure` in production
+    (not on local `http` development). Every login, OAuth callback and registration now
+    starts a fresh session with a new `sessionId` instead of continuing the previous cookie.
+  - **API keys are stored hashed only** (SHA-256, `sha256$…`): legacy org secret, public key
+    and scoped credentials. Lookups hash the presented key, so existing keys keep working.
+    A short preview (`sk_abc…wxyz`) is stored for the key lists. Migration
+    `20261214000000_hash_api_keys` adds the preview columns and hashes existing keys; it
+    cannot be reversed, so take a database snapshot before upgrading. Keys are shown in full
+    only once, when they are created or rotated: `GET /api/org/keys` and `GET /api/org` now
+    return previews, and `POST /api/organizations` returns `null` keys when it reuses an
+    existing organization.
+
 ### Added
 - Password reset (P1-06). Optional `SMTP_URL` + `SMTP_FROM`: when both are set, `/login`
   shows **Wachtwoord vergeten?**, and `/forgot-password` emails a single-use reset link that

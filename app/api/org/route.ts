@@ -30,7 +30,9 @@ export async function GET() {
 
   return NextResponse.json({
     ...org,
-    apiKey: org.apiKey ? `…${org.apiKey.slice(-8)}` : null,
+    // Keys are stored hashed (P1-09); expose previews only.
+    apiKey: org.apiKeyPreview,
+    publicApiKey: org.publicApiKey ? org.publicApiKeyPreview : null,
     stats: { keyCount },
   });
 }
@@ -52,7 +54,11 @@ export async function PATCH(req: Request) {
     data,
   });
 
-  return NextResponse.json(org);
+  return NextResponse.json({
+    ...org,
+    apiKey: org.apiKeyPreview,
+    publicApiKey: org.publicApiKey ? org.publicApiKeyPreview : null,
+  });
 }
 
 export async function POST(req: Request) {
