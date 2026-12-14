@@ -1,7 +1,8 @@
 # Editor v2 — release readiness (ED-20)
 
 Status of the audit that has to pass before Editor v2 becomes the default. The
-flag flip and the removal of the legacy editor need an explicit go from the PO.
+flag flip and the removal of the legacy editor needed an explicit go from the PO.
+Both are done (see below).
 
 ## Automated (in CI)
 
@@ -46,7 +47,7 @@ flag flip and the removal of the legacy editor need an explicit go from the PO.
   walking all ~100k stops; key blocks and language rows are memoised with
   stable callbacks; a row's own focus event no longer re-renders the grid.
 
-## Manual pass (to do before the flip)
+## Manual pass (P1-01)
 
 Seed: `PERF_PROJECT_ID=<id> node scripts/seed-editor-perf.mjs` (10k × 10 by
 default), open `/projects/<id>`.
@@ -71,13 +72,10 @@ default), open `/projects/<id>`.
 
 ## Flag flip and legacy removal
 
-- Flag flip (draft PR #89): Editor v2 is the default; `NEXT_PUBLIC_EDITOR_V2=0`
-  keeps v1 for one release.
-- Legacy removal (stacked draft PR on #89): `components/catalog-editor.tsx`,
+- Flag flip (#89, merged 6 Dec 2026): **done**. Editor v2 became the default and shipped in 1.1.0.
+- Legacy removal (#94, merged 6 Dec 2026): **done**. `components/catalog-editor.tsx`,
   `components/editor/editor-grid.tsx`, the unused Get-to-CDN banner, the flag
   (`lib/editor-v2/flag.ts`) and every v1 branch are gone; `NEXT_PUBLIC_EDITOR_V2`
   is ignored. The Releases and CDN & audit sections live in
   `project-releases-panel.tsx` / `project-cdn-panel.tsx` (shared
-  `publish-notice.tsx`). Merge it only after the flip PR is merged and v2 has
-  shipped for a release.
-- Docs on lexisync.app: editor pages (separate docs PR; goes live with the flip).
+  `publish-notice.tsx`). The editor docs on lexisync.app (#95) went live with it.

@@ -15,6 +15,8 @@ Free and MIT licensed — no subscriptions, plans or paywalls. You run it; your 
 - **Docs**: [https://lexisync.app](https://lexisync.app) · [`docker/README.md`](./docker/README.md) (self-hosting) ·
   API discovery at `/api/v1` and OpenAPI at `/api/v1/openapi.json` on your instance
 
+![The LexiSync translation editor: keys with their English source and German, French and Dutch translations, namespaces and status filters on the left, and the Context panel on the right](./docs/assets/screenshot-editor.png)
+
 ---
 
 ## Self-host in 2 minutes
