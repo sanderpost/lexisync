@@ -75,7 +75,7 @@ export async function PUT(req: Request, ctx: Ctx) {
     languageCode === project.referenceLng ? 'source:write' : 'translation:write',
   );
   if ('error' in preciseAuth) return preciseAuth.error;
-  if (!rateLimit({ key: `v1write:${auth.org.id}`, limit: 300, windowMs: 3_600_000 }).ok) {
+  if (!(await rateLimit({ key: `v1write:${auth.org.id}`, limit: 300, windowMs: 3_600_000 })).ok) {
     return apiError('rate_limited', 'Too many writes', 429);
   }
   const entries = body.entries;

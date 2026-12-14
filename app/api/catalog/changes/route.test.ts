@@ -25,15 +25,15 @@ const row = (id: string, ms: number, o: Record<string, unknown> = {}) => ({
   ...o,
 });
 
-beforeEach(() => {
+beforeEach(async () => {
   vi.clearAllMocks();
   vi.useFakeTimers({ toFake: ['Date'] });
   vi.setSystemTime(T0 + 60_000);
   auth.mockResolvedValue({ actor: { userId: 'u1', email: 'me@x.nl' } });
   db.translation.findMany.mockResolvedValue([]);
   db.user.findUnique.mockResolvedValue({ name: 'Sander' });
-  presence.set('p1', 'tab-me', null, 0);
-  presence.set('p1', 'tab-ilse', null, 0);
+  await presence.set('p1', 'tab-me', null, 0);
+  await presence.set('p1', 'tab-ilse', null, 0);
 });
 
 describe('GET /api/catalog/changes (ED-19)', () => {
@@ -125,7 +125,7 @@ describe('GET /api/catalog/changes (ED-19)', () => {
     await get('projectId=p1&client=tab-x&editing=k3:nl');
     body = await (await get('projectId=p1&client=tab-me')).json();
     expect(body.presence).toEqual([{ userId: 'u3', name: '?', keyId: 'k3', lang: 'nl' }]);
-    presence.set('p1', 'tab-x', null, 0);
-    expect(presence.list('p1', Date.now(), null)).toEqual([]);
+    await presence.set('p1', 'tab-x', null, 0);
+    expect(await presence.list('p1', Date.now(), null)).toEqual([]);
   });
 });

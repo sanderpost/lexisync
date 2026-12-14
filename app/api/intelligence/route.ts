@@ -548,7 +548,9 @@ export async function POST(req: Request) {
 
     // ─── Jobs ───────────────────────────────────────────────────────────
     if (action === 'start_job') {
-      if (!rateLimit({ key: `intel:${organizationId}`, limit: 120, windowMs: 3_600_000 }).ok) {
+      if (
+        !(await rateLimit({ key: `intel:${organizationId}`, limit: 120, windowMs: 3_600_000 })).ok
+      ) {
         return NextResponse.json({ error: 'Too many intelligence operations' }, { status: 429 });
       }
       const jobType = (body.jobType || 'fill_missing') as
@@ -628,7 +630,9 @@ export async function POST(req: Request) {
     }
 
     if (action === 'drain') {
-      if (!rateLimit({ key: `intel:${organizationId}`, limit: 120, windowMs: 3_600_000 }).ok) {
+      if (
+        !(await rateLimit({ key: `intel:${organizationId}`, limit: 120, windowMs: 3_600_000 })).ok
+      ) {
         return NextResponse.json({ error: 'Too many intelligence operations' }, { status: 429 });
       }
       // Drain global outbox — used by the dashboard to advance any

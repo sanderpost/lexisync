@@ -40,6 +40,7 @@ export default defineConfig({
         'lib/limits.ts',
         'lib/cdn-paths.ts',
         'lib/rate-limit.ts',
+        'lib/replica-store.ts',
         'lib/api-scopes.ts',
         'lib/docs-redirects.ts',
         'lib/cdn-stats.ts',

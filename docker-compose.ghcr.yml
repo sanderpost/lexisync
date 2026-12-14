@@ -45,6 +45,8 @@ services:
       CRON_SECRET: ${CRON_SECRET:-}
       CDN_HIT_SECRET: ${CDN_HIT_SECRET:-}
       SKIP_MIGRATIONS: ${SKIP_MIGRATIONS:-0}
+      RATE_LIMIT_STORE: ${RATE_LIMIT_STORE:-memory}
+      PRESENCE_STORE: ${PRESENCE_STORE:-memory}
     volumes:
       - lexisync_data:/data
     healthcheck:
