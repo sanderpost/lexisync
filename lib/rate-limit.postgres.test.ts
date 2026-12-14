@@ -9,8 +9,7 @@ vi.mock('@/lib/prisma', () => ({
   },
 }));
 
-const { rateLimit, rateLimitPostgres, __resetRateLimitForTests } =
-  await import('./rate-limit');
+const { rateLimit, rateLimitPostgres, __resetRateLimitForTests } = await import('./rate-limit');
 
 beforeEach(() => {
   vi.clearAllMocks();
