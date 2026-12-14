@@ -35,9 +35,8 @@ You will need:
 
 - Node.js 20+ and npm 10+
 - A Postgres database (Neon dev branch works)
-- A Vercel Blob store (free tier is fine)
 - OAuth credentials for at least one provider (GitHub is the easiest)
-- Vercel AI Gateway key for AI translate
+- Optional: an OpenAI-compatible API key for AI translate
 
 ## Pull-request checklist
 
@@ -57,7 +56,7 @@ You will need:
   outbox). Avoid direct `prisma.translation.create/update` in route handlers.
 - **Privileged actions** (`/api/org/keys`, `/api/admin/*`, account delete)
   call `lib/audit-log.ts`. Don’t skip it.
-- **No secrets in commits.** Use `.env.local` and Vercel project settings.
+- **No secrets in commits.** Use `.env.local` locally and your deployment environment in production.
 - **TypeScript strict** — no `any` without a comment, no `// @ts-ignore`.
 
 ## Adding API keys / scopes
