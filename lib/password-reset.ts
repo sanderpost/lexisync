@@ -14,7 +14,7 @@ import prisma from '@/lib/prisma';
 import { hashPassword, validatePasswordStrength } from '@/lib/password';
 import { writeAuditLog } from '@/lib/audit-log';
 import { isSmtpConfigured, sendMail } from '@/lib/smtp';
-import { authText, type AuthLang } from '@/lib/auth-i18n';
+import { authText, resolveAuthLang, type AuthLang } from '@/lib/auth-i18n';
 
 export const RESET_TTL_MS = 60 * 60 * 1000;
 export const RESET_LIMIT = 5;
@@ -67,6 +67,26 @@ export async function createResetToken(
   return { token, expiresAt };
 }
 
+/**
+ * Language of the reset email: User.locale, then the lexisync.lng cookie, then
+ * Accept-Language, then English. Callers that pass only `lng` keep that language
+ * unless the user has a stored locale.
+ */
+export function resetMailLang(
+  userLocale: string | null | undefined,
+  opts: { lng?: AuthLang; cookieLocale?: string | null; acceptLanguage?: string | null },
+): AuthLang {
+  if (opts.cookieLocale !== undefined || opts.acceptLanguage !== undefined) {
+    return resolveAuthLang({
+      userLocale,
+      stored: opts.cookieLocale,
+      acceptLanguage: opts.acceptLanguage,
+    });
+  }
+  if (userLocale) return resolveAuthLang({ userLocale });
+  return opts.lng ?? 'en';
+}
+
 /** Reset email in `lng` (English by default), from the bundled auth copy. */
 export function resetMailText(
   url: string,
@@ -116,8 +136,12 @@ export async function requestPasswordReset(opts: {
   ip: string;
   baseUrl: string;
   userAgent?: string | null;
-  /** Language of the reset email (see resolveAuthLang). */
+  /** Language of the reset email when the user has no stored locale (see resolveAuthLang). */
   lng?: AuthLang;
+  /** `lexisync.lng` cookie from the request; used after User.locale. */
+  cookieLocale?: string | null;
+  /** `Accept-Language` header from the request; used after the cookie. */
+  acceptLanguage?: string | null;
 }): Promise<void> {
   const email = normalizeEmail(opts.email);
   if (!isValidEmail(email)) return;
@@ -125,14 +149,14 @@ export async function requestPasswordReset(opts: {
   if (!allowed || !isSmtpConfigured()) return;
   const user = await prisma.user.findUnique({
     where: { email },
-    select: { id: true, email: true, passwordHash: true, disabledAt: true },
+    select: { id: true, email: true, passwordHash: true, disabledAt: true, locale: true },
   });
   if (!user || user.disabledAt || !user.passwordHash) return;
   const { token } = await createResetToken(user.id, 'self', null);
   try {
     await sendMail({
       to: user.email,
-      ...resetMailText(resetUrl(opts.baseUrl, token), opts.lng ?? 'en'),
+      ...resetMailText(resetUrl(opts.baseUrl, token), resetMailLang(user.locale, opts)),
     });
   } catch (e) {
     console.error('[password-reset] sending mail failed', e instanceof Error ? e.message : e);

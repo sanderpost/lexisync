@@ -35,14 +35,18 @@ export function authText(lng: AuthLang, key: string): string {
 
 /**
  * Language for a server response or email, in order:
- * 1. the stored user locale (the `lexisync.lng` cookie set by the language switcher),
- * 2. the best supported language in `Accept-Language`,
- * 3. English.
+ * 1. the user's stored locale (User.locale, set by the language switcher while signed in),
+ * 2. the `lexisync.lng` cookie set by the language switcher,
+ * 3. the best supported language in `Accept-Language`,
+ * 4. English.
  */
 export function resolveAuthLang(opts: {
+  userLocale?: string | null;
   stored?: string | null;
   acceptLanguage?: string | null;
 }): AuthLang {
+  const user = (opts.userLocale || '').toLowerCase().split('-')[0];
+  if (isAuthLang(user)) return user;
   const stored = (opts.stored || '').toLowerCase().split('-')[0];
   if (isAuthLang(stored)) return stored;
   const ranges = (opts.acceptLanguage || '')
@@ -61,5 +65,4 @@ export function resolveAuthLang(opts: {
   return 'en';
 }
 
-/** Cookie that mirrors the language switcher's localStorage choice for the server. */
 export const LANG_COOKIE = 'lexisync.lng';

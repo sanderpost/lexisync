@@ -132,3 +132,17 @@ describe('auth language for emails and responses', () => {
     expect(authText('nl', 'forgot.sent')).toBe(nl.forgot.sent);
   });
 });
+
+describe('email language order with User.locale', () => {
+  it('uses User.locale, then the lexisync.lng cookie, then Accept-Language, then English', () => {
+    const all = { userLocale: 'nl', stored: 'en', acceptLanguage: 'en-US' };
+    expect(resolveAuthLang(all)).toBe('nl');
+    expect(resolveAuthLang({ ...all, userLocale: 'en', stored: 'nl', acceptLanguage: 'nl' })).toBe(
+      'en',
+    );
+    expect(resolveAuthLang({ userLocale: null, stored: 'nl', acceptLanguage: 'en' })).toBe('nl');
+    expect(resolveAuthLang({ userLocale: null, stored: null, acceptLanguage: 'nl-BE' })).toBe('nl');
+    expect(resolveAuthLang({ userLocale: 'de', stored: 'fr', acceptLanguage: 'de' })).toBe('en');
+    expect(resolveAuthLang({})).toBe('en');
+  });
+});

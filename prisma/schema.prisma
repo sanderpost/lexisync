@@ -25,6 +25,8 @@ model User {
   /// P1-06: sessions issued before this moment are rejected (set on password reset).
   sessionsValidAfter DateTime?
   lastLoginAt     DateTime?
+  /// UI language chosen with the language switcher while logged in ('en' | 'nl'); null = not set.
+  locale          String?
   createdAt       DateTime     @default(now())
   updatedAt       DateTime     @updatedAt
   accounts        Account[]
