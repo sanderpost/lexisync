@@ -13,6 +13,7 @@ import i18next, { type i18n as I18n } from 'i18next';
 import { I18nextProvider, useTranslation } from 'react-i18next';
 import LexiSyncBackend from 'lexisync';
 import { EDITOR_NS, editorResources } from '@/lib/editor-v2/i18n';
+import { LANG_COOKIE, authResources } from '@/lib/auth-i18n';
 
 /**
  * App i18n — LexiSync dogfoods itself.
@@ -36,6 +37,12 @@ import { EDITOR_NS, editorResources } from '@/lib/editor-v2/i18n';
 const NS = ['common', 'marketing', 'auth', 'dashboard'] as const;
 
 /**
+ * Auth copy (sign-in, forgot/reset password) is bundled EN + NL as the `auth`
+ * namespace, like the editor copy, so the auth pages follow the user's language
+ * without a published catalog. See lib/auth-i18n.
+ */
+
+/**
  * ED-28: the Editor v2 UI copy ships with the app (EN + NL, bundled, checked at
  * compile time and by tests) as the i18next namespace `editor`. It is registered
  * as bundled `resources` next to the CDN-backed namespaces, so the editor
@@ -45,7 +52,10 @@ const NS = ['common', 'marketing', 'auth', 'dashboard'] as const;
  */
 const BUNDLED = {
   ns: [...NS, EDITOR_NS],
-  resources: editorResources,
+  resources: {
+    en: { ...editorResources.en, ...authResources.en },
+    nl: { ...editorResources.nl, ...authResources.nl },
+  },
   partialBundledLanguages: true,
 };
 
@@ -258,6 +268,13 @@ export function I18nInit({
     };
   }, [projectId, resolvedVersion, resolvedCdnUrl]);
 
+  // Keep the language cookie in sync with the detected/saved language, so the
+  // server (reset emails, auth responses) sees the same choice.
+  useEffect(() => {
+    if (typeof document === 'undefined') return;
+    document.cookie = `${LANG_COOKIE}=${encodeURIComponent(lng)}; Path=/; Max-Age=31536000; SameSite=Lax`;
+  }, [lng]);
+
   // Sync lng → i18next instance once it's ready.
   useEffect(() => {
     if (!i18nInstance) return;
@@ -275,7 +292,11 @@ export function I18nInit({
     } catch {
       /* ignore */
     }
-    if (typeof document !== 'undefined') document.documentElement.lang = next;
+    // Mirror the choice in a cookie so server responses and emails can follow it.
+    if (typeof document !== 'undefined') {
+      document.documentElement.lang = next;
+      document.cookie = `${LANG_COOKIE}=${encodeURIComponent(next)}; Path=/; Max-Age=31536000; SameSite=Lax`;
+    }
   }, []);
 
   const localeValue = useMemo<LocaleCtx>(

@@ -99,6 +99,16 @@ from git tags `vX.Y.Z`. `lexisync-mcp` is versioned and published separately.
   as done; new draft `docs/release-2.0-notes.md` with the breaking changes and upgrade steps
   for 2.0.
 
+- Auth pages and reset emails use the app's i18n (PO condition on P1-06/P1-09). `/login`,
+  `/forgot-password` and `/reset-password` read the bundled `auth` namespace (English source,
+  Dutch translation) and follow the user's language, like the editor. The reset pages were
+  hardcoded Dutch and the "Forgot password?" link on `/login` had a Dutch default; both now
+  follow the language. `/forgot-password` and `/reset-password` get the language switcher.
+  Login errors are shown as translated messages for the server's error codes instead of raw
+  codes or server text. The reset email and the forgot-password response use the stored
+  language choice (the `lexisync.lng` cookie set by the language switcher), then
+  `Accept-Language`, then English. A test fails when an auth key is missing in EN or NL.
+
 ### Deprecated
 - `AI_GATEWAY_API_KEY` and `AI_GATEWAY_BASE_URL` still work as aliases of `OPENAI_API_KEY` and
   `OPENAI_BASE_URL`, but each logs a deprecation warning the first time it is used. Switch to the

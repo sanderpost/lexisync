@@ -14,6 +14,7 @@ import prisma from '@/lib/prisma';
 import { hashPassword, validatePasswordStrength } from '@/lib/password';
 import { writeAuditLog } from '@/lib/audit-log';
 import { isSmtpConfigured, sendMail } from '@/lib/smtp';
+import { authText, type AuthLang } from '@/lib/auth-i18n';
 
 export const RESET_TTL_MS = 60 * 60 * 1000;
 export const RESET_LIMIT = 5;
@@ -66,16 +67,20 @@ export async function createResetToken(
   return { token, expiresAt };
 }
 
-export function resetMailText(url: string): { subject: string; text: string } {
+/** Reset email in `lng` (English by default), from the bundled auth copy. */
+export function resetMailText(
+  url: string,
+  lng: AuthLang = 'en',
+): { subject: string; text: string } {
   return {
-    subject: 'LexiSync: wachtwoord opnieuw instellen',
+    subject: authText(lng, 'mail.subject'),
     text: [
-      'Je hebt gevraagd om je LexiSync-wachtwoord opnieuw in te stellen.',
+      authText(lng, 'mail.intro'),
       '',
-      'Open deze link binnen 60 minuten om een nieuw wachtwoord te kiezen:',
+      authText(lng, 'mail.openLink'),
       url,
       '',
-      'Heb je dit niet aangevraagd? Dan kun je deze e-mail negeren; je wachtwoord blijft hetzelfde.',
+      authText(lng, 'mail.ignore'),
     ].join('\n'),
   };
 }
@@ -111,6 +116,8 @@ export async function requestPasswordReset(opts: {
   ip: string;
   baseUrl: string;
   userAgent?: string | null;
+  /** Language of the reset email (see resolveAuthLang). */
+  lng?: AuthLang;
 }): Promise<void> {
   const email = normalizeEmail(opts.email);
   if (!isValidEmail(email)) return;
@@ -123,7 +130,10 @@ export async function requestPasswordReset(opts: {
   if (!user || user.disabledAt || !user.passwordHash) return;
   const { token } = await createResetToken(user.id, 'self', null);
   try {
-    await sendMail({ to: user.email, ...resetMailText(resetUrl(opts.baseUrl, token)) });
+    await sendMail({
+      to: user.email,
+      ...resetMailText(resetUrl(opts.baseUrl, token), opts.lng ?? 'en'),
+    });
   } catch (e) {
     console.error('[password-reset] sending mail failed', e instanceof Error ? e.message : e);
   }

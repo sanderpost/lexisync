@@ -94,7 +94,7 @@ export function AuthNav({
           </span>
         ) : null}
         <Link href="/dashboard" className={primary}>
-          {t('nav.dashboard', { defaultValue: 'Dashboard' })}
+          {t('nav.dashboard')}
         </Link>
       </div>
     );
@@ -105,11 +105,11 @@ export function AuthNav({
       className={`flex max-w-full flex-wrap items-center justify-end gap-2 sm:gap-3 ${className}`}
     >
       <Link href="/login" className={muted}>
-        {t('nav.signIn', { defaultValue: 'Sign in' })}
+        {t('nav.signIn')}
       </Link>
       {showGetStarted ? (
         <Link href="/login?returnTo=/onboarding/1" className={primary}>
-          {t('nav.getStarted', { defaultValue: 'Get started' })}
+          {t('nav.getStarted')}
         </Link>
       ) : null}
     </div>
@@ -161,7 +161,7 @@ export function AuthPrimaryCta({
   if (loggedIn) {
     return (
       <Link href="/dashboard" className={`${base} ${className}`}>
-        {t('nav.openDashboard', { defaultValue: 'Open dashboard' })}
+        {t('nav.openDashboard')}
       </Link>
     );
   }
