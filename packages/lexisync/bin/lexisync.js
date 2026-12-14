@@ -38,16 +38,41 @@ program
   .description('Create a new organization and store API keys locally')
   .option('-n, --name <name>', 'Organization name', 'My Org')
   .option('-u, --api-url <url>', 'LexiSync API base URL')
+  .option(
+    '--api-key <key>',
+    'Existing API key to store when the organization already exists (its key cannot be shown again)',
+  )
   .action(async (options) => {
     try {
       if (options.apiUrl) config.set('apiUrl', options.apiUrl);
       console.log(`Initializing LexiSync for: ${options.name}...`);
 
-      const response = await axios.post(`${apiBase()}/api/organizations`, { name: options.name });
+      const base = apiBase();
+      const response = await axios.post(`${base}/api/organizations`, { name: options.name });
       const { id, publicApiKey, apiKey } = response.data;
 
+      if (!apiKey) {
+        // Existing organization: API keys are stored hashed, so the server returns null.
+        const settingsUrl = `${base}/settings`;
+        config.set('organizationId', id);
+        const message =
+          `Organization exists, key not retrievable; create/rotate one at ${settingsUrl} ` +
+          'or pass --api-key <key>.';
+        if (options.apiKey) {
+          config.set('apiKey', options.apiKey);
+          if (publicApiKey) config.set('publicApiKey', publicApiKey);
+          console.log(`\n${message}`);
+          console.log('Stored the key from --api-key.');
+          console.log(`Organization ID: ${id}`);
+          return;
+        }
+        console.error(`\n${message}`);
+        process.exitCode = 1;
+        return;
+      }
+
       config.set('apiKey', apiKey);
-      config.set('publicApiKey', publicApiKey);
+      if (publicApiKey) config.set('publicApiKey', publicApiKey);
       config.set('organizationId', id);
 
       console.log('\nSuccess.');
