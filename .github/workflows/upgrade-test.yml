@@ -1,0 +1,60 @@
+name: Upgrade test
+
+# P1-10: upgrade from the released image 1.1.0 to the image built from this commit,
+# and restore a backup into an empty database. See scripts/upgrade-test.sh.
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - 'prisma/**'
+      - 'Dockerfile'
+      - 'docker/**'
+      - 'scripts/upgrade-test.sh'
+      - '.github/workflows/upgrade-test.yml'
+  push:
+    branches: [main]
+    paths:
+      - 'prisma/**'
+      - 'Dockerfile'
+      - 'docker/**'
+      - 'scripts/upgrade-test.sh'
+      - '.github/workflows/upgrade-test.yml'
+  schedule:
+    # Nightly at 03:17 UTC.
+    - cron: '17 3 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: upgrade-test-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  upgrade:
+    name: Upgrade from 1.1.0 + backup restore
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v4
+
+      - name: Build image (amd64, load)
+        uses: docker/build-push-action@v7
+        with:
+          context: .
+          file: Dockerfile
+          platforms: linux/amd64
+          load: true
+          tags: lexisync:upgrade-test
+          cache-from: type=gha
+          provenance: false
+
+      - name: Upgrade and restore
+        env:
+          NEW_IMAGE: lexisync:upgrade-test
+          UPGRADE_TEST_PREFIX: lxupgrade
+        run: bash scripts/upgrade-test.sh
