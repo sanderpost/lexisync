@@ -59,6 +59,13 @@ from git tags `vX.Y.Z`. `lexisync-mcp` is versioned and published separately.
   `20261214100000_add_password_reset` is additive (`User.sessionsValidAfter`,
   `PasswordResetToken`, `PasswordResetAttempt`).
 
+### Fixed
+- CLI `lexisync init`: when the server reuses an existing organization it returns `null` keys
+  (keys are stored hashed and cannot be shown again). `init` no longer stores `null` over a
+  previously saved key. It prints "Organization exists, key not retrievable; create/rotate one
+  at <server>/settings or pass --api-key <key>." and exits with code 1, unless the new
+  `--api-key <key>` option is given; then it stores that key and exits with code 0.
+
 ### Changed
 - **AI gateway and vendor remnants removed (P1-02).** The admin AI settings no longer mention
   `AI_GATEWAY_API_KEY`, and UI copy no longer says "gateway"; `no-vendor-copy.test.ts` now fails on
