@@ -62,7 +62,9 @@ With a dedicated CDN host (`cdnUrl`): `{cdnUrl}/{projectId}/{version}/{lng}/{nam
 ## CLI
 
 ```text
-lexisync init [-n name]              Create org (or print setup hints)
+lexisync init [-n name] [--api-key <key>]
+                                     Create org; if it already exists its key
+                                     cannot be shown again, so pass --api-key
 lexisync sync -p <id> -f <file> -l <lng> [-n namespace]
 lexisync pull -p <id> -n <ns> -l <lng> [-v latest|production] -o <file>
 lexisync publish -p <id> -v <version>   Snapshot working copy → CDN
