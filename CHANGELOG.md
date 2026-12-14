@@ -9,6 +9,15 @@ from git tags `vX.Y.Z`. `lexisync-mcp` is versioned and published separately.
 
 ## [Unreleased]
 
+### Added
+- Upgrade + backup test in CI (P1-10). `scripts/upgrade-test.sh` starts `ghcr.io/sanderpost/lexisync:1.1.0`
+  on an empty Postgres and seeds it through the API (admin, project, translations, published version,
+  API keys). It takes a `pg_dump` and a copy of the CDN volume, then starts the new image on the same
+  database and volume. It checks that the migrations succeed, `/api/health` and login return 200, the
+  published CDN file is byte-identical, and the API keys created on 1.1.0 still authenticate (200).
+  It also restores the backup into an empty database and repeats the checks. The workflow
+  `upgrade-test.yml` runs it on changes to `prisma/`, `Dockerfile` or `docker/`, and nightly.
+
 ### Security
 - **Auth hardening (P1-09).**
   - Login and registration are limited to 10 attempts per 15 minutes per client IP + email
