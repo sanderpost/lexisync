@@ -44,7 +44,7 @@ self-host path, and a first **v1.0.0** release: Docker image
 - **Accept:** gitleaks clean (or all hits rotated and documented); 0 open high alerts or each documented.
 
 ### Phase 3 — Self-host first docs & packaging
-- [x] Rewrite `README.md` (screenshot still TODO): what it is, screenshot, **self-host quickstart** (`docker compose -f docker-compose.ghcr.yml up`), required env, links to the docs site, packages, contributing. Remove "Live", billing, Stripe.
+- [x] Rewrite `README.md` (screenshot added in P1-11): what it is, screenshot, **self-host quickstart** (`docker compose -f docker-compose.ghcr.yml up`), required env, links to the docs site, packages, contributing. Remove "Live", billing, Stripe.
 - [x] `.env.docker.example` = complete, commented env reference (source for the docs site config page).
 - [x] Docker image (+ `tini`, read-only app files, node healthcheck, runtime `NEXT_PUBLIC_*`, CI smoke test): non-root user, `HEALTHCHECK` on `/api/health`, OCI labels (source, license, version), multi-arch already on; `prisma migrate deploy` in entrypoint (from remove-subscriptions Phase 4).
 - [x] npm packages 1.0.0 prepared (not published): next **major** removes hosted defaults — `apiUrl` (and `cdnUrl`) required, clear error if missing; update `homepage`/`repository` fields; README per package; `npm deprecate` older versions (owner, after publish) with a pointer to self-hosting. Publishing these majors unblocks the `cdn.lexisync.app` shutdown.
