@@ -37,7 +37,9 @@ export async function POST(req: Request, ctx: { params: Promise<{ projectId: str
     return NextResponse.json({ error: 'keyId and lng required' }, { status: 400 });
   }
   const who = auth.actor.userId || auth.session.email || auth.organizationId;
-  if (!rateLimit({ key: `assist-ai:${who}`, limit: ASSIST_AI_LIMIT, windowMs: 60_000 }).ok) {
+  if (
+    !(await rateLimit({ key: `assist-ai:${who}`, limit: ASSIST_AI_LIMIT, windowMs: 60_000 })).ok
+  ) {
     return NextResponse.json({ error: 'rate_limited' }, { status: 429 });
   }
   try {

@@ -1,0 +1,46 @@
+# P1-07: two app replicas sharing one Postgres, with RATE_LIMIT_STORE and
+# PRESENCE_STORE set to postgres. Used by scripts/replica-test.sh.
+#
+#   LEXISYNC_TEST_IMAGE=lexisync:local docker compose -f docker-compose.replica-test.yml -p lxreplica up -d
+services:
+  postgres:
+    image: postgres:16
+    environment:
+      POSTGRES_USER: lexisync
+      POSTGRES_PASSWORD: replica-test
+      POSTGRES_DB: lexisync
+    healthcheck:
+      test: ['CMD-SHELL', 'pg_isready -U lexisync']
+      interval: 3s
+      timeout: 5s
+      retries: 20
+
+  app1:
+    image: ${LEXISYNC_TEST_IMAGE:-lexisync:local}
+    depends_on:
+      postgres:
+        condition: service_healthy
+    ports:
+      - '127.0.0.1:${APP1_PORT:-53171}:3000'
+    environment: &appenv
+      NODE_ENV: production
+      DATABASE_URL: postgresql://lexisync:replica-test@postgres:5432/lexisync
+      SESSION_SECRET: replica-test-session-secret-0123456789abcdef
+      SELF_HOSTED: 'true'
+      LOCAL_AUTH: 'true'
+      RATE_LIMIT_STORE: ${RATE_LIMIT_STORE:-postgres}
+      PRESENCE_STORE: ${PRESENCE_STORE:-postgres}
+      LIMIT_CDN_READS_PER_IP_PER_HOUR: '6'
+      NEXT_PUBLIC_APP_URL: http://localhost:53171
+
+  app2:
+    image: ${LEXISYNC_TEST_IMAGE:-lexisync:local}
+    depends_on:
+      postgres:
+        condition: service_healthy
+    ports:
+      - '127.0.0.1:${APP2_PORT:-53172}:3000'
+    environment:
+      <<: *appenv
+      # Only one replica runs migrations.
+      SKIP_MIGRATIONS: '1'

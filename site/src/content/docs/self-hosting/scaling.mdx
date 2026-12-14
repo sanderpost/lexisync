@@ -1,0 +1,41 @@
+---
+title: Scaling
+description: Run LexiSync with more than one app container — shared rate limits and presence through Postgres.
+---
+
+By default LexiSync keeps rate-limit counters and editor presence in the memory
+of the app process. With one app container that is fine. With two or more
+replicas behind a load balancer, each replica would count its own requests and
+only know about the users editing on that replica.
+
+## Shared stores
+
+| Variable | Default | Values | Purpose |
+| -------- | ------- | ------ | ------- |
+| `RATE_LIMIT_STORE` | `memory` | `memory`, `postgres` | Where rate-limit counters are kept. `postgres` makes every limit (CDN reads, API writes, AI assist, login and registration limits) apply across all replicas together. |
+| `PRESENCE_STORE` | `memory` | `memory`, `postgres` | Where editor presence ("who is editing this row") is kept. `postgres` shows presence across replicas. |
+
+Set both to `postgres` on every replica when you run more than one app
+container. The tables (`RateLimitBucket`, `PresenceEntry`) are created by the
+normal migrations at startup.
+
+```yaml
+services:
+  app:
+    environment:
+      RATE_LIMIT_STORE: postgres
+      PRESENCE_STORE: postgres
+    deploy:
+      replicas: 2
+```
+
+If the database call fails, the replica falls back to its own memory for that
+request and logs the error, so a short database hiccup does not break requests.
+
+## Other things to keep in mind
+
+- **CDN files:** with the `fs` storage driver, all replicas must mount the same
+  `CDN_DATA_DIR` volume. Blob storage is shared by nature.
+- **Sessions** are signed cookies, so no sticky sessions are needed.
+- **Screenshots** are stored like CDN files; share the volume or use blob storage.
+- Old rate-limit rows and expired presence rows are cleaned up automatically.

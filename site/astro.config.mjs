@@ -33,6 +33,7 @@ export default defineConfig({
             { slug: 'self-hosting/configuration' },
             { slug: 'self-hosting/reverse-proxy' },
             { slug: 'self-hosting/upgrade' },
+            { slug: 'self-hosting/scaling' },
           ],
         },
         {

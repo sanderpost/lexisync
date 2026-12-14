@@ -732,3 +732,31 @@ model KeyScreenshot {
   @@id([keyId, screenshotId])
   @@index([screenshotId])
 }
+
+// ─── P1-07: shared state for multi-replica deployments ───────────────────────
+
+/// Rate-limit counters shared by all replicas when RATE_LIMIT_STORE=postgres.
+model RateLimitBucket {
+  key     String   @id
+  count   Int
+  resetAt DateTime
+
+  @@index([resetAt])
+  @@map("RateLimitBucket")
+}
+
+/// Editor presence shared by all replicas when PRESENCE_STORE=postgres.
+/// One row per (project, browser tab).
+model PresenceEntry {
+  projectId String
+  clientId  String
+  userId    String
+  name      String
+  keyId     String
+  lang      String
+  updatedAt DateTime
+
+  @@id([projectId, clientId])
+  @@index([updatedAt])
+  @@map("PresenceEntry")
+}

@@ -69,3 +69,42 @@ jobs:
         run: |
           curl -sSfL "https://github.com/gitleaks/gitleaks/releases/download/v${GITLEAKS_VERSION}/gitleaks_${GITLEAKS_VERSION}_linux_x64.tar.gz" | tar -xz gitleaks
           ./gitleaks git . --log-opts=HEAD --redact --no-banner --exit-code 1
+
+  replica-test:
+    name: Multi-replica test (2 app containers)
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v4
+
+      - name: Build image (amd64, load)
+        uses: docker/build-push-action@v7
+        with:
+          context: .
+          file: Dockerfile
+          platforms: linux/amd64
+          load: true
+          tags: lexisync:replica-test
+          cache-from: type=gha
+          provenance: false
+
+      - name: Start two replicas with Postgres stores
+        env:
+          LEXISYNC_TEST_IMAGE: lexisync:replica-test
+        run: docker compose -f docker-compose.replica-test.yml -p lxreplica up -d
+
+      - name: Shared rate limits and presence
+        run: bash scripts/replica-test.sh
+
+      - name: Logs on failure
+        if: failure()
+        run: docker compose -f docker-compose.replica-test.yml -p lxreplica logs --no-color || true
+
+      - name: Tear down
+        if: always()
+        run: docker compose -f docker-compose.replica-test.yml -p lxreplica down -v || true

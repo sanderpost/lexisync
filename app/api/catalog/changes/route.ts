@@ -44,7 +44,7 @@ export async function GET(req: Request) {
       });
       name = user?.name || name || '?';
     }
-    presence.set(projectId, client, editing ? { userId, name, ...editing } : null, now);
+    await presence.set(projectId, client, editing ? { userId, name, ...editing } : null, now);
   }
 
   const cursor = decodeCursor(q.get('since')) ?? {
@@ -100,6 +100,6 @@ export async function GET(req: Request) {
     changes,
     cursor: encodeCursor(next),
     more,
-    presence: presence.list(projectId, now, userId),
+    presence: await presence.list(projectId, now, userId),
   });
 }

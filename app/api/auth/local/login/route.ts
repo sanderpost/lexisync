@@ -14,7 +14,7 @@ export async function POST(req: Request) {
   } catch {
     return NextResponse.json({ error: 'Invalid JSON' }, { status: 400 });
   }
-  const limit = checkAuthRateLimit('login', req, body.email);
+  const limit = await checkAuthRateLimit('login', req, body.email);
   if (!limit.ok) {
     return NextResponse.json(
       { error: 'rate_limited' },
