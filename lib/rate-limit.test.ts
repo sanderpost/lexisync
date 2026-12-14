@@ -13,45 +13,45 @@ describe('rateLimit', () => {
     __resetRateLimitForTests();
   });
 
-  it('allows up to limit then rejects', () => {
+  it('allows up to limit then rejects', async () => {
     const key = 'test-a';
-    const a = rateLimit({ key, limit: 2, windowMs: 60_000 });
+    const a = await rateLimit({ key, limit: 2, windowMs: 60_000 });
     expect(a.ok).toBe(true);
     expect(a.remaining).toBe(1);
 
-    const b = rateLimit({ key, limit: 2, windowMs: 60_000 });
+    const b = await rateLimit({ key, limit: 2, windowMs: 60_000 });
     expect(b.ok).toBe(true);
     expect(b.remaining).toBe(0);
 
-    const c = rateLimit({ key, limit: 2, windowMs: 60_000 });
+    const c = await rateLimit({ key, limit: 2, windowMs: 60_000 });
     expect(c.ok).toBe(false);
     expect(c.remaining).toBe(0);
   });
 
-  it('resets after window', () => {
+  it('resets after window', async () => {
     const key = 'reset-a';
-    rateLimit({ key, limit: 1, windowMs: 1000 });
-    expect(rateLimit({ key, limit: 1, windowMs: 1000 }).ok).toBe(false);
+    await rateLimit({ key, limit: 1, windowMs: 1000 });
+    expect((await rateLimit({ key, limit: 1, windowMs: 1000 })).ok).toBe(false);
 
     vi.advanceTimersByTime(1001);
-    expect(rateLimit({ key, limit: 1, windowMs: 1000 }).ok).toBe(true);
+    expect((await rateLimit({ key, limit: 1, windowMs: 1000 })).ok).toBe(true);
   });
 
-  it('evicts expired keys when over MAX_KEYS', () => {
+  it('evicts expired keys when over MAX_KEYS', async () => {
     // Check runs BEFORE insert, so size must already exceed MAX.
     __setMaxKeysForTests(0);
-    rateLimit({ key: 'k1', limit: 5, windowMs: 1000 }); // size becomes 1
+    await rateLimit({ key: 'k1', limit: 5, windowMs: 1000 }); // size becomes 1
     vi.advanceTimersByTime(1001); // expire k1
     // size=1 > MAX=0 → prune deletes expired k1 → size 0
-    const r = rateLimit({ key: 'k2', limit: 5, windowMs: 60_000 });
+    const r = await rateLimit({ key: 'k2', limit: 5, windowMs: 60_000 });
     expect(r.ok).toBe(true);
   });
 
-  it('clears all keys when still over MAX_KEYS after prune', () => {
+  it('clears all keys when still over MAX_KEYS after prune', async () => {
     __setMaxKeysForTests(0);
-    rateLimit({ key: 'alive1', limit: 5, windowMs: 60_000 }); // size=1, still live
+    await rateLimit({ key: 'alive1', limit: 5, windowMs: 60_000 }); // size=1, still live
     // size=1 > 0 → prune keeps alive1 → still > 0 → clear → then add alive2
-    const r = rateLimit({ key: 'alive2', limit: 5, windowMs: 60_000 });
+    const r = await rateLimit({ key: 'alive2', limit: 5, windowMs: 60_000 });
     expect(r.ok).toBe(true);
   });
 });

@@ -10,6 +10,14 @@ from git tags `vX.Y.Z`. `lexisync-mcp` is versioned and published separately.
 ## [Unreleased]
 
 ### Added
+- Multi-replica safety (P1-07). `RATE_LIMIT_STORE=memory|postgres` (default `memory`) and
+  `PRESENCE_STORE=memory|postgres` (default `memory`). With `postgres`, rate limits and editor
+  presence are shared by all app replicas through the new `RateLimitBucket` and `PresenceEntry`
+  tables. `rateLimit()` is now async and is the shared limiter for every limit. If the database
+  call fails, the replica counts in its own memory and logs the error. Migration
+  `20261214200000_add_replica_stores` is additive. `docker-compose.replica-test.yml` and
+  `scripts/replica-test.sh` check two replicas; a CI job runs them. The self-hosting docs have a
+  new **Scaling** page.
 - Password reset (P1-06). Optional `SMTP_URL` + `SMTP_FROM`: when both are set, `/login`
   shows **Wachtwoord vergeten?**, and `/forgot-password` emails a single-use reset link that
   is valid for 60 minutes. The response is always the same, so it does not reveal whether an

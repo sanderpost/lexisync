@@ -29,7 +29,7 @@ type CreateBody = {
 export async function POST(req: Request, ctx: Ctx) {
   const auth = await authenticateRequest(req, 'write');
   if ('error' in auth) return auth.error;
-  if (!rateLimit({ key: `jobs:${auth.org.id}`, limit: 60, windowMs: 3_600_000 }).ok) {
+  if (!(await rateLimit({ key: `jobs:${auth.org.id}`, limit: 60, windowMs: 3_600_000 })).ok) {
     return apiError('rate_limited', 'Too many translate jobs', 429);
   }
   const { projectId } = await ctx.params;

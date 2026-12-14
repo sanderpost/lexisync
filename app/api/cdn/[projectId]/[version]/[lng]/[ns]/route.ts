@@ -46,10 +46,18 @@ export async function GET(
 
     const ipLimit = isUnlimited(limits.cdnReadsPerIpPerHour)
       ? null
-      : rateLimit({ key: `cdn:ip:${ip}`, limit: limits.cdnReadsPerIpPerHour, windowMs: hour });
+      : await rateLimit({
+          key: `cdn:ip:${ip}`,
+          limit: limits.cdnReadsPerIpPerHour,
+          windowMs: hour,
+        });
     const projLimit = isUnlimited(limits.cdnReadsPerHour)
       ? null
-      : rateLimit({ key: `cdn:proj:${projectId}`, limit: limits.cdnReadsPerHour, windowMs: hour });
+      : await rateLimit({
+          key: `cdn:proj:${projectId}`,
+          limit: limits.cdnReadsPerHour,
+          windowMs: hour,
+        });
     if ((ipLimit && !ipLimit.ok) || (projLimit && !projLimit.ok)) {
       return NextResponse.json(
         { error: 'CDN rate limit exceeded. Try again later.' },
