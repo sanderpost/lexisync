@@ -9,6 +9,13 @@ from git tags `vX.Y.Z`. `lexisync-mcp` is versioned and published separately.
 
 ## [Unreleased]
 
+### Added
+- Password-reset e2e scenario (P1-06). `e2e/tests/password-reset.spec.ts` runs on Chromium and
+  WebKit. It creates its own user, requests a reset link on `/forgot-password`, and reads the link
+  from a Mailpit test mailbox (no real SMTP). It checks that the new password works, the old
+  password and sessions from before the reset do not, and the link works only once. The e2e CI job
+  starts Mailpit as a service.
+
 ### Changed
 - Upgrade test always reports (for making it a required check). The `upgrade-test` workflow no longer
   filters PRs and pushes by path, so the check "Upgrade from 1.1.0 + backup restore" always runs and
