@@ -32,6 +32,12 @@ jobs:
           --health-interval 5s
           --health-timeout 5s
           --health-retries 10
+      # P1-06: test mailbox for the password-reset scenario (no real SMTP).
+      mailpit:
+        image: axllent/mailpit:latest
+        ports:
+          - 1025:1025
+          - 8025:8025
     env:
       DATABASE_URL: postgresql://lexisync:lexisync@127.0.0.1:5432/lexisync
       # Throwaway values for the CI database only.
@@ -39,6 +45,11 @@ jobs:
       SEED_ADMIN_PASSWORD: e2e-ci-seed-password-0123
       LOCAL_AUTH: 'true'
       CI: 'true'
+      SMTP_URL: smtp://127.0.0.1:1025
+      SMTP_FROM: LexiSync e2e <noreply@lexisync.test>
+      MAILPIT_URL: http://127.0.0.1:8025
+      # The password-reset scenario creates its own user through the admin API.
+      PLATFORM_ADMIN_EMAILS: ux-review-owner@lexisync.test
 
     steps:
       - name: Checkout
