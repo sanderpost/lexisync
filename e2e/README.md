@@ -38,3 +38,22 @@ npm run test:e2e
 ```
 
 Set `E2E_BASE_URL` to test an already running instance instead of starting the build.
+
+## Password reset (P1-06)
+
+`tests/password-reset.spec.ts` covers the reset-by-email flow without real SMTP. Start a test
+mailbox, for example Mailpit:
+
+```bash
+docker run -d --name lexisync-e2e-mail -p 127.0.0.1:1025:1025 -p 127.0.0.1:8025:8025 axllent/mailpit
+export SMTP_URL=smtp://127.0.0.1:1025 SMTP_FROM='LexiSync e2e <noreply@lexisync.test>'
+export MAILPIT_URL=http://127.0.0.1:8025
+# The scenario creates its own user through the admin API.
+export PLATFORM_ADMIN_EMAILS=ux-review-owner@lexisync.test
+```
+
+The test creates a dedicated user, requests a reset link on `/forgot-password`, reads the link
+from the Mailpit API, and checks that the new password works, the old password and sessions
+from before the reset do not, and the link works only once. CI starts Mailpit as a service
+(`.github/workflows/e2e.yml`).
+
