@@ -22,6 +22,7 @@ const tx = vi.hoisted(() => ({
     findFirst: vi.fn(async () => null),
     create: vi.fn(async () => ({})),
   },
+  projectLanguage: { findUnique: vi.fn(async () => null) },
 }));
 vi.mock('@/lib/prisma', () => ({ default: { $transaction: async (fn: any) => fn(tx) } }));
 vi.mock('@/lib/notification-events', () => ({
