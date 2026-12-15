@@ -28,6 +28,7 @@ const EXPECTED: Record<Role, Action[]> = {
     'keys.write',
     'publish',
     'project.manage',
+    'tasks.manage',
     'apikeys.manage',
   ],
   developer: ['read', 'comment', 'translate', 'keys.write', 'publish', 'apikeys.manage'],
