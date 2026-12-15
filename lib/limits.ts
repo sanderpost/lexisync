@@ -12,6 +12,8 @@ export interface Limits {
   maxKeys: number;
   maxLanguages: number;
   maxNamespaces: number;
+  /** Members plus pending invitations per organization (P2-01). */
+  maxMembers: number;
   /** Max UTF-8 bytes per single translation value. */
   maxValueBytes: number;
   /** Max UTF-8 bytes written in one request. */
@@ -37,6 +39,7 @@ export function getLimits(): Limits {
     maxKeys: intEnv('LIMIT_MAX_KEYS', UNLIMITED),
     maxLanguages: intEnv('LIMIT_MAX_LANGUAGES', UNLIMITED),
     maxNamespaces: intEnv('LIMIT_MAX_NAMESPACES', UNLIMITED),
+    maxMembers: intEnv('LIMIT_MAX_MEMBERS', UNLIMITED),
     maxValueBytes: intEnv('LIMIT_MAX_VALUE_BYTES', UNLIMITED),
     maxStorageBytes: intEnv('LIMIT_MAX_STORAGE_BYTES', UNLIMITED),
     maxSourceWords: intEnv('LIMIT_MAX_SOURCE_WORDS', UNLIMITED),

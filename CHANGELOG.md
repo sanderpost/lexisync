@@ -10,6 +10,7 @@ from git tags `vX.Y.Z`. `lexisync-mcp` is versioned and published separately.
 ## [Unreleased]
 
 ### Added
+- Team invitations and member management, API and data model (P2-01, part 1; the Settings screen follows). Owners and admins invite by email with a role: a single-use link, valid 7 days, mailed when SMTP is configured and returned for copying otherwise; accepted with the invited address, or by creating a local account from the link. Roles can be changed and members removed; the last owner cannot be removed or demoted; removing a member revokes the API credentials they created and ends their sessions for that organization. Audit log lines for every change. New: `/api/org/members*`, `/api/v1/members` and `/api/v1/invitations/{id}` (organization secret key only), `LIMIT_MAX_MEMBERS`. Migration `20261215100000_add_invitations` is additive (table `Invitation`, nullable column `ApiCredential.createdById`). See docs/team-members.md.
 - Browser CI: axe on every editor right-panel tab and dialog (add key, shortcut help, view settings), and a long-task budget (< 200 ms) while scrolling and typing on 10k x 10 (P1-01, automatable part).
 - Content-Security-Policy enforcing, with nonces (P1-08). The policy was report-only; it is now
   enforced with a nonce per request (proxy.ts, lib/csp.ts) and 'strict-dynamic', with no

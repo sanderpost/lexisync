@@ -149,6 +149,7 @@ export async function POST(req: Request) {
     organizationId: session.organizationId,
     name,
     scopes,
+    createdById: session.userId,
   });
   return NextResponse.json({
     id: row.id,

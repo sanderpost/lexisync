@@ -102,6 +102,30 @@ model Membership {
   @@map("Membership")
 }
 
+/// P2-01: invitation to join an organization. Only the SHA-256 of the token is stored;
+/// the link is single use and valid for 7 days.
+model Invitation {
+  id             String       @id @default(cuid())
+  organizationId String
+  organization   Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  /// Lower-cased address the invitation is for; the account that accepts must have this email.
+  email          String
+  /// owner | admin | member
+  role           String       @default("member")
+  tokenHash      String       @unique
+  expiresAt      DateTime
+  acceptedAt     DateTime?
+  acceptedById   String?
+  revokedAt      DateTime?
+  /// No FK: the row (and the audit trail) survives deleting the inviter.
+  invitedById    String?
+  invitedByEmail String?
+  createdAt      DateTime     @default(now())
+
+  @@index([organizationId, email])
+  @@map("Invitation")
+}
+
 model Organization {
   id                  String                   @id @default(cuid())
   name                String
@@ -128,6 +152,7 @@ model Organization {
   translateJobs       TranslateJob[]
 
   @@map("Organization")
+  invitations         Invitation[]
 }
 
 model Project {
@@ -489,6 +514,8 @@ model ApiCredential {
   expiresAt      DateTime?
   revokedAt      DateTime?
   lastUsedAt     DateTime?
+  /// P2-01: user who created the key; removing that member from the org revokes it. Null = created before P2-01.
+  createdById    String?
   createdAt      DateTime     @default(now())
 
   @@index([organizationId])

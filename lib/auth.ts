@@ -151,6 +151,8 @@ export async function createScopedCredential(opts: {
   expiresAt?: Date | null;
   /** Pinned at creation. Updated when the dashboard binds the key to a project. */
   sourceLanguage?: string;
+  /** User who creates the key (P2-01): removing them from the org revokes it. */
+  createdById?: string | null;
 }) {
   const scopes = parseScopes(opts.scopes);
   if (!scopes.length) throw new Error('At least one scope required');
@@ -165,6 +167,7 @@ export async function createScopedCredential(opts: {
       scopes,
       sourceLanguage: (opts.sourceLanguage || 'en').toLowerCase(),
       expiresAt: opts.expiresAt ?? null,
+      createdById: opts.createdById ?? null,
     },
   });
   // The plaintext secret is returned once, for the creation response only.

@@ -60,6 +60,7 @@ export default defineConfig({
         'lib/editor-v2/**/*.ts',
         'lib/key-metadata.ts',
         'lib/password-reset.ts',
+        'lib/members.ts',
         'lib/smtp.ts',
         'packages/lexisync/lib/**/*.js',
         'packages/lexisync-react/src/createI18n.ts',

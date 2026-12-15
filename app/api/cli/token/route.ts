@@ -40,6 +40,7 @@ export async function POST(req: Request) {
     name: 'CLI auth',
     scopes: ['read', 'source:write', 'translation:write'],
     sourceLanguage: 'en',
+    createdById: record.userId ?? null,
   });
 
   return NextResponse.json({

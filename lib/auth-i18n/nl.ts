@@ -83,4 +83,18 @@ export const nl: AuthCopy = {
     ignore:
       'Heb je dit niet aangevraagd? Dan kun je deze e-mail negeren; je wachtwoord blijft hetzelfde.',
   },
+  invite: {
+    role: {
+      owner: 'eigenaar',
+      admin: 'beheerder',
+      member: 'lid',
+    },
+    mail: {
+      subject: '{{inviter}} heeft je uitgenodigd voor {{org}} op LexiSync',
+      intro: '{{inviter}} heeft je uitgenodigd voor {{org}} op LexiSync, met de rol {{role}}.',
+      openLink:
+        'Open deze link binnen 7 dagen om de uitnodiging te accepteren. De link werkt één keer:',
+      ignore: 'Ken je {{inviter}} niet of verwachtte je dit niet? Dan kun je deze e-mail negeren.',
+    },
+  },
 };

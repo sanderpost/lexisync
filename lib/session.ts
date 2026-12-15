@@ -45,19 +45,37 @@ export function stampSessionIssued(session: { issuedAt?: number }, now = Date.no
 /**
  * P1-06: a password reset sets User.sessionsValidAfter. Sessions issued before
  * that moment are treated as logged out (the cookie itself stays until it
- * expires or is overwritten by a new login).
+ * expires or is overwritten by a new login). P2-01: a session whose organization the
+ * user no longer belongs to moves to another membership, or is logged out.
  */
 async function rejectInvalidatedSession(session: IronSession<SessionData>) {
   if (!session.isLoggedIn || !session.userId) return;
   const user = await prisma.user.findUnique({
     where: { id: session.userId },
-    select: { sessionsValidAfter: true },
+    select: {
+      sessionsValidAfter: true,
+      memberships: { select: { organizationId: true }, orderBy: { createdAt: 'asc' } },
+    },
   });
   // Unknown user, or a reset after this session was issued → logged out.
   if (!user || sessionInvalidated(user.sessionsValidAfter, session.issuedAt)) {
     session.isLoggedIn = false;
     session.userId = undefined;
     session.organizationId = undefined;
+    return;
+  }
+  // P2-01: removed from the active organization → that session no longer works. Fall back to
+  // another organization of the user, or log out when there is none.
+  const orgId = session.organizationId;
+  if (orgId && !user.memberships.some((m) => m.organizationId === orgId)) {
+    const next = user.memberships[0]?.organizationId;
+    if (next) {
+      session.organizationId = next;
+    } else {
+      session.isLoggedIn = false;
+      session.userId = undefined;
+      session.organizationId = undefined;
+    }
   }
 }
 
