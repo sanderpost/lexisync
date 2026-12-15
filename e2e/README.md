@@ -68,3 +68,12 @@ from before the reset do not, and the link works only once. CI starts Mailpit as
   usable within 3 s, and ArrowDown (keydown to next paint) must have p95 < 100 ms locally and
   < 250 ms on CI. Seed the project with node e2e/seed-perf.mjs (after the demo seed). It is
   heavy: prefer running it in CI. Locally, run Playwright with --workers=1.
+
+## First admin on an empty database (bootstrap)
+
+tests/bootstrap.spec.ts runs in its own Playwright project, "bootstrap", against a second app
+instance on a migrated database without users. It fills in the bootstrap form on /login, checks
+that the new account is a platform admin, and that registration is closed afterwards. The project
+and the second server only exist when E2E_EMPTY_DATABASE_URL is set; CI creates the database
+lexisync_empty and sets it (see e2e.yml). Locally it is skipped unless you create such a database;
+prefer CI.
