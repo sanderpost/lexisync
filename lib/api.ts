@@ -15,6 +15,8 @@ export type ApiOrg = {
   scope: 'read' | 'write';
   scopes: ApiScope[];
   legacyKey: boolean;
+  /** The credential row, when this is a scoped key. Null for the legacy and public keys. */
+  credentialId: string | null;
   /** What the credential may do: its creator's role and languages (P2-02). */
   access: Access;
 };
@@ -141,6 +143,7 @@ export async function authenticateRequest(
       scope: writeOk ? 'write' : 'read',
       scopes: scoped.scopes,
       legacyKey: scoped.legacyKey,
+      credentialId: scoped.credentialId,
       access: accessForKey(scoped),
     };
     if (action && !mayDo(org, action)) return { error: apiForbidden() };
@@ -168,6 +171,7 @@ export async function authenticateRequest(
         scope: 'read',
         scopes: ['read'],
         legacyKey: false,
+        credentialId: null,
         access: accessFor({ role: 'viewer' }),
       },
     };

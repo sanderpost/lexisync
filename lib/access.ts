@@ -63,6 +63,7 @@ export function scopeFor(
       return 'translation:write';
     case 'keys.write':
     case 'project.manage':
+    case 'tasks.manage':
       return 'source:write';
     case 'publish':
       return 'publish';
