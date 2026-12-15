@@ -55,7 +55,7 @@
     "@prisma/adapter-pg": "^7.10.1",
     "@prisma/client": "^7.10.1",
     "@tanstack/react-virtual": "^3.14.34",
-    "@vercel/blob": "^2.9.0",
+    "@vercel/blob": "^2.4.0",
     "@vercel/functions": "^3.12.1",
     "clsx": "^2.1.1",
     "i18next": "^26.3.6",
