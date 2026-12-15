@@ -35,7 +35,7 @@ export const ACTIONS = [
   'publish',
   /** Create and delete projects; project settings, languages, glossary, quality, webhooks. */
   'project.manage',
-  /** Create and revoke API credentials (never more than the creator may do). */
+  /** Create API credentials (never more than the creator may do) and rotate or revoke ones you created. */
   'apikeys.manage',
   /** Invite, change and remove members. */
   'members.manage',

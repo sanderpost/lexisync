@@ -13,13 +13,17 @@ const db: any = {
     update: vi.fn(),
   },
   user: { findMany: vi.fn() },
+  auditLog: { create: vi.fn() },
   membership: { findUnique: vi.fn(async () => ({ role, languages: [] })) },
   $transaction: vi.fn(async (fn: (tx: unknown) => unknown) => fn(db)),
 };
 const audit = vi.fn(async (_entry?: unknown) => ({}));
 
 vi.mock('@/lib/prisma', () => ({ default: db }));
-vi.mock('@/lib/audit-log', () => ({ writeAuditLog: (entry: unknown) => audit(entry) }));
+vi.mock('@/lib/audit-log', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('@/lib/audit-log')>();
+  return { ...actual, writeAuditLog: (entry: unknown) => audit(entry) };
+});
 vi.mock('@/lib/session', () => ({
   getSession: async () => ({
     isLoggedIn: true,
@@ -98,6 +102,7 @@ beforeEach(() => {
     }),
   );
   db.apiCredential.update.mockResolvedValue({});
+  db.auditLog.create.mockResolvedValue({ id: 'log' });
   db.user.findMany.mockResolvedValue([]);
 });
 
@@ -122,23 +127,36 @@ describe('GET /api/org/keys', () => {
     expect(res.status).toBe(200);
     const body = await res.json();
     expect(body.apiKey).toBe('sk_abcd…wxyz');
+    expect(body.canCreate).toBe(true);
     expect(body.canRotateLegacy).toBe(true);
     expect(body.legacy.secret).toEqual({ preview: 'sk_abcd…wxyz', rotateRecommended: true });
     expect(body.legacy.public.rotateRecommended).toBe(true);
     expect(
-      body.credentials.map((c: { id: string; rotateRecommended: boolean; creator: unknown }) => ({
-        id: c.id,
-        rotateRecommended: c.rotateRecommended,
-        creator: c.creator,
-      })),
+      body.credentials.map(
+        (c: {
+          id: string;
+          rotateRecommended: boolean;
+          creator: unknown;
+          canRotate: boolean;
+          canRevoke: boolean;
+        }) => ({
+          id: c.id,
+          rotateRecommended: c.rotateRecommended,
+          creator: c.creator,
+          canRotate: c.canRotate,
+          canRevoke: c.canRevoke,
+        }),
+      ),
     ).toEqual([
-      { id: 'old', rotateRecommended: true, creator: null },
+      { id: 'old', rotateRecommended: true, creator: null, canRotate: true, canRevoke: true },
       {
         id: 'new',
         rotateRecommended: false,
         creator: { id: 'u9', name: 'Ada', email: 'ada@x.nl' },
+        canRotate: true,
+        canRevoke: true,
       },
-      { id: 'gone', rotateRecommended: false, creator: null },
+      { id: 'gone', rotateRecommended: false, creator: null, canRotate: true, canRevoke: true },
     ]);
     expect(body.credentials[1].projectName).toBe('Demo');
     expect(body.credentials[0].key).toBeUndefined();
@@ -156,10 +174,22 @@ describe('GET /api/org/keys', () => {
     expect(body.canRotateLegacy).toBe(false);
   });
 
-  it('refuses a viewer', async () => {
+  it('lets a viewer read the list and shows no management actions', async () => {
     role = 'viewer';
-    expect((await GET()).status).toBe(403);
-    expect(db.apiCredential.findMany).not.toHaveBeenCalled();
+    db.apiCredential.findMany.mockResolvedValue([
+      cred({ id: 'own', createdById: 'u1' }),
+      cred({ id: 'other', createdById: 'u9' }),
+      cred({ id: 'none', createdById: null }),
+    ]);
+    const res = await GET();
+    expect(res.status).toBe(200);
+    const body = await res.json();
+    expect(body.canCreate).toBe(false);
+    expect(body.canRotateLegacy).toBe(false);
+    expect(
+      body.credentials.map((c: { canRotate: boolean; canRevoke: boolean }) => c.canRotate),
+    ).toEqual([false, false, false]);
+    expect(body.credentials.every((c: { canRevoke: boolean }) => c.canRevoke === false)).toBe(true);
   });
 });
 
@@ -222,17 +252,35 @@ describe('POST /api/org/keys', () => {
       where: { id: 'old' },
       data: { revokedAt: expect.any(Date) },
     });
-    expect(audit).toHaveBeenCalledWith(
-      expect.objectContaining({
+    expect(db.$transaction).toHaveBeenCalled();
+    expect(db.auditLog.create).toHaveBeenCalledWith({
+      data: expect.objectContaining({
         action: 'org.keys.rotate',
         meta: expect.objectContaining({
           kind: 'credential',
           credentialId: 'old',
           replacementId: 'c-new',
+          organizationId: 'o1',
         }),
       }),
-    );
-    expect(JSON.stringify(audit.mock.calls)).not.toContain(body.key);
+    });
+    expect(JSON.stringify(db.auditLog.create.mock.calls)).not.toContain(body.key);
+    expect(audit).not.toHaveBeenCalled();
+  });
+
+  it('rolls the key swap back when the audit row fails', async () => {
+    db.apiCredential.findFirst.mockResolvedValue({
+      id: 'old',
+      name: 'CI',
+      scopes: ['read'],
+      projectId: null,
+      sourceLanguage: 'en',
+      expiresAt: null,
+      createdById: 'u1',
+    });
+    db.auditLog.create.mockRejectedValue(new Error('audit down'));
+    await expect(post({ action: 'rotate', id: 'old' })).rejects.toThrow('audit down');
+    expect(db.$transaction).toHaveBeenCalled();
   });
 
   it('does not rotate a missing credential', async () => {
@@ -265,13 +313,20 @@ describe('POST /api/org/keys', () => {
     const data = db.organization.update.mock.calls[0][0].data;
     expect(data.apiKey).toMatch(/^sha256\$[0-9a-f]{64}$/);
     expect(data.apiKeyPreview).toBe(body.apiKey.slice(0, 6) + '…' + body.apiKey.slice(-4));
-    expect(JSON.stringify(audit.mock.calls)).not.toContain(body.apiKey);
-    expect(audit).toHaveBeenCalledWith(
-      expect.objectContaining({
+    expect(db.$transaction).toHaveBeenCalled();
+    expect(JSON.stringify(db.auditLog.create.mock.calls)).not.toContain(body.apiKey);
+    expect(db.auditLog.create).toHaveBeenCalledWith({
+      data: expect.objectContaining({
         action: 'org.keys.rotate',
-        meta: expect.objectContaining({ kind: 'legacy', which: 'secret', rotatedSecret: true }),
+        meta: expect.objectContaining({
+          kind: 'legacy',
+          which: 'secret',
+          rotatedSecret: true,
+          organizationId: 'o1',
+        }),
       }),
-    );
+    });
+    expect(audit).not.toHaveBeenCalled();
   });
 
   it('lets a developer manage credentials but not the organization-wide keys', async () => {
@@ -301,12 +356,14 @@ describe('DELETE /api/org/keys', () => {
       where: { id: 'c1' },
       data: { revokedAt: expect.any(Date) },
     });
-    expect(audit).toHaveBeenCalledWith(
-      expect.objectContaining({
+    expect(db.$transaction).toHaveBeenCalled();
+    expect(db.auditLog.create).toHaveBeenCalledWith({
+      data: expect.objectContaining({
         action: 'org.keys.revoke',
         meta: expect.objectContaining({ credentialId: 'c1', name: 'CI', organizationId: 'o1' }),
       }),
-    );
+    });
+    expect(audit).not.toHaveBeenCalled();
   });
 
   it('does not audit a second time when the key is already revoked', async () => {
@@ -318,6 +375,7 @@ describe('DELETE /api/org/keys', () => {
     const res = await DELETE(new Request('http://x/api/org/keys?id=c1', { method: 'DELETE' }));
     expect(await res.json()).toMatchObject({ ok: true, already: true });
     expect(db.apiCredential.update).not.toHaveBeenCalled();
+    expect(db.auditLog.create).not.toHaveBeenCalled();
     expect(audit).not.toHaveBeenCalled();
   });
 
@@ -328,4 +386,98 @@ describe('DELETE /api/org/keys', () => {
     role = 'viewer';
     expect((await DELETE(new Request('http://x/api/org/keys?id=c1'))).status).toBe(403);
   });
+});
+
+const ROLES = [
+  'owner',
+  'admin',
+  'manager',
+  'developer',
+  'translator',
+  'reviewer',
+  'viewer',
+] as const;
+
+function keyRow(id: string, createdById: string | null) {
+  return {
+    id,
+    name: id,
+    scopes: ['read'],
+    projectId: null,
+    sourceLanguage: 'en',
+    expiresAt: null,
+    revokedAt: null,
+    createdById,
+  };
+}
+
+describe('each role: who may read, create, rotate and revoke', () => {
+  for (const roleName of ROLES) {
+    const staff = roleName === 'owner' || roleName === 'admin';
+    const manages = staff || roleName === 'manager' || roleName === 'developer';
+
+    it(roleName, async () => {
+      role = roleName;
+      db.apiCredential.findMany.mockResolvedValue([
+        cred({ id: 'own', name: 'Own', createdById: 'u1' }),
+        cred({ id: 'other', name: 'Other', createdById: 'u9' }),
+        cred({ id: 'none', name: 'None', createdById: null }),
+      ]);
+      const listed = await (await GET()).json();
+      const byId = Object.fromEntries(listed.credentials.map((c: { id: string }) => [c.id, c]));
+      expect(listed.canCreate, 'canCreate').toBe(manages);
+      expect(listed.canRotateLegacy, 'canRotateLegacy').toBe(staff);
+      expect(byId.own.canRotate, 'own rotate').toBe(manages);
+      expect(byId.own.canRevoke, 'own revoke').toBe(manages);
+      expect(byId.other.canRotate, 'other rotate').toBe(staff);
+      expect(byId.other.canRevoke, 'other revoke').toBe(staff);
+      expect(byId.none.canRotate, 'no creator rotate').toBe(staff);
+      expect(byId.none.canRevoke, 'no creator revoke').toBe(staff);
+
+      expect((await post({ name: 'N', scopes: ['read'] })).status, 'create').toBe(
+        manages ? 200 : 403,
+      );
+
+      db.apiCredential.findFirst.mockResolvedValue(keyRow('own', 'u1'));
+      expect((await post({ action: 'rotate', id: 'own' })).status, 'rotate own').toBe(
+        manages ? 200 : 403,
+      );
+
+      db.apiCredential.findFirst.mockResolvedValue(keyRow('other', 'u9'));
+      expect((await post({ action: 'rotate', id: 'other' })).status, 'rotate other').toBe(
+        staff ? 200 : 403,
+      );
+
+      db.apiCredential.findFirst.mockResolvedValue(keyRow('none', null));
+      expect((await post({ action: 'rotate', id: 'none' })).status, 'rotate no creator').toBe(
+        staff ? 200 : 403,
+      );
+
+      expect((await post({ action: 'rotate', which: 'secret' })).status, 'rotate org secret').toBe(
+        staff ? 200 : 403,
+      );
+
+      db.apiCredential.findFirst.mockResolvedValue({
+        id: 'other',
+        name: 'Other',
+        revokedAt: null,
+        createdById: 'u9',
+      });
+      expect(
+        (await DELETE(new Request('http://x/api/org/keys?id=other', { method: 'DELETE' }))).status,
+        'revoke other',
+      ).toBe(staff ? 200 : 403);
+
+      db.apiCredential.findFirst.mockResolvedValue({
+        id: 'own',
+        name: 'Own',
+        revokedAt: null,
+        createdById: 'u1',
+      });
+      expect(
+        (await DELETE(new Request('http://x/api/org/keys?id=own', { method: 'DELETE' }))).status,
+        'revoke own',
+      ).toBe(manages ? 200 : 403);
+    });
+  }
 });

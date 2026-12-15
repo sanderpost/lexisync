@@ -16,8 +16,11 @@ type Credential = {
   projectName: string | null;
   creator: Creator | null;
   rotateRecommended: boolean;
+  canRotate: boolean;
+  canRevoke: boolean;
 };
 type Payload = {
+  canCreate: boolean;
   canRotateLegacy: boolean;
   legacy: {
     createdAt: string;
@@ -293,19 +296,21 @@ export function OrgApiKeys() {
         </p>
       ) : !data ? null : (
         <>
-          <div className="mb-4 flex justify-end">
-            <button
-              type="button"
-              data-testid="create-key-button"
-              onClick={() => {
-                setErrorCode('');
-                setCreateOpen(true);
-              }}
-              className="rounded-lg bg-sky-700 px-4 py-2 text-sm font-semibold text-white hover:bg-sky-800"
-            >
-              {t('apiKeys.create')}
-            </button>
-          </div>
+          {data.canCreate ? (
+            <div className="mb-4 flex justify-end">
+              <button
+                type="button"
+                data-testid="create-key-button"
+                onClick={() => {
+                  setErrorCode('');
+                  setCreateOpen(true);
+                }}
+                className="rounded-lg bg-sky-700 px-4 py-2 text-sm font-semibold text-white hover:bg-sky-800"
+              >
+                {t('apiKeys.create')}
+              </button>
+            </div>
+          ) : null}
           <div className="overflow-x-auto rounded-xl border border-lx-line bg-white shadow-sm">
             <table className="w-full text-left text-sm" data-testid="org-api-keys-table">
               <thead>
@@ -419,34 +424,38 @@ export function OrgApiKeys() {
                       {creatorCell({
                         creator: row.creator,
                         rotateRecommended: row.rotateRecommended,
-                        ask: false,
+                        ask: !row.canRotate,
                       })}
                     </td>
                     <td className="px-3 py-3">
-                      {row.revokedAt ? null : (
+                      {row.revokedAt || (!row.canRotate && !row.canRevoke) ? null : (
                         <div className="flex flex-wrap gap-2">
-                          <button
-                            type="button"
-                            data-testid="rotate-key"
-                            aria-label={t('apiKeys.rotateOf', { name: row.name })}
-                            onClick={() =>
-                              setConfirm({ kind: 'rotate', id: row.id, name: row.name })
-                            }
-                            className="rounded-lg border border-lx-line px-3 py-1.5 text-sm font-medium text-lx-ink hover:bg-slate-50"
-                          >
-                            {t('apiKeys.rotate')}
-                          </button>
-                          <button
-                            type="button"
-                            data-testid="revoke-key"
-                            aria-label={t('apiKeys.revokeOf', { name: row.name })}
-                            onClick={() =>
-                              setConfirm({ kind: 'revoke', id: row.id, name: row.name })
-                            }
-                            className="rounded-lg border border-red-300 px-3 py-1.5 text-sm font-medium text-red-700 hover:bg-red-50"
-                          >
-                            {t('apiKeys.revoke')}
-                          </button>
+                          {row.canRotate ? (
+                            <button
+                              type="button"
+                              data-testid="rotate-key"
+                              aria-label={t('apiKeys.rotateOf', { name: row.name })}
+                              onClick={() =>
+                                setConfirm({ kind: 'rotate', id: row.id, name: row.name })
+                              }
+                              className="rounded-lg border border-lx-line px-3 py-1.5 text-sm font-medium text-lx-ink hover:bg-slate-50"
+                            >
+                              {t('apiKeys.rotate')}
+                            </button>
+                          ) : null}
+                          {row.canRevoke ? (
+                            <button
+                              type="button"
+                              data-testid="revoke-key"
+                              aria-label={t('apiKeys.revokeOf', { name: row.name })}
+                              onClick={() =>
+                                setConfirm({ kind: 'revoke', id: row.id, name: row.name })
+                              }
+                              className="rounded-lg border border-red-300 px-3 py-1.5 text-sm font-medium text-red-700 hover:bg-red-50"
+                            >
+                              {t('apiKeys.revoke')}
+                            </button>
+                          ) : null}
                         </div>
                       )}
                     </td>

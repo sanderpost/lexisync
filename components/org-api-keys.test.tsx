@@ -18,6 +18,7 @@ await i18n.init({
 });
 
 const payload = {
+  canCreate: true,
   canRotateLegacy: true,
   legacy: {
     createdAt: '2026-01-01T00:00:00.000Z',
@@ -37,6 +38,8 @@ const payload = {
       projectName: null,
       creator: null,
       rotateRecommended: true,
+      canRotate: true,
+      canRevoke: true,
     },
     {
       id: 'mine',
@@ -49,6 +52,8 @@ const payload = {
       projectName: 'Demo',
       creator: { id: 'u1', name: 'Ada', email: 'ada@x.nl' },
       rotateRecommended: false,
+      canRotate: true,
+      canRevoke: true,
     },
   ],
 };
@@ -139,6 +144,31 @@ describe('OrgApiKeys', () => {
         fetchMock.mock.calls.some((c) => (c[1] as RequestInit | undefined)?.method === 'DELETE'),
       ).toBe(true),
     );
+  });
+
+  it('hides create, rotate and revoke when the member may only read', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async () =>
+        json({
+          ...payload,
+          canCreate: false,
+          canRotateLegacy: false,
+          credentials: payload.credentials.map((c) => ({
+            ...c,
+            canRotate: false,
+            canRevoke: false,
+          })),
+        }),
+      ),
+    );
+    renderKeys();
+    expect(await screen.findByTestId('org-api-keys-table')).toBeTruthy();
+    expect(screen.queryByTestId('create-key-button')).toBeNull();
+    expect(screen.queryByTestId('rotate-key')).toBeNull();
+    expect(screen.queryByTestId('revoke-key')).toBeNull();
+    expect(screen.queryByTestId('rotate-legacy')).toBeNull();
+    expect(screen.getByTestId('legacy-key-secret').textContent).toContain('Ask an owner');
   });
 
   it('tells a viewer they cannot manage keys', async () => {

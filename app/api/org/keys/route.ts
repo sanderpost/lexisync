@@ -1,10 +1,10 @@
 import { NextResponse } from 'next/server';
 import prisma from '@/lib/prisma';
-import { forbidden, requireSessionAccess, scopesBeyondRole } from '@/lib/authz';
+import { forbidden, requireSessionAccess, scopesBeyondRole, type Access } from '@/lib/authz';
 import { createScopedCredential, ALL_SCOPES, parseScopes } from '@/lib/auth';
 import { generateApiKey } from '@/lib/utils';
 import { apiKeyPreview, hashApiKey } from '@/lib/api-key-hash';
-import { writeAuditLog } from '@/lib/audit-log';
+import { auditLogData, writeAuditLog } from '@/lib/audit-log';
 import { clientIp } from '@/lib/rate-limit';
 
 type SessionBits = { userId: string; email?: string | null; organizationId: string };
@@ -13,7 +13,34 @@ function fail(status: number, code: string, error: string, extra?: Record<string
   return NextResponse.json({ error, code, ...extra }, { status });
 }
 
-/** Audit line for a key change. The secret itself is never written here. */
+/**
+ * Owners and admins (org.manage) may change any key. Managers and developers may change only a
+ * key they created. A key with no creator, and the organization secret and public key, are org.manage.
+ */
+function mayChangeKey(access: Access, userId: string, createdById: string | null): boolean {
+  if (access.can('org.manage')) return true;
+  return access.can('apikeys.manage') && createdById === userId;
+}
+
+function auditInput(
+  req: Request,
+  session: SessionBits,
+  action: string,
+  meta: Record<string, unknown>,
+) {
+  return auditLogData({
+    action,
+    actorUserId: session.userId,
+    actorEmail: session.email || null,
+    targetUserId: session.userId,
+    targetEmail: session.email || null,
+    ip: clientIp(req),
+    userAgent: req.headers.get('user-agent'),
+    meta: { organizationId: session.organizationId, ...meta },
+  });
+}
+
+/** Audit line for a create. The secret itself is never written here. */
 async function audit(
   req: Request,
   session: SessionBits,
@@ -34,9 +61,10 @@ async function audit(
 
 /** Legacy org keys + scoped credentials. Secrets stay hashed; the list is previews and metadata. */
 export async function GET() {
-  const auth = await requireSessionAccess('apikeys.manage');
+  const auth = await requireSessionAccess('read');
   if ('error' in auth && auth.error) return auth.error;
   const { session } = auth;
+  const userId = auth.userId;
 
   const [org, credentials] = await Promise.all([
     prisma.organization.findUnique({
@@ -84,6 +112,7 @@ export async function GET() {
     id: org.id,
     apiKey: org.apiKeyPreview,
     publicApiKey: org.publicApiKeyPreview,
+    canCreate: auth.access.can('apikeys.manage'),
     canRotateLegacy: auth.access.can('org.manage'),
     legacy: {
       createdAt: org.createdAt,
@@ -105,6 +134,8 @@ export async function GET() {
       creator: c.createdById ? (creatorById.get(c.createdById) ?? null) : null,
       // Null createdById: organization keys and credentials from before creators were recorded.
       rotateRecommended: c.createdById == null,
+      canRotate: !c.revokedAt && mayChangeKey(auth.access, userId, c.createdById),
+      canRevoke: !c.revokedAt && mayChangeKey(auth.access, userId, c.createdById),
     })),
   });
 }
@@ -140,9 +171,11 @@ export async function POST(req: Request) {
         projectId: true,
         sourceLanguage: true,
         expiresAt: true,
+        createdById: true,
       },
     });
     if (!existing) return fail(404, 'not_found', 'Not found');
+    if (!mayChangeKey(auth.access, actor.userId, existing.createdById)) return forbidden();
 
     const scopes = parseScopes(existing.scopes);
     if (!scopes.length) {
@@ -181,14 +214,15 @@ export async function POST(req: Request) {
         where: { id: existing.id },
         data: { revokedAt: now },
       });
+      await tx.auditLog.create({
+        data: auditInput(req, actor, 'org.keys.rotate', {
+          kind: 'credential',
+          credentialId: existing.id,
+          replacementId: row.id,
+          scopes,
+        }),
+      });
       return row;
-    });
-
-    await audit(req, actor, 'org.keys.rotate', {
-      kind: 'credential',
-      credentialId: existing.id,
-      replacementId: created.id,
-      scopes,
     });
 
     return NextResponse.json({
@@ -229,17 +263,20 @@ export async function POST(req: Request) {
       data.publicApiKeyPreview = apiKeyPreview(newPublic);
     }
 
-    await prisma.organization.update({
-      where: { id: actor.organizationId },
-      data,
-      select: { id: true },
-    });
-
-    await audit(req, actor, 'org.keys.rotate', {
-      kind: 'legacy',
-      which,
-      rotatedSecret: which === 'secret' || which === 'both',
-      rotatedPublic: which === 'public' || which === 'both',
+    await prisma.$transaction(async (tx) => {
+      await tx.organization.update({
+        where: { id: actor.organizationId },
+        data,
+        select: { id: true },
+      });
+      await tx.auditLog.create({
+        data: auditInput(req, actor, 'org.keys.rotate', {
+          kind: 'legacy',
+          which,
+          rotatedSecret: which === 'secret' || which === 'both',
+          rotatedPublic: which === 'public' || which === 'both',
+        }),
+      });
     });
 
     return NextResponse.json({
@@ -314,15 +351,20 @@ export async function DELETE(req: Request) {
 
   const row = await prisma.apiCredential.findFirst({
     where: { id, organizationId: actor.organizationId },
-    select: { id: true, revokedAt: true, name: true },
+    select: { id: true, revokedAt: true, name: true, createdById: true },
   });
   if (!row) return fail(404, 'not_found', 'Not found');
+  if (!mayChangeKey(auth.access, actor.userId, row.createdById)) return forbidden();
   if (row.revokedAt) return NextResponse.json({ ok: true, revoked: true, already: true });
 
-  await prisma.apiCredential.update({
-    where: { id },
-    data: { revokedAt: new Date() },
+  await prisma.$transaction(async (tx) => {
+    await tx.apiCredential.update({
+      where: { id },
+      data: { revokedAt: new Date() },
+    });
+    await tx.auditLog.create({
+      data: auditInput(req, actor, 'org.keys.revoke', { credentialId: row.id, name: row.name }),
+    });
   });
-  await audit(req, actor, 'org.keys.revoke', { credentialId: row.id, name: row.name });
   return NextResponse.json({ ok: true, revoked: true });
 }
