@@ -1,5 +1,8 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
+const notifyTaskAssigned = vi.hoisted(() => vi.fn(async () => {}));
+vi.mock('@/lib/notification-events', () => ({ notifyTaskAssigned }));
+
 const state: {
   languages: { code: string }[];
   member: { role: string; languages: string[]; user: { email: string } } | null;
@@ -79,6 +82,7 @@ describe('task store (P2-12)', () => {
     state.task = null;
     state.links = [];
     state.updated = null;
+    notifyTaskAssigned.mockClear();
   });
 
   it('creates a task for a member who can do the work, and reports progress', async () => {
@@ -102,6 +106,13 @@ describe('task store (P2-12)', () => {
     expect(created.body.task.progress).toEqual({ done: 1, total: 2, percent: 50 });
     expect(created.body.task.keyIds).toEqual(['k1', 'k2']);
     expect(created.body.task.languageCode).toBe('nl');
+    expect(notifyTaskAssigned).toHaveBeenCalledWith(
+      expect.objectContaining({
+        taskId: 't1',
+        assigneeId: 'u-translator',
+        actorUserId: 'u-manager',
+      }),
+    );
 
     const mine = await listTasks({
       organizationId: 'o1',

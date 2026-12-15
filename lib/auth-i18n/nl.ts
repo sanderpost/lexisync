@@ -305,6 +305,7 @@ export const nl: AuthCopy = {
       review_queue: 'Reviewwachtrij',
       job_done: 'Afgeronde taken',
       publish_failed: 'Mislukte publicaties',
+      task_assigned: 'Toegewezen taken',
     },
     channels: { in_app: 'In de app', email: 'E-mail' },
     invite: {
@@ -326,6 +327,15 @@ export const nl: AuthCopy = {
     publish_failed: {
       title: 'Publiceren mislukt in {{project}}',
       body: 'Publiceren van {{version}} van {{project}} is mislukt.',
+    },
+    task_assigned: {
+      title: 'Nieuwe taak in {{project}}',
+      body: '{{actor}} heeft je {{taskType}} in {{project}} ({{language}}) toegewezen, deadline {{deadline}}.',
+      someone: 'Iemand',
+    },
+    taskType: {
+      translate: 'vertaalwerk',
+      review: 'een review',
     },
     ui: {
       bell: 'Meldingen',

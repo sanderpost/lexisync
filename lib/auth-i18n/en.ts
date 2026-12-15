@@ -297,6 +297,7 @@ export const en = {
       review_queue: 'Review queue',
       job_done: 'Finished jobs',
       publish_failed: 'Failed publishes',
+      task_assigned: 'Assigned tasks',
     },
     channels: { in_app: 'In the app', email: 'Email' },
     invite: {
@@ -318,6 +319,15 @@ export const en = {
     publish_failed: {
       title: 'Publishing failed in {{project}}',
       body: 'Publishing {{version}} of {{project}} failed.',
+    },
+    task_assigned: {
+      title: 'New task in {{project}}',
+      body: '{{actor}} assigned you {{taskType}} in {{project}} ({{language}}), due {{deadline}}.',
+      someone: 'Someone',
+    },
+    taskType: {
+      translate: 'translation work',
+      review: 'a review',
     },
     ui: {
       bell: 'Notifications',
