@@ -3,6 +3,7 @@ import prisma from '@/lib/prisma';
 import { getSession } from '@/lib/session';
 import { DashboardShell } from '@/components/dashboard-shell';
 import { OrgApiKeys } from '@/components/org-api-keys';
+import { twoFactorGatePath } from '@/lib/two-factor-gate';
 
 export default async function OrgApiKeysPage() {
   const session = await getSession();
@@ -10,6 +11,8 @@ export default async function OrgApiKeysPage() {
     redirect('/login?returnTo=/settings/api-keys');
   }
   if (!session.organizationId) redirect('/onboarding/1');
+  const gate = await twoFactorGatePath(session.userId, session.organizationId);
+  if (gate) redirect(gate);
 
   const [user, org] = await Promise.all([
     prisma.user.findUnique({

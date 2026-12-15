@@ -19,16 +19,26 @@ export function TotpPanel() {
   const [code, setCode] = useState('');
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
+  const [requireTwoFactor, setRequireTwoFactor] = useState(false);
+  const [canManage, setCanManage] = useState(false);
 
   const load = useCallback(async () => {
-    const res = await fetch('/api/account/totp', { cache: 'no-store' }).catch(() => null);
-    if (!res?.ok) {
+    const [account, org] = await Promise.all([
+      fetch('/api/account/totp', { cache: 'no-store' }).catch(() => null),
+      fetch('/api/org/security', { cache: 'no-store' }).catch(() => null),
+    ]);
+    if (!account?.ok) {
       setLoadFailed(true);
       setLoading(false);
       return;
     }
-    const body = (await res.json()) as { enabled?: boolean };
+    const body = (await account.json()) as { enabled?: boolean };
     setEnabled(Boolean(body.enabled));
+    if (org?.ok) {
+      const policy = (await org.json()) as { requireTwoFactor?: boolean; canManage?: boolean };
+      setRequireTwoFactor(Boolean(policy.requireTwoFactor));
+      setCanManage(Boolean(policy.canManage));
+    }
     setLoadFailed(false);
     setLoading(false);
   }, []);
@@ -69,6 +79,24 @@ export function TotpPanel() {
       return null;
     }
     return body;
+  }
+
+  async function toggleRequired(next: boolean) {
+    setError('');
+    setBusy(true);
+    const previous = requireTwoFactor;
+    setRequireTwoFactor(next);
+    const res = await fetch('/api/org/security', {
+      method: 'PATCH',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ requireTwoFactor: next }),
+    }).catch(() => null);
+    setBusy(false);
+    if (!res?.ok) {
+      setRequireTwoFactor(previous);
+      const body = (await res?.json().catch(() => ({}))) as { error?: string } | undefined;
+      setError(res?.status === 403 ? 'forbidden' : body?.error || 'generic');
+    }
   }
 
   async function start() {
@@ -113,6 +141,15 @@ export function TotpPanel() {
         {t('totp.title')}
       </h2>
       <p className="mb-4 text-sm text-slate-600">{t('totp.intro')}</p>
+      {!loading && !loadFailed && requireTwoFactor && !enabled && !setup && !codes && (
+        <p
+          role="status"
+          data-testid="totp-required"
+          className="mb-4 rounded-lg border border-amber-300 bg-amber-50 p-3 text-sm text-amber-950"
+        >
+          {t('totp.requiredBanner')}
+        </p>
+      )}
 
       {loading ? (
         <p className="text-sm text-slate-600">{t('totp.loading')}</p>
@@ -248,6 +285,23 @@ export function TotpPanel() {
             {busy ? t('totp.working') : t('totp.start')}
           </button>
         </div>
+      )}
+
+      {!loading && !loadFailed && canManage && (
+        <label className="mt-6 flex items-start gap-2 border-t border-lx-line pt-4 text-sm text-lx-ink">
+          <input
+            type="checkbox"
+            className="mt-1"
+            data-testid="totp-org-required"
+            checked={requireTwoFactor}
+            disabled={busy}
+            onChange={(e) => void toggleRequired(e.target.checked)}
+          />
+          <span>
+            <span className="font-medium">{t('totp.orgLabel')}</span>
+            <span className="mt-1 block text-slate-600">{t('totp.orgHelp')}</span>
+          </span>
+        </label>
       )}
     </section>
   );

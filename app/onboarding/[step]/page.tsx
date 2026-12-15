@@ -10,6 +10,12 @@ export default async function OnboardingPage({ params }: { params: Promise<{ ste
     redirect(`/login?returnTo=/onboarding/${step || 1}`);
   }
 
+  if (session.organizationId) {
+    const { twoFactorGatePath } = await import('@/lib/two-factor-gate');
+    const gate = await twoFactorGatePath(session.userId, session.organizationId);
+    if (gate) redirect(gate);
+  }
+
   const { step: stepStr } = await params;
   const step = Math.min(5, Math.max(1, parseInt(stepStr, 10) || 1));
 
