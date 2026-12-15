@@ -71,7 +71,7 @@ await i18next.use(LexiSyncBackend).init({
 
 React: [`packages/lexisync-react`](./packages/lexisync-react) · CLI and backend:
 [`packages/lexisync`](./packages/lexisync) · MCP server for AI agents:
-[`packages/lexisync-mcp`](./packages/lexisync-mcp).
+[`packages/lexisync-mcp`](./packages/lexisync-mcp). CI: [`docs/ci.md`](./docs/ci.md).
 
 ---
 
