@@ -100,7 +100,7 @@ const CASES: Case[] = [
     name: 'list org keys',
     route: () => import('@/app/api/org/keys/route'),
     method: 'GET',
-    action: 'apikeys.manage',
+    action: 'read',
   },
   {
     name: 'rotate org keys',

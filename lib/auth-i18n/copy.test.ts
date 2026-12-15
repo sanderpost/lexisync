@@ -22,6 +22,7 @@ const AUTH_FILES = [
   'lib/password-reset.ts',
   'lib/members.ts',
   'components/members-panel.tsx',
+  'components/org-api-keys.tsx',
   'app/invite/page.tsx',
   'app/api/auth/password-reset/request/route.ts',
 ];
