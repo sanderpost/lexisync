@@ -27,6 +27,7 @@ export default defineConfig({
       'components/**/*.test.ts',
       'packages/lexisync/**/*.test.js',
       'packages/lexisync/**/*.test.ts',
+      'ci/gitlab/**/*.test.js',
       'packages/lexisync-react/src/**/*.test.ts',
     ],
     exclude: ['node_modules', '.next', 'dist', 'examples'],
