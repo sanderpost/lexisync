@@ -108,7 +108,7 @@ export function KeyContextPanel({
           {t('ctxSource')} ({source}){lang && lang !== source ? ` → ${lang}` : ''}
         </dt>
         <dd className="whitespace-pre-wrap rounded bg-slate-50 p-2 text-slate-700">
-          {sourceText || <span className="italic text-slate-400">{t('emptySource')}</span>}
+          {sourceText || <span className="italic text-slate-600">{t('emptySource')}</span>}
         </dd>
       </dl>
       {stale && (
@@ -154,11 +154,11 @@ export function KeyContextPanel({
                     {o.value}
                   </button>
                 ) : (
-                  <span className="flex-1 italic text-slate-400">{t('ctxEmpty')}</span>
+                  <span className="flex-1 italic text-slate-600">{t('ctxEmpty')}</span>
                 )}
                 {o.hidden && (
                   <span className="shrink-0 text-[11px]">
-                    <span className="mr-1 text-slate-400">{t('ctxHiddenLang')}</span>
+                    <span className="mr-1 text-slate-600">{t('ctxHiddenLang')}</span>
                     <button
                       type="button"
                       data-testid="ctx-reveal"

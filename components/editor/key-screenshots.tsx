@@ -266,9 +266,9 @@ export function KeyScreenshots({ projectId, keyId }: { projectId: string; keyId:
       {shots.error ? (
         <p className="mt-1 text-xs text-rose-700">{t('shotsError')}</p>
       ) : shots.list === null ? (
-        <p className="mt-1 text-xs text-slate-400">…</p>
+        <p className="mt-1 text-xs text-slate-600">…</p>
       ) : shots.list.length === 0 ? (
-        <p className="mt-1 text-xs text-slate-400">{t('shotsEmpty')}</p>
+        <p className="mt-1 text-xs text-slate-600">{t('shotsEmpty')}</p>
       ) : (
         <ul className="mt-1 grid grid-cols-2 gap-2">
           {shots.list.map((s) => (
@@ -297,7 +297,7 @@ export function KeyScreenshots({ projectId, keyId }: { projectId: string; keyId:
           ))}
         </ul>
       )}
-      <p className="mt-1 text-[11px] text-slate-400">{t('shotsHint')}</p>
+      <p className="mt-1 text-[11px] text-slate-600">{t('shotsHint')}</p>
       <div className="mt-1 flex flex-wrap items-center gap-2 text-xs">
         <input
           ref={fileRef}
@@ -342,7 +342,7 @@ export function KeyScreenshots({ projectId, keyId }: { projectId: string; keyId:
         <div data-testid="shot-picker" className="mt-2 rounded border border-lx-line p-2">
           <p className="mb-1 text-[11px] text-slate-500">{t('shotsLinkTitle')}</p>
           {picker.length === 0 ? (
-            <p className="text-xs text-slate-400">{t('shotsLinkNone')}</p>
+            <p className="text-xs text-slate-600">{t('shotsLinkNone')}</p>
           ) : (
             <ul className="grid grid-cols-3 gap-1">
               {picker.map((s) => (

@@ -85,7 +85,7 @@ export function ShortcutHelp({
                     }`}
                   >
                     <span className="flex-1">{shortcutLabel(t, s.id)}</span>
-                    <span className="text-[11px] text-slate-400">
+                    <span className="text-[11px] text-slate-600">
                       {t(`shortcutModes.${s.mode}`)}
                     </span>
                     {s.keys.map((k) => (
