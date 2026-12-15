@@ -35,7 +35,7 @@ export function SectionIndicator({
       {display.map((seg, i) => {
         if (seg === '…') {
           return (
-            <span key="ellipsis" data-testid="section-ellipsis" className="text-xs text-slate-400">
+            <span key="ellipsis" data-testid="section-ellipsis" className="text-xs text-slate-600">
               …
             </span>
           );

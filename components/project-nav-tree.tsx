@@ -102,11 +102,11 @@ export function ProjectNavTree({
           placeholder={t('projectNav.filter')}
           aria-label={t('projectNav.filter')}
           data-testid="project-nav-filter"
-          className="mb-1 mt-1 h-7 w-full rounded border border-slate-700 bg-slate-900 px-2 text-xs text-white placeholder:text-slate-500"
+          className="mb-1 mt-1 h-7 w-full rounded border border-slate-700 bg-slate-900 px-2 text-xs text-white placeholder:text-slate-400"
         />
       )}
       {items.length === 0 && (
-        <p className="px-2 py-1 text-xs text-slate-500">{t('projectNav.none')}</p>
+        <p className="px-2 py-1 text-xs text-slate-400">{t('projectNav.none')}</p>
       )}
       <ul className="space-y-0.5">
         {items.map((p) => {
