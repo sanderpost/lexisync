@@ -71,9 +71,10 @@ export type NotifyInput = {
   channels?: readonly NotificationChannel[];
   /**
    * Skip recipients that already have a notification of this type with the same value for
-   * params[param] (an event that is reported twice is shown once); unreadOnly: only unread ones.
+   * params[param] (an event that is reported twice is shown once); unreadOnly: only unread ones;
+   * since: only those created at or after that moment.
    */
-  dedupe?: { param: string; unreadOnly?: boolean };
+  dedupe?: { param: string; unreadOnly?: boolean; since?: Date };
 };
 
 export function notificationMailText(
@@ -113,6 +114,7 @@ export async function notify(input: NotifyInput): Promise<{ inApp: number; email
                 userId: { in: ids },
                 type: input.type,
                 ...(input.dedupe.unreadOnly ? { readAt: null } : {}),
+                ...(input.dedupe.since ? { createdAt: { gte: input.dedupe.since } } : {}),
                 params: { path: [input.dedupe.param], equals: input.params[input.dedupe.param] },
               },
               select: { userId: true },

@@ -235,6 +235,14 @@ describe('notify', () => {
     expect(db.notification.createMany.mock.calls.at(-1)![0].data.map((d: any) => d.userId)).toEqual(
       ['u2'],
     );
+    await notify({
+      ...base,
+      params: { ...PARAMS.mention, commentId: 'c1' },
+      dedupe: { param: 'commentId', since: new Date('2026-12-14T00:00:00Z') },
+    });
+    expect(db.notification.findMany.mock.calls.at(-1)![0].where.createdAt).toEqual({
+      gte: new Date('2026-12-14T00:00:00Z'),
+    });
     db.notification.findMany.mockResolvedValue([]);
     await notify({
       ...base,

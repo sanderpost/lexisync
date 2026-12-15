@@ -6,11 +6,15 @@
  * here without callers caring about the lookup.
  */
 import { OpenAiCompatibleProvider, OPENAI_COMPATIBLE_PROVIDER_ID } from './openai-compatible';
+import { DeepLProvider, DEEPL_PROVIDER_ID } from './deepl';
+import { GoogleProvider, GOOGLE_PROVIDER_ID } from './google';
 import type { TranslationProvider } from '../provider';
 import type { ProviderId } from '../types';
 
 const REGISTRY: Record<string, TranslationProvider> = {
   [OPENAI_COMPATIBLE_PROVIDER_ID]: OpenAiCompatibleProvider,
+  [DEEPL_PROVIDER_ID]: DeepLProvider,
+  [GOOGLE_PROVIDER_ID]: GoogleProvider,
 };
 
 export function registerProvider(provider: TranslationProvider): void {

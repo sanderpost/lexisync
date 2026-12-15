@@ -335,6 +335,13 @@ export async function writeTranslationValue(
           console.error('[auto-translate enqueue]', err);
         });
     }
+    // P2-07: new unreviewed target text may push the review queue over its limit (throttled).
+    if (result.changed && input.languageCode !== input.referenceLng) {
+      const projectId = input.projectId;
+      void import('@/lib/notification-events')
+        .then((m) => m.checkReviewQueue(projectId))
+        .catch(() => undefined);
+    }
     return result;
   });
 }
