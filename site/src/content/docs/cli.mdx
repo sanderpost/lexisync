@@ -90,9 +90,15 @@ npx lexisync sync \
 | `-f, --file <path>` | Path to local JSON file (default `./locales.json`) |
 | `-p, --project <id>` | Project ID |
 | `-l, --lang <code>` | Language code (default `en`) |
+| `--strict-plurals` | Exit 1 when a CLDR plural form is missing |
 
 The file is sent as the catalog payload for that language. Namespace handling
 follows the API (`/api/sync`).
+
+After a successful upload, sync prints the CLDR plural forms that language
+still needs. i18next 27 uses the same language's `_other` key when a form
+such as Polish `many` is missing. Without `--strict-plurals` the command
+still exits 0.
 
 ## `pull`
 
@@ -109,6 +115,10 @@ npx lexisync pull -p $PROJECT_ID -n common -l en -v production -o ./locales/en.j
 | `-l, --lang <code>` | Language code (default `en`) |
 | `-v, --version <name>` | `latest` (default), `production`, or a specific tag |
 | `-o, --out <path>` | Output file (default `./locales.json`) |
+| `--strict-plurals` | Exit 1 when a CLDR plural form is missing |
+
+Pull prints the same per-language plural summary as `sync`, for the
+downloaded catalog. It exits 1 for those gaps only with `--strict-plurals`.
 
 ## `publish`
 
