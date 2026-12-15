@@ -266,6 +266,38 @@ export const nl: AuthCopy = {
       copy_failed: 'Kopiëren is niet gelukt. Selecteer de sleutel en kopieer hem zelf.',
     },
   },
+  mt: {
+    orderTitle: 'Volgorde van machinevertaling',
+    orderHelp:
+      'Batch en automatisch vertalen proberen deze aanbieders van boven naar beneden. Een resultaat dat plaatshouders of ICU breekt, wordt niet opgeslagen.',
+    moveUp: '{{provider}} omhoog',
+    moveDown: '{{provider}} omlaag',
+    add: '{{provider}} toevoegen',
+    remove: '{{provider}} verwijderen',
+    adminTitle: 'Machinevertaling',
+    adminHelp:
+      'Sleutels voor DeepL en Google Translate worden versleuteld opgeslagen. Alleen een eigenaar of beheerder kan ze wijzigen. Van een opgeslagen sleutel zie je de laatste 4 tekens.',
+    deeplKey: 'DeepL API-sleutel',
+    googleKey: 'Google Translate API-sleutel',
+    keyPlaceholder: 'Plak een nieuwe sleutel',
+    keyStored: 'Opgeslagen, eindigt op {{last4}}. Laat leeg om hem te houden.',
+    keyStoredShort: 'Er is een sleutel opgeslagen. Laat leeg om hem te houden.',
+    keyEmpty: 'Geen sleutel opgeslagen.',
+    clear: 'Opgeslagen sleutel verwijderen',
+    save: 'Sleutels opslaan',
+    saving: 'Opslaan…',
+    saved: 'Sleutels voor machinevertaling opgeslagen.',
+    forbidden: 'Alleen een eigenaar of beheerder kan deze sleutels wijzigen.',
+    readOnly:
+      'Je ziet dat er een sleutel is opgeslagen. Alleen een eigenaar of beheerder kan hem wijzigen.',
+    deeplHint: 'Een sleutel die eindigt op :fx gebruikt het gratis DeepL-endpoint.',
+    googleHint: 'Wordt als header meegestuurd, niet in de URL.',
+    provider: {
+      deepl: 'DeepL',
+      google: 'Google Translate',
+      openai: 'OpenAI',
+    },
+  },
   notifications: {
     types: {
       invite: 'Uitnodigingen',
