@@ -61,14 +61,10 @@ translation:write scope, which a reviewer cannot hand out.
 Every dashboard route checks the role of the signed-in member: 403 "Forbidden" when the role may not do it. Reading is open to every member; writing translations and reviewing check the language (a translator or reviewer working in a language that is not assigned gets 403, in bulk calls such pairs are skipped); jobs that touch every language are for the other roles only. Routes that also take an API key (catalog, history, publish, insights) apply the key rules below.
 
 - API: /api/v1, /api/translations, /api/sync, /api/catalog, /api/publish and the MCP tools check the scope of the key and the role and languages of its creator (tests: app/api/v1/api-roles.test.ts, lib/api-key-creator-cap.test.ts). Translating checks the language; making keys needs keys.write; jobs and bulk calls without a language are for the unrestricted roles.
-- Settings: project settings, languages, glossary, quality settings and webhooks need project.manage; the organization name and rotating the organization keys need org.manage; deleting the organization needs org.delete.
-- API credentials need apikeys.manage to create, list or revoke.
+- Settings: project settings, languages, glossary, quality settings and webhooks need project.manage; the organization name and rotating the organization keys need org.manage; deleting the organization needs org.delete. Settings > API keys (`/settings/api-keys`) lists keys for members with apikeys.manage and flags keys with no creator.
+- API credentials need apikeys.manage to create, list, rotate or revoke. Creating or rotating a credential is capped by the member's role.
 - A role test (app/api/roles-matrix.test.ts) calls every guarded route as every role and compares with the matrix above.
 
 ## Not included yet
 
 Per-project role overrides are not part of P2-02: roles apply to the whole organization.
-
-Backlog (not in 2.0): the settings UI should flag API keys with no creator (organization keys and
-credentials from before 2.0, which stay limited by their scopes only) and suggest rotating them.
-Per-project role overrides also stay on the backlog.
