@@ -12,6 +12,7 @@ const {
   publishVersion,
   listVersions,
   cdnUrl,
+  downloadCatalog,
 } = require('../lib/client');
 const { reportMissingPlurals } = require('../lib/plurals');
 
@@ -90,10 +91,14 @@ program
 
 program
   .command('sync')
-  .description('Upload a local JSON locale file to the working copy (latest)')
-  .option('-f, --file <path>', 'Path to local JSON file', './locales.json')
+  .description('Upload a local locale file to the working copy (latest)')
+  .option('-f, --file <path>', 'Path to the locale file', './locales.json')
   .option('-p, --project <id>', 'Project ID (or set in config)')
   .option('-l, --lang <code>', 'Language code', 'en')
+  .option(
+    '--format <id>',
+    'File format (json-nested, yaml, po, xliff-1.2, android-xml, strings, csv, xlsx, ...)',
+  )
   .option(
     '--strict-plurals',
     'Exit 1 when a CLDR plural form is missing (i18next falls back to _other)',
@@ -116,17 +121,30 @@ program
 
     try {
       const filePath = path.resolve(options.file);
-      const data = JSON.parse(fs.readFileSync(filePath, 'utf8'));
+      const file = fs.readFileSync(filePath);
+      const binary = options.format === 'xlsx';
+      const data = options.format ? undefined : JSON.parse(file.toString('utf8'));
       console.log(`Syncing ${filePath} → project ${projectId} (${options.lang}) [latest]...`);
 
       const response = await axios.post(
         `${apiBase()}/api/sync`,
-        { projectId, languageCode: options.lang, data },
+        options.format
+          ? {
+              projectId,
+              languageCode: options.lang,
+              format: options.format,
+              encoding: binary ? 'base64' : 'utf-8',
+              raw: binary ? file.toString('base64') : file.toString('utf8'),
+            }
+          : { projectId, languageCode: options.lang, data },
         { headers: { 'x-api-key': apiKey } },
       );
 
       console.log('Sync complete:', response.data);
-      const pluralExit = reportMissingPlurals(options.lang, data, {
+      for (const warning of response.data.warnings || []) {
+        console.error(`Warning: ${warning.message}`);
+      }
+      const pluralExit = reportMissingPlurals(options.lang, response.data.locale || data, {
         strict: options.strictPlurals,
       });
       if (pluralExit) process.exitCode = pluralExit;
@@ -145,6 +163,10 @@ program
   .option('-v, --version <name>', 'Catalog version (latest | production | 1.0.0)', 'latest')
   .option('-o, --out <path>', 'Output file', './locales.json')
   .option(
+    '--format <id>',
+    'File format (json-nested, yaml, po, xliff-1.2, android-xml, strings, csv, xlsx, ...)',
+  )
+  .option(
     '--strict-plurals',
     'Exit 1 when a CLDR plural form is missing (i18next falls back to _other)',
   )
@@ -156,6 +178,48 @@ program
       return;
     }
     try {
+      if (options.format) {
+        const apiKey = config.get('apiKey');
+        if (!apiKey) {
+          console.error('Error: Not authenticated. Run lexisync init or set apiKey in config.');
+          process.exitCode = 1;
+          return;
+        }
+        const result = await downloadCatalog({
+          apiUrl: apiBase(),
+          apiKey,
+          projectId,
+          version: options.version,
+          format: options.format,
+          language: options.lang,
+          namespace: options.namespace,
+        });
+        const files = result.files || [];
+        if (!files.length) {
+          console.error('Error: The server returned no files.');
+          process.exitCode = 1;
+          return;
+        }
+        const outPath = path.resolve(options.out);
+        const dir = files.length === 1 ? path.dirname(outPath) : outPath;
+        fs.mkdirSync(files.length === 1 ? path.dirname(outPath) : outPath, { recursive: true });
+        for (const file of files) {
+          const target = files.length === 1 ? outPath : path.join(dir, file.filename);
+          const body =
+            file.encoding === 'base64' ? Buffer.from(file.content, 'base64') : file.content;
+          fs.writeFileSync(target, body);
+          console.log(`Wrote ${target} (${file.filename})`);
+          for (const warning of file.warnings || []) console.error(`Warning: ${warning.message}`);
+        }
+        const locales = result.locales || {};
+        let pluralExit = 0;
+        for (const [lang, locale] of Object.entries(locales)) {
+          const code = reportMissingPlurals(lang, locale, { strict: options.strictPlurals });
+          if (code) pluralExit = code;
+        }
+        if (pluralExit) process.exitCode = pluralExit;
+        return;
+      }
       const resource = await getTranslations({
         apiUrl: apiBase(),
         projectId,
