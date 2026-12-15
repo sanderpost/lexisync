@@ -13,6 +13,7 @@ const {
   listVersions,
   cdnUrl,
 } = require('../lib/client');
+const { reportMissingPlurals } = require('../lib/plurals');
 
 const config = createConfig();
 const program = new Command();
@@ -93,6 +94,10 @@ program
   .option('-f, --file <path>', 'Path to local JSON file', './locales.json')
   .option('-p, --project <id>', 'Project ID (or set in config)')
   .option('-l, --lang <code>', 'Language code', 'en')
+  .option(
+    '--strict-plurals',
+    'Exit 1 when a CLDR plural form is missing (i18next falls back to _other)',
+  )
   .action(async (options) => {
     const apiKey = config.get('apiKey');
     const projectId = options.project || config.get('projectId');
@@ -121,6 +126,10 @@ program
       );
 
       console.log('Sync complete:', response.data);
+      const pluralExit = reportMissingPlurals(options.lang, data, {
+        strict: options.strictPlurals,
+      });
+      if (pluralExit) process.exitCode = pluralExit;
     } catch (err) {
       console.error(`Error: ${err.response?.data?.error || err.message}`);
       process.exitCode = 1;
@@ -135,6 +144,10 @@ program
   .option('-l, --lang <code>', 'Language code', 'en')
   .option('-v, --version <name>', 'Catalog version (latest | production | 1.0.0)', 'latest')
   .option('-o, --out <path>', 'Output file', './locales.json')
+  .option(
+    '--strict-plurals',
+    'Exit 1 when a CLDR plural form is missing (i18next falls back to _other)',
+  )
   .action(async (options) => {
     const projectId = options.project || config.get('projectId');
     if (!projectId) {
@@ -164,6 +177,10 @@ program
           namespace: options.namespace,
         }),
       );
+      const pluralExit = reportMissingPlurals(options.lang, resource, {
+        strict: options.strictPlurals,
+      });
+      if (pluralExit) process.exitCode = pluralExit;
     } catch (err) {
       console.error(`Error: ${err.message}`);
       process.exitCode = 1;
