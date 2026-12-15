@@ -39,6 +39,7 @@ test.describe('accessibility (axe, WCAG A/AA)', () => {
   });
 
   test('two-factor setup shows a QR code (P2-08)', async ({ page }) => {
+    // Opens the QR step and checks it under the enforcing axe rules.
     await page.goto('/settings');
     await expect(page.getByTestId('totp-start')).toBeVisible();
     await page.getByTestId('totp-start').click();
@@ -131,6 +132,7 @@ test.describe('accessibility of the public auth pages (axe, WCAG A/AA)', () => {
   });
 
   test('two-factor challenge (P2-08)', async ({ page }) => {
+    // No session yet: the form is what axe checks.
     await page.goto('/login/two-factor');
     await expect(page.getByTestId('totp-challenge')).toBeVisible();
     await expect(page.getByTestId('totp-challenge-code')).toBeVisible();
