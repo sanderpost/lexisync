@@ -24,7 +24,7 @@ Generate secrets with `openssl rand -hex 32`.
 
 | Variable | Purpose |
 | -------- | ------- |
-| `ENCRYPTION_KEY` | Key used to encrypt stored secrets (API credentials and similar). If unset, the app falls back to `SESSION_SECRET`. Set it explicitly and do not rotate it casually — changing it makes existing encrypted values unreadable. |
+| `ENCRYPTION_KEY` | Key used to encrypt stored secrets: AI and translation provider keys and the Slack / Microsoft Teams webhook URLs. If unset, the app falls back to `SESSION_SECRET`. Set it explicitly. See [Rotating the encryption key](#rotating-the-encryption-key). |
 | `NEXT_PUBLIC_APP_URL` | Public origin of the dashboard and API, e.g. `https://lexisync.example.com`. Defaults to `http://localhost:3000`. |
 | `NEXT_PUBLIC_CDN_URL` | Public CDN origin, e.g. `https://cdn.lexisync.example.com`. May be the same as the app origin. |
 | `INTERNAL_APP_URL` | Origin the container uses to reach itself (CDN file URLs, internal fetch). Default `http://127.0.0.1:3000`. |
@@ -86,6 +86,40 @@ There is no S3 driver today.
 | `AI_TRANSLATE_MODEL` | Default `gpt-4.1-nano`. |
 | `AI_GATEWAY_API_KEY` | Deprecated alias of `OPENAI_API_KEY`. Still read, with a warning in the log. |
 | `AI_GATEWAY_BASE_URL` | Deprecated alias of `OPENAI_BASE_URL`. Still read, with a warning in the log. |
+
+## Outgoing webhooks and notification targets
+
+| Variable | Default | Purpose |
+| -------- | ------- | ------- |
+| `WEBHOOK_ALLOW_PRIVATE_HOSTS` | empty | Comma-separated host names (`hooks.internal`, `*.corp.example`) and/or CIDR ranges (`10.0.0.0/8`, `fd00::/8`) that **project webhooks** may reach although they are internal. |
+| `NOTIFICATION_TEAMS_EXTRA_HOSTS` | empty | Extra host names accepted for Microsoft Teams notification targets (`name.example.com` or `*.example.com`), on top of the built-in Microsoft hosts. IP addresses and single-label names are ignored. |
+
+Project webhooks (Project settings → Webhooks) may point at any host, but LexiSync
+refuses to connect to internal addresses (server-side request forgery protection): loopback,
+private (RFC 1918 and `fc00::/7`), link-local, CGNAT (`100.64.0.0/10`), multicast and reserved
+ranges, and cloud metadata services (`169.254.169.254` and similar), including IPv4 addresses
+written as IPv6. The host name is resolved when the webhook is sent, every returned address must
+be allowed, and the connection goes to the address that was checked. Redirects are not followed
+(a `3xx` answer is a failed delivery), a delivery times out after 10 seconds and a payload is at
+most 256 KiB. A refused delivery shows `blocked_address` in the delivery log. Webhook URLs are never
+logged.
+
+If a webhook has to reach a service on your own network (a CI server, an automation tool on
+the same Docker network), list its host name or its network in `WEBHOOK_ALLOW_PRIVATE_HOSTS`.
+A host name entry opens every internal address that name resolves to, except cloud metadata
+addresses, which only an explicit CIDR (for example `169.254.169.254/32`) can open. Prefer the
+narrowest entry that works.
+
+## Rotating the encryption key
+
+`ENCRYPTION_KEY` (or, when it is unset, `SESSION_SECRET`) encrypts the secrets LexiSync has to
+read back later: AI and translation provider keys and Slack / Teams webhook URLs. **Changing it
+makes the stored values unreadable.** They are not migrated: the affected settings must be
+entered again (provider keys, and the Slack / Teams webhooks, whose deliveries fail until then).
+Plan a rotation for a quiet moment and write the secrets down first.
+
+If you have been running without `ENCRYPTION_KEY`, set it to your current `SESSION_SECRET`
+value to keep everything readable, and from then on `SESSION_SECRET` can be rotated on its own.
 
 ## Other
 

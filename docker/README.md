@@ -36,7 +36,9 @@ essentials:
 |----------|---------|
 | `DATABASE_URL` | Postgres connection string (required) |
 | `SESSION_SECRET` | Session signing, ≥ 32 chars (required) |
-| `ENCRYPTION_KEY` | Encrypts stored secrets (BYOK AI keys); defaults to `SESSION_SECRET` |
+| `ENCRYPTION_KEY` | Encrypts stored secrets (BYOK AI keys, provider keys, Slack/Teams webhook URLs); defaults to `SESSION_SECRET`. Changing it makes stored secrets unreadable until re-entered |
+| `WEBHOOK_ALLOW_PRIVATE_HOSTS` | Optional. Host names / CIDRs that project webhooks may reach although they are internal (blocked by default) |
+| `NOTIFICATION_TEAMS_EXTRA_HOSTS` | Optional. Extra host names accepted for Microsoft Teams notification targets |
 | `NEXT_PUBLIC_APP_URL` | Public base URL of this instance |
 | `NEXT_PUBLIC_CDN_URL` | Optional dedicated CDN host; default `{NEXT_PUBLIC_APP_URL}/cdn` |
 | `LOCAL_AUTH` / `ALLOW_PUBLIC_SIGNUP` | Email/password login (on) / open registration (off) |
