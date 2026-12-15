@@ -7,6 +7,7 @@ import Link from 'next/link';
 import { ApiKeysManager } from '@/components/api-keys-manager';
 import { ProjectWebhooksPanel } from '@/components/project-webhooks-panel';
 import { LanguageMultiSelect } from '@/components/language-multiselect';
+import { LanguageReviewRequired } from '@/components/language-review-required';
 import { ReviewQueueThreshold } from '@/components/review-queue-threshold';
 
 /**
@@ -62,7 +63,7 @@ export function ProjectSettingsView({
   projectName: string;
   referenceLng: string;
   languageCount: number;
-  languages?: { code: string; name: string; isSource: boolean }[];
+  languages?: { code: string; name: string; isSource: boolean; reviewRequired?: boolean }[];
   reviewQueueThreshold?: number | null;
 }) {
   const { t } = useTranslation();
@@ -249,6 +250,13 @@ export function ProjectSettingsView({
                 <span className="font-mono">
                   {l.code} <span className="text-slate-600">{l.name}</span>
                 </span>
+                {!l.isSource && (
+                  <LanguageReviewRequired
+                    projectId={projectId}
+                    code={l.code}
+                    initial={l.reviewRequired === true}
+                  />
+                )}
                 {l.isSource ? (
                   <span className="rounded bg-sky-50 px-2 py-0.5 text-xs text-sky-700">Source</span>
                 ) : (

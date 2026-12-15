@@ -17,6 +17,7 @@ function fakeTx(existing: Record<string, unknown> | null) {
       create: vi.fn(async () => ({ id: 'rev4' })),
     },
     qualityIssue: { updateMany: vi.fn(async () => ({ count: 0 })) },
+    projectLanguage: { findUnique: vi.fn(async () => null) },
   };
 }
 

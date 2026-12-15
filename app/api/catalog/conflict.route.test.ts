@@ -34,7 +34,7 @@ const db: any = {
     return [];
   },
   project: { findFirst: async () => ({ id: 'p1', referenceLng: 'en' }) },
-  projectLanguage: { upsert: async () => ({}) },
+  projectLanguage: { upsert: async () => ({}), findUnique: async () => null },
   namespace: { findFirst: async () => ({ id: 'ns1' }) },
   key: { findFirst: async () => store.keys[0] },
   sourceRevision: { findFirst: async () => null },

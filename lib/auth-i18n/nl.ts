@@ -444,6 +444,11 @@ export const nl: AuthCopy = {
         'Je ontvangt deze e-mail vanwege je meldingsinstellingen. Je kunt ze wijzigen in LexiSync onder Instellingen > Meldingen.',
     },
   },
+  languages: {
+    reviewRequired: 'Review vereist',
+    reviewRequiredHint: 'Nieuwe of gewijzigde vertalingen in deze taal moeten worden gereviewd.',
+    reviewRequiredFailed: 'Deze instelling kon niet worden opgeslagen. Probeer het opnieuw.',
+  },
   totp: {
     title: 'Tweestapsverificatie',
     intro: 'Beveilig je account extra met een authenticator-app bij het inloggen.',

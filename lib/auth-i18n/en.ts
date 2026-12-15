@@ -435,6 +435,11 @@ export const en = {
         'You receive this email because of your notification settings. You can change them in LexiSync under Settings > Notifications.',
     },
   },
+  languages: {
+    reviewRequired: 'Review required',
+    reviewRequiredHint: 'New or changed translations in this language need a review.',
+    reviewRequiredFailed: 'Could not save this setting. Try again.',
+  },
   totp: {
     title: 'Two-factor authentication',
     intro: 'Add an authenticator app as an extra step when you sign in.',

@@ -277,6 +277,9 @@ model ProjectLanguage {
   code      String
   name      String?
   isSource  Boolean  @default(false)
+  /// P2-05: when true, a new or changed value in this language is stored as
+  /// unreviewed (the editor shows it as needs review). Null = not required.
+  reviewRequired Boolean?
   createdAt DateTime @default(now())
 
   @@unique([projectId, code])
