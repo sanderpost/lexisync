@@ -389,7 +389,7 @@ export function ReleasesSection({ releases, busy }: { releases: Releases; busy: 
                     >
                       <p className="font-mono text-slate-700">
                         {c.namespace}.{c.identifier}{' '}
-                        <span className="text-slate-400">[{c.languageCode}]</span>
+                        <span className="text-slate-600">[{c.languageCode}]</span>
                       </p>
                       <p className="mt-1 text-red-700/90 line-through">{c.from || '∅'}</p>
                       <p className="text-emerald-800">{c.to || '∅'}</p>

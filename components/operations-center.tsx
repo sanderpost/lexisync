@@ -70,7 +70,7 @@ const STATUS_COLOR: Record<string, string> = {
   completed: 'bg-emerald-50 text-emerald-800',
   partial: 'bg-amber-50 text-amber-900',
   failed: 'bg-red-50 text-red-700',
-  cancelled: 'bg-slate-100 text-slate-500',
+  cancelled: 'bg-slate-100 text-slate-600',
 };
 
 const POLL_ACTIVE_MS = 5_000;
@@ -349,7 +349,7 @@ export function OperationsCenter({ mode = 'fab' }: { mode?: 'fab' | 'bell' } = {
                             </span>
                           ))
                         ) : (
-                          <span className="inline-flex items-center gap-1 rounded bg-slate-100 px-1.5 py-0.5 text-[11px] text-slate-500">
+                          <span className="inline-flex items-center gap-1 rounded bg-slate-100 px-1.5 py-0.5 text-[11px] text-slate-600">
                             <span aria-hidden="true">🌐</span>
                             <span>—</span>
                           </span>
@@ -372,7 +372,7 @@ export function OperationsCenter({ mode = 'fab' }: { mode?: 'fab' | 'bell' } = {
                       aria-label={t('ops.dismiss', {
                         defaultValue: 'Dismiss this row',
                       })}
-                      className="rounded p-1 text-slate-400 hover:bg-slate-100 hover:text-slate-700 focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-500"
+                      className="rounded p-1 text-slate-600 hover:bg-slate-100 hover:text-slate-800 focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-500"
                     >
                       <span aria-hidden="true">✕</span>
                     </button>
@@ -417,7 +417,7 @@ export function OperationsCenter({ mode = 'fab' }: { mode?: 'fab' | 'bell' } = {
                           : t('ops.cancel', { defaultValue: 'Cancel' })}
                       </button>
                     ) : (
-                      <span className="text-[11px] text-slate-400">
+                      <span className="text-[11px] text-slate-600">
                         {ownedSet.has(job.id)
                           ? t('ops.readOnly', {
                               defaultValue: 'Read-only',

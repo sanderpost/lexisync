@@ -14,7 +14,7 @@ export default async function OnboardingPage({ params }: { params: Promise<{ ste
   const step = Math.min(5, Math.max(1, parseInt(stepStr, 10) || 1));
 
   return (
-    <Suspense fallback={<div className="p-12 text-center text-slate-500">Loading…</div>}>
+    <Suspense fallback={<div className="p-12 text-center text-slate-600">Loading…</div>}>
       <OnboardingWizard step={step} />
     </Suspense>
   );
