@@ -122,14 +122,14 @@ export function ProjectSettingsView({
         <h1 id="project-settings-title" className="mt-2 text-2xl font-bold text-lx-ink sm:text-3xl">
           {t('projectSettings.title', { defaultValue: 'Project settings' })}
         </h1>
-        <p className="mt-1 text-sm text-slate-500">{projectName}</p>
+        <p className="mt-1 text-sm text-slate-600">{projectName}</p>
       </div>
 
       <section className="rounded-xl border border-lx-line bg-white p-4 sm:p-6">
         <h2 className="font-semibold text-lx-ink">
           {t('projectSettings.languages.title', { defaultValue: 'Reference language' })}
         </h2>
-        <p className="mt-1 text-sm text-slate-500">
+        <p className="mt-1 text-sm text-slate-600">
           {t('projectSettings.languages.subtitle', {
             defaultValue:
               'The reference language is the project source of truth (Locize-style). defaultValues from saveMissing land here, and AI translate always runs FROM this language TO your targets.',
@@ -211,7 +211,7 @@ export function ProjectSettingsView({
         </div>
       </section>
 
-      <p className="mt-4 text-sm text-slate-500">
+      <p className="mt-4 text-sm text-slate-600">
         {t('projectSettings.intelligenceNote', {
           defaultValue:
             'Manage auto-translate policy, style guide, glossary, and jobs in the catalog editor.',
@@ -242,7 +242,7 @@ export function ProjectSettingsView({
                 className="flex items-center justify-between rounded-lg border border-lx-line px-3 py-2 text-sm"
               >
                 <span className="font-mono">
-                  {l.code} <span className="text-slate-500">{l.name}</span>
+                  {l.code} <span className="text-slate-600">{l.name}</span>
                 </span>
                 {l.isSource ? (
                   <span className="rounded bg-sky-50 px-2 py-0.5 text-xs text-sky-700">Source</span>
@@ -263,7 +263,7 @@ export function ProjectSettingsView({
             ))}
           </ul>
           <div>
-            <label className="text-xs text-slate-500">Add language</label>
+            <label className="text-xs text-slate-600">Add language</label>
             <div className="mt-1">
               <LanguageMultiSelect
                 value={langPick}
@@ -291,7 +291,7 @@ export function ProjectSettingsView({
                   setLangBusy(false);
                 }
               }}
-              className="mt-3 rounded-lg bg-sky-600 px-4 py-2 text-sm font-semibold text-white disabled:opacity-50"
+              className="mt-3 rounded-lg bg-sky-700 px-4 py-2 text-sm font-semibold text-white disabled:opacity-50"
             >
               Add ({langPick.length})
             </button>
@@ -355,7 +355,7 @@ export function ProjectSettingsView({
       <ProjectWebhooksPanel projectId={projectId} />
       <div data-testid="danger-zone" className="mt-8 border-t border-rose-200 pt-6">
         <h2 className="text-base font-semibold text-rose-700">Danger zone</h2>
-        <p className="mt-1 text-sm text-slate-500">
+        <p className="mt-1 text-sm text-slate-600">
           Irreversible actions that affect this project and all its data.
         </p>
         <div
@@ -448,7 +448,7 @@ export function ProjectSettingsView({
               </button>
             </div>
             {deleting && (
-              <p data-testid="delete-progress" className="mt-2 text-sm text-slate-500">
+              <p data-testid="delete-progress" className="mt-2 text-sm text-slate-600">
                 Deletion in progress
               </p>
             )}

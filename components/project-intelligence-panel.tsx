@@ -775,7 +775,7 @@ export function ProjectIntelligencePanel({
             type="button"
             disabled={busy || !policyDirty}
             onClick={() => void savePolicy()}
-            className="rounded-lg bg-sky-600 px-4 py-2 text-sm font-medium text-white disabled:opacity-40"
+            className="rounded-lg bg-sky-700 px-4 py-2 text-sm font-medium text-white disabled:opacity-40"
           >
             {t('intel.savePolicy', { defaultValue: 'Save policy' })}
           </button>
@@ -897,7 +897,7 @@ export function ProjectIntelligencePanel({
             type="button"
             disabled={busy || !styleDirty}
             onClick={() => void saveStyle()}
-            className="rounded-lg bg-sky-600 px-4 py-2 text-sm font-medium text-white disabled:opacity-40"
+            className="rounded-lg bg-sky-700 px-4 py-2 text-sm font-medium text-white disabled:opacity-40"
           >
             {t('intel.saveStyle', { defaultValue: 'Save style guide' })}
           </button>
@@ -995,7 +995,7 @@ export function ProjectIntelligencePanel({
                 type="button"
                 disabled={busy || !termDraft.sourceTerm.trim()}
                 onClick={() => void upsertTerm()}
-                className="rounded-lg bg-sky-600 px-4 py-2 text-sm font-medium text-white disabled:opacity-40"
+                className="rounded-lg bg-sky-700 px-4 py-2 text-sm font-medium text-white disabled:opacity-40"
               >
                 {t('intel.addTerm', { defaultValue: 'Add term' })}
               </button>

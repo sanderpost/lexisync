@@ -64,7 +64,7 @@ export function AuthNav({
   const primary =
     variant === 'dark'
       ? 'whitespace-nowrap rounded-lg bg-sky-500 px-3 py-1.5 font-medium text-white hover:bg-sky-400 sm:px-4 sm:py-2'
-      : 'whitespace-nowrap rounded-lg bg-sky-600 px-3 py-1.5 font-medium text-white hover:bg-sky-500';
+      : 'whitespace-nowrap rounded-lg bg-sky-700 px-3 py-1.5 font-medium text-white hover:bg-sky-600';
 
   if (status === 'loading') {
     return (
@@ -148,7 +148,7 @@ export function AuthPrimaryCta({
   const base =
     variant === 'dark'
       ? 'inline-flex items-center justify-center gap-2 rounded-xl bg-sky-500 px-5 py-3 font-semibold hover:bg-sky-400 sm:px-6'
-      : 'inline-flex items-center justify-center gap-2 rounded-xl bg-sky-600 px-5 py-3 font-semibold text-white hover:bg-sky-500 sm:px-6';
+      : 'inline-flex items-center justify-center gap-2 rounded-xl bg-sky-700 px-5 py-3 font-semibold text-white hover:bg-sky-600 sm:px-6';
 
   if (loggedIn === null) {
     return (

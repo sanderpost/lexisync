@@ -38,15 +38,15 @@ export function DashboardProjects({
             className="rounded-xl border border-[var(--lx-line)] bg-[var(--lx-surface)] p-5 shadow-sm sm:p-6"
           >
             <h2 className="text-lg font-bold break-words">{p.name}</h2>
-            <p className="mt-1 text-sm text-slate-500">
+            <p className="mt-1 text-sm text-slate-600">
               {p.description || t('projects.noDescription', { defaultValue: 'No description' })}
             </p>
-            <p className="mt-4 truncate font-mono text-xs text-slate-400">
+            <p className="mt-4 truncate font-mono text-xs text-slate-600">
               {t('projects.id', { defaultValue: 'ID: {{id}}', id: p.id })}
             </p>
             <Link
               href={`/projects/${p.id}`}
-              className="mt-4 inline-block text-sm font-medium text-sky-600 hover:text-sky-700"
+              className="mt-4 inline-block text-sm font-medium text-sky-700 hover:text-sky-700"
             >
               {t('projects.open', { defaultValue: 'Translate & publish →' })}
             </Link>
@@ -56,7 +56,7 @@ export function DashboardProjects({
           <button
             type="button"
             onClick={handleAddProject}
-            className="flex min-h-[8rem] flex-col items-center justify-center rounded-xl border-2 border-dashed border-slate-200 p-6 text-slate-400 hover:border-sky-300 hover:text-sky-600 sm:p-8"
+            className="flex min-h-[8rem] flex-col items-center justify-center rounded-xl border-2 border-dashed border-slate-200 p-6 text-slate-600 hover:border-sky-300 hover:text-sky-600 sm:p-8"
           >
             <Plus className="mb-2" />
             <span className="text-sm font-medium">
@@ -64,7 +64,7 @@ export function DashboardProjects({
             </span>
           </button>
         ) : (
-          <div className="flex min-h-[8rem] flex-col items-center justify-center rounded-xl border-2 border-dashed border-slate-100 p-6 text-slate-400 sm:p-8">
+          <div className="flex min-h-[8rem] flex-col items-center justify-center rounded-xl border-2 border-dashed border-slate-100 p-6 text-slate-600 sm:p-8">
             <span className="text-center text-sm font-medium">
               {t('projects.freeLimit', { defaultValue: 'Free tier: 1 project max' })}
             </span>

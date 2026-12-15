@@ -260,8 +260,8 @@ export const nl: EditorCopyShape<typeof en> = {
     comments: 'Open reacties',
   },
   progressChip: '{{lang}}: {{translated}}% vertaald, {{reviewed}}% gereviewd',
-  progressTranslated: 'Toon niet vertaalde keys in {{lang}}',
-  progressReviewed: 'Toon te reviewen keys in {{lang}}',
+  progressTranslated: '{{percent}}%: toon niet vertaalde keys in {{lang}}',
+  progressReviewed: '{{percent}}%: toon te reviewen keys in {{lang}}',
   noAttention: 'Niets meer dat aandacht nodig heeft in {{lang}}.',
   noAttentionMore:
     'Niets meer dat aandacht nodig heeft in {{lang}} tussen de geladen keys; scroll om meer te laden.',
