@@ -24,6 +24,8 @@ const AUTH_FILES = [
   'lib/notifications.ts',
   'components/members-panel.tsx',
   'components/notification-bell.tsx',
+  'components/notification-preferences-panel.tsx',
+  'app/api/account/notification-preferences/route.ts',
   'app/api/notifications/route.ts',
   'components/org-api-keys.tsx',
   'app/invite/page.tsx',
