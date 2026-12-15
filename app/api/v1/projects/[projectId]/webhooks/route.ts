@@ -2,6 +2,7 @@ import { randomBytes } from 'crypto';
 import prisma from '@/lib/prisma';
 import { authenticateRequest, apiOk, apiError, corsPreflight, requireProject } from '@/lib/api';
 import { WEBHOOK_EVENTS } from '@/lib/webhook-events';
+import { checkProjectWebhookUrl } from '@/lib/safe-webhook';
 
 export const runtime = 'nodejs';
 export async function OPTIONS() {
@@ -49,8 +50,10 @@ export async function POST(req: Request, ctx: Ctx) {
   } catch {
     return apiError('invalid_json', 'Body must be JSON');
   }
-  if (!body.url?.startsWith('http')) {
-    return apiError('validation_error', 'url must be http(s)');
+  // Same rules as the send-time SSRF guard, without a lookup (DEV-32).
+  const urlCheck = checkProjectWebhookUrl(body.url);
+  if (!urlCheck.ok) {
+    return apiError('validation_error', urlCheck.message, 400, { reason: urlCheck.code });
   }
   const events = (body.events || ['publish']).filter((e) =>
     (EVENTS as readonly string[]).includes(e),
@@ -61,7 +64,7 @@ export async function POST(req: Request, ctx: Ctx) {
   const row = await prisma.webhookEndpoint.create({
     data: {
       projectId,
-      url: body.url,
+      url: body.url as string, // checked above: a non-string is refused
       events,
       secret,
       enabled: true,
