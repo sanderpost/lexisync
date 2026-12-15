@@ -69,6 +69,7 @@ export function aiSuggestion(opts: {
   text: string;
   source: string;
   model: string;
+  provider?: 'deepl' | 'google' | 'ai-gateway';
   maxLength?: number | null;
 }): Omit<Suggestion, 'n'> {
   const findings = liveChecks({
@@ -82,16 +83,27 @@ export function aiSuggestion(opts: {
     text: opts.text,
     score: 0,
     findings: findings.length ? findings : undefined,
-    pick: { kind: 'ai', model: opts.model },
+    pick: opts.provider
+      ? { kind: 'ai', model: opts.model, provider: opts.provider }
+      : { kind: 'ai', model: opts.model },
   };
 }
 
-/** Merge a client-held AI suggestion into the server list and renumber. */
+/** Merge client-held AI suggestions (one per provider) into the server list. */
+export function withAiSuggestions(
+  list: Suggestion[],
+  ai: Omit<Suggestion, 'n'>[] | null | undefined,
+): Suggestion[] {
+  if (!ai?.length) return list;
+  const rest = list.filter((s) => s.kind !== 'ai').map(({ n: _n, ...s }) => s);
+  return numberSuggestions([...rest, ...ai]);
+}
+
+/** Merge one client-held AI suggestion into the server list and renumber. */
 export function withAiSuggestion(
   list: Suggestion[],
   ai: Omit<Suggestion, 'n'> | null | undefined,
 ): Suggestion[] {
   if (!ai) return list;
-  const rest = list.filter((s) => s.kind !== 'ai').map(({ n: _n, ...s }) => s);
-  return numberSuggestions([...rest, ai]);
+  return withAiSuggestions(list, [ai]);
 }

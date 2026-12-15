@@ -9,6 +9,8 @@ import { aiTranslateSingle } from '@/lib/ai-translate';
 import { rateLimit } from '@/lib/rate-limit';
 import { buildTranslateSystemExtras } from '@/lib/i18n-intelligence/context';
 import { loadGlossary } from '@/lib/i18n-intelligence/jobs';
+import { parseAutoTranslateConfig, resolveProviderOrder } from '@/lib/i18n-intelligence/policy';
+import { getProvider } from '@/lib/i18n-intelligence/providers/registry';
 import { parseStyleGuide } from '@/lib/i18n-intelligence/style';
 import {
   aiSuggestion,
@@ -47,7 +49,7 @@ export async function POST(req: Request, ctx: { params: Promise<{ projectId: str
   try {
     const project = await prisma.project.findUniqueOrThrow({
       where: { id: projectId },
-      select: { referenceLng: true },
+      select: { referenceLng: true, autoTranslateConfig: true },
     });
     const ref = project.referenceLng || 'en';
     if (lng === ref) {
@@ -105,16 +107,58 @@ export async function POST(req: Request, ctx: { params: Promise<{ projectId: str
     if (userPrompt.length + systemExtras.length > settings.charBudgetPerRequest) {
       return NextResponse.json({ error: 'too_long' }, { status: 413 });
     }
-    const { content, usage } = await aiTranslateSingle({
-      userPrompt,
-      systemExtras: systemExtras || undefined,
-    });
-    const text = parseSingleTranslation(content);
-    if (!text) return NextResponse.json({ error: 'ai_bad_output' }, { status: 502 });
+    const order = resolveProviderOrder(parseAutoTranslateConfig(project.autoTranslateConfig));
+    const suggestions = [];
+    for (const providerId of order) {
+      try {
+        if (providerId === 'ai-gateway') {
+          const { content, usage } = await aiTranslateSingle({
+            userPrompt,
+            systemExtras: systemExtras || undefined,
+          });
+          const text = parseSingleTranslation(content);
+          if (!text) continue;
+          suggestions.push(
+            aiSuggestion({
+              text,
+              source,
+              model: usage.model,
+              provider: 'ai-gateway',
+              maxLength: key.maxLength,
+            }),
+          );
+          continue;
+        }
+        const res = await getProvider(providerId).translate({
+          items: [{ id: keyId, source }],
+          sourceLang: ref,
+          targetLang: lng,
+          systemExtras: systemExtras || undefined,
+          glossaryTerms,
+        });
+        const text = res.items[0]?.text;
+        if (!text || (providerId !== 'deepl' && providerId !== 'google')) continue;
+        suggestions.push(
+          aiSuggestion({
+            text,
+            source,
+            model: res.model || providerId,
+            provider: providerId,
+            maxLength: key.maxLength,
+          }),
+        );
+      } catch {
+        // One provider failing still leaves the others. The error is not
+        // returned: it can carry a redacted fragment, and Assist shows
+        // whatever did succeed.
+      }
+    }
+    if (!suggestions.length) return NextResponse.json({ error: 'ai_failed' }, { status: 502 });
     return NextResponse.json({
       keyId,
       lng,
-      suggestion: aiSuggestion({ text, source, model: usage.model, maxLength: key.maxLength }),
+      suggestion: suggestions[0],
+      suggestions,
     });
   } catch {
     return NextResponse.json({ error: 'ai_failed' }, { status: 502 });

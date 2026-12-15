@@ -498,10 +498,17 @@ export const nl: EditorCopyShape<typeof en> = {
     forbiddenAlt: ', gebruik "{{target}}"',
     term: '{{lang}}: "{{target}}" ({{kind}}){{notes}}',
   },
+  mtProvider: {
+    deepl: 'DeepL',
+    google: 'Google Translate',
+    openai: 'OpenAI',
+  },
   suggestion: {
     tm: 'TM {{score}}%',
     ai: 'AI',
     aiError: 'AI (met fout)',
+    aiProvider: '{{provider}}',
+    aiProviderError: '{{provider}} (met fout)',
     duplicate: 'Zelfde bron: {{key}}',
     glossary: 'Glossary: {{term}}',
   },

@@ -69,7 +69,7 @@ import {
 } from './language-grid';
 import { AssistPanel } from './assist-panel';
 import { useAiSuggestion, useAssist } from './use-assist';
-import { withAiSuggestion } from '@/lib/editor-v2/ai-assist';
+import { withAiSuggestions } from '@/lib/editor-v2/ai-assist';
 import type { Suggestion } from '@/lib/editor-v2/assist';
 import { ShortcutHelp, isMacPlatform } from './shortcut-help';
 import { PaneSplitter } from './pane-splitter';
@@ -413,8 +413,8 @@ function EditorWorkspace({ projectId, userId, access }: ShellProps) {
   // ED-10: single-key AI suggestion, merged into the Assist list.
   const aiCell = useAiSuggestion(projectId, assistLang ? activeRealId : null, assistLang);
   const suggestions = useMemo(
-    () => (assist.data ? withAiSuggestion(assist.data.suggestions, aiCell.suggestion) : []),
-    [assist.data, aiCell.suggestion],
+    () => (assist.data ? withAiSuggestions(assist.data.suggestions, aiCell.suggestions) : []),
+    [assist.data, aiCell.suggestions],
   );
   const aiRequest = aiCell.request;
   const aiEnabled = !!assist.data?.aiEnabled;
@@ -430,8 +430,8 @@ function EditorWorkspace({ projectId, userId, access }: ShellProps) {
       setMessage(t(`aiError.${r}`));
       return;
     }
-    const merged = withAiSuggestion(assist.data!.suggestions, r);
-    setMessage(aiReadyText(t, merged.find((s) => s.kind === 'ai')!.n));
+    const merged = withAiSuggestions(assist.data!.suggestions, r);
+    setMessage(aiReadyText(t, merged.find((s) => s.kind === 'ai')?.n ?? null));
   }, [aiEnabled, aiRequest, assist.data]);
   const acceptSuggestion = useCallback(
     (s: Suggestion) => {
