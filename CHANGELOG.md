@@ -10,6 +10,7 @@ from git tags `vX.Y.Z`. `lexisync-mcp` is versioned and published separately.
 ## [Unreleased]
 
 ### Added
+- Browser CI: axe on every editor right-panel tab and dialog (add key, shortcut help, view settings), and a long-task budget (< 200 ms) while scrolling and typing on 10k x 10 (P1-01, automatable part).
 - Content-Security-Policy enforcing, with nonces (P1-08). The policy was report-only; it is now
   enforced with a nonce per request (proxy.ts, lib/csp.ts) and 'strict-dynamic', with no
   'unsafe-inline' for scripts. Pages are rendered per request so every script carries the nonce.
