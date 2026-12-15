@@ -1,0 +1,106 @@
+name: LexiSync
+description: >
+  Sync, pull or publish translations with the LexiSync CLI.
+  The API key is masked and is not printed.
+
+inputs:
+  command:
+    description: 'sync, pull or publish'
+    required: true
+  format:
+    description: >
+      File format passed to the CLI (json-nested, json-flat, yaml, po,
+      xliff-1.2, xliff-2.0, android-xml, arb, strings, stringsdict, xcstrings, csv, xlsx).
+    required: false
+    default: ''
+  path:
+    description: >
+      Locale file or a {lng} pattern, relative to the workspace.
+      sync uses it as --file; pull uses it as --out. Example: locales/{lng}.json
+    required: false
+    default: ''
+  api-url:
+    description: LexiSync server URL (https://lexisync.example.com). No credentials in the URL.
+    required: true
+  api-key:
+    description: >
+      LexiSync API key (sk_…). Pass it from secrets. It is masked and never printed.
+    required: true
+  project:
+    description: Project id
+    required: true
+  language:
+    description: >
+      Optional language code. Leave empty with a {lng} path so every language is included.
+    required: false
+    default: ''
+  namespace:
+    description: Namespace for pull. The CLI default is common when this is empty.
+    required: false
+    default: ''
+  version:
+    description: Catalog version for pull (default latest) or the version name for publish (default production).
+    required: false
+    default: ''
+  cli-version:
+    description: >
+      workspace uses the CLI shipped with this action (the same commit).
+      A version such as 1.1.0 installs that release from npm.
+    required: false
+    default: workspace
+  create-pr:
+    description: >
+      After pull, commit the written files and open a pull request with GITHUB_TOKEN.
+      The workflow needs contents:write and pull-requests:write. Nothing is force-pushed.
+    required: false
+    default: 'false'
+  pr-branch:
+    description: Branch that receives the translation commit.
+    required: false
+    default: lexisync/translations
+  pr-title:
+    description: Pull request title.
+    required: false
+    default: 'chore: update translations'
+  commit-message:
+    description: Commit message for the translation update.
+    required: false
+    default: 'chore: update translations from LexiSync'
+  token:
+    description: Token used to open the pull request. Defaults to GITHUB_TOKEN.
+    required: false
+    default: ''
+  base-branch:
+    description: Base branch for the pull request.
+    required: false
+    default: main
+
+runs:
+  using: composite
+  steps:
+    - name: Setup Node
+      uses: actions/setup-node@v7
+      with:
+        node-version: '24'
+
+    - name: Run LexiSync
+      shell: bash
+      env:
+        INPUT_COMMAND: ${{ inputs.command }}
+        INPUT_FORMAT: ${{ inputs.format }}
+        INPUT_PATH: ${{ inputs.path }}
+        INPUT_API_URL: ${{ inputs.api-url }}
+        INPUT_API_KEY: ${{ inputs.api-key }}
+        INPUT_PROJECT: ${{ inputs.project }}
+        INPUT_LANGUAGE: ${{ inputs.language }}
+        INPUT_NAMESPACE: ${{ inputs.namespace }}
+        INPUT_VERSION: ${{ inputs.version }}
+        INPUT_CLI_VERSION: ${{ inputs.cli-version }}
+        INPUT_CREATE_PR: ${{ inputs.create-pr }}
+        INPUT_PR_BRANCH: ${{ inputs.pr-branch }}
+        INPUT_PR_TITLE: ${{ inputs.pr-title }}
+        INPUT_COMMIT_MESSAGE: ${{ inputs.commit-message }}
+        INPUT_TOKEN: ${{ inputs.token }}
+        INPUT_BASE_BRANCH: ${{ inputs.base-branch }}
+        LEXISYNC_ACTION_ROOT: ${{ github.action_path }}
+      run: node "${{ github.action_path }}/packages/github-action/run.js"
