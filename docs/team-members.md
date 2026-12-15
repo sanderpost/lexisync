@@ -1,12 +1,12 @@
 # Team members and invitations (P2-01)
 
-An organization has members with a role: `owner`, `admin` or `member`. (Finer roles per project and language come with P2-02.)
+An organization has members with a role: owner, admin, manager, developer, translator, reviewer or viewer (what each may do: [roles-and-permissions.md](roles-and-permissions.md)). Translators and reviewers also get a list of languages. The older role `member` counts as manager.
 
 | Who | May |
 | --- | --- |
 | owner | invite, change roles and remove anyone, including other owners |
 | admin | invite, change roles and remove admins and members; never touches owners |
-| member | see the member list |
+| other roles | see the member list |
 
 The last owner of an organization cannot be removed or demoted (`409 last_owner`).
 

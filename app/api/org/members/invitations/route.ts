@@ -22,12 +22,17 @@ export async function POST(req: Request) {
     windowMs: 60 * 60 * 1000,
   });
   if (!rl.ok) return NextResponse.json({ error: 'rate_limited' }, { status: 429 });
-  const body = (await req.json().catch(() => null)) as { email?: unknown; role?: unknown } | null;
+  const body = (await req.json().catch(() => null)) as {
+    email?: unknown;
+    role?: unknown;
+    languages?: unknown;
+  } | null;
   if (!body) return NextResponse.json({ error: 'invalid_json' }, { status: 400 });
   const result = await inviteMember({
     organizationId: ctx.organizationId,
     email: body.email,
     role: body.role,
+    languages: body.languages,
     actor: ctx.actor,
     baseUrl: appBaseUrl(req),
     lng: resolveAuthLang({

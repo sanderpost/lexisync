@@ -102,7 +102,14 @@ export const nl: AuthCopy = {
     cancel: 'Annuleren',
     limit:
       'Deze organisatie mag maximaal {{max}} leden hebben, inclusief openstaande uitnodigingen.',
+    languages: 'Talen',
+    languagesOf: 'Talen van {{name}}',
+    languagesSave: 'Opslaan',
+    noLanguages: 'Nog geen',
+    languagesHint:
+      "Taalcodes gescheiden door komma's, bijvoorbeeld nl, de. Vertalers en reviewers kunnen alleen in deze talen werken.",
     invite: {
+      languages: 'Talen',
       title: 'Iemand uitnodigen',
       email: 'E-mailadres',
       role: 'Rol',
@@ -123,6 +130,7 @@ export const nl: AuthCopy = {
     error: {
       generic: 'Dat is niet gelukt. Probeer het opnieuw.',
       invalid_email: 'Vul een geldig e-mailadres in.',
+      invalid_languages: "Vul geldige taalcodes in, gescheiden door komma's.",
       invalid_role: 'Kies een rol.',
       forbidden: 'Je mag dit niet doen.',
       unauthorized: 'Log opnieuw in om verder te gaan.',
@@ -165,7 +173,11 @@ export const nl: AuthCopy = {
     role: {
       owner: 'eigenaar',
       admin: 'beheerder',
-      member: 'lid',
+      manager: 'manager',
+      developer: 'ontwikkelaar',
+      translator: 'vertaler',
+      reviewer: 'reviewer',
+      viewer: 'lezer',
     },
     mail: {
       subject: '{{inviter}} heeft je uitgenodigd voor {{org}} op LexiSync',

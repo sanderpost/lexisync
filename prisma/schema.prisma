@@ -94,7 +94,10 @@ model Membership {
   user           User         @relation(fields: [userId], references: [id], onDelete: Cascade)
   organizationId String
   organization   Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
-  role           String       @default("owner") // owner | admin | member
+  /// owner | admin | manager | developer | translator | reviewer | viewer (P2-02; legacy "member" counts as manager)
+  role           String       @default("owner")
+  /// Assigned languages for translator and reviewer (P2-02); ignored for other roles.
+  languages      String[]     @default([])
   createdAt      DateTime     @default(now())
 
   @@unique([userId, organizationId])
@@ -110,8 +113,10 @@ model Invitation {
   organization   Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
   /// Lower-cased address the invitation is for; the account that accepts must have this email.
   email          String
-  /// owner | admin | member
+  /// owner | admin | manager | developer | translator | reviewer | viewer
   role           String       @default("member")
+  /// Assigned languages for translator and reviewer.
+  languages      String[]     @default([])
   tokenHash      String       @unique
   expiresAt      DateTime
   acceptedAt     DateTime?

@@ -21,10 +21,17 @@ import { authText, type AuthLang } from '@/lib/auth-i18n';
 import { getLimits, isUnlimited, limitMessage } from '@/lib/limits';
 import { isLocalAuthEnabled } from '@/lib/deploy-mode';
 import { isValidEmail, normalizeEmail } from '@/lib/password-reset';
+import {
+  ROLES,
+  isLanguageScoped,
+  normalizeLanguageList,
+  normalizeRole,
+  type Role,
+} from '@/lib/permissions';
 
 export const INVITE_TTL_MS = 7 * 24 * 60 * 60 * 1000;
-export const MEMBER_ROLES = ['owner', 'admin', 'member'] as const;
-export type MemberRole = (typeof MEMBER_ROLES)[number];
+export const MEMBER_ROLES = ROLES;
+export type MemberRole = Role;
 
 export type MemberActor = {
   userId: string | null;
@@ -44,19 +51,33 @@ const fail = (error: string, status: number, message?: string): Fail => ({
   ...(message ? { message } : {}),
 });
 
+/** A role from a request or an old row; the legacy 'member' stands for 'manager' (P2-02). */
+export function parseRole(value: unknown): MemberRole | null {
+  return typeof value === 'string' ? normalizeRole(value) : null;
+}
+
 export function isMemberRole(value: unknown): value is MemberRole {
-  return typeof value === 'string' && (MEMBER_ROLES as readonly string[]).includes(value);
+  return parseRole(value) !== null;
+}
+
+/** Languages only matter for translators and reviewers; others always get none stored. */
+function languagesFor(role: MemberRole, value: unknown): string[] | null {
+  const list = normalizeLanguageList(value);
+  if (list === null) return null;
+  return isLanguageScoped(role) ? list : [];
 }
 
 /** Owners and admins manage members and invitations. */
 export function canManageMembers(role: string | null | undefined): boolean {
-  return role === 'owner' || role === 'admin';
+  const r = normalizeRole(role);
+  return r === 'owner' || r === 'admin';
 }
 
 /** May `actor` grant, change or remove a member who has (or gets) `role`? Admins never touch owners. */
 export function mayTouchRole(actorRole: string | null | undefined, role: string): boolean {
-  if (actorRole === 'owner') return true;
-  return actorRole === 'admin' && role !== 'owner';
+  const actor = normalizeRole(actorRole);
+  if (actor === 'owner') return true;
+  return actor === 'admin' && normalizeRole(role) !== 'owner';
 }
 
 export function hashInviteToken(token: string): string {
@@ -106,6 +127,7 @@ export async function listMembers(organizationId: string, now = new Date()) {
       orderBy: { createdAt: 'asc' },
       select: {
         role: true,
+        languages: true,
         createdAt: true,
         user: { select: { id: true, name: true, email: true, lastLoginAt: true } },
       },
@@ -117,6 +139,7 @@ export async function listMembers(organizationId: string, now = new Date()) {
         id: true,
         email: true,
         role: true,
+        languages: true,
         expiresAt: true,
         createdAt: true,
         invitedByEmail: true,
@@ -128,14 +151,16 @@ export async function listMembers(organizationId: string, now = new Date()) {
       userId: m.user.id,
       name: m.user.name,
       email: m.user.email,
-      role: m.role,
+      role: normalizeRole(m.role) ?? 'viewer',
+      languages: m.languages,
       joinedAt: m.createdAt.toISOString(),
       lastActiveAt: lastActive(m.user),
     })),
     invitations: invites.map((i) => ({
       id: i.id,
       email: i.email,
-      role: i.role,
+      role: normalizeRole(i.role) ?? 'viewer',
+      languages: i.languages,
       expiresAt: i.expiresAt.toISOString(),
       createdAt: i.createdAt.toISOString(),
       invitedBy: i.invitedByEmail,
@@ -185,7 +210,13 @@ async function limitReached(organizationId: string, now: Date, skipEmail?: strin
 export type InviteResult =
   | {
       ok: true;
-      invitation: { id: string; email: string; role: MemberRole; expiresAt: string };
+      invitation: {
+        id: string;
+        email: string;
+        role: MemberRole;
+        languages: string[];
+        expiresAt: string;
+      };
       url: string;
       emailed: boolean;
     }
@@ -196,6 +227,8 @@ export async function inviteMember(opts: {
   organizationId: string;
   email: unknown;
   role: unknown;
+  /** Assigned languages for a translator or reviewer. */
+  languages?: unknown;
   actor: MemberActor;
   baseUrl: string;
   /** Mail language when the invitee has no stored locale. */
@@ -205,8 +238,11 @@ export async function inviteMember(opts: {
   const now = opts.now ?? new Date();
   const email = normalizeEmail(opts.email);
   if (!isValidEmail(email)) return fail('invalid_email', 400);
-  if (!isMemberRole(opts.role)) return fail('invalid_role', 400);
-  if (!mayTouchRole(opts.actor.role, opts.role)) return fail('forbidden', 403);
+  const role = parseRole(opts.role);
+  if (!role) return fail('invalid_role', 400);
+  const languages = languagesFor(role, opts.languages);
+  if (!languages) return fail('invalid_languages', 400);
+  if (!mayTouchRole(opts.actor.role, role)) return fail('forbidden', 403);
 
   const existing = await prisma.user.findUnique({
     where: { email },
@@ -236,7 +272,8 @@ export async function inviteMember(opts: {
       data: {
         organizationId: opts.organizationId,
         email,
-        role: opts.role as MemberRole,
+        role,
+        languages,
         tokenHash: hashInviteToken(token),
         expiresAt,
         invitedById: opts.actor.userId,
@@ -258,7 +295,7 @@ export async function inviteMember(opts: {
             url,
             orgName: org.name,
             inviter: opts.actor.email || org.name,
-            role: opts.role as string,
+            role,
           },
           lng,
         ),
@@ -275,7 +312,8 @@ export async function inviteMember(opts: {
     {
       organizationId: opts.organizationId,
       invitationId: invitation.id,
-      role: opts.role as string,
+      role,
+      languages: languages.join(','),
       emailed,
     },
   );
@@ -284,7 +322,8 @@ export async function inviteMember(opts: {
     invitation: {
       id: invitation.id,
       email,
-      role: opts.role as MemberRole,
+      role,
+      languages,
       expiresAt: expiresAt.toISOString(),
     },
     url,
@@ -333,34 +372,50 @@ export async function changeMemberRole(opts: {
   organizationId: string;
   userId: string;
   role: unknown;
+  /** Languages for a translator or reviewer; left as they are when omitted and the role stays language-scoped. */
+  languages?: unknown;
   actor: MemberActor;
-}): Promise<{ ok: true; role: MemberRole } | Fail> {
-  if (!isMemberRole(opts.role)) return fail('invalid_role', 400);
-  const role: MemberRole = opts.role;
+}): Promise<{ ok: true; role: MemberRole; languages: string[] } | Fail> {
+  const role = parseRole(opts.role);
+  if (!role) return fail('invalid_role', 400);
   const m = await prisma.membership.findUnique({
     where: { userId_organizationId: { userId: opts.userId, organizationId: opts.organizationId } },
-    select: { id: true, role: true, user: { select: { email: true, name: true } } },
+    select: {
+      id: true,
+      role: true,
+      languages: true,
+      user: { select: { email: true, name: true } },
+    },
   });
   if (!m) return fail('not_found', 404);
+  const current = normalizeRole(m.role);
+  const languages =
+    opts.languages === undefined && isLanguageScoped(role) && isLanguageScoped(current)
+      ? m.languages
+      : languagesFor(role, opts.languages);
+  if (!languages) return fail('invalid_languages', 400);
   if (!mayTouchRole(opts.actor.role, m.role) || !mayTouchRole(opts.actor.role, role)) {
     return fail('forbidden', 403);
   }
-  if (m.role === role) return { ok: true, role };
-  if (m.role === 'owner' && (await ownerCount(opts.organizationId)) <= 1) {
+  const sameLanguages =
+    languages.length === m.languages.length && languages.every((l, i) => l === m.languages[i]);
+  if (current === role && sameLanguages) return { ok: true, role, languages };
+  if (current === 'owner' && role !== 'owner' && (await ownerCount(opts.organizationId)) <= 1) {
     return fail('last_owner', 409);
   }
-  await prisma.membership.update({ where: { id: m.id }, data: { role } });
+  await prisma.membership.update({ where: { id: m.id }, data: { role, languages } });
   await audit(
     'org.member.role_change',
     opts.actor,
     { userId: opts.userId, email: m.user.email, name: m.user.name },
     {
       organizationId: opts.organizationId,
-      from: m.role,
+      from: current ?? m.role,
       to: role,
+      languages: languages.join(','),
     },
   );
-  return { ok: true, role };
+  return { ok: true, role, languages };
 }
 
 export async function removeMember(opts: {
@@ -405,6 +460,7 @@ type OpenInvitation = {
   organizationId: string;
   email: string;
   role: string;
+  languages: string[];
   expiresAt: Date;
   organization: { name: string };
 };
@@ -419,6 +475,7 @@ async function findOpenInvitation(token: unknown, now: Date): Promise<OpenInvita
       organizationId: true,
       email: true,
       role: true,
+      languages: true,
       expiresAt: true,
       acceptedAt: true,
       revokedAt: true,
@@ -439,6 +496,7 @@ export async function previewInvitation(
       organization: string;
       email: string;
       role: string;
+      languages: string[];
       expiresAt: string;
       accountExists: boolean;
       localAuth: boolean;
@@ -452,7 +510,8 @@ export async function previewInvitation(
     ok: true,
     organization: inv.organization.name,
     email: inv.email,
-    role: inv.role,
+    role: normalizeRole(inv.role) ?? 'viewer',
+    languages: inv.languages,
     expiresAt: inv.expiresAt.toISOString(),
     accountExists: Boolean(user),
     localAuth: isLocalAuthEnabled(),
@@ -495,7 +554,12 @@ export async function acceptInvitation(
     if (res.count !== 1) return false;
     if (!already) {
       await tx.membership.create({
-        data: { userId: user.id, organizationId: inv.organizationId, role: inv.role },
+        data: {
+          userId: user.id,
+          organizationId: inv.organizationId,
+          role: normalizeRole(inv.role) ?? 'viewer',
+          languages: inv.languages,
+        },
       });
     }
     return true;
@@ -556,7 +620,12 @@ export async function registerWithInvitation(
       });
       await tx.invitation.update({ where: { id: inv.id }, data: { acceptedById: created.id } });
       await tx.membership.create({
-        data: { userId: created.id, organizationId: inv.organizationId, role: inv.role },
+        data: {
+          userId: created.id,
+          organizationId: inv.organizationId,
+          role: normalizeRole(inv.role) ?? 'viewer',
+          languages: inv.languages,
+        },
       });
       return created;
     });

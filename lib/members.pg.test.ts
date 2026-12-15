@@ -52,7 +52,12 @@ describe.skipIf(!url)('P2-01 members on Postgres', () => {
     });
 
     // new local account from a link; the same link cannot be used again
-    const inv2 = await m.inviteMember({ ...base, email: tag + '-n@x.nl', role: 'member' });
+    const inv2 = await m.inviteMember({
+      ...base,
+      email: tag + '-n@x.nl',
+      role: 'translator',
+      languages: ['nl', 'de'],
+    });
     const token2 = new URL((inv2 as { url: string }).url).searchParams.get('token')!;
     const reg = await m.registerWithInvitation({
       token: token2,
@@ -68,7 +73,8 @@ describe.skipIf(!url)('P2-01 members on Postgres', () => {
     const nina = await prisma.membership.findFirst({
       where: { organizationId: org.id, user: { email: tag + '-n@x.nl' } },
     });
-    expect(nina?.role).toBe('member');
+    expect(nina?.role).toBe('translator');
+    expect(nina?.languages).toEqual(['nl', 'de']);
     const listed = await m.listMembers(org.id);
     expect(listed.members).toHaveLength(3);
     expect(listed.invitations).toHaveLength(0);
