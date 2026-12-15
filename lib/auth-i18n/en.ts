@@ -299,6 +299,18 @@ export const en = {
       unread: 'Unread',
       close: 'Close notifications',
     },
+    prefs: {
+      title: 'Notifications',
+      intro:
+        'Choose which events notify you, and how. A change is saved at once. This applies to your account in every organization.',
+      eventColumn: 'Event',
+      checkbox: '{{type}}: {{channel}}',
+      loading: 'Loading your notification settings…',
+      loadFailed: 'Could not load your notification settings.',
+      saved: 'Saved.',
+      saveFailed: 'Could not save this change. Try again.',
+      smtpOff: 'Email is not set up on this instance, so no email is sent.',
+    },
     mail: {
       open: 'Open in LexiSync:',
       footer:
