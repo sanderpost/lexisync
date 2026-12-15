@@ -259,4 +259,39 @@ export const en = {
       copy_failed: 'Could not copy. Select the key and copy it yourself.',
     },
   },
+  notifications: {
+    types: {
+      invite: 'Invitations',
+      mention: '@mentions',
+      review_queue: 'Review queue',
+      job_done: 'Finished jobs',
+      publish_failed: 'Failed publishes',
+    },
+    channels: { in_app: 'In the app', email: 'Email' },
+    invite: {
+      title: '{{inviter}} invited you to {{org}}',
+      body: '{{inviter}} invited you to join {{org}} on LexiSync as {{role}}.',
+    },
+    mention: {
+      title: '{{actor}} mentioned you',
+      body: '{{actor}} mentioned you in a comment on {{key}} in {{project}}.',
+    },
+    review_queue: {
+      title: 'Review queue in {{project}}',
+      body: '{{count}} translations in {{project}} are waiting for review (limit: {{threshold}}).',
+    },
+    job_done: {
+      title: 'Translation job finished in {{project}}',
+      body: 'The translation job in {{project}} finished: {{done}} of {{total}} items translated.',
+    },
+    publish_failed: {
+      title: 'Publishing failed in {{project}}',
+      body: 'Publishing {{version}} of {{project}} failed.',
+    },
+    mail: {
+      open: 'Open in LexiSync:',
+      footer:
+        'You receive this email because of your notification settings. You can change them in LexiSync under Settings > Notifications.',
+    },
+  },
 } as const;
