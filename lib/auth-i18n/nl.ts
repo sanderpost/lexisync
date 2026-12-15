@@ -298,6 +298,15 @@ export const nl: AuthCopy = {
       openai: 'OpenAI',
     },
   },
+  projectWebhooks: {
+    errors: {
+      invalid_url: 'Dit is geen geldige webhook-URL.',
+      not_http: 'De webhook-URL moet met http:// of https:// beginnen.',
+      credentials: 'De webhook-URL mag geen gebruikersnaam of wachtwoord bevatten.',
+      blocked_address:
+        'Deze webhook-URL wijst naar een privé- of intern adres, en dat is niet toegestaan. De beheerder van deze LexiSync kan het toestaan met WEBHOOK_ALLOW_PRIVATE_HOSTS.',
+    },
+  },
   notifications: {
     types: {
       invite: 'Uitnodigingen',
@@ -443,6 +452,45 @@ export const nl: AuthCopy = {
       open: 'Openen in LexiSync:',
       footer:
         'Je ontvangt deze e-mail vanwege je meldingsinstellingen. Je kunt ze wijzigen in LexiSync onder Instellingen > Meldingen.',
+    },
+  },
+  totp: {
+    title: 'Tweestapsverificatie',
+    intro: 'Beveilig je account extra met een authenticator-app bij het inloggen.',
+    off: 'Tweestapsverificatie staat uit.',
+    on: 'Tweestapsverificatie staat aan.',
+    loading: 'Tweestapsverificatie laden…',
+    loadFailed: 'De instellingen voor tweestapsverificatie konden niet worden geladen.',
+    start: 'Tweestapsverificatie instellen',
+    qrAlt: 'QR-code voor de authenticator-app',
+    manual: 'Of voer dit geheim handmatig in',
+    code: 'Verificatiecode',
+    confirm: 'Bevestigen en herstelcodes tonen',
+    working: 'Even wachten…',
+    cancel: 'Annuleren',
+    recoveryTitle: 'Bewaar je herstelcodes',
+    recoveryBody:
+      'Deze 10 codes worden één keer getoond. Elke code werkt één keer als je de authenticator-app kwijt bent. Bewaar ze op een veilige plek.',
+    recoveryDone: 'Ik heb de codes opgeslagen',
+    disable: 'Tweestapsverificatie uitzetten',
+    disableHelp: 'Vul een huidige verificatiecode of een herstelcode in.',
+    signInTitle: 'Controleer je authenticator',
+    signInIntro: 'Vul de code uit je authenticator-app in, of een herstelcode.',
+    signInSubmit: 'Verder',
+    signInBack: 'Terug naar inloggen',
+    requiredBanner:
+      'Deze organisatie vereist tweestapsverificatie. Stel die in om LexiSync te blijven gebruiken.',
+    orgLabel: 'Tweestapsverificatie verplichten',
+    orgHelp: 'Mensen zonder tweestapsverificatie worden hierheen geleid om die in te stellen.',
+    error: {
+      generic: 'Dat is niet gelukt. Probeer het opnieuw.',
+      already_enabled: 'Tweestapsverificatie staat al aan.',
+      not_pending: 'Begin de installatie opnieuw.',
+      invalid_code: 'Deze code is niet geldig.',
+      rate_limited: 'Te veel pogingen. Probeer het later opnieuw.',
+      unauthorized: 'Log opnieuw in om verder te gaan.',
+      totp_expired: 'Deze inlogstap is verlopen. Log opnieuw in.',
+      forbidden: 'Alleen een eigenaar of beheerder kan dit wijzigen.',
     },
   },
 };

@@ -1,7 +1,7 @@
 import { safeReturnTo } from '@/lib/safe-return-to';
 import { NextResponse } from 'next/server';
 import { fetchProviderProfile, upsertUserFromOAuth, type OAuthProvider } from '@/lib/oauth';
-import { getSession, startLoginSession } from '@/lib/session';
+import { getSession, startLoginSession, startTotpChallenge } from '@/lib/session';
 import prisma from '@/lib/prisma';
 import { recordLoginEvent } from '@/lib/audit-log';
 
@@ -59,16 +59,29 @@ export async function GET(req: Request, ctx: Ctx) {
     const profile = await fetchProviderProfile(provider, code);
     const { user, organizationId } = await upsertUserFromOAuth(profile);
 
-    session.oauthState = undefined;
-    session.oauthProvider = undefined;
-    session.oauthReturnTo = undefined;
-    await startLoginSession({
+    const org = await prisma.organization.findUnique({ where: { id: organizationId } });
+    let dest = returnTo;
+    if (org && !org.onboardingComplete) {
+      dest = `/onboarding/${org.onboardingStep || 1}`;
+    }
+
+    const identity = {
       userId: user.id,
       email: user.email,
       name: user.name || profile.name || undefined,
       image: user.image || profile.image || undefined,
       organizationId,
-    });
+    };
+    if (user.totpEnabledAt) {
+      // OAuth succeeded. Stay logged out until the authenticator code matches.
+      await startTotpChallenge({ ...identity, returnTo: dest, provider });
+      return NextResponse.redirect(new URL('/login/two-factor', req.url));
+    }
+
+    session.oauthState = undefined;
+    session.oauthProvider = undefined;
+    session.oauthReturnTo = undefined;
+    await startLoginSession(identity);
 
     await recordLoginEvent({
       userId: user.id,
@@ -78,12 +91,6 @@ export async function GET(req: Request, ctx: Ctx) {
       userAgent,
       success: true,
     });
-
-    const org = await prisma.organization.findUnique({ where: { id: organizationId } });
-    let dest = returnTo;
-    if (org && !org.onboardingComplete) {
-      dest = `/onboarding/${org.onboardingStep || 1}`;
-    }
 
     return NextResponse.redirect(new URL(dest, req.url));
   } catch (e) {

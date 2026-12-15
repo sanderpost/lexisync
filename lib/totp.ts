@@ -6,6 +6,7 @@
  * not log, and its error text never includes a secret or a code.
  */
 import { createHash, createHmac, randomBytes, timingSafeEqual } from 'crypto';
+import QRCode from 'qrcode';
 import { decryptSecret, encryptSecret } from '@/lib/secrets-crypto';
 
 const BASE32 = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ234567';
@@ -140,11 +141,21 @@ export function hashRecoveryCode(code: string): string | null {
   return createHash('sha256').update(norm).digest('hex');
 }
 
+/** Hash of a code this module generated (`XXXXX-XXXXX`). It is always usable. */
+export function hashGeneratedRecoveryCode(code: string): string {
+  return createHash('sha256').update(code.replace(/-/g, '')).digest('hex');
+}
+
 /** Compare a typed code with a stored hash. A bad code or a bad hash is false. */
 export function recoveryCodeMatches(code: string, hash: string): boolean {
   const gotHex = hashRecoveryCode(code);
   if (!gotHex || !/^[0-9a-f]{64}$/.test(hash)) return false;
   return timingSafeEqual(Buffer.from(gotHex, 'hex'), Buffer.from(hash, 'hex'));
+}
+
+/** SVG QR of an otpauth URI. The markup does not contain the secret as text. */
+export async function totpQrSvg(uri: string): Promise<string> {
+  return QRCode.toString(uri, { type: 'svg', margin: 1, errorCorrectionLevel: 'M' });
 }
 
 export function sealTotpSecret(secret: string): string {

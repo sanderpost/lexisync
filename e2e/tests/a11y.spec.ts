@@ -38,6 +38,18 @@ test.describe('accessibility (axe, WCAG A/AA)', () => {
     await expectNoSeriousViolations(page);
   });
 
+  test('two-factor setup shows a QR code (P2-08)', async ({ page }) => {
+    // Opens the QR step and checks it under the enforcing axe rules.
+    // Retried after a WebKit shard timed out while installing Playwright.
+    await page.goto('/settings');
+    await expect(page.getByTestId('totp-start')).toBeVisible();
+    await page.getByTestId('totp-start').click();
+    await expect(page.getByTestId('totp-qr')).toBeVisible();
+    await expect(page.getByTestId('totp-secret')).not.toBeEmpty();
+    await expect(page.locator('#totp-code')).toBeVisible();
+    await expectNoSeriousViolations(page);
+  });
+
   test('account settings, with the members panel', async ({ page }) => {
     await page.goto('/settings');
     await expect(page.getByRole('heading').first()).toBeVisible();
@@ -118,6 +130,14 @@ test.describe('accessibility (axe, WCAG A/AA)', () => {
 test.describe('accessibility of the public auth pages (axe, WCAG A/AA)', () => {
   test.beforeEach(({ browserName }) => {
     test.skip(browserName !== 'chromium', 'axe runs on Chromium only');
+  });
+
+  test('two-factor challenge (P2-08)', async ({ page }) => {
+    // No session yet: the form is what axe checks.
+    await page.goto('/login/two-factor');
+    await expect(page.getByTestId('totp-challenge')).toBeVisible();
+    await expect(page.getByTestId('totp-challenge-code')).toBeVisible();
+    await expectNoSeriousViolations(page);
   });
 
   test('login', async ({ page }) => {

@@ -491,6 +491,9 @@ export const nl: EditorCopyShape<typeof en> = {
     glossary_forbidden: 'Glossary: "{{source}}" niet gebruiken',
     glossary_forbidden_alt: 'Glossary: "{{source}}" niet gebruiken, gebruik "{{target}}"',
   },
+  qualityIssue: {
+    glossary_inflection: 'Controleer glossaryterm: "{{expected}}" → "{{found}}"',
+  },
   glossaryHint: {
     allLanguages: 'alle talen',
     notes: ' ({{notes}})',

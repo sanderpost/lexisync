@@ -1,5 +1,10 @@
 import { describe, it, expect } from 'vitest';
-import { isTransientError, machineTranslationRejectReason, redactSecrets } from './provider';
+import {
+  checkMachineTranslation,
+  isTransientError,
+  machineTranslationRejectReason,
+  redactSecrets,
+} from './provider';
 import type { GlossaryTerm } from './types';
 
 describe('isTransientError', () => {
@@ -134,5 +139,42 @@ describe('redactSecrets', () => {
 
   it('returns text that has nothing to redact', () => {
     expect(redactSecrets('plain error', [])).toBe('plain error');
+  });
+});
+
+describe('checkMachineTranslation', () => {
+  const required = term({ kind: 'required', caseSensitive: true });
+
+  it('returns the inflection instead of a glossary reason', () => {
+    const out = checkMachineTranslation('Click Checkout', 'Klik op Afrekening', [required]);
+    expect(out.reason).toBeNull();
+    expect(out.glossaryInflection).toEqual([
+      { termId: 'g1', term: 'Checkout', expected: 'Afrekenen', found: 'Afrekening' },
+    ]);
+    // the strict helper keeps treating it as a glossary failure
+    expect(machineTranslationRejectReason('Click Checkout', 'Klik op Afrekening', [required])).toBe(
+      'glossary',
+    );
+  });
+
+  it('keeps a missing term, a forbidden term, placeholders and ICU as reasons', () => {
+    expect(checkMachineTranslation('Click Checkout', 'Klik hier', [required]).reason).toBe(
+      'glossary',
+    );
+    expect(
+      checkMachineTranslation('Hello', 'Hello Foo', [
+        term({ kind: 'forbidden', sourceTerm: 'Foo', targetTerm: null }),
+      ]).reason,
+    ).toBe('glossary');
+    expect(
+      checkMachineTranslation('Hi {{name}} Checkout', 'Hoi Afrekening', [required]).reason,
+    ).toBe('placeholder_mismatch');
+    expect(
+      checkMachineTranslation(
+        '{count, plural, one {# item} other {# items}}',
+        '{count, plural, one {# item}}',
+        [term({ kind: 'required', sourceTerm: 'items', targetTerm: 'items' })],
+      ).reason,
+    ).toBe('missing_plural_form');
   });
 });
