@@ -25,6 +25,7 @@ const FILES = [
   ...list('lib/editor-v2'),
   'components/project-nav-tree.tsx',
   'components/publish-notice.tsx',
+  'components/my-tasks.tsx',
 ];
 
 /** Reviewed exceptions: prose-looking text that is not user-facing copy. */

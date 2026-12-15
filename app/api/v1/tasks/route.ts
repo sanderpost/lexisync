@@ -19,5 +19,5 @@ export async function GET(req: Request) {
     viewerId: await credentialUserId(auth.org.credentialId),
     status,
   });
-  return apiOk({ tasks });
+  return apiOk({ tasks, manage: auth.org.access.can('tasks.manage') });
 }
