@@ -262,6 +262,8 @@ export const en = {
   progressChip: '{{lang}}: {{translated}}% translated, {{reviewed}}% reviewed',
   progressTranslated: '{{percent}}%: show untranslated keys in {{lang}}',
   progressReviewed: '{{percent}}%: show keys to review in {{lang}}',
+  progressToReview: '{{count}} to review in {{lang}}',
+  toReviewCount: '{{count}} to review',
   noAttention: 'Nothing left that needs attention in {{lang}}.',
   noAttentionMore:
     'Nothing left that needs attention in {{lang}} among the loaded keys; scroll to load more.',
@@ -271,6 +273,14 @@ export const en = {
   approveSource: 'The source language does not need review.',
   approved: 'Approved',
   reopened: 'Reopened for review',
+  rejected: 'Rejected',
+  rejectEmpty: 'Nothing to reject: there is no translation yet.',
+  rejectDraft: 'Nothing to reject: this is a draft. Save it with Enter first.',
+  rejectTitle: 'Reject {{lang}}',
+  rejectReasonLabel: 'Reason',
+  rejectReasonHint: 'A reason is required.',
+  rejectCancel: 'Cancel',
+  rejectSubmit: 'Reject',
   reviewFailed: 'Review failed',
   conflictTitle: '{{author}} changed this translation in the meantime. Nothing was overwritten.',
   conflictSomeoneElse: 'Someone else',
@@ -444,6 +454,7 @@ export const en = {
     },
     review: {
       approve: 'Approve (not when there are errors)',
+      reject: 'Reject with a reason',
       reopen: 'Reopen for review',
     },
     view: {

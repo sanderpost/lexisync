@@ -253,6 +253,7 @@ export async function POST(req: Request) {
           keyId,
           languageCode: typeof body.languageCode === 'string' ? body.languageCode : undefined,
           value: typeof body.value === 'string' ? body.value : undefined,
+          reason: typeof body.reason === 'string' ? body.reason : undefined,
           actor: { userId: actor.userId, email: actor.email },
         });
         return NextResponse.json(result);

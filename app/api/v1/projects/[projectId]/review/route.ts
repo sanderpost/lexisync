@@ -37,6 +37,7 @@ export async function POST(req: Request, ctx: Ctx) {
     namespace?: string;
     languageCode?: string;
     value?: string;
+    reason?: string;
   };
   try {
     body = await req.json();
@@ -90,6 +91,7 @@ export async function POST(req: Request, ctx: Ctx) {
       keyId,
       languageCode: body.languageCode,
       value: body.value,
+      reason: body.reason,
       actor: { userId: null, email: null },
     });
     return apiOk(result);

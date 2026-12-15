@@ -113,11 +113,16 @@ export function EditorSidebar({
               onChange={(e) => onFiltersChange({ ...filters, lang: e.target.value })}
               className="h-6 rounded border border-lx-line bg-white px-1 font-mono text-[11px]"
             >
-              {languages.map((l) => (
-                <option key={l} value={l}>
-                  {l}
-                </option>
-              ))}
+              {languages.map((l) => {
+                const waiting = counts?.progress[l]?.toReview;
+                return (
+                  <option key={l} value={l}>
+                    {typeof waiting === 'number'
+                      ? `${l} · ${t('toReviewCount', { count: waiting })}`
+                      : l}
+                  </option>
+                );
+              })}
             </select>
           </div>
           <ul className="space-y-0.5">

@@ -5,6 +5,14 @@ import { upsertTmFromApproved } from '@/lib/i18n-intelligence/tm-store';
 
 export type ReviewAction = 'approve' | 'reject' | 'reopen' | 'edit_and_approve';
 
+/** A reject reason, trimmed and capped. Empty means no reason was given. */
+export function reviewReasonText(reason: string | null | undefined): string | null {
+  if (typeof reason !== 'string') return null;
+  const trimmed = reason.trim();
+  if (!trimmed) return null;
+  return trimmed.slice(0, 2000);
+}
+
 export type ReviewResult = {
   translationId: string;
   reviewStatus: string;
@@ -27,6 +35,8 @@ export async function applyReview(opts: {
   actor?: { userId?: string | null; email?: string | null };
   /** Editor v2 (ED-11): approve also clears stale, like a single approve in the editor. */
   clearStale?: boolean;
+  /** P2-05: why this value was rejected. Ignored for other actions. */
+  reason?: string | null;
 }): Promise<ReviewResult> {
   let translation = opts.translationId
     ? await prisma.translation.findUnique({ where: { id: opts.translationId } })
@@ -75,6 +85,7 @@ export async function applyReview(opts: {
       data: {
         reviewStatus: 'approved',
         approvedRevisionId: written.revisionId,
+        reviewReason: null,
         stale: false,
       },
     });
@@ -87,6 +98,7 @@ export async function applyReview(opts: {
       data: {
         reviewStatus: 'approved',
         approvedRevisionId: translation.currentRevisionId,
+        reviewReason: null,
         ...(opts.clearStale ? { stale: false } : {}),
       },
     });
@@ -95,6 +107,7 @@ export async function applyReview(opts: {
       where: { id: translation.id },
       data: {
         reviewStatus: 'rejected',
+        reviewReason: reviewReasonText(opts.reason),
         // keep approvedRevisionId as last known good (if any)
       },
     });
@@ -104,6 +117,7 @@ export async function applyReview(opts: {
       data: {
         reviewStatus: 'unreviewed',
         approvedRevisionId: null,
+        reviewReason: null,
       },
     });
   } else {

@@ -91,6 +91,7 @@ instances.
 | `20261215170000_add_totp` | Additive, no backfill (`User.totpSecretEnc`, `User.totpEnabledAt`, `User.totpPendingEnc`, `Organization.requireTwoFactor` default false, table `TotpRecoveryCode`) |
 | `20261215180000_add_tasks` | Additive (`Task`, `TaskKey`) |
 | `20261215190000_add_language_review_required` | Additive, nullable (`ProjectLanguage.reviewRequired`), no backfill |
+| `20261215200000_add_review_reason` | Additive, nullable (`Translation.reviewReason`), no backfill |
 
 ### Review per language (optional)
 

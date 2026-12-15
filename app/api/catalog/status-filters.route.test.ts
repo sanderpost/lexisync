@@ -279,6 +279,7 @@ describe('ED-6 status counts and filters', () => {
       expect(c.progress[lang]).toEqual({
         translated: s.filled,
         reviewed: c.statuses.reviewed,
+        toReview: c.statuses.needs_review,
       });
     }
   });
@@ -332,6 +333,8 @@ describe('ED-6 status counts and filters', () => {
     expect(c.progress.nl).toEqual({
       translated: before.progress.nl.translated + 1,
       reviewed: before.progress.nl.reviewed,
+      // The new unreviewed _other form is one more key in the review queue.
+      toReview: before.progress.nl.toReview + 1,
     });
     // de: _other missing → not translated, even though _one is.
     expect(c.progress.de.translated).toBe(before.progress.de.translated);
