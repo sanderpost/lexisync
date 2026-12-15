@@ -64,6 +64,7 @@ function matchKey(key: Row, w: any): boolean {
 const keysWhere = (w: any) => data.keys.filter((k) => matchKey(k, w));
 
 const db = {
+  membership: { findUnique: async () => ({ role: 'owner', languages: [] }) },
   project: {
     findFirst: vi.fn(async () => ({
       id: 'p1',
@@ -128,8 +129,10 @@ const db = {
 };
 
 vi.mock('@/lib/prisma', () => ({ default: db }));
-vi.mock('@/lib/session', () => ({ getSession: async () => ({ organizationId: 'o1' }) }));
-vi.mock('@/lib/auth', () => ({ requireOrgFromApiKey: async () => null }));
+vi.mock('@/lib/session', () => ({
+  getSession: async () => ({ organizationId: 'o1', isLoggedIn: true, userId: 'u1' }),
+}));
+vi.mock('@/lib/auth', () => ({ getOrganizationByKey: async () => null }));
 
 function seed() {
   data.namespaces = [

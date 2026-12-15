@@ -28,7 +28,7 @@ export async function GET(req: Request) {
   const q = new URL(req.url).searchParams;
   const projectId = q.get('projectId') || '';
   if (!projectId) return NextResponse.json({ error: 'projectId required' }, { status: 400 });
-  const auth = await requireSessionProject(projectId);
+  const auth = await requireSessionProject(projectId, 'read');
   if ('error' in auth) return NextResponse.json({ error: auth.error }, { status: auth.status });
   const now = Date.now();
   const userId = auth.actor.userId;

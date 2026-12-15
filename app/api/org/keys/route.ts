@@ -1,24 +1,17 @@
 import { NextResponse } from 'next/server';
 import prisma from '@/lib/prisma';
-import { getSession } from '@/lib/session';
+import { forbidden, requireSessionAccess, scopesBeyondRole } from '@/lib/authz';
 import { createScopedCredential, ALL_SCOPES, parseScopes } from '@/lib/auth';
 import { generateApiKey } from '@/lib/utils';
 import { apiKeyPreview, hashApiKey } from '@/lib/api-key-hash';
 import { writeAuditLog } from '@/lib/audit-log';
 import { clientIp } from '@/lib/rate-limit';
 
-async function requireSessionOrg() {
-  const session = await getSession();
-  if (!session.isLoggedIn || !session.userId || !session.organizationId) return null;
-  return session;
-}
-
 /** Legacy org keys + scoped credentials */
 export async function GET() {
-  const session = await requireSessionOrg();
-  if (!session?.organizationId) {
-    return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
-  }
+  const auth = await requireSessionAccess('apikeys.manage');
+  if ('error' in auth) return auth.error;
+  const { session } = auth;
 
   const [org, credentials] = await Promise.all([
     prisma.organization.findUnique({
@@ -67,15 +60,16 @@ export async function GET() {
  * - { name, scopes } → create scoped credential (legacy POST)
  */
 export async function POST(req: Request) {
-  const session = await requireSessionOrg();
-  if (!session?.organizationId || !session.userId) {
-    return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
-  }
+  const auth = await requireSessionAccess('apikeys.manage');
+  if ('error' in auth) return auth.error;
+  const { session } = auth;
 
   const body = await req.json().catch(() => ({}));
   const action = typeof body.action === 'string' ? body.action : '';
 
   if (action === 'rotate') {
+    // The organization-wide keys: owners and admins only.
+    if (!auth.access.can('org.manage')) return forbidden();
     const which = body.which as string | undefined;
     if (which !== 'secret' && which !== 'public' && which !== 'both') {
       return NextResponse.json({ error: 'which must be secret | public | both' }, { status: 400 });
@@ -145,11 +139,15 @@ export async function POST(req: Request) {
     );
   }
 
+  // A credential never does more than the member who creates it.
+  const beyond = scopesBeyondRole(auth.access, scopes);
+  if (beyond.length) return forbidden('Your role does not allow the scopes: ' + beyond.join(', '));
+
   const row = await createScopedCredential({
-    organizationId: session.organizationId,
+    organizationId: auth.organizationId,
     name,
     scopes,
-    createdById: session.userId,
+    createdById: auth.userId,
   });
   return NextResponse.json({
     id: row.id,
@@ -162,10 +160,9 @@ export async function POST(req: Request) {
 
 /** Revoke scoped credential */
 export async function DELETE(req: Request) {
-  const session = await requireSessionOrg();
-  if (!session?.organizationId) {
-    return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
-  }
+  const auth = await requireSessionAccess('apikeys.manage');
+  if ('error' in auth) return auth.error;
+  const { session } = auth;
   const { searchParams } = new URL(req.url);
   const id = searchParams.get('id');
   if (!id) return NextResponse.json({ error: 'id required' }, { status: 400 });

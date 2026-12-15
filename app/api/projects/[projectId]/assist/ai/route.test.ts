@@ -10,8 +10,11 @@ const auth = vi.fn();
 const settings = { enabled: true, charBudgetPerRequest: 90_000 };
 const single = vi.fn();
 const glossary = vi.fn();
+const ALLOW = { principal: { role: 'owner' }, can: () => true, canAll: () => true };
 vi.mock('@/lib/prisma', () => ({ default: db }));
-vi.mock('@/lib/dashboard-auth', () => ({ requireSessionProject: (id: string) => auth(id) }));
+vi.mock('@/lib/dashboard-auth', () => ({
+  requireSessionProject: (id: string, action: string) => auth(id, action),
+}));
 vi.mock('@/lib/ai-settings', () => ({ getAiSettings: async () => settings }));
 vi.mock('@/lib/ai-translate', () => ({ aiTranslateSingle: (o: unknown) => single(o) }));
 vi.mock('@/lib/i18n-intelligence/jobs', () => ({
@@ -47,6 +50,7 @@ beforeEach(() => {
   settings.enabled = true;
   settings.charBudgetPerRequest = 90_000;
   auth.mockResolvedValue({
+    access: ALLOW,
     organizationId: 'o1',
     project: { id: 'p1', styleGuide: { tone: 'informal' } },
     session: { email: 'a@b' },
@@ -120,6 +124,7 @@ describe('POST /api/projects/:id/assist/ai (ED-10)', () => {
     }
     expect((await call({ keyId: 'k1', lng: 'nl' })).status).toBe(429);
     auth.mockResolvedValue({
+      access: ALLOW,
       organizationId: 'o1',
       project: { id: 'p1', styleGuide: null },
       session: { email: 'other@b' },
@@ -145,6 +150,7 @@ describe('POST /api/projects/:id/assist/ai (ED-10)', () => {
     settings.charBudgetPerRequest = 90_000;
     glossary.mockResolvedValueOnce([]);
     auth.mockResolvedValueOnce({
+      access: ALLOW,
       organizationId: 'o1',
       project: { id: 'p1', styleGuide: null },
       session: {},

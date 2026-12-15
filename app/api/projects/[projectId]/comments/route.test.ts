@@ -13,8 +13,11 @@ const db: any = {
 };
 const auth = vi.fn();
 const hooks = vi.fn();
+const ALLOW = { principal: { role: 'owner' }, can: () => true, canAll: () => true };
 vi.mock('@/lib/prisma', () => ({ default: db }));
-vi.mock('@/lib/dashboard-auth', () => ({ requireSessionProject: (id: string) => auth(id) }));
+vi.mock('@/lib/dashboard-auth', () => ({
+  requireSessionProject: (id: string, action: string) => auth(id, action),
+}));
 vi.mock('@/lib/webhooks', () => ({
   dispatchWebhooks: (...a: unknown[]) => hooks(...a),
 }));
@@ -41,6 +44,7 @@ const row = (o: Partial<any> = {}) => ({
 beforeEach(() => {
   vi.clearAllMocks();
   auth.mockResolvedValue({
+    access: ALLOW,
     organizationId: 'o1',
     actor: { userId: 'u1', email: 's@x.nl' },
   });

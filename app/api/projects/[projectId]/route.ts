@@ -1,5 +1,5 @@
 import { NextResponse } from 'next/server';
-import { getSession } from '@/lib/session';
+import { requireSessionAccess } from '@/lib/authz';
 import prisma from '@/lib/prisma';
 
 export async function DELETE(
@@ -7,12 +7,10 @@ export async function DELETE(
   { params }: { params: Promise<{ projectId: string }> },
 ) {
   const { projectId } = await params;
-  const session = await getSession();
-  if (!session.isLoggedIn || !session.organizationId) {
-    return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
-  }
+  const auth = await requireSessionAccess('project.manage');
+  if ('error' in auth) return auth.error;
   const project = await prisma.project.findFirst({
-    where: { id: projectId, organizationId: session.organizationId },
+    where: { id: projectId, organizationId: auth.organizationId },
   });
   if (!project) return NextResponse.json({ error: 'Not found' }, { status: 404 });
   await prisma.project.delete({ where: { id: projectId } });

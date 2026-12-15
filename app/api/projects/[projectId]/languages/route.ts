@@ -1,8 +1,8 @@
 import { NextRequest, NextResponse } from 'next/server';
 import prisma from '@/lib/prisma';
-import { getSession } from '@/lib/session';
+import { requireSessionAccess } from '@/lib/authz';
 
-async function ensureProjectOwnership(session: any, projectId: string) {
+async function ensureProjectOwnership(session: { organizationId: string }, projectId: string) {
   return prisma.project.findFirst({
     where: { id: projectId, organizationId: session.organizationId },
     select: { id: true },
@@ -14,12 +14,9 @@ export async function POST(
   { params }: { params: Promise<{ projectId: string }> },
 ) {
   const { projectId } = await params;
-  const session = await getSession();
-  if (!session.isLoggedIn || !session.userId)
-    return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
-  if (!session.organizationId)
-    return NextResponse.json({ error: 'No organization' }, { status: 400 });
-  const ok = await ensureProjectOwnership(session, projectId);
+  const auth = await requireSessionAccess('project.manage');
+  if ('error' in auth) return auth.error;
+  const ok = await ensureProjectOwnership({ organizationId: auth.organizationId }, projectId);
   if (!ok) return NextResponse.json({ error: 'Forbidden' }, { status: 403 });
   const body = await req.json().catch(() => ({}));
   const code = String(body.code || '')
@@ -40,12 +37,9 @@ export async function DELETE(
   { params }: { params: Promise<{ projectId: string }> },
 ) {
   const { projectId } = await params;
-  const session = await getSession();
-  if (!session.isLoggedIn || !session.userId)
-    return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
-  if (!session.organizationId)
-    return NextResponse.json({ error: 'No organization' }, { status: 400 });
-  const ok = await ensureProjectOwnership(session, projectId);
+  const auth = await requireSessionAccess('project.manage');
+  if ('error' in auth) return auth.error;
+  const ok = await ensureProjectOwnership({ organizationId: auth.organizationId }, projectId);
   if (!ok) return NextResponse.json({ error: 'Forbidden' }, { status: 403 });
   const body = await req.json().catch(() => ({}));
   const code = String(body.code || '')

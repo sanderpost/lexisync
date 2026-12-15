@@ -3,6 +3,7 @@ export const runtime = 'nodejs';
 import { NextResponse } from 'next/server';
 import prisma from '@/lib/prisma';
 import { requireSessionProject } from '@/lib/dashboard-auth';
+import { languageForbidden } from '@/lib/authz';
 import { getAiSettings } from '@/lib/ai-settings';
 import { aiTranslateSingle } from '@/lib/ai-translate';
 import { rateLimit } from '@/lib/rate-limit';
@@ -24,7 +25,7 @@ import { ASSIST_AI_LIMIT } from '@/lib/editor-v2/limits';
  */
 export async function POST(req: Request, ctx: { params: Promise<{ projectId: string }> }) {
   const { projectId } = await ctx.params;
-  const auth = await requireSessionProject(projectId);
+  const auth = await requireSessionProject(projectId, 'translate');
   if ('error' in auth) return NextResponse.json({ error: auth.error }, { status: auth.status });
   const settings = await getAiSettings();
   if (!settings.enabled) {
@@ -36,6 +37,7 @@ export async function POST(req: Request, ctx: { params: Promise<{ projectId: str
   if (!keyId || !lng) {
     return NextResponse.json({ error: 'keyId and lng required' }, { status: 400 });
   }
+  if (!auth.access.can('translate', lng)) return languageForbidden(lng);
   const who = auth.actor.userId || auth.session.email || auth.organizationId;
   if (
     !(await rateLimit({ key: `assist-ai:${who}`, limit: ASSIST_AI_LIMIT, windowMs: 60_000 })).ok

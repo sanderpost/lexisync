@@ -27,6 +27,7 @@ const findT = (where: any) =>
       );
 
 const db: any = {
+  membership: { findUnique: async () => ({ role: 'owner', languages: [] }) },
   $transaction: async (fn: any) => fn(db),
   $queryRaw: async () => {
     store.locks++;
@@ -74,9 +75,9 @@ const db: any = {
 
 vi.mock('@/lib/prisma', () => ({ default: db }));
 vi.mock('@/lib/session', () => ({
-  getSession: async () => ({ organizationId: 'o1', ...actor }),
+  getSession: async () => ({ organizationId: 'o1', isLoggedIn: true, ...actor }),
 }));
-vi.mock('@/lib/auth', () => ({ requireOrgFromApiKey: async () => null }));
+vi.mock('@/lib/auth', () => ({ getOrganizationByKey: async () => null }));
 
 const { PATCH } = await import('./route');
 

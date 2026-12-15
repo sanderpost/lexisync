@@ -4,7 +4,7 @@ import { findPluralGroups, pluralUnits } from '@/lib/editor-v2/plurals';
 import type { Prisma } from '@/generated/prisma/client';
 import prisma from '@/lib/prisma';
 import { getSession } from '@/lib/session';
-import { requireOrgFromApiKey } from '@/lib/auth';
+import { resolveCaller } from '@/lib/authz';
 import {
   EDITOR_FLAGS,
   EDITOR_STATUSES,
@@ -14,13 +14,6 @@ import {
   type EditorFlag,
   type EditorStatus,
 } from '@/lib/editor-v2/status-filter';
-
-async function resolveOrgId(req: Request) {
-  const org = await requireOrgFromApiKey(req);
-  if (org) return org.id;
-  const session = await getSession();
-  return session.organizationId || null;
-}
 
 /**
  * GET /api/catalog/status?projectId&language[&namespace] — Editor v2 (ED-6)
@@ -36,8 +29,9 @@ async function resolveOrgId(req: Request) {
  */
 export async function GET(req: Request) {
   try {
-    const organizationId = await resolveOrgId(req);
-    if (!organizationId) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+    const caller = await resolveCaller(req, 'read');
+    if ('error' in caller) return caller.error;
+    const { organizationId } = caller;
     const params = new URL(req.url).searchParams;
     const projectId = params.get('projectId') || '';
     const language = params.get('language')?.trim() || '';
