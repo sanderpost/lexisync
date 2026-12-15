@@ -1,24 +1,16 @@
 import { NextResponse } from 'next/server';
 import prisma from '@/lib/prisma';
 import { getSession } from '@/lib/session';
-import { requireOrgFromApiKey } from '@/lib/auth';
+import { resolveCaller } from '@/lib/authz';
 import { getCdnStats } from '@/lib/cdn-stats';
 import { listPublishEvents } from '@/lib/publish-audit';
-
-async function resolveOrgId(req: Request) {
-  const org = await requireOrgFromApiKey(req);
-  if (org) return org.id;
-  const session = await getSession();
-  return session.organizationId || null;
-}
 
 /** Project insights: CDN downloads + publish audit. */
 export async function GET(req: Request, ctx: { params: Promise<{ projectId: string }> }) {
   try {
-    const organizationId = await resolveOrgId(req);
-    if (!organizationId) {
-      return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
-    }
+    const caller = await resolveCaller(req, 'read');
+    if ('error' in caller) return caller.error;
+    const { organizationId } = caller;
     const { projectId } = await ctx.params;
     const project = await prisma.project.findFirst({
       where: { id: projectId, organizationId },

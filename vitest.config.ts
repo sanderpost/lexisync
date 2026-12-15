@@ -62,6 +62,8 @@ export default defineConfig({
         'lib/password-reset.ts',
         'lib/members.ts',
         'lib/permissions.ts',
+        'lib/authz.ts',
+        'lib/access.ts',
         'lib/smtp.ts',
         'packages/lexisync/lib/**/*.js',
         'packages/lexisync-react/src/createI18n.ts',

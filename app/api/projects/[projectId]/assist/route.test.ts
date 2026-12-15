@@ -14,10 +14,13 @@ const db: any = {
   $transaction: vi.fn(),
 };
 const auth = vi.fn();
+const ALLOW = { principal: { role: 'owner' }, can: () => true, canAll: () => true };
 vi.mock('@/lib/prisma', () => ({ default: db }));
 let groups = new Map<string, string[]>();
 vi.mock('@/lib/duplicates', () => ({ loadDuplicateGroups: async () => groups }));
-vi.mock('@/lib/dashboard-auth', () => ({ requireSessionProject: (id: string) => auth(id) }));
+vi.mock('@/lib/dashboard-auth', () => ({
+  requireSessionProject: (id: string, action: string) => auth(id, action),
+}));
 const aiSettings = { enabled: true };
 vi.mock('@/lib/ai-settings', () => ({ getAiSettings: async () => aiSettings }));
 
@@ -33,7 +36,7 @@ beforeEach(() => {
   vi.clearAllMocks();
   __resetFuzzyState();
   groups = new Map();
-  auth.mockResolvedValue({ organizationId: 'o1', project: { id: 'p1' } });
+  auth.mockResolvedValue({ access: ALLOW, organizationId: 'o1', project: { id: 'p1' } });
   db.project.findUniqueOrThrow.mockResolvedValue({ referenceLng: 'en' });
   db.key.findFirst.mockResolvedValue({ id: 'k1', translations: [{ value: 'Save the file' }] });
   db.translationMemoryEntry.findMany.mockResolvedValue([

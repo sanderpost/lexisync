@@ -49,7 +49,7 @@ export async function GET(req: Request) {
 }
 
 export async function POST(req: Request) {
-  const auth = await authenticateRequest(req, 'write');
+  const auth = await authenticateRequest(req, 'write', 'project.manage');
   if ('error' in auth) return auth.error;
 
   let body: {

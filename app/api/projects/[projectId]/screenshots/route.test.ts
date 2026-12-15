@@ -9,8 +9,11 @@ const db: any = {
 const auth = vi.fn();
 const put = vi.fn();
 const read = vi.fn();
+const ALLOW = { principal: { role: 'owner' }, can: () => true, canAll: () => true };
 vi.mock('@/lib/prisma', () => ({ default: db }));
-vi.mock('@/lib/dashboard-auth', () => ({ requireSessionProject: (id: string) => auth(id) }));
+vi.mock('@/lib/dashboard-auth', () => ({
+  requireSessionProject: (id: string, action: string) => auth(id, action),
+}));
 vi.mock('@/lib/screenshot-storage', () => ({
   putScreenshot: (...a: unknown[]) => put(...a),
   readScreenshot: (...a: unknown[]) => read(...a),
@@ -39,7 +42,7 @@ const SHOT = {
 
 beforeEach(() => {
   vi.clearAllMocks();
-  auth.mockResolvedValue({ actor: { userId: 'u1', email: 's@x.nl' } });
+  auth.mockResolvedValue({ access: ALLOW, actor: { userId: 'u1', email: 's@x.nl' } });
   db.key.findFirst.mockResolvedValue({ id: 'k1' });
   put.mockImplementation(async (p: string) => p);
   db.screenshot.create.mockImplementation(async ({ data }: any) => ({

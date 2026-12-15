@@ -1,15 +1,8 @@
 import { NextResponse } from 'next/server';
 import prisma from '@/lib/prisma';
 import { getSession } from '@/lib/session';
-import { requireOrgFromApiKey } from '@/lib/auth';
+import { languageForbidden, resolveCaller } from '@/lib/authz';
 import { restoreTranslationRevision } from '@/lib/publish-manifest';
-
-async function resolveOrgId(req: Request) {
-  const org = await requireOrgFromApiKey(req);
-  if (org) return org.id;
-  const session = await getSession();
-  return session.organizationId || null;
-}
 
 /**
  * GET ?projectId=&keyId=&languageCode=  → revision history
@@ -18,8 +11,9 @@ async function resolveOrgId(req: Request) {
  */
 export async function GET(req: Request) {
   try {
-    const organizationId = await resolveOrgId(req);
-    if (!organizationId) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+    const caller = await resolveCaller(req, 'read');
+    if ('error' in caller) return caller.error;
+    const { organizationId } = caller;
 
     const { searchParams } = new URL(req.url);
     const projectId = searchParams.get('projectId');
@@ -100,8 +94,9 @@ export async function GET(req: Request) {
 
 export async function POST(req: Request) {
   try {
-    const organizationId = await resolveOrgId(req);
-    if (!organizationId) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+    const caller = await resolveCaller(req, 'translate');
+    if ('error' in caller) return caller.error;
+    const { organizationId, access } = caller;
 
     const body = await req.json();
     if (body.action !== 'restore' || !body.revisionId) {
@@ -118,6 +113,7 @@ export async function POST(req: Request) {
       },
     });
     if (!rev) return NextResponse.json({ error: 'Revision not found' }, { status: 404 });
+    if (!access.can('translate', rev.languageCode)) return languageForbidden(rev.languageCode);
 
     const session = await getSession();
     const result = await restoreTranslationRevision(body.revisionId, {

@@ -1,15 +1,8 @@
 import { NextResponse } from 'next/server';
 import prisma from '@/lib/prisma';
 import { getSession } from '@/lib/session';
-import { requireOrgFromApiKey } from '@/lib/auth';
+import { resolveCaller } from '@/lib/authz';
 import { hasKeyMetadata, keyMetadataOut, parseKeyMetadata } from '@/lib/key-metadata';
-
-async function resolveOrgId(req: Request) {
-  const org = await requireOrgFromApiKey(req);
-  if (org) return org.id;
-  const session = await getSession();
-  return session.organizationId || null;
-}
 
 /**
  * PATCH /api/catalog/key — edit key metadata (Editor v2 ED-7 Context panel).
@@ -19,8 +12,9 @@ async function resolveOrgId(req: Request) {
  */
 export async function PATCH(req: Request) {
   try {
-    const organizationId = await resolveOrgId(req);
-    if (!organizationId) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+    const caller = await resolveCaller(req, 'keys.write');
+    if ('error' in caller) return caller.error;
+    const { organizationId } = caller;
 
     const body = (await req.json().catch(() => null)) as Record<string, unknown> | null;
     if (!body || typeof body.projectId !== 'string' || typeof body.keyId !== 'string') {

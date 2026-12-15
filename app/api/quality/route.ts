@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server';
 import prisma from '@/lib/prisma';
 import { requireSessionProject } from '@/lib/dashboard-auth';
+import { forbidden, type Access } from '@/lib/authz';
 import { validateProject, languageStatusSummary, diffSincePublication } from '@/lib/quality';
 import { applyReview, type ReviewAction } from '@/lib/review';
 import { runBulk, type BulkAction } from '@/lib/bulk';
@@ -15,7 +16,10 @@ export async function GET(req: Request) {
     const op = sp.get('op') || 'status';
     if (!projectId) return NextResponse.json({ error: 'projectId required' }, { status: 400 });
 
-    const auth = await requireSessionProject(projectId);
+    const auth = await requireSessionProject(
+      projectId,
+      op === 'webhooks' ? 'project.manage' : 'read',
+    );
     if ('error' in auth && !('project' in auth)) {
       return NextResponse.json({ error: auth.error }, { status: auth.status });
     }
@@ -170,12 +174,20 @@ export async function POST(req: Request) {
       return NextResponse.json({ error: 'projectId and op required' }, { status: 400 });
     }
 
-    const auth = await requireSessionProject(projectId);
+    const auth = await requireSessionProject(
+      projectId,
+      op === 'issue_status'
+        ? 'review'
+        : op === 'config_save' || op === 'webhook_create' || op === 'webhook_delete'
+          ? 'project.manage'
+          : 'read',
+    );
     if ('error' in auth && !('project' in auth)) {
       return NextResponse.json({ error: auth.error }, { status: auth.status });
     }
-    const { actor } = auth as {
+    const { actor, access } = auth as unknown as {
       actor: { userId: string | null; email: string | null; userEmail: string | null };
+      access: Access;
     };
 
     if (op === 'check') {
@@ -203,6 +215,21 @@ export async function POST(req: Request) {
       const action = body.action as ReviewAction;
       if (!['approve', 'reject', 'reopen', 'edit_and_approve'].includes(action)) {
         return NextResponse.json({ error: 'Invalid action' }, { status: 400 });
+      }
+      // Reviewers work in their own languages only (P2-02).
+      const reviewLng =
+        typeof body.languageCode === 'string'
+          ? body.languageCode
+          : typeof body.translationId === 'string'
+            ? (
+                await prisma.translation.findUnique({
+                  where: { id: body.translationId },
+                  select: { languageCode: true },
+                })
+              )?.languageCode
+            : undefined;
+      if (!(reviewLng ? access.can('review', reviewLng) : access.canAll('review'))) {
+        return forbidden();
       }
       let keyId = typeof body.keyId === 'string' ? body.keyId : undefined;
       if (!keyId && typeof body.identifier === 'string') {
@@ -246,6 +273,11 @@ export async function POST(req: Request) {
         stale?: boolean;
         keyIds?: string[];
       };
+      const bulkNeed = ['approve', 'reject', 'reopen'].includes(String(action))
+        ? 'review'
+        : 'translate';
+      const bulkLng = typeof filter.languageCode === 'string' ? filter.languageCode : undefined;
+      if (!(bulkLng ? access.can(bulkNeed, bulkLng) : access.canAll(bulkNeed))) return forbidden();
       try {
         const result = await runBulk({
           projectId,

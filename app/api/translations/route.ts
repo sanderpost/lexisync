@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server';
 import prisma from '@/lib/prisma';
+import { accessForKey, forbidden } from '@/lib/access';
 import { requireOrgFromApiKey, hasScope, type AuthOrg } from '@/lib/auth';
 import { utf8Bytes } from '@/lib/limits';
 import { ensureKey, writeTranslationValue } from '@/lib/revisions';
@@ -122,6 +123,20 @@ export async function POST(req: Request) {
           { status: 403 },
         );
       }
+    }
+
+    // P2-02: the role of the member behind the key. Source text and new keys are for whoever may
+    // edit keys; other languages for their translators.
+    const access = accessForKey(org);
+    if (isSourceWrite ? !access.can('keys.write') : !access.can('translate', lng)) {
+      return forbidden(isSourceWrite ? undefined : 'Not allowed in language ' + lng);
+    }
+    if (!access.can('keys.write')) {
+      const known = await prisma.key.findFirst({
+        where: { identifier, namespace: { projectId, name: namespace } },
+        select: { id: true },
+      });
+      if (!known) return forbidden();
     }
 
     // Register language if new

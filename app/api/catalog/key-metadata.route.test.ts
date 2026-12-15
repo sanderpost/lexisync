@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 const db = {
+  membership: { findUnique: async () => ({ role: 'owner', languages: [] }) },
   project: { findFirst: vi.fn() },
   namespace: { findUnique: vi.fn(), create: vi.fn(), upsert: vi.fn() },
   key: {
@@ -15,12 +16,15 @@ const db = {
 };
 
 vi.mock('@/lib/prisma', () => ({ default: db }));
-vi.mock('@/lib/session', () => ({ getSession: async () => ({ organizationId: 'o1' }) }));
-vi.mock('@/lib/auth', () => ({ requireOrgFromApiKey: async () => null }));
+vi.mock('@/lib/session', () => ({
+  getSession: async () => ({ organizationId: 'o1', isLoggedIn: true, userId: 'u1' }),
+}));
+vi.mock('@/lib/auth', () => ({ getOrganizationByKey: async () => null }));
 vi.mock('@/lib/api', async () => {
   const { NextResponse } = await import('next/server');
   return {
     authenticateRequest: async () => ({ org: { id: 'o1' } }),
+    apiRoleGate: () => null,
     requireProject: async () => ({ id: 'p1', referenceLng: 'en' }),
     apiOk: (data: unknown, init?: { status?: number }) =>
       NextResponse.json(data, { status: init?.status ?? 200 }),

@@ -4,6 +4,7 @@ import { NextResponse } from 'next/server';
 import { randomBytes } from 'crypto';
 import prisma from '@/lib/prisma';
 import { requireSessionProject } from '@/lib/dashboard-auth';
+import { forbidden, type Access } from '@/lib/authz';
 import {
   parseAutoTranslateConfig,
   DEFAULT_AUTO_TRANSLATE_CONFIG,
@@ -104,7 +105,7 @@ export async function GET(req: Request) {
     if (!projectId) return NextResponse.json({ error: 'projectId required' }, { status: 400 });
     if (!action) return NextResponse.json({ error: 'action required' }, { status: 400 });
 
-    const auth = await requireSessionProject(projectId);
+    const auth = await requireSessionProject(projectId, 'read');
     if (!('project' in auth)) {
       const err = auth as { error?: string; status?: number };
       return NextResponse.json({ error: err.error }, { status: err.status ?? 401 });
@@ -430,7 +431,12 @@ export async function POST(req: Request) {
       return NextResponse.json({ error: 'projectId and action required' }, { status: 400 });
     }
 
-    const auth = await requireSessionProject(projectId);
+    const auth = await requireSessionProject(
+      projectId,
+      ['set_policy', 'set_style', 'upsert_glossary_term', 'delete_glossary_term'].includes(action)
+        ? 'project.manage'
+        : 'translate',
+    );
     if (!('project' in auth)) {
       const err = auth as { error?: string; status?: number };
       return NextResponse.json({ error: err.error }, { status: err.status ?? 401 });
@@ -446,6 +452,16 @@ export async function POST(req: Request) {
       };
       organizationId: string;
     };
+
+    // Jobs write translations in every language of the project: not for translators (P2-02).
+    if (
+      !['set_policy', 'set_style', 'upsert_glossary_term', 'delete_glossary_term'].includes(
+        action,
+      ) &&
+      !(auth as unknown as { access: Access }).access.canAll('translate')
+    ) {
+      return forbidden();
+    }
 
     // ─── Policy ─────────────────────────────────────────────────────────
     if (action === 'set_policy') {

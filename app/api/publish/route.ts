@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server';
 import prisma from '@/lib/prisma';
-import { requireOrgFromApiKey, hasScope, type AuthOrg } from '@/lib/auth';
+import { hasScope, type AuthOrg } from '@/lib/auth';
+import { resolveCaller } from '@/lib/authz';
 import { getSession } from '@/lib/session';
 import {
   publishWithAudit,
@@ -29,12 +30,14 @@ async function actorFromRequest(req: Request, hasApiKey: boolean) {
   };
 }
 
-async function resolveOrg(req: Request): Promise<AuthOrg | { id: string } | null> {
-  const orgFromKey = await requireOrgFromApiKey(req);
-  if (orgFromKey) return orgFromKey;
-  const session = await getSession();
-  if (session.organizationId) return { id: session.organizationId };
-  return null;
+/** Who calls (dashboard session or API key) and may they do `action` (P2-02)? */
+async function resolveOrg(
+  req: Request,
+  action: 'publish' | 'read',
+): Promise<(AuthOrg | { id: string }) | { error: NextResponse }> {
+  const caller = await resolveCaller(req, action);
+  if ('error' in caller) return caller;
+  return caller.org ?? { id: caller.organizationId };
 }
 
 export async function POST(req: Request) {
@@ -52,8 +55,8 @@ export async function POST(req: Request) {
         targetVersion?: string;
       };
 
-    const org = await resolveOrg(req);
-    if (!org) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+    const org = await resolveOrg(req, 'publish');
+    if ('error' in org) return org.error;
 
     // Scoped key checks
     if ('scopes' in org && org.scopes) {
@@ -152,8 +155,8 @@ export async function GET(req: Request) {
       return NextResponse.json({ error: 'projectId required' }, { status: 400 });
     }
 
-    const org = await resolveOrg(req);
-    if (!org) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+    const org = await resolveOrg(req, 'read');
+    if ('error' in org) return org.error;
 
     const project = await prisma.project.findFirst({
       where: { id: projectId, organizationId: org.id },

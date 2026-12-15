@@ -1,16 +1,12 @@
 import { NextResponse } from 'next/server';
 import prisma from '@/lib/prisma';
-import { getSession } from '@/lib/session';
+import { forbidden, requireSessionAccess } from '@/lib/authz';
 import { getLimits, isUnlimited, limitMessage } from '@/lib/limits';
 
-async function getOrgId() {
-  const session = await getSession();
-  return session.organizationId;
-}
-
 export async function GET() {
-  const orgId = await getOrgId();
-  if (!orgId) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+  const auth = await requireSessionAccess('read');
+  if ('error' in auth) return auth.error;
+  const orgId = auth.organizationId;
 
   const org = await prisma.organization.findUnique({
     where: { id: orgId },
@@ -38,8 +34,9 @@ export async function GET() {
 }
 
 export async function PATCH(req: Request) {
-  const orgId = await getOrgId();
-  if (!orgId) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+  const auth = await requireSessionAccess('read');
+  if ('error' in auth) return auth.error;
+  const orgId = auth.organizationId;
 
   const body = await req.json();
   const data: Record<string, unknown> = {};
@@ -47,7 +44,11 @@ export async function PATCH(req: Request) {
   if (typeof body.onboardingStep === 'number') data.onboardingStep = body.onboardingStep;
   if (typeof body.onboardingComplete === 'boolean')
     data.onboardingComplete = body.onboardingComplete;
-  if (typeof body.name === 'string') data.name = body.name.trim();
+  if (typeof body.name === 'string') {
+    // The name belongs to the organization; the onboarding fields to whoever is going through it.
+    if (!auth.access.can('org.manage')) return forbidden();
+    data.name = body.name.trim();
+  }
 
   const org = await prisma.organization.update({
     where: { id: orgId },
@@ -62,8 +63,9 @@ export async function PATCH(req: Request) {
 }
 
 export async function POST(req: Request) {
-  const orgId = await getOrgId();
-  if (!orgId) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+  const auth = await requireSessionAccess('project.manage');
+  if ('error' in auth) return auth.error;
+  const orgId = auth.organizationId;
 
   const body = await req.json();
   const name = (body.name as string)?.trim();
