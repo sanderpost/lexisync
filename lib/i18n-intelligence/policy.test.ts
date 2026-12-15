@@ -1,7 +1,10 @@
 import { describe, it, expect } from 'vitest';
 import {
   DEFAULT_AUTO_TRANSLATE_CONFIG,
+  addProvider,
+  moveProvider,
   parseAutoTranslateConfig,
+  removeProvider,
   resolveProviderOrder,
   shouldEnqueueOnSourceWrite,
   resolveTargetLanguages,
@@ -276,5 +279,20 @@ describe('provider order', () => {
 
   it('defaults to the OpenAI-compatible provider alone', () => {
     expect(resolveProviderOrder(parseAutoTranslateConfig({}))).toEqual(['ai-gateway']);
+  });
+
+  it('moves, adds and removes providers without emptying the list', () => {
+    const order = ['ai-gateway', 'deepl', 'google'] as const;
+    expect(moveProvider(order, 'deepl', -1)).toEqual(['deepl', 'ai-gateway', 'google']);
+    expect(moveProvider(order, 'deepl', 1)).toEqual(['ai-gateway', 'google', 'deepl']);
+    expect(moveProvider(order, 'ai-gateway', -1)).toEqual([...order]);
+    expect(moveProvider(order, 'google', 1)).toEqual([...order]);
+    expect(moveProvider(['ai-gateway'], 'deepl', 1)).toEqual(['ai-gateway']);
+    expect(moveProvider(order, 'deepl', -1)).not.toBe(order);
+    expect(addProvider(['ai-gateway'], 'deepl')).toEqual(['ai-gateway', 'deepl']);
+    expect(addProvider(['deepl'], 'deepl')).toEqual(['deepl']);
+    expect(removeProvider(['deepl', 'google'], 'deepl')).toEqual(['google']);
+    expect(removeProvider(['deepl'], 'deepl')).toEqual(['deepl']);
+    expect(removeProvider(['deepl', 'deepl'], 'deepl')).toEqual(['deepl', 'deepl']);
   });
 });

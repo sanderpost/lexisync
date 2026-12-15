@@ -164,7 +164,8 @@ export function resolveTargetLanguages(
 }
 
 /** Providers the job runner knows how to call, in a stable id. */
-export const KNOWN_MT_PROVIDERS = ['ai-gateway', 'deepl', 'google'] as const;
+export const DEFAULT_MT_PROVIDER = 'ai-gateway' as const;
+export const KNOWN_MT_PROVIDERS = [DEFAULT_MT_PROVIDER, 'deepl', 'google'] as const;
 export type KnownMtProvider = (typeof KNOWN_MT_PROVIDERS)[number];
 
 /**
@@ -182,5 +183,38 @@ export function resolveProviderOrder(config: AutoTranslateConfig): KnownMtProvid
     if (!known.has(id) || out.includes(id as KnownMtProvider)) continue;
     out.push(id as KnownMtProvider);
   }
-  return out.length ? out : ['ai-gateway'];
+  return out.length ? out : [DEFAULT_MT_PROVIDER];
+}
+
+/** Move `id` one step up (-1) or down (1). Unknown ids and the ends are unchanged. */
+export function moveProvider(
+  order: readonly KnownMtProvider[],
+  id: KnownMtProvider,
+  direction: -1 | 1,
+): KnownMtProvider[] {
+  const index = order.indexOf(id);
+  const nextIndex = index + direction;
+  if (index < 0 || nextIndex < 0 || nextIndex >= order.length) return [...order];
+  const next = order.slice();
+  const [row] = next.splice(index, 1);
+  next.splice(nextIndex, 0, row);
+  return next;
+}
+
+/** Append a provider that is not already in the order. */
+export function addProvider(
+  order: readonly KnownMtProvider[],
+  id: KnownMtProvider,
+): KnownMtProvider[] {
+  return order.includes(id) ? [...order] : [...order, id];
+}
+
+/** Drop a provider. The last remaining provider stays. */
+export function removeProvider(
+  order: readonly KnownMtProvider[],
+  id: KnownMtProvider,
+): KnownMtProvider[] {
+  if (order.length <= 1) return [...order];
+  const next = order.filter((item) => item !== id);
+  return next.length ? next : [...order];
 }

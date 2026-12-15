@@ -72,6 +72,7 @@ export function AdminPanel({
   initialError?: string | null;
 }) {
   const { t } = useTranslation();
+  const { t: ta } = useTranslation('auth');
   const [data, setData] = useState<Overview | null>(initialData);
   const [error, setError] = useState(initialError || '');
   const [busy, setBusy] = useState<string | null>(null);
@@ -88,6 +89,19 @@ export function AdminPanel({
   const [aiApiKeyDraft, setAiApiKeyDraft] = useState('');
   const [aiMsg, setAiMsg] = useState('');
   const [aiBusy, setAiBusy] = useState(false);
+  const [mtKeys, setMtKeys] = useState<{
+    canEdit: boolean;
+    providers: {
+      deepl: { configured: boolean; last4: string };
+      google: { configured: boolean; last4: string };
+    };
+  } | null>(null);
+  const [deeplDraft, setDeeplDraft] = useState('');
+  const [googleDraft, setGoogleDraft] = useState('');
+  const [clearDeepl, setClearDeepl] = useState(false);
+  const [clearGoogle, setClearGoogle] = useState(false);
+  const [mtMsg, setMtMsg] = useState('');
+  const [mtBusy, setMtBusy] = useState(false);
   const [createUserEmail, setCreateUserEmail] = useState('');
   const [createUserPassword, setCreateUserPassword] = useState('');
   const [createUserName, setCreateUserName] = useState('');
@@ -241,6 +255,63 @@ export function AdminPanel({
 
   const s = data.stats;
 
+  async function loadMtProviders() {
+    setMtMsg('');
+    try {
+      const res = await fetch('/api/admin/mt-providers', { credentials: 'same-origin' });
+      const body = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(body.error || `HTTP ${res.status}`);
+      setMtKeys(body);
+      setDeeplDraft('');
+      setGoogleDraft('');
+      setClearDeepl(false);
+      setClearGoogle(false);
+    } catch (e) {
+      setMtMsg(e instanceof Error ? e.message : ta('mt.forbidden'));
+    }
+  }
+
+  async function saveMtProviders() {
+    if (!mtKeys?.canEdit) return;
+    setMtBusy(true);
+    setMtMsg('');
+    try {
+      const res = await fetch('/api/admin/mt-providers', {
+        method: 'PUT',
+        credentials: 'same-origin',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          ...(deeplDraft.trim() ? { deeplApiKey: deeplDraft.trim() } : {}),
+          ...(googleDraft.trim() ? { googleApiKey: googleDraft.trim() } : {}),
+          ...(clearDeepl ? { clearDeepl: true } : {}),
+          ...(clearGoogle ? { clearGoogle: true } : {}),
+        }),
+      });
+      const body = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        throw new Error(
+          res.status === 403 ? ta('mt.forbidden') : body.error || `HTTP ${res.status}`,
+        );
+      }
+      setMtKeys(body);
+      setDeeplDraft('');
+      setGoogleDraft('');
+      setClearDeepl(false);
+      setClearGoogle(false);
+      setMtMsg(ta('mt.saved'));
+    } catch (e) {
+      setMtMsg(e instanceof Error ? e.message : ta('mt.forbidden'));
+    } finally {
+      setMtBusy(false);
+    }
+  }
+
+  function keyHint(row: { configured: boolean; last4: string } | undefined) {
+    if (!row?.configured) return ta('mt.keyEmpty');
+    if (row.last4) return ta('mt.keyStored', { last4: row.last4 });
+    return ta('mt.keyStoredShort');
+  }
+
   async function loadAiSettings() {
     setAiMsg('');
     try {
@@ -352,7 +423,10 @@ export function AdminPanel({
             type="button"
             onClick={() => {
               setTab(id);
-              if (id === 'ai') void loadAiSettings();
+              if (id === 'ai') {
+                void loadAiSettings();
+                void loadMtProviders();
+              }
             }}
             className={`-mb-px shrink-0 px-3 py-2 text-sm font-medium border-b-2 sm:px-4 ${
               tab === id
@@ -846,6 +920,89 @@ export function AdminPanel({
               {aiMsg && <p className="text-sm text-slate-600">{aiMsg}</p>}
             </div>
           )}
+        </div>
+      )}
+
+      {tab === 'ai' && (
+        <div className="mt-4 max-w-xl space-y-4 rounded-xl border border-slate-200 bg-white p-5">
+          <div>
+            <h2 className="text-base font-semibold text-slate-900">{ta('mt.adminTitle')}</h2>
+            <p className="mt-1 text-sm text-slate-600">{ta('mt.adminHelp')}</p>
+          </div>
+          {mtKeys && !mtKeys.canEdit && (
+            <p className="text-sm text-slate-700">{ta('mt.readOnly')}</p>
+          )}
+          <label className="block text-sm">
+            <span className="font-medium text-slate-700">{ta('mt.deeplKey')}</span>
+            <input
+              type="password"
+              autoComplete="off"
+              disabled={!mtKeys?.canEdit || mtBusy}
+              className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 font-mono text-sm disabled:bg-slate-50"
+              value={deeplDraft}
+              onChange={(e) => setDeeplDraft(e.target.value)}
+              placeholder={
+                mtKeys?.providers.deepl.last4
+                  ? `••••${mtKeys.providers.deepl.last4}`
+                  : ta('mt.keyPlaceholder')
+              }
+            />
+            <span className="mt-1 block text-xs text-slate-600">
+              {keyHint(mtKeys?.providers.deepl)}
+            </span>
+            <span className="mt-1 block text-xs text-slate-600">{ta('mt.deeplHint')}</span>
+            {mtKeys?.providers.deepl.configured && mtKeys.canEdit && (
+              <label className="mt-2 flex items-center gap-2 text-xs text-slate-700">
+                <input
+                  type="checkbox"
+                  checked={clearDeepl}
+                  onChange={(e) => setClearDeepl(e.target.checked)}
+                />
+                {ta('mt.clear')}
+              </label>
+            )}
+          </label>
+          <label className="block text-sm">
+            <span className="font-medium text-slate-700">{ta('mt.googleKey')}</span>
+            <input
+              type="password"
+              autoComplete="off"
+              disabled={!mtKeys?.canEdit || mtBusy}
+              className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 font-mono text-sm disabled:bg-slate-50"
+              value={googleDraft}
+              onChange={(e) => setGoogleDraft(e.target.value)}
+              placeholder={
+                mtKeys?.providers.google.last4
+                  ? `••••${mtKeys.providers.google.last4}`
+                  : ta('mt.keyPlaceholder')
+              }
+            />
+            <span className="mt-1 block text-xs text-slate-600">
+              {keyHint(mtKeys?.providers.google)}
+            </span>
+            <span className="mt-1 block text-xs text-slate-600">{ta('mt.googleHint')}</span>
+            {mtKeys?.providers.google.configured && mtKeys.canEdit && (
+              <label className="mt-2 flex items-center gap-2 text-xs text-slate-700">
+                <input
+                  type="checkbox"
+                  checked={clearGoogle}
+                  onChange={(e) => setClearGoogle(e.target.checked)}
+                />
+                {ta('mt.clear')}
+              </label>
+            )}
+          </label>
+          {mtKeys?.canEdit && (
+            <button
+              type="button"
+              disabled={mtBusy}
+              onClick={() => void saveMtProviders()}
+              className="rounded-lg bg-sky-700 px-4 py-2 text-sm font-semibold text-white hover:bg-sky-600 disabled:opacity-50"
+            >
+              {mtBusy ? ta('mt.saving') : ta('mt.save')}
+            </button>
+          )}
+          {mtMsg && <p className="text-sm text-slate-600">{mtMsg}</p>}
         </div>
       )}
 
