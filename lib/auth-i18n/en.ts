@@ -446,6 +446,10 @@ export const en = {
     recoveryDone: 'I have saved these codes',
     disable: 'Turn off two-factor authentication',
     disableHelp: 'Enter a current verification code or a recovery code.',
+    signInTitle: 'Check your authenticator',
+    signInIntro: 'Enter the code from your authenticator app, or a recovery code.',
+    signInSubmit: 'Continue',
+    signInBack: 'Back to sign in',
     error: {
       generic: 'That did not work. Try again.',
       already_enabled: 'Two-factor authentication is already on.',
@@ -453,6 +457,7 @@ export const en = {
       invalid_code: 'That code is not valid.',
       rate_limited: 'Too many attempts. Try again later.',
       unauthorized: 'Sign in again to continue.',
+      totp_expired: 'This sign-in step has expired. Sign in again.',
     },
   },
 } as const;

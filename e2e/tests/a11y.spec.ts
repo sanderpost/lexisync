@@ -130,6 +130,13 @@ test.describe('accessibility of the public auth pages (axe, WCAG A/AA)', () => {
     test.skip(browserName !== 'chromium', 'axe runs on Chromium only');
   });
 
+  test('two-factor challenge (P2-08)', async ({ page }) => {
+    await page.goto('/login/two-factor');
+    await expect(page.getByTestId('totp-challenge')).toBeVisible();
+    await expect(page.getByTestId('totp-challenge-code')).toBeVisible();
+    await expectNoSeriousViolations(page);
+  });
+
   test('login', async ({ page }) => {
     await page.goto('/login');
     await expect(page.locator('input[type="password"]')).toBeVisible();
