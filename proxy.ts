@@ -1,5 +1,39 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { docsSiteUrl } from './lib/docs-redirects';
+import { HSTS_VALUE, buildCsp, isHttps, newNonce, originOf } from './lib/csp';
+
+/**
+ * App host (not the CDN host): enforcing Content-Security-Policy with a per-request nonce (P1-08).
+ * The policy goes on the request too, so Next.js puts the nonce on its own scripts, and the
+ * nonce is available as x-nonce. API responses are not documents and get no CSP. HSTS is only
+ * sent when the request came in over https.
+ */
+function withSecurityHeaders(req: NextRequest) {
+  const nonce = newNonce();
+  const csp = buildCsp({
+    nonce,
+    dev: process.env.NODE_ENV !== 'production',
+    connectOrigins: [
+      originOf(process.env.NEXT_PUBLIC_APP_URL),
+      originOf(process.env.NEXT_PUBLIC_CDN_URL),
+    ],
+  });
+  const isApi = req.nextUrl.pathname.startsWith('/api/');
+  let res: NextResponse;
+  if (isApi) {
+    res = NextResponse.next();
+  } else {
+    const requestHeaders = new Headers(req.headers);
+    requestHeaders.set('x-nonce', nonce);
+    requestHeaders.set('content-security-policy', csp);
+    res = NextResponse.next({ request: { headers: requestHeaders } });
+    res.headers.set('Content-Security-Policy', csp);
+  }
+  if (isHttps(req.headers.get('x-forwarded-proto'), req.nextUrl.protocol)) {
+    res.headers.set('Strict-Transport-Security', HSTS_VALUE);
+  }
+  return res;
+}
 
 /**
  * Host-based routing for cdn.lexisync.app (and cdn.* previews).
@@ -15,7 +49,7 @@ export function proxy(req: NextRequest) {
     host === 'cdn.lexisync.app' || host.startsWith('cdn.') || host.startsWith('cdn-');
 
   if (!isCdnHost) {
-    return NextResponse.next();
+    return withSecurityHeaders(req);
   }
 
   const { pathname } = req.nextUrl;

@@ -43,6 +43,7 @@ export default defineConfig({
         'lib/replica-store.ts',
         'lib/api-scopes.ts',
         'lib/docs-redirects.ts',
+        'lib/csp.ts',
         'lib/cdn-stats.ts',
         'lib/i18n-intelligence/types.ts',
         'lib/i18n-intelligence/policy.ts',

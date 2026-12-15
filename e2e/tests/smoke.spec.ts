@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test';
+import { expect, test } from '../test';
 import { OWNER } from '../fixtures';
 
 async function signIn(page: import('@playwright/test').Page, password: string) {

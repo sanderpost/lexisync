@@ -1,4 +1,5 @@
 import type { Metadata } from 'next';
+import { connection } from 'next/server';
 import './globals.css';
 import { I18nInit } from '@/components/i18n-provider';
 
@@ -53,7 +54,10 @@ export const metadata: Metadata = {
   },
 };
 
-export default function RootLayout({ children }: { children: React.ReactNode }) {
+export default async function RootLayout({ children }: { children: React.ReactNode }) {
+  // Render per request: the Content-Security-Policy nonce (proxy.ts) is only known at request time,
+  // and a statically prerendered page would ship scripts without it.
+  await connection();
   return (
     <html lang="en" suppressHydrationWarning>
       <body className="antialiased min-h-screen">
