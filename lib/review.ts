@@ -1,4 +1,5 @@
 import prisma from '@/lib/prisma';
+import { writeAuditLog } from '@/lib/audit-log';
 import { writeTranslationValue } from '@/lib/revisions';
 import { dispatchWebhooks } from '@/lib/webhooks';
 import { upsertTmFromApproved } from '@/lib/i18n-intelligence/tm-store';
@@ -144,7 +145,8 @@ export async function applyReview(opts: {
     });
   }
 
-  void dispatchWebhooks(opts.projectId, 'review', {
+  const reason = opts.action === 'reject' ? reviewReasonText(opts.reason) : null;
+  const event = {
     action: opts.action,
     translationId: translation.id,
     keyId: translation.keyId,
@@ -152,7 +154,23 @@ export async function applyReview(opts: {
     reviewStatus: translation.reviewStatus,
     approvedRevisionId: translation.approvedRevisionId,
     currentRevisionId: translation.currentRevisionId,
+    reason,
     actor: opts.actor || null,
+  };
+  void dispatchWebhooks(opts.projectId, 'review', event);
+  // The review already happened. A failed audit row must not undo it.
+  await writeAuditLog({
+    action: `review.${opts.action}`,
+    actorUserId: opts.actor?.userId,
+    actorEmail: opts.actor?.email,
+    meta: {
+      projectId: opts.projectId,
+      translationId: event.translationId,
+      keyId: event.keyId,
+      languageCode: event.languageCode,
+      reviewStatus: event.reviewStatus,
+      reason,
+    },
   });
 
   return {
