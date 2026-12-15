@@ -4,6 +4,7 @@ import { getSession } from '@/lib/session';
 import { DashboardShell } from '@/components/dashboard-shell';
 import { DashboardProjects } from '@/components/dashboard-projects';
 import { resolveIsPlatformAdmin } from '@/lib/resolve-admin';
+import { twoFactorGatePath } from '@/lib/two-factor-gate';
 
 export default async function HomePage() {
   const session = await getSession();
@@ -11,6 +12,8 @@ export default async function HomePage() {
     redirect('/login');
   }
   if (!session.organizationId) redirect('/onboarding/1');
+  const gate = await twoFactorGatePath(session.userId, session.organizationId);
+  if (gate) redirect(gate);
 
   const [org, user] = await Promise.all([
     prisma.organization.findUnique({

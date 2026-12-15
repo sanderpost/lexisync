@@ -3,6 +3,7 @@ import prisma from '@/lib/prisma';
 import { getSession } from '@/lib/session';
 import { loadAccess } from '@/lib/authz';
 import { editorAccess } from '@/lib/editor-v2/access';
+import { twoFactorGatePath } from '@/lib/two-factor-gate';
 
 /**
  * Shared auth + project lookup for the /projects/[projectId] pages. Redirects
@@ -14,6 +15,8 @@ export async function loadProjectPage(projectId: string, returnTo: string) {
     redirect(`/login?returnTo=${returnTo}`);
   }
   if (!session.organizationId) redirect('/onboarding/1');
+  const gate = await twoFactorGatePath(session.userId, session.organizationId);
+  if (gate) redirect(gate);
 
   const [org, user] = await Promise.all([
     prisma.organization.findUnique({ where: { id: session.organizationId } }),

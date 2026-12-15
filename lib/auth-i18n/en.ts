@@ -459,6 +459,10 @@ export const en = {
     signInIntro: 'Enter the code from your authenticator app, or a recovery code.',
     signInSubmit: 'Continue',
     signInBack: 'Back to sign in',
+    requiredBanner:
+      'This organization requires two-factor authentication. Set it up to keep using LexiSync.',
+    orgLabel: 'Require two-factor authentication',
+    orgHelp: 'People without it are guided here to set it up.',
     error: {
       generic: 'That did not work. Try again.',
       already_enabled: 'Two-factor authentication is already on.',
@@ -467,6 +471,7 @@ export const en = {
       rate_limited: 'Too many attempts. Try again later.',
       unauthorized: 'Sign in again to continue.',
       totp_expired: 'This sign-in step has expired. Sign in again.',
+      forbidden: 'Only an owner or an admin can change this.',
     },
   },
 } as const;

@@ -19,14 +19,34 @@ const fetchMock = vi.fn();
 let enabled = false;
 let postStatus = 200;
 let postBody: Record<string, unknown> = {};
+let requireTwoFactor = false;
+let canManage = false;
+let patchStatus = 200;
 
 beforeEach(() => {
   lng = 'en';
   enabled = false;
   postStatus = 200;
   postBody = {};
+  requireTwoFactor = false;
+  canManage = false;
+  patchStatus = 200;
   fetchMock.mockReset();
-  fetchMock.mockImplementation(async (_url: string, init?: { method?: string }) => {
+  fetchMock.mockImplementation(async (url: string, init?: { method?: string }) => {
+    if (String(url).includes('/api/org/security')) {
+      if (init?.method === 'PATCH') {
+        return {
+          ok: patchStatus === 200,
+          status: patchStatus,
+          json: async () => ({ error: 'forbidden' }),
+        };
+      }
+      return {
+        ok: true,
+        status: 200,
+        json: async () => ({ requireTwoFactor, canManage }),
+      };
+    }
     if (init?.method === 'POST') {
       return { ok: postStatus === 200, status: postStatus, json: async () => postBody };
     }
@@ -50,6 +70,32 @@ async function axeSerious() {
 }
 
 describe('TotpPanel', () => {
+  it('guides a member to set up 2FA and lets an admin require it', async () => {
+    enabled = false;
+    requireTwoFactor = true;
+    canManage = true;
+    await show();
+    expect(screen.getByTestId('totp-required').textContent).toContain(
+      'This organization requires two-factor authentication',
+    );
+    const box = screen.getByTestId('totp-org-required') as HTMLInputElement;
+    expect(box.checked).toBe(true);
+    expect(await axeSerious()).toEqual([]);
+
+    patchStatus = 403;
+    fireEvent.click(box);
+    await act(async () => {});
+    expect(box.checked).toBe(true);
+    expect(screen.getByRole('alert').textContent).toBe(
+      'Only an owner or an admin can change this.',
+    );
+
+    patchStatus = 200;
+    fireEvent.click(box);
+    await act(async () => {});
+    expect(box.checked).toBe(false);
+  });
+
   it('offers setup when two-factor is off, in English and Dutch', async () => {
     await show();
     expect(screen.getByRole('heading', { name: 'Two-factor authentication' })).toBeTruthy();
