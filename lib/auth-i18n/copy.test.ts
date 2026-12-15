@@ -16,6 +16,7 @@ const NL = flattenCopy(nl);
 /** Files that render or send auth copy. */
 const AUTH_FILES = [
   'app/login/page.tsx',
+  'app/login/two-factor/page.tsx',
   'app/forgot-password/page.tsx',
   'app/reset-password/page.tsx',
   'components/auth-nav.tsx',
@@ -37,6 +38,11 @@ const AUTH_FILES = [
 
 const ALLOW: readonly Allow[] = [
   { file: 'app/login/page.tsx', includes: 'LX', reason: 'logo letters, language-neutral' },
+  {
+    file: 'app/login/two-factor/page.tsx',
+    includes: 'LX',
+    reason: 'logo letters, language-neutral',
+  },
   {
     file: 'app/reset-password/page.tsx',
     includes: 'reset.mismatch',
