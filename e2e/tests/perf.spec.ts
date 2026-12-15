@@ -126,15 +126,15 @@ test('@perf no long task above 200 ms while scrolling and typing on 10k x 10', a
       };
       requestAnimationFrame(step);
     });
-    return (frames * 1000) / (performance.now() - t0);
+    const fps = (frames * 1000) / (performance.now() - t0);
+    scroller.scrollTop = 0;
+    return fps;
   });
 
   // Type in a cell (the row editor), 40 characters.
-  await page.evaluate(() => {
-    document.querySelector('[data-testid="language-grid"]')?.scrollTo?.(0, 0);
-  });
+  // The grid is virtualised: after scrolling back to the top the rows are re-mounted.
   const row = page.getByTestId('lang-row').first();
-  await row.scrollIntoViewIfNeeded();
+  await expect(row).toBeVisible();
   await row.focus();
   await page.keyboard.press('Enter');
   const editor = page.getByTestId('row-editor').first();
