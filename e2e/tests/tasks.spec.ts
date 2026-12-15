@@ -69,11 +69,12 @@ test.describe('tasks (P2-12)', () => {
       await expect(page).toHaveURL(/[?&]task=/);
       await expect(page.getByTestId('task-banner')).toBeVisible();
       await expect(page.getByTestId('task-banner')).toContainText('de');
-      await expect(page.getByText(keep, { exact: true })).toBeVisible();
-      await expect(page.getByText(other, { exact: true })).toHaveCount(0);
+      const identifiers = page.getByTestId('key-identifier');
+      await expect(identifiers.filter({ hasText: keep })).toBeVisible();
+      await expect(identifiers.filter({ hasText: other })).toHaveCount(0);
       await page.getByRole('button', { name: 'Show all keys' }).click();
       await expect(page.getByTestId('task-banner')).toHaveCount(0);
-      await expect(page.getByText(other, { exact: true })).toBeVisible();
+      await expect(identifiers.filter({ hasText: other })).toBeVisible();
     } finally {
       await page.request.delete('/api/projects/' + projectId);
     }
