@@ -1,0 +1,39 @@
+# LexiSync — pull, sync or publish translations in GitLab CI.
+#
+# Include this file from a checkout of the LexiSync repository:
+#
+#   include:
+#     - local: ci/gitlab/lexisync.gitlab-ci.yml
+#
+# Set these CI/CD variables. Mark LEXISYNC_API_KEY as Masked. The job never
+# prints it. Project variables override the defaults in this file.
+#
+#   LEXISYNC_API_URL       https://lexisync.example.com
+#   LEXISYNC_API_KEY       sk_…
+#   LEXISYNC_PROJECT       project id
+#
+# Optional:
+#   LEXISYNC_COMMAND       sync | pull | publish     (default pull)
+#   LEXISYNC_FORMAT        json-nested, po, yaml, …  (default json-nested)
+#   LEXISYNC_PATH          locales/{lng}.json        (default)
+#   LEXISYNC_LANGUAGE      one language; empty keeps every {lng} file
+#   LEXISYNC_NAMESPACE     pull namespace (the CLI uses common when empty)
+#   LEXISYNC_VERSION       pull catalog version, or the name publish freezes
+#   LEXISYNC_CLI_VERSION   workspace (default, the CLI in this repo) or an npm
+#                          version such as 1.1.0
+#
+# The job is skipped until the URL, the key and the project id are set.
+
+lexisync:
+  stage: test
+  image: node:24-bookworm-slim
+  variables:
+    LEXISYNC_COMMAND: pull
+    LEXISYNC_FORMAT: json-nested
+    LEXISYNC_PATH: locales/{lng}.json
+    LEXISYNC_CLI_VERSION: workspace
+  rules:
+    - if: '$LEXISYNC_API_URL && $LEXISYNC_API_KEY && $LEXISYNC_PROJECT'
+  script:
+    - test -f packages/github-action/run.js
+    - node packages/github-action/run.js
