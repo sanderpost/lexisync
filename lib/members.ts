@@ -130,7 +130,9 @@ export async function listMembers(organizationId: string, now = new Date()) {
         role: true,
         languages: true,
         createdAt: true,
-        user: { select: { id: true, name: true, email: true, lastLoginAt: true } },
+        user: {
+          select: { id: true, name: true, email: true, lastLoginAt: true, totpEnabledAt: true },
+        },
       },
     }),
     prisma.invitation.findMany({
@@ -156,6 +158,7 @@ export async function listMembers(organizationId: string, now = new Date()) {
       languages: m.languages,
       joinedAt: m.createdAt.toISOString(),
       lastActiveAt: lastActive(m.user),
+      totpEnabled: Boolean(m.user.totpEnabledAt),
     })),
     invitations: invites.map((i) => ({
       id: i.id,

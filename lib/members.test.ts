@@ -137,6 +137,7 @@ describe('listMembers', () => {
           name: 'A',
           email: 'a@x.nl',
           lastLoginAt: new Date('2026-12-14T08:00:00Z'),
+          totpEnabledAt: new Date('2026-12-14T09:00:00Z'),
         },
       },
       {
@@ -179,6 +180,7 @@ describe('listMembers', () => {
         languages: [],
         joinedAt: '2026-01-01T00:00:00.000Z',
         lastActiveAt: '2026-12-14T08:00:00.000Z',
+        totpEnabled: true,
       },
       {
         userId: 'u2',
@@ -188,6 +190,7 @@ describe('listMembers', () => {
         languages: [],
         joinedAt: '2026-02-01T00:00:00.000Z',
         lastActiveAt: null,
+        totpEnabled: false,
       },
       expect.objectContaining({ userId: 'u3', role: 'viewer' }),
       expect.objectContaining({ userId: 'u4', role: 'translator', languages: ['nl'] }),
