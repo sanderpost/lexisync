@@ -66,13 +66,17 @@ lexisync init [-n name] [--api-key <key>]
                                      Create org; if it already exists its key
                                      cannot be shown again, so pass --api-key
                                      or create one at <server>/settings/api-keys
-lexisync sync -p <id> -f <file> -l <lng> [-n namespace]
-lexisync pull -p <id> -n <ns> -l <lng> [-v latest|production] -o <file>
+lexisync sync -p <id> -f <file> -l <lng> [-n namespace] [--strict-plurals]
+lexisync pull -p <id> -n <ns> -l <lng> [-v latest|production] -o <file> [--strict-plurals]
 lexisync publish -p <id> -v <version>   Snapshot working copy → CDN
 lexisync versions -p <id>               List published versions
 ```
 
 Global flags (where supported): `--api-url`, `--api-key` / env `LEXISYNC_API_KEY`.
+
+`sync` and `pull` print the CLDR plural forms missing for that language
+(i18next falls back to `_other`). They exit 1 for those gaps only with
+`--strict-plurals`.
 
 ## i18next backend
 

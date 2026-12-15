@@ -28,7 +28,11 @@
   "exports": {
     ".": "./lib/backend.js",
     "./backend": "./lib/backend.js",
-    "./client": "./lib/client.js"
+    "./client": "./lib/client.js",
+    "./plurals": {
+      "types": "./lib/plurals.d.ts",
+      "default": "./lib/plurals.js"
+    }
   },
   "bin": {
     "lexisync": "bin/lexisync.js"
@@ -47,7 +51,7 @@
     "node": ">=20"
   },
   "scripts": {
-    "prepublishOnly": "node -e \"require('./lib/backend'); require('./lib/client')\"",
+    "prepublishOnly": "node -e \"require('./lib/backend'); require('./lib/client'); require('./lib/plurals')\"",
     "test": "cd ../.. && npx vitest run packages/lexisync"
   },
   "peerDependencies": {

@@ -336,6 +336,11 @@ export const nl: EditorCopyShape<typeof en> = {
   pluralBadge: 'meervoud',
   ordinalBadge: 'rangtelwoord',
   pluralBadgeHint: 'Meervoudsgroep: i18next-suffixkeys (_one, _other, …), één blok.',
+  pluralMissing: 'Ontbreekt: {{list}}',
+  pluralMissingHint:
+    'Deze taal heeft deze CLDR-meervoudsvorm nodig. i18next gebruikt _other als die ontbreekt.',
+  pluralGapCount_one: '{{count}} ontbrekende meervoudsvorm',
+  pluralGapCount_other: '{{count}} ontbrekende meervoudsvormen',
   pluralTabs: 'Meervoudsvormen',
   pluralRequired: 'Vereist voor deze taal',
   pluralOptional: 'Extra vorm (niet vereist voor deze taal)',

@@ -332,6 +332,11 @@ export const en = {
   pluralBadge: 'plural',
   ordinalBadge: 'ordinal',
   pluralBadgeHint: 'Plural group: i18next suffix keys (_one, _other, …), one block.',
+  pluralMissing: 'Missing: {{list}}',
+  pluralMissingHint:
+    'This language needs this CLDR plural form. i18next uses _other when it is missing.',
+  pluralGapCount_one: '{{count}} missing plural form',
+  pluralGapCount_other: '{{count}} missing plural forms',
   pluralTabs: 'Plural forms',
   pluralRequired: 'Required for this language',
   pluralOptional: 'Extra form (not required for this language)',
