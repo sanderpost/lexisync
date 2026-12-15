@@ -19,10 +19,14 @@ const db: any = {
     })),
   },
   key: { findUnique: vi.fn(async () => ({ namespace: { projectId: 'p1' } })) },
+  translationRevision: { findUnique: vi.fn(async () => ({ value: 'Hoi' })) },
   project: { findUniqueOrThrow: vi.fn(async () => ({ referenceLng: 'en', organizationId: 'o1' })) },
 };
+const hooks = vi.hoisted(() => vi.fn(async () => undefined));
+const audit = vi.hoisted(() => vi.fn(async () => null));
 vi.mock('@/lib/prisma', () => ({ default: db }));
-vi.mock('@/lib/webhooks', () => ({ dispatchWebhooks: vi.fn(async () => undefined) }));
+vi.mock('@/lib/webhooks', () => ({ dispatchWebhooks: hooks }));
+vi.mock('@/lib/audit-log', () => ({ writeAuditLog: audit }));
 vi.mock('@/lib/revisions', () => ({ writeTranslationValue: vi.fn() }));
 vi.mock('@/lib/i18n-intelligence/tm-store', () => ({
   upsertTmFromApproved: vi.fn(async () => undefined),
@@ -44,11 +48,29 @@ describe('review reason (P2-05)', () => {
       translationId: 't1',
       action: 'reject',
       reason: '  tone  ',
+      actor: { userId: 'u1', email: 'a@b.c' },
     });
     expect(db.translation.update.mock.calls.at(-1)[0].data).toMatchObject({
       reviewStatus: 'rejected',
       reviewReason: 'tone',
     });
+    expect(hooks).toHaveBeenCalledWith(
+      'p1',
+      'review',
+      expect.objectContaining({ action: 'reject', reason: 'tone', languageCode: 'nl' }),
+    );
+    expect(audit).toHaveBeenCalledWith(
+      expect.objectContaining({
+        action: 'review.reject',
+        actorUserId: 'u1',
+        actorEmail: 'a@b.c',
+        meta: expect.objectContaining({
+          projectId: 'p1',
+          reason: 'tone',
+          reviewStatus: 'rejected',
+        }),
+      }),
+    );
     await applyReview({
       projectId: 'p1',
       translationId: 't1',
