@@ -442,6 +442,88 @@ export async function GET() {
           responses: { '200': { description: 'Validation report' } },
         },
       },
+      '/api/v1/tasks': {
+        get: {
+          summary: 'List tasks the key may see (every task, or only those assigned to its creator)',
+          parameters: [
+            {
+              name: 'status',
+              in: 'query',
+              schema: { type: 'string', enum: ['open', 'closed'] },
+            },
+          ],
+          responses: { '200': { description: 'tasks[] with progress' } },
+        },
+      },
+      '/api/v1/projects/{projectId}/tasks': {
+        get: {
+          summary: 'List tasks in a project',
+          parameters: [
+            { name: 'projectId', in: 'path', required: true, schema: { type: 'string' } },
+            {
+              name: 'status',
+              in: 'query',
+              schema: { type: 'string', enum: ['open', 'closed'] },
+            },
+          ],
+          responses: { '200': { description: 'tasks[] with progress' } },
+        },
+        post: {
+          summary:
+            'Create a task (keys × one language, translate or review, assignee, deadline). Needs tasks.manage and source:write.',
+          parameters: [
+            { name: 'projectId', in: 'path', required: true, schema: { type: 'string' } },
+          ],
+          requestBody: {
+            required: true,
+            content: {
+              'application/json': {
+                schema: {
+                  type: 'object',
+                  required: ['type', 'languageCode', 'assigneeId', 'deadline', 'keyIds'],
+                  properties: {
+                    type: { type: 'string', enum: ['translate', 'review'] },
+                    languageCode: { type: 'string' },
+                    assigneeId: { type: 'string' },
+                    deadline: { type: 'string', format: 'date-time' },
+                    keyIds: { type: 'array', items: { type: 'string' } },
+                  },
+                },
+              },
+            },
+          },
+          responses: {
+            '201': { description: 'Created task' },
+            '400': { description: 'Validation error' },
+            '403': { description: 'Key may not assign tasks' },
+          },
+        },
+      },
+      '/api/v1/projects/{projectId}/tasks/{taskId}': {
+        get: {
+          summary: 'Get one visible task, including its key ids and progress',
+          parameters: [
+            { name: 'projectId', in: 'path', required: true, schema: { type: 'string' } },
+            { name: 'taskId', in: 'path', required: true, schema: { type: 'string' } },
+          ],
+          responses: { '200': { description: 'Task' }, '404': { description: 'Not found' } },
+        },
+      },
+      '/api/v1/projects/{projectId}/tasks/{taskId}/close': {
+        post: {
+          summary:
+            'Close a task. tasks.manage with source:write closes any task; the assignee closes their own when the key may do the work.',
+          parameters: [
+            { name: 'projectId', in: 'path', required: true, schema: { type: 'string' } },
+            { name: 'taskId', in: 'path', required: true, schema: { type: 'string' } },
+          ],
+          responses: {
+            '200': { description: 'Closed task' },
+            '403': { description: 'Not allowed' },
+            '404': { description: 'Not found (managers)' },
+          },
+        },
+      },
       '/api/v1/projects/{projectId}/status': {
         get: {
           summary: 'Language readiness summary',
