@@ -52,3 +52,7 @@ source texts. The organization's legacy secret key counts as owner.
 ## Not included yet
 
 Per-project role overrides are not part of P2-02: roles apply to the whole organization.
+
+Backlog (not in 2.0): the settings UI should flag API keys with no creator (organization keys and
+credentials from before 2.0, which stay limited by their scopes only) and suggest rotating them.
+Per-project role overrides also stay on the backlog.
