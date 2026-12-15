@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import { glossaryInflectionText } from './quality-issue-copy';
 
 type LangStatus = {
   language: string;
@@ -26,6 +27,7 @@ type Issue = {
   keyId: string | null;
   namespace?: string;
   identifier?: string;
+  meta?: { terms?: { expected?: string; found?: string }[] } | null;
   createdAt: string;
 };
 
@@ -760,7 +762,7 @@ export function ProjectQualityPanel({
                 onChange={(e) => setIssueFilters((f) => ({ ...f, code: e.target.value }))}
               >
                 <option value="">any</option>
-                {BLOCK_OPTIONS.map((c) => (
+                {[...BLOCK_OPTIONS, 'glossary_inflection'].map((c) => (
                   <option key={c} value={c}>
                     {c}
                   </option>
@@ -816,7 +818,11 @@ export function ProjectQualityPanel({
                         {i.identifier || i.keyId?.slice(0, 8) || '—'}
                       </td>
                       <td className="py-2 font-mono text-xs">{i.languageCode || '—'}</td>
-                      <td className="max-w-xs py-2 text-xs text-lx-ink-muted">{i.message}</td>
+                      <td className="max-w-xs py-2 text-xs text-lx-ink-muted">
+                        {(i.code === 'glossary_inflection' &&
+                          glossaryInflectionText(t as never, i.meta)) ||
+                          i.message}
+                      </td>
                       <td className="py-2">
                         <div className="flex flex-wrap gap-1">
                           {i.keyId && i.languageCode && (

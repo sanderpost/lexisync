@@ -2,12 +2,16 @@
  * Try machine-translation providers in project order (P2-06).
  *
  * A result that fails the placeholder, ICU or glossary check is not
- * accepted. The next provider is tried for that item. Nothing here writes
- * a translation: the job engine saves only `accepted` rows.
+ * accepted. The next provider is tried for that item. The one exception is
+ * a glossary mismatch that is only inflection (the required term is there
+ * in another form): that result is accepted and marked, not passed on and
+ * not quarantined. Nothing here writes a translation: the job engine saves
+ * only accepted rows.
  */
 import type { GlossaryTerm } from './types';
+import type { GlossaryInflection } from './glossary';
 import type { TranslateResult } from './provider';
-import { machineTranslationRejectReason, redactSecrets } from './provider';
+import { checkMachineTranslation, redactSecrets } from './provider';
 
 export type MtOrderItem = { id: string; source: string; context?: string };
 
@@ -17,6 +21,11 @@ export type MtAccepted = {
   providerId: string;
   model?: string;
   confidence: 'high' | 'medium' | 'low';
+  /**
+   * Set when the only glossary problem is a required term in an inflected
+   * form. The text is saved, with a "check glossary term" review flag.
+   */
+  glossaryInflection?: GlossaryInflection[];
 };
 
 export type MtOrderResult = {
@@ -94,9 +103,9 @@ export async function translateWithProviderOrder(opts: {
         still.push(item);
         continue;
       }
-      const reason = machineTranslationRejectReason(item.source, row.text, opts.glossaryTerms);
-      if (reason) {
-        reasons.set(item.id, reason);
+      const check = checkMachineTranslation(item.source, row.text, opts.glossaryTerms);
+      if (check.reason) {
+        reasons.set(item.id, check.reason);
         sawValidation = true;
         still.push(item);
         continue;
@@ -107,6 +116,9 @@ export async function translateWithProviderOrder(opts: {
         providerId: res.provider || providerId,
         model: res.model,
         confidence: row.confidence,
+        ...(check.glossaryInflection.length
+          ? { glossaryInflection: check.glossaryInflection }
+          : {}),
       });
     }
     pending = still;
