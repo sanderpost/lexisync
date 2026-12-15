@@ -30,6 +30,7 @@ const AUTH_FILES = [
   'app/api/account/notification-preferences/route.ts',
   'app/api/notifications/route.ts',
   'components/org-api-keys.tsx',
+  'components/totp-panel.tsx',
   'app/invite/page.tsx',
   'app/api/auth/password-reset/request/route.ts',
 ];

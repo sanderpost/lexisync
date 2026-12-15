@@ -61,6 +61,7 @@ export default defineConfig({
         'lib/key-metadata.ts',
         'lib/password-reset.ts',
         'lib/totp.ts',
+        'lib/totp-account.ts',
         'lib/members.ts',
         'lib/notifications.ts',
         'lib/notification-events.ts',

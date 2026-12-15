@@ -6,12 +6,14 @@ import {
   base32Encode,
   generateRecoveryCodes,
   generateTotpSecret,
+  hashGeneratedRecoveryCode,
   hashRecoveryCode,
   hotp,
   normalizeRecoveryCode,
   normalizeTotpCode,
   openTotpSecret,
   otpauthUri,
+  totpQrSvg,
   recoveryCodeMatches,
   RECOVERY_CODE_COUNT,
   sealTotpSecret,
@@ -67,7 +69,7 @@ describe('TOTP (P2-08)', () => {
     expect(verifyTotp(secret, hotp(RFC_KEY, 2), 0)).toBe(false);
   });
 
-  it('builds an otpauth URI and a secret an authenticator can check', () => {
+  it('builds an otpauth URI and a secret an authenticator can check', async () => {
     const secret = generateTotpSecret();
     expect(secret).toMatch(/^[A-Z2-7]{32}$/);
     const uri = otpauthUri('a@b.nl', secret);
@@ -81,6 +83,10 @@ describe('TOTP (P2-08)', () => {
     expect(verifyTotp(secret, code)).toBe(true);
     expect(normalizeTotpCode('12 34 56')).toBe('123456');
     expect(normalizeTotpCode('1234567')).toBeNull();
+    const svg = await totpQrSvg(uri);
+    expect(svg.startsWith('<svg')).toBe(true);
+    expect(svg).not.toContain('<script');
+    expect(svg).not.toContain(secret);
   });
 
   it('seals the secret so the stored value is not the secret', () => {
@@ -100,6 +106,7 @@ describe('TOTP (P2-08)', () => {
         /^[ABCDEFGHJKLMNPQRSTUVWXYZ23456789]{5}-[ABCDEFGHJKLMNPQRSTUVWXYZ23456789]{5}$/,
       );
       const hash = hashRecoveryCode(code);
+      expect(hashGeneratedRecoveryCode(code)).toBe(hash);
       expect(hash).toMatch(/^[0-9a-f]{64}$/);
       expect(hash).not.toBe(code);
       expect(recoveryCodeMatches(code.toLowerCase(), hash!)).toBe(true);
