@@ -50,7 +50,7 @@ model User {
 
 /// P2-07: in-app notification (the bell). The text is rendered when it is read, from type + params,
 /// in the reader's language.
-/// type: invite | mention | review_queue | job_done | publish_failed
+/// type: invite | mention | review_queue | job_done | publish_failed | task_assigned
 model Notification {
   id             String       @id @default(cuid())
   userId         String
@@ -74,7 +74,7 @@ model NotificationPreference {
   id        String   @id @default(cuid())
   userId    String
   user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
-  /// invite | mention | review_queue | job_done | publish_failed
+  /// invite | mention | review_queue | job_done | publish_failed | task_assigned
   type      String
   /// in_app | email
   channel   String

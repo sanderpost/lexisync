@@ -34,6 +34,51 @@ export function resolveMentions(names: string[], members: Member[]): string[] {
   return [...ids];
 }
 
+/**
+ * A task was assigned. The assignee is told (not the person who assigned it to themselves).
+ * Personal, like an invitation: it is not posted to Slack or Teams.
+ */
+export async function notifyTaskAssigned(opts: {
+  organizationId: string;
+  projectId: string;
+  projectName: string;
+  taskId: string;
+  assigneeId: string;
+  actorUserId: string | null;
+  type: 'translate' | 'review';
+  languageCode: string;
+  deadline: Date;
+}) {
+  try {
+    if (opts.actorUserId && opts.actorUserId === opts.assigneeId) return;
+    let actor = '';
+    if (opts.actorUserId) {
+      const user = await prisma.user.findUnique({
+        where: { id: opts.actorUserId },
+        select: { name: true, email: true },
+      });
+      actor = user?.name?.trim() || user?.email || '';
+    }
+    await notify({
+      type: 'task_assigned',
+      organizationId: opts.organizationId,
+      userIds: [opts.assigneeId],
+      params: {
+        actor,
+        project: opts.projectName,
+        language: opts.languageCode,
+        taskType: opts.type,
+        deadline: opts.deadline.toISOString().slice(0, 10),
+        taskId: opts.taskId,
+      },
+      url: '/projects/' + opts.projectId + '?task=' + opts.taskId,
+      dedupe: { param: 'taskId' },
+    });
+  } catch (e) {
+    console.error('[notify] task assigned failed', e instanceof Error ? e.message : e);
+  }
+}
+
 /** Someone with an existing account was invited: an in-app notice (the email carries the link). */
 export async function notifyInvited(opts: {
   userId: string;

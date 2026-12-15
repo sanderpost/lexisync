@@ -30,6 +30,12 @@ export function renderNotification(
 ): { title: string; body: string } {
   const vars: NotificationParams = { ...params };
   if (typeof vars.role === 'string') vars.role = authText(lng, 'invite.role.' + vars.role);
+  if (typeof vars.taskType === 'string') {
+    vars.taskType = authText(lng, 'notifications.taskType.' + vars.taskType);
+  }
+  if (type === 'task_assigned' && !vars.actor) {
+    vars.actor = authText(lng, 'notifications.task_assigned.someone');
+  }
   return {
     title: fill(authText(lng, 'notifications.' + type + '.title'), vars),
     body: fill(authText(lng, 'notifications.' + type + '.body'), vars),

@@ -5,6 +5,7 @@
  */
 import prisma from '@/lib/prisma';
 import { writeAuditLog } from '@/lib/audit-log';
+import { notifyTaskAssigned } from '@/lib/notification-events';
 import {
   assigneeMayTake,
   isTaskKeyDone,
@@ -210,6 +211,17 @@ export async function createTask(input: {
       languageCode,
       keys: parsed.draft.keyIds.length,
     },
+  });
+  await notifyTaskAssigned({
+    organizationId: input.organizationId,
+    projectId: project.id,
+    projectName: project.name,
+    taskId: created.id,
+    assigneeId: parsed.draft.assigneeId,
+    actorUserId: input.actorUserId,
+    type: parsed.draft.type,
+    languageCode,
+    deadline: parsed.draft.deadline,
   });
   const progress = await progressFor([created]);
   const task = toJson(created, progress.get(created.id) ?? taskProgress(0, 0), parsed.draft.keyIds);
