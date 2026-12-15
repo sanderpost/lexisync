@@ -10,6 +10,7 @@ from git tags `vX.Y.Z`. `lexisync-mcp` is versioned and published separately.
 ## [Unreleased]
 
 ### Changed
+- CI speed: E2E runs Chromium (plus the first-admin bootstrap scenario) and WebKit as two parallel shards, each installs only its own browser (cached by Playwright version, OS packages only on a cache hit) and restores the Next.js build cache. The required check name E2E (Playwright, Chromium + WebKit) is now an aggregate job that passes only when both shards pass. Test set and perf budgets are unchanged.
 - CI speed: the image build on main (image-main.yml) now builds arm64 on a native arm64 runner instead of QEMU, runs amd64 and arm64 in parallel, and also runs nightly, so arm64 coverage is not lost when several merges land close together.
 - CI speed: the multi-arch (amd64 + arm64, QEMU) image build no longer runs on every pull request. PRs and merge queue runs build amd64 once in the required Image smoke test; the arm64 build runs after merge on push to main (new image-main.yml) and in the tag release as before. Pull request wall clock drops from ~18 to ~4 min. Required check names are unchanged.
 - CI: the CI, E2E, Upgrade, CodeQL and Release workflows now also run on the `merge_group` event, so required checks report for GitHub merge queue runs. In-progress runs are only cancelled for pull request pushes.

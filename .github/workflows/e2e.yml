@@ -13,10 +13,22 @@ concurrency:
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
-  e2e:
-    name: E2E (Playwright, Chromium + WebKit)
+  # One runner per browser project, in parallel. The required check
+  # "E2E (Playwright, Chromium + WebKit)" is the aggregate job at the bottom.
+  e2e-shard:
+    name: E2E shard (${{ matrix.label }})
     runs-on: ubuntu-latest
     timeout-minutes: 10
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - label: Chromium + first-admin bootstrap
+            browser: chromium
+            projects: --project=chromium --project=bootstrap
+          - label: WebKit
+            browser: webkit
+            projects: --project=webkit
     permissions:
       contents: read
     services:
@@ -67,15 +79,26 @@ jobs:
       - name: Install
         run: npm ci
 
+      - name: Playwright version
+        id: pw
+        run: echo "version=$(npx playwright --version | awk '{print $2}')" >> "$GITHUB_OUTPUT"
+
       - name: Cache Playwright browsers
         uses: actions/cache@v5
         id: playwright-cache
         with:
           path: ~/.cache/ms-playwright
-          key: playwright-${{ runner.os }}-${{ hashFiles('package-lock.json') }}
+          key: playwright-${{ runner.os }}-${{ steps.pw.outputs.version }}-${{ matrix.browser }}
 
-      - name: Install Playwright browsers (Chromium + WebKit)
-        run: npx playwright install --with-deps chromium webkit
+      # Cache hit: the browser binary is already there, only the OS packages are needed.
+      - name: Install Playwright browser
+        timeout-minutes: 5
+        run: |
+          if [ "${{ steps.playwright-cache.outputs.cache-hit }}" = "true" ]; then
+            npx playwright install-deps ${{ matrix.browser }}
+          else
+            npx playwright install --with-deps ${{ matrix.browser }}
+          fi
 
       - name: Apply migrations
         run: npx prisma migrate deploy
@@ -92,23 +115,47 @@ jobs:
       - name: Seed perf project (10k x 10)
         run: node e2e/seed-perf.mjs > /dev/null
 
+      - name: Cache Next.js build cache
+        uses: actions/cache@v5
+        with:
+          path: .next/cache
+          key: nextjs-${{ runner.os }}-${{ hashFiles('package-lock.json') }}-${{ hashFiles('app/**', 'components/**', 'lib/**', 'next.config.*') }}
+          restore-keys: |
+            nextjs-${{ runner.os }}-${{ hashFiles('package-lock.json') }}-
+
       - name: Production build
         run: npm run build
 
       - name: Run e2e tests
-        run: npx playwright test --config e2e/playwright.config.ts --grep-invert @perf
+        run: npx playwright test --config e2e/playwright.config.ts ${{ matrix.projects }} --grep-invert @perf
 
       # P1-05: the timing budget runs alone (one worker), so other specs do not load the runner.
       - name: Run editor perf budget (10k x 10)
-        run: npx playwright test --config e2e/playwright.config.ts --grep @perf --workers=1
+        run: npx playwright test --config e2e/playwright.config.ts ${{ matrix.projects }} --grep @perf --workers=1
 
       - name: Upload traces, screenshots and report
         if: failure()
         uses: actions/upload-artifact@v7
         with:
-          name: playwright-report
+          name: playwright-report-${{ matrix.browser }}
           path: |
             e2e/test-results/
             e2e/playwright-report/
           if-no-files-found: ignore
           retention-days: 7
+
+  # The branch protection requires this exact name. It always runs (even when a shard fails
+  # or is cancelled) and passes only when every shard passed.
+  e2e:
+    name: E2E (Playwright, Chromium + WebKit)
+    needs: e2e-shard
+    if: always()
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Require every shard to pass
+        env:
+          RESULT: ${{ needs.e2e-shard.result }}
+        run: |
+          echo "e2e-shard result: $RESULT"
+          [ "$RESULT" = "success" ]
