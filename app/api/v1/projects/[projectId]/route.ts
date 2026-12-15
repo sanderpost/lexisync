@@ -7,6 +7,7 @@ import {
   requireProject,
   listProjectLanguages,
 } from '@/lib/api';
+import { MAX_REVIEW_QUEUE_THRESHOLD } from '@/lib/notification-types';
 
 export const runtime = 'nodejs';
 
@@ -46,6 +47,7 @@ export async function GET(req: Request, ctx: Ctx) {
     name: project.name,
     description: project.description,
     referenceLng,
+    reviewQueueThreshold: project.reviewQueueThreshold,
     /** @deprecated alias of referenceLng — kept for older clients */
     sourceLanguage: referenceLng,
     languages,
@@ -81,6 +83,7 @@ export async function PATCH(req: Request, ctx: Ctx) {
     /** @deprecated alias of referenceLng */
     sourceLanguage?: string;
     qualityConfig?: unknown;
+    reviewQueueThreshold?: number | null;
   };
   try {
     body = await req.json();
@@ -94,6 +97,7 @@ export async function PATCH(req: Request, ctx: Ctx) {
     referenceLng?: string;
     sourceLanguage?: string;
     qualityConfig?: object;
+    reviewQueueThreshold?: number | null;
   } = {};
   if (body.name?.trim()) updates.name = body.name.trim();
   if (body.description !== undefined) updates.description = body.description;
@@ -103,6 +107,20 @@ export async function PATCH(req: Request, ctx: Ctx) {
     typeof body.qualityConfig === 'object'
   ) {
     updates.qualityConfig = body.qualityConfig as object;
+  }
+
+  // P2-07: when this many translations wait for review, reviewers get a notification. null = default.
+  if (body.reviewQueueThreshold !== undefined) {
+    const v = body.reviewQueueThreshold;
+    if (v !== null && !(Number.isInteger(v) && v >= 1 && v <= MAX_REVIEW_QUEUE_THRESHOLD)) {
+      return apiError(
+        'invalid_threshold',
+        'reviewQueueThreshold must be a whole number from 1 to ' +
+          MAX_REVIEW_QUEUE_THRESHOLD +
+          ', or null for the default',
+      );
+    }
+    updates.reviewQueueThreshold = v;
   }
 
   // Canonical field is referenceLng. Accept deprecated sourceLanguage as alias.
@@ -142,6 +160,7 @@ export async function PATCH(req: Request, ctx: Ctx) {
     referenceLng: updated.referenceLng,
     sourceLanguage: updated.referenceLng,
     qualityConfig: updated.qualityConfig,
+    reviewQueueThreshold: updated.reviewQueueThreshold,
     updatedAt: updated.updatedAt.toISOString(),
   });
 }

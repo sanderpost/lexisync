@@ -43,6 +43,7 @@ export default async function ProjectSettingsPage({
         projectName={project.name}
         referenceLng={project.referenceLng}
         languageCount={project._count.languages}
+        reviewQueueThreshold={project.reviewQueueThreshold}
         languages={project.languages.map((l) => ({
           code: l.code,
           name: l.name || l.code,
