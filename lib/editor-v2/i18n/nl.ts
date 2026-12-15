@@ -37,8 +37,13 @@ export const nl: EditorCopyShape<typeof en> = {
   presetSourcePlusOne: 'Preset: alleen bron + een doeltaal',
   presetPickLang: 'Kies de doeltaal',
   publish: 'Publiceer',
+  publishOnlyApproved: 'Alleen goedgekeurd',
+  publishOnlyApprovedHint:
+    'Publiceert de laatst goedgekeurde revisie van elke vertaling. Een vertaling die nooit is goedgekeurd, wordt overgeslagen.',
   publishConfirm:
     'De volledige catalogus publiceren als “production”?\n\n• Alle namespaces × alle talen\n• Live op de CDN zodra het klaar is',
+  publishApprovedConfirm:
+    'Alleen goedgekeurde vertalingen publiceren als “production”?\n\n• Elke doeltaal gebruikt de laatst goedgekeurde revisie\n• Een vertaling die nooit is goedgekeurd, wordt overgeslagen\n• Live op de CDN zodra het klaar is',
   publishing: 'Publiceren…',
   published: 'Gepubliceerd als “{{version}}”',
   publishFailed: 'Publiceren mislukt',
