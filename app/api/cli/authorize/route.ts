@@ -39,7 +39,9 @@ export async function GET(req: Request) {
 
   const session = await getSession();
   if (!session.isLoggedIn || !session.userId || !session.organizationId) {
-    const returnTo = req.url;
+    // A same-origin relative path: login only accepts those as returnTo.
+    const u = new URL(req.url);
+    const returnTo = u.pathname + u.search;
     return NextResponse.redirect(
       new URL(`/login?returnTo=${encodeURIComponent(returnTo)}`, req.url),
     );

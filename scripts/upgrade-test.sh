@@ -10,6 +10,7 @@
 #   3. start the new image on the same database and volume
 #   4. check: migrations applied, /api/health 200, login 200, published CDN file
 #      byte-identical, API keys created on 1.1.0 still authenticate (200)
+#      (P2-02: a legacy 'member' seeded on 1.1.0 is a manager now, the owner is unchanged)
 #   5. restore the dump into an empty database (+ CDN volume) and start the new image
 #
 # Env: NEW_IMAGE (default lexisync:local), OLD_IMAGE (default ghcr.io/sanderpost/lexisync:1.1.0),
@@ -114,6 +115,17 @@ for k in "$SK" "$PUB" "$CRED"; do
 done
 echo "seeded on 1.1.0: project $pid, v1 published, 3 API keys"
 
+# P2-02: a pre-2.0 organization has a legacy role "member" (1.1.0 had no way to invite, so it is
+# inserted directly). The 2.0 data migration must turn it into "manager" and leave the owner alone.
+psql_ lexisync -c "INSERT INTO \"User\"(id,email,\"updatedAt\") VALUES ('legacy-member-user','legacy-member@upgrade.test',now())" >/dev/null
+psql_ lexisync -c "INSERT INTO \"Membership\"(id,\"userId\",\"organizationId\",role) SELECT 'legacy-member-ms','legacy-member-user',id,'member' FROM \"Organization\" LIMIT 1" >/dev/null
+role_of() { psql_ "$1" -c "select role from \"Membership\" where \"userId\"='$2'"; }
+ADMIN_ID=$(psql_ lexisync -c "select id from \"User\" where email='$EMAIL'")
+roles_before=$(psql_ lexisync -c 'select role||'"'"'='"'"'||count(*) from "Membership" group by role order by role' | tr '\n' ' ')
+[ "$(role_of lexisync legacy-member-user)" = member ] || fail "legacy member was not seeded"
+[ "$(role_of lexisync "$ADMIN_ID")" = owner ] || fail "bootstrap admin is not an owner on 1.1.0"
+echo "membership roles before the upgrade: $roles_before"
+
 echo "== 2. back up (pg_dump + CDN volume)"
 docker exec "$PG" pg_dump -U lexisync -d lexisync -Fc > "$WORK/lexisync.dump"
 [ -s "$WORK/lexisync.dump" ] || fail "pg_dump empty"
@@ -148,6 +160,14 @@ done
 [ "$(code -H 'x-api-key: sk_not_a_real_key' "$A/api/v1/projects")" = 401 ] || fail "bogus key should get 401"
 echo "API keys created on 1.1.0 still authenticate after upgrade: ok"
 
+# P2-02: the data migration (member -> manager) ran; the owner is unchanged.
+[ "$(role_of lexisync legacy-member-user)" = manager ] || fail "pre-2.0 member did not become manager after the upgrade"
+[ "$(role_of lexisync "$ADMIN_ID")" = owner ] || fail "owner changed after the upgrade"
+[ "$(psql_ lexisync -c "select count(*) from \"Membership\" where role='member'")" = 0 ] || fail "a member role is left after the upgrade"
+roles_after=$(psql_ lexisync -c 'select role||'"'"'='"'"'||count(*) from "Membership" group by role order by role' | tr '\n' ' ')
+echo "membership roles after the upgrade: $roles_after (before: $roles_before)"
+echo "pre-2.0 member is now manager, owner unchanged: ok"
+
 echo "== 5. restore the backup into an empty database"
 docker exec "$PG" psql -U lexisync -d postgres -qc 'CREATE DATABASE lexisync_restore'
 docker exec -i "$PG" pg_restore -U lexisync -d lexisync_restore --no-owner < "$WORK/lexisync.dump" \
@@ -172,5 +192,7 @@ for pair in "org secret:$SK" "public:$PUB" "scoped:$CRED"; do
 done
 [ "$(psql_ lexisync_restore -c 'select count(*) from "Translation"')" = "$(psql_ lexisync -c 'select count(*) from "Translation"')" ] \
   || fail "translation count differs after restore"
+[ "$(role_of lexisync_restore legacy-member-user)" = manager ] || fail "restored pre-2.0 member is not a manager"
+[ "$(role_of lexisync_restore "$ADMIN_ID")" = owner ] || fail "restored owner changed"
 echo "restore into empty database: ok"
 echo "upgrade + backup test: ok"
