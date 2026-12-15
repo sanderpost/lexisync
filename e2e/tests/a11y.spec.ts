@@ -132,6 +132,7 @@ test.describe('accessibility of the public auth pages (axe, WCAG A/AA)', () => {
   });
 
   test('two-factor challenge (P2-08)', async ({ page }) => {
+    // No session yet: the form is what axe checks.
     await page.goto('/login/two-factor');
     await expect(page.getByTestId('totp-challenge')).toBeVisible();
     await expect(page.getByTestId('totp-challenge-code')).toBeVisible();
