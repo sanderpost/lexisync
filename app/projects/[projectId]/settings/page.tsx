@@ -51,6 +51,7 @@ export default async function ProjectSettingsPage({
           code: l.code,
           name: l.name || l.code,
           isSource: l.isSource,
+          reviewRequired: l.reviewRequired === true,
         }))}
       />
     </DashboardShell>
