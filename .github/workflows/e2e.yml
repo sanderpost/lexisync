@@ -107,28 +107,18 @@ jobs:
           key: playwright-${{ runner.os }}-${{ steps.pw.outputs.version }}-${{ matrix.browser }}
 
       # Cache hit: the browser binary is already there, only the OS packages are needed.
-      # apt on the runner occasionally stalls; kill that attempt and try once more.
+      # One attempt. Killing a slow apt and starting another races the dpkg lock.
       - name: Install Playwright browser
-        timeout-minutes: 6
         env:
           CACHE_HIT: ${{ steps.playwright-cache.outputs.cache-hit }}
           BROWSER: ${{ matrix.browser }}
         run: |
-          set -euo pipefail
-          # timeout execs a program, so the install has to be a script, not a shell function.
-          cat > /tmp/pw-install.sh << 'EOF'
-          #!/bin/bash
           set -euo pipefail
           if [ "$CACHE_HIT" = "true" ]; then
             npx playwright install-deps "$BROWSER"
           else
             npx playwright install --with-deps "$BROWSER"
           fi
-          EOF
-          # The heredoc above is indented; strip the leading spaces.
-          sed -i 's/^          //' /tmp/pw-install.sh
-          chmod +x /tmp/pw-install.sh
-          timeout -k 20 90 /tmp/pw-install.sh || timeout -k 20 180 /tmp/pw-install.sh
 
       - name: Apply migrations
         run: npx prisma migrate deploy
@@ -243,24 +233,16 @@ jobs:
           key: playwright-${{ runner.os }}-${{ steps.pw.outputs.version }}-chromium
 
       - name: Install Playwright browser
-        timeout-minutes: 6
         env:
           CACHE_HIT: ${{ steps.playwright-cache.outputs.cache-hit }}
           BROWSER: chromium
         run: |
-          set -euo pipefail
-          cat > /tmp/pw-install.sh << 'EOF'
-          #!/bin/bash
           set -euo pipefail
           if [ "$CACHE_HIT" = "true" ]; then
             npx playwright install-deps "$BROWSER"
           else
             npx playwright install --with-deps "$BROWSER"
           fi
-          EOF
-          sed -i 's/^          //' /tmp/pw-install.sh
-          chmod +x /tmp/pw-install.sh
-          timeout -k 20 90 /tmp/pw-install.sh || timeout -k 20 180 /tmp/pw-install.sh
 
       - name: Apply migrations
         run: npx prisma migrate deploy
