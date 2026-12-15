@@ -57,6 +57,7 @@ export function assertScope(org: AuthOrg, scope: ApiScope) {
 
 export async function getOrganizationByKey(apiKey: string): Promise<AuthOrg | null> {
   // Stored keys are SHA-256 hashes (P1-09): compare hashes, never plaintext.
+  // P2-08: an API key is not a dashboard login, so TOTP is not checked here.
   const keyHash = hashApiKey(apiKey);
   // Scoped credential first
   const cred = await prisma.apiCredential.findFirst({
