@@ -55,3 +55,38 @@ export async function DELETE(
   await prisma.projectLanguage.delete({ where: { id: lang.id } });
   return NextResponse.json({ ok: true });
 }
+
+/** P2-05: turn review on or off for one target language. The source language has no queue. */
+export async function PATCH(
+  req: NextRequest,
+  { params }: { params: Promise<{ projectId: string }> },
+) {
+  const { projectId } = await params;
+  const auth = await requireSessionAccess('project.manage');
+  if ('error' in auth && auth.error) return auth.error;
+  const ok = await ensureProjectOwnership({ organizationId: auth.organizationId }, projectId);
+  if (!ok) return NextResponse.json({ error: 'Forbidden' }, { status: 403 });
+  const body = await req.json().catch(() => ({}));
+  const code = String(body.code || '')
+    .trim()
+    .toLowerCase();
+  if (!code) return NextResponse.json({ error: 'code required' }, { status: 400 });
+  if (typeof body.reviewRequired !== 'boolean') {
+    return NextResponse.json({ error: 'reviewRequired must be true or false' }, { status: 400 });
+  }
+  const lang = await prisma.projectLanguage.findUnique({
+    where: { projectId_code: { projectId, code } },
+  });
+  if (!lang) return NextResponse.json({ error: 'Not found' }, { status: 404 });
+  if (lang.isSource) {
+    return NextResponse.json(
+      { error: 'The source language does not need review' },
+      { status: 400 },
+    );
+  }
+  await prisma.projectLanguage.update({
+    where: { id: lang.id },
+    data: { reviewRequired: body.reviewRequired },
+  });
+  return NextResponse.json({ ok: true, reviewRequired: body.reviewRequired });
+}

@@ -90,6 +90,11 @@ instances.
 | `20261215160000_add_notification_targets` | Additive (`NotificationTarget`, `NotificationTargetDelivery`) |
 | `20261215170000_add_totp` | Additive, no backfill (`User.totpSecretEnc`, `User.totpEnabledAt`, `User.totpPendingEnc`, `Organization.requireTwoFactor` default false, table `TotpRecoveryCode`) |
 | `20261215180000_add_tasks` | Additive (`Task`, `TaskKey`) |
+| `20261215190000_add_language_review_required` | Additive, nullable (`ProjectLanguage.reviewRequired`), no backfill |
+
+### Review per language (optional)
+
+A target language can require review. **Until you turn that on, nothing changes:** new and edited translations keep the status they have today, and publish is unchanged. When review is required for a language, a new or changed value in that language is stored as unreviewed, so the editor shows it as needs review. The source language cannot require review. The column is null on existing rows, and null means not required.
 
 ### Prisma 7
 
