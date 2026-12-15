@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import { glossaryInflectionText } from './quality-issue-copy';
 
 type LangStatus = {
   language: string;
@@ -818,13 +819,9 @@ export function ProjectQualityPanel({
                       </td>
                       <td className="py-2 font-mono text-xs">{i.languageCode || '—'}</td>
                       <td className="max-w-xs py-2 text-xs text-lx-ink-muted">
-                        {i.code === 'glossary_inflection' && i.meta?.terms?.[0]
-                          ? t('quality.glossaryInflection', {
-                              defaultValue: 'Check glossary term: "{{expected}}" → "{{found}}"',
-                              expected: i.meta.terms[0].expected,
-                              found: i.meta.terms[0].found,
-                            })
-                          : i.message}
+                        {(i.code === 'glossary_inflection' &&
+                          glossaryInflectionText(t as never, i.meta)) ||
+                          i.message}
                       </td>
                       <td className="py-2">
                         <div className="flex flex-wrap gap-1">
