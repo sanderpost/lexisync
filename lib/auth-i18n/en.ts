@@ -288,6 +288,17 @@ export const en = {
       title: 'Publishing failed in {{project}}',
       body: 'Publishing {{version}} of {{project}} failed.',
     },
+    ui: {
+      bell: 'Notifications',
+      bellUnread: 'Notifications, {{count}} unread',
+      title: 'Notifications',
+      empty: 'No notifications yet.',
+      loading: 'Loading notifications…',
+      loadFailed: 'Could not load the notifications.',
+      markAllRead: 'Mark all as read',
+      unread: 'Unread',
+      close: 'Close notifications',
+    },
     mail: {
       open: 'Open in LexiSync:',
       footer:
