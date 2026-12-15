@@ -1,5 +1,8 @@
+import { androidXml } from './android';
+import { arbFormat } from './arb';
 import { jsonFlat, jsonNested } from './json';
 import { poFormat } from './po';
+import { xliff12, xliff20 } from './xliff';
 import { yamlFormat } from './yaml';
 import {
   UnknownFormatError,
@@ -11,7 +14,16 @@ import {
   type SerializeResult,
 } from './types';
 
-const adapters: readonly FormatAdapter[] = [jsonNested, jsonFlat, yamlFormat, poFormat];
+const adapters: readonly FormatAdapter[] = [
+  jsonNested,
+  jsonFlat,
+  yamlFormat,
+  poFormat,
+  xliff12,
+  xliff20,
+  androidXml,
+  arbFormat,
+];
 
 const byId = new Map<string, FormatAdapter>(adapters.map((adapter) => [adapter.id, adapter]));
 
