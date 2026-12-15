@@ -473,6 +473,10 @@ export const nl: AuthCopy = {
     signInIntro: 'Vul de code uit je authenticator-app in, of een herstelcode.',
     signInSubmit: 'Verder',
     signInBack: 'Terug naar inloggen',
+    requiredBanner:
+      'Deze organisatie vereist tweestapsverificatie. Stel die in om LexiSync te blijven gebruiken.',
+    orgLabel: 'Tweestapsverificatie verplichten',
+    orgHelp: 'Mensen zonder tweestapsverificatie worden hierheen geleid om die in te stellen.',
     error: {
       generic: 'Dat is niet gelukt. Probeer het opnieuw.',
       already_enabled: 'Tweestapsverificatie staat al aan.',
@@ -481,6 +485,7 @@ export const nl: AuthCopy = {
       rate_limited: 'Te veel pogingen. Probeer het later opnieuw.',
       unauthorized: 'Log opnieuw in om verder te gaan.',
       totp_expired: 'Deze inlogstap is verlopen. Log opnieuw in.',
+      forbidden: 'Alleen een eigenaar of beheerder kan dit wijzigen.',
     },
   },
 };

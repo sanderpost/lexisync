@@ -4,6 +4,7 @@ import prisma from '@/lib/prisma';
 import { getSession } from '@/lib/session';
 import { DashboardShell } from '@/components/dashboard-shell';
 import { ProjectSettingsView } from '@/components/project-settings-view';
+import { twoFactorGatePath } from '@/lib/two-factor-gate';
 
 export default async function ProjectSettingsPage({
   params,
@@ -16,6 +17,8 @@ export default async function ProjectSettingsPage({
     redirect(`/login?returnTo=/projects/${projectId}/settings`);
   }
   if (!session.organizationId) redirect('/onboarding/1');
+  const gate = await twoFactorGatePath(session.userId, session.organizationId);
+  if (gate) redirect(gate);
 
   const [org, user, project] = await Promise.all([
     prisma.organization.findUnique({

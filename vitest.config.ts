@@ -62,6 +62,8 @@ export default defineConfig({
         'lib/password-reset.ts',
         'lib/totp.ts',
         'lib/totp-account.ts',
+        'lib/two-factor-gate.ts',
+        'lib/org-security.ts',
         'lib/members.ts',
         'lib/notifications.ts',
         'lib/notification-events.ts',
