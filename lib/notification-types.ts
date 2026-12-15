@@ -8,6 +8,7 @@ export const NOTIFICATION_TYPES = [
   'review_queue',
   'job_done',
   'publish_failed',
+  'task_assigned',
 ] as const;
 export type NotificationType = (typeof NOTIFICATION_TYPES)[number];
 
