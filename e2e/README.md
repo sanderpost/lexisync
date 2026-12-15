@@ -59,6 +59,14 @@ from before the reset do not, and the link works only once. CI starts Mailpit as
 (`.github/workflows/e2e.yml`).
 
 
+## Organization API keys
+
+`tests/org-api-keys.spec.ts` signs in as the seeded owner, opens Settings → API keys, and checks
+that a key with no creator shows the rotate hint. It creates a scoped key (the secret is shown
+once and is gone after reload), rotates it, and revokes the replacement. axe runs on Chromium,
+including the create, secret and confirm dialogs. The organization-wide secret is not rotated, so
+other scenarios keep using the seeded key.
+
 ## Accessibility and performance (P1-05)
 
 - tests/a11y.spec.ts: axe-core (WCAG 2.x A/AA, including colour contrast) on the dashboard, the

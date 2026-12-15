@@ -84,7 +84,7 @@ const STATUS_COLOR: Record<string, string> = {
   completed: 'bg-emerald-50 text-emerald-800',
   partial: 'bg-amber-50 text-amber-900',
   failed: 'bg-red-50 text-red-700',
-  cancelled: 'bg-slate-100 text-slate-500',
+  cancelled: 'bg-slate-100 text-slate-600',
 };
 
 type SubTab = 'policy' | 'style' | 'glossary' | 'jobs';
@@ -1038,7 +1038,7 @@ export function ProjectIntelligencePanel({
                     <tr key={term.id} className="border-t border-slate-100">
                       <td className="py-2 font-mono text-xs">{term.sourceTerm}</td>
                       <td className="py-2 font-mono text-xs">
-                        {term.targetTerm || <span className="text-slate-400">—</span>}
+                        {term.targetTerm || <span className="text-slate-600">—</span>}
                       </td>
                       <td className="py-2">
                         <span

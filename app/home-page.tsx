@@ -82,7 +82,7 @@ export default function HomePage() {
       <main className="relative z-10 mx-auto max-w-6xl px-4 pb-20 pt-10 sm:px-6 sm:pb-28 sm:pt-16">
         <div className="grid items-end gap-12 lg:grid-cols-12 lg:gap-10">
           <div className="lg:col-span-7">
-            <p className="mb-4 font-mono text-[11px] uppercase tracking-[0.22em] text-sky-700/90 sm:text-xs">
+            <p className="mb-4 font-mono text-[11px] uppercase tracking-[0.22em] text-sky-700 sm:text-xs">
               {t('eyebrow', { defaultValue: 'Translation ops for product teams' })}
             </p>
             <h1 className="max-w-xl text-[2.35rem] font-semibold leading-[1.08] tracking-tight text-slate-900 sm:text-5xl md:text-[3.35rem]">
@@ -114,7 +114,7 @@ export default function HomePage() {
                 {t('cta.docs', { defaultValue: 'Documentation' })}
               </Link>
             </div>
-            <p className="mt-5 font-mono text-xs text-slate-500 sm:text-[13px]">
+            <p className="mt-5 font-mono text-xs text-slate-600 sm:text-[13px]">
               {t('freeNote', { defaultValue: 'Free: 1 project · 500 keys · CDN + CLI. No card.' })}
             </p>
           </div>
@@ -126,7 +126,7 @@ export default function HomePage() {
                 className="absolute -right-8 -top-8 h-32 w-32 rounded-full border border-sky-200/80"
                 aria-hidden
               />
-              <div className="absolute bottom-6 left-6 font-mono text-[10px] uppercase tracking-widest text-slate-400">
+              <div className="absolute bottom-6 left-6 font-mono text-[10px] uppercase tracking-widest text-slate-600">
                 en → nl · de · fr
               </div>
               <p className="font-mono text-[11px] text-sky-800/80">
@@ -159,13 +159,13 @@ export default function HomePage() {
 
         {/* Process strip */}
         <section className="mt-20 border-y border-[var(--lx-line)] py-10 sm:mt-28">
-          <p className="mb-8 max-w-2xl text-sm font-medium uppercase tracking-[0.18em] text-slate-500">
+          <p className="mb-8 max-w-2xl text-sm font-medium uppercase tracking-[0.18em] text-slate-600">
             {t('proof.title', { defaultValue: 'Built for the path you already use' })}
           </p>
           <div className="grid gap-8 sm:grid-cols-2 lg:grid-cols-4">
             {features.map((f) => (
               <div key={f.n} className="min-w-0">
-                <p className="font-mono text-xs text-sky-700/90">{f.n}</p>
+                <p className="font-mono text-xs text-sky-700">{f.n}</p>
                 <h3 className="mt-2 text-base font-semibold tracking-tight text-slate-900">
                   {f.title}
                 </h3>
@@ -181,7 +181,7 @@ export default function HomePage() {
           </p>
         </section>
 
-        <footer className="mt-16 flex flex-col gap-4 border-t border-[var(--lx-line)] pt-8 text-sm text-slate-500 sm:flex-row sm:items-center sm:justify-between">
+        <footer className="mt-16 flex flex-col gap-4 border-t border-[var(--lx-line)] pt-8 text-sm text-slate-600 sm:flex-row sm:items-center sm:justify-between">
           <p className="max-w-md">
             {t('footer.tagline', {
               defaultValue: 'LexiSync — translation infrastructure without the ceremony.',
