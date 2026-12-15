@@ -65,11 +65,12 @@ export function forSingleLanguage(
 export function dedupeEntries(
   entries: readonly FormatEntry[],
   warnings: FormatWarning[],
+  includeLanguage = false,
 ): FormatEntry[] {
   const seen = new Map<string, FormatEntry>();
   const out: FormatEntry[] = [];
   for (const entry of entries) {
-    const id = `${entry.namespace}\0${entry.key}`;
+    const id = `${includeLanguage ? (entry.language ?? '') : ''}\0${entry.namespace}\0${entry.key}`;
     const prev = seen.get(id);
     if (prev) {
       warn(

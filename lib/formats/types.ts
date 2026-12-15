@@ -40,7 +40,19 @@ export type FormatOptions = {
 };
 
 export type FormatId =
-  'json-nested' | 'json-flat' | 'yaml' | 'po' | 'xliff-1.2' | 'xliff-2.0' | 'android-xml' | 'arb';
+  | 'json-nested'
+  | 'json-flat'
+  | 'yaml'
+  | 'po'
+  | 'xliff-1.2'
+  | 'xliff-2.0'
+  | 'android-xml'
+  | 'arb'
+  | 'strings'
+  | 'stringsdict'
+  | 'xcstrings'
+  | 'csv'
+  | 'xlsx';
 
 export type SerializeResult = {
   output: string | Uint8Array;
