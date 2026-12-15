@@ -107,14 +107,22 @@ jobs:
           key: playwright-${{ runner.os }}-${{ steps.pw.outputs.version }}-${{ matrix.browser }}
 
       # Cache hit: the browser binary is already there, only the OS packages are needed.
+      # apt on the runner occasionally stalls; kill that attempt and try once more.
       - name: Install Playwright browser
-        timeout-minutes: 5
+        timeout-minutes: 6
+        env:
+          CACHE_HIT: ${{ steps.playwright-cache.outputs.cache-hit }}
+          BROWSER: ${{ matrix.browser }}
         run: |
-          if [ "${{ steps.playwright-cache.outputs.cache-hit }}" = "true" ]; then
-            npx playwright install-deps ${{ matrix.browser }}
-          else
-            npx playwright install --with-deps ${{ matrix.browser }}
-          fi
+          set -euo pipefail
+          attempt() {
+            if [ "$CACHE_HIT" = "true" ]; then
+              npx playwright install-deps "$BROWSER"
+            else
+              npx playwright install --with-deps "$BROWSER"
+            fi
+          }
+          timeout -k 20 90 attempt || timeout -k 20 180 attempt
 
       - name: Apply migrations
         run: npx prisma migrate deploy
@@ -229,13 +237,19 @@ jobs:
           key: playwright-${{ runner.os }}-${{ steps.pw.outputs.version }}-chromium
 
       - name: Install Playwright browser
-        timeout-minutes: 5
+        timeout-minutes: 6
+        env:
+          CACHE_HIT: ${{ steps.playwright-cache.outputs.cache-hit }}
         run: |
-          if [ "${{ steps.playwright-cache.outputs.cache-hit }}" = "true" ]; then
-            npx playwright install-deps chromium
-          else
-            npx playwright install --with-deps chromium
-          fi
+          set -euo pipefail
+          attempt() {
+            if [ "$CACHE_HIT" = "true" ]; then
+              npx playwright install-deps chromium
+            else
+              npx playwright install --with-deps chromium
+            fi
+          }
+          timeout -k 20 90 attempt || timeout -k 20 180 attempt
 
       - name: Apply migrations
         run: npx prisma migrate deploy
