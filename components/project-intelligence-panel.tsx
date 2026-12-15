@@ -3,6 +3,16 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { registerOwnedJob, clearOwnedJob } from '@/components/owned-jobs-registry';
+import {
+  DEFAULT_MT_PROVIDER,
+  KNOWN_MT_PROVIDERS,
+  addProvider,
+  moveProvider,
+  removeProvider,
+  resolveProviderOrder,
+  type KnownMtProvider,
+} from '@/lib/i18n-intelligence/policy';
+import type { AutoTranslateConfig } from '@/lib/i18n-intelligence/types';
 
 // ─── Local types (mirror server shapes; we trust the API contract) ─────────
 
@@ -13,6 +23,7 @@ type AutoTranslatePolicy = {
   targetLanguages: 'all' | string[];
   provider: string;
   fallbackProviders: string[];
+  providerOrder?: string[];
   preferTranslationMemory: boolean;
   tm: { exact: boolean; normalized: boolean };
   writeMode: 'fill' | 'refresh_stale' | 'suggest';
@@ -97,6 +108,7 @@ export function ProjectIntelligencePanel({
   languages?: string[];
 }) {
   const { t } = useTranslation();
+  const { t: ta } = useTranslation('auth');
   const [sub, setSub] = useState<SubTab>('policy');
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState<string | null>(null);
@@ -299,6 +311,26 @@ export function ProjectIntelligencePanel({
     } finally {
       setBusy(false);
     }
+  }
+
+  function providerName(id: string): string {
+    if (id === 'deepl') return ta('mt.provider.deepl');
+    if (id === 'google') return ta('mt.provider.google');
+    return ta('mt.provider.openai');
+  }
+
+  function applyOrder(next: KnownMtProvider[]) {
+    setPolicyDirty(true);
+    setPolicy((p) =>
+      p
+        ? {
+            ...p,
+            providerOrder: next,
+            provider: next[0] ?? DEFAULT_MT_PROVIDER,
+            fallbackProviders: next.slice(1),
+          }
+        : p,
+    );
   }
 
   function patchPolicy<K extends keyof AutoTranslatePolicy>(key: K, value: AutoTranslatePolicy[K]) {
@@ -769,6 +801,80 @@ export function ProjectIntelligencePanel({
                 }}
               />
             </label>
+          </div>
+
+          <div>
+            <div className="text-sm font-medium text-slate-800">{ta('mt.orderTitle')}</div>
+            <p className="mt-1 text-sm text-slate-600">{ta('mt.orderHelp')}</p>
+            <ol className="mt-3 space-y-2">
+              {resolveProviderOrder({
+                provider: policy.provider,
+                fallbackProviders: policy.fallbackProviders,
+                providerOrder: policy.providerOrder ?? [],
+              } as AutoTranslateConfig).map((id, index, order) => (
+                <li key={id} className="flex flex-wrap items-center gap-2 text-sm text-slate-800">
+                  <span className="w-5 text-slate-600">{index + 1}.</span>
+                  <span className="min-w-32 flex-1">{providerName(id)}</span>
+                  <button
+                    type="button"
+                    className="rounded border border-slate-300 px-2 py-1 text-xs text-slate-700 disabled:opacity-40"
+                    aria-label={ta('mt.moveUp', { provider: providerName(id) })}
+                    disabled={index === 0}
+                    onClick={() => applyOrder(moveProvider(order, id, -1))}
+                  >
+                    ↑
+                  </button>
+                  <button
+                    type="button"
+                    className="rounded border border-slate-300 px-2 py-1 text-xs text-slate-700 disabled:opacity-40"
+                    aria-label={ta('mt.moveDown', { provider: providerName(id) })}
+                    disabled={index === order.length - 1}
+                    onClick={() => applyOrder(moveProvider(order, id, 1))}
+                  >
+                    ↓
+                  </button>
+                  <button
+                    type="button"
+                    className="rounded border border-slate-300 px-2 py-1 text-xs text-slate-700 disabled:opacity-40"
+                    aria-label={ta('mt.remove', { provider: providerName(id) })}
+                    disabled={order.length <= 1}
+                    onClick={() => applyOrder(removeProvider(order, id))}
+                  >
+                    ×
+                  </button>
+                </li>
+              ))}
+            </ol>
+            <div className="mt-2 flex flex-wrap gap-2">
+              {KNOWN_MT_PROVIDERS.filter(
+                (id) =>
+                  !resolveProviderOrder({
+                    provider: policy.provider,
+                    fallbackProviders: policy.fallbackProviders,
+                    providerOrder: policy.providerOrder ?? [],
+                  } as AutoTranslateConfig).includes(id),
+              ).map((id) => (
+                <button
+                  key={id}
+                  type="button"
+                  className="rounded border border-slate-300 px-2 py-1 text-xs text-slate-700"
+                  onClick={() =>
+                    applyOrder(
+                      addProvider(
+                        resolveProviderOrder({
+                          provider: policy.provider,
+                          fallbackProviders: policy.fallbackProviders,
+                          providerOrder: policy.providerOrder ?? [],
+                        } as AutoTranslateConfig),
+                        id,
+                      ),
+                    )
+                  }
+                >
+                  {ta('mt.add', { provider: providerName(id) })}
+                </button>
+              ))}
+            </div>
           </div>
 
           <button
