@@ -107,6 +107,7 @@ the `OPENAI_*` variables before a future release removes the aliases.
 
 ### Security changes
 
+- The login "returnTo" parameter only accepts same-origin relative paths (no open redirect).
 - Login and registration are limited to 10 attempts per 15 minutes per client IP and email
   address (`429` with `Retry-After`).
 - Every login, OAuth callback and registration starts a fresh session.

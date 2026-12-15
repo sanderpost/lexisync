@@ -56,6 +56,9 @@ from git tags `vX.Y.Z`. `lexisync-mcp` is versioned and published separately.
   password and sessions from before the reset do not, and the link works only once. The e2e CI job
   starts Mailpit as a service.
 
+### Security
+- Login returnTo open redirect fixed. After login (password and OAuth) only a same-origin relative path is followed; absolute URLs, schemes, "//host", backslashes and control characters fall back to /dashboard (lib/safe-return-to.ts, unit tests, browser test e2e/tests/login-returnto.spec.ts). The CLI authorize flow now passes a relative path.
+
 ### Changed
 - Upgrade test (1.1.0 to this build): a legacy `member` seeded on 1.1.0 must be a `manager` after the upgrade and after a restore, and the owner must be unchanged; the 2.0 notes list the member to manager mapping as a behaviour change (snapshot first, record role counts before and after) and that keys with no creator stay scope-only.
 - The legacy role "member" is migrated to "manager" (P2-02, last part): existing memberships and invitations with role member become manager (same rights), and new invitations default to manager. Data-changing migration 20261215120000_member_role_to_manager; the code keeps reading a stray "member" as manager.

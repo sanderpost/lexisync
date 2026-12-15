@@ -1,3 +1,4 @@
+import { safeReturnTo } from '@/lib/safe-return-to';
 import { NextResponse } from 'next/server';
 import { fetchProviderProfile, upsertUserFromOAuth, type OAuthProvider } from '@/lib/oauth';
 import { getSession, startLoginSession } from '@/lib/session';
@@ -47,7 +48,7 @@ export async function GET(req: Request, ctx: Ctx) {
     return redirectError(req, 'provider_mismatch', provider);
   }
 
-  const returnTo = session.oauthReturnTo || '/dashboard';
+  const returnTo = safeReturnTo(session.oauthReturnTo);
   const ip =
     req.headers.get('x-forwarded-for')?.split(',')[0]?.trim() ||
     req.headers.get('x-real-ip') ||
