@@ -156,11 +156,11 @@ function EditorWorkspace({ projectId, userId, access }: ShellProps) {
   }, [filters]);
   const flagKey = filters.flags.join(',');
   // P2-12: ?task= shows only that task's keys, with its progress.
-  const [taskId, setTaskId] = useState(() =>
-    typeof window === 'undefined'
-      ? ''
-      : new URLSearchParams(window.location.search).get('task')?.trim() || '',
-  );
+  // Read it after mount: the server render has no window, and hydration keeps that state.
+  const [taskId, setTaskId] = useState('');
+  useEffect(() => {
+    setTaskId(new URLSearchParams(window.location.search).get('task')?.trim() || '');
+  }, []);
   type TaskBanner = {
     type: 'translate' | 'review';
     languageCode: string;

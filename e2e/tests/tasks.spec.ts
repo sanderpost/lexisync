@@ -66,6 +66,7 @@ test.describe('tasks (P2-12)', () => {
       await expectNoSeriousViolations(page);
 
       await row.getByTestId('task-open').click();
+      await expect(page).toHaveURL(/[?&]task=/);
       await expect(page.getByTestId('task-banner')).toBeVisible();
       await expect(page.getByTestId('task-banner')).toContainText('de');
       await expect(page.getByText(keep, { exact: true })).toBeVisible();
