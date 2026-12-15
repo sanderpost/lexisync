@@ -36,7 +36,7 @@ export type ValidationReport = {
 /** Full project scan: deterministic checks + stale + review gates (optional version). */
 export async function validateProject(
   projectId: string,
-  opts?: { languages?: string[]; version?: string; persist?: boolean },
+  opts?: { languages?: string[]; version?: string; persist?: boolean; onlyApproved?: boolean },
 ): Promise<ValidationReport> {
   const project = await prisma.project.findUniqueOrThrow({
     where: { id: projectId },
@@ -144,8 +144,11 @@ export async function validateProject(
   }
 
   const blockSet = new Set(config.blockPublishOn || []);
-  // Always block unapproved when review policy requires it
-  blockSet.add('unapproved_revision');
+  // Review policy blocks an unapproved current value. "Only approved" publishes
+  // the approved revision instead, and leaves out a value that was never approved,
+  // so that gate does not apply.
+  if (opts?.onlyApproved) blockSet.delete('unapproved_revision');
+  else blockSet.add('unapproved_revision');
 
   const blocking = issues.filter((i) => i.severity === 'error' && blockSet.has(i.code));
 

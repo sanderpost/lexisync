@@ -1017,11 +1017,12 @@ function EditorWorkspace({ projectId, userId, access }: ShellProps) {
     keyHistory.reload();
   }
 
-  async function publish() {
+  async function publish(onlyApproved = false) {
     const drafts = counts?.publish?.draft ?? 0;
     if (
       !window.confirm(
-        t('publishConfirm') + (drafts ? t('publishDraftsNote', { count: drafts }) : ''),
+        t(onlyApproved ? 'publishApprovedConfirm' : 'publishConfirm') +
+          (drafts ? t('publishDraftsNote', { count: drafts }) : ''),
       )
     )
       return;
@@ -1031,7 +1032,7 @@ function EditorWorkspace({ projectId, userId, access }: ShellProps) {
       const res = await fetch('/api/publish', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ projectId, version: 'production' }),
+        body: JSON.stringify({ projectId, version: 'production', onlyApproved }),
       });
       const body = (await res.json().catch(() => ({}))) as { version?: string; error?: string };
       if (!res.ok) throw new Error(body.error || t('publishFailed'));
@@ -1406,7 +1407,7 @@ function EditorWorkspace({ projectId, userId, access }: ShellProps) {
             </span>
           );
         })}
-        onPublish={() => void publish()}
+        onPublish={(onlyApproved) => void publish(onlyApproved === true)}
         publishing={publishing}
         publishCounts={counts?.publish ?? null}
         sidebarCollapsed={layout.sidebarCollapsed}

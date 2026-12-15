@@ -70,6 +70,7 @@ export default defineConfig({
           label: 'SDKs & CLI',
           items: [
             { slug: 'cli' },
+            { slug: 'ci' },
             { slug: 'npm' },
             { slug: 'i18next' },
             { slug: 'react' },

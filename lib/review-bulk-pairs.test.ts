@@ -17,6 +17,7 @@ const db: any = {
 };
 vi.mock('@/lib/prisma', () => ({ default: db }));
 vi.mock('@/lib/webhooks', () => ({ dispatchWebhooks: vi.fn(async () => undefined) }));
+vi.mock('@/lib/audit-log', () => ({ writeAuditLog: vi.fn(async () => null) }));
 vi.mock('@/lib/revisions', () => ({ writeTranslationValue: vi.fn() }));
 vi.mock('@/lib/i18n-intelligence/tm-store', () => ({
   upsertTmFromApproved: vi.fn(async () => undefined),

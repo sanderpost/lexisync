@@ -43,17 +43,26 @@ async function resolveOrg(
 export async function POST(req: Request) {
   try {
     const body = await req.json();
-    const { projectId, version, languages, idempotencyKey, action, manifestId, targetVersion } =
-      body as {
-        projectId?: string;
-        version?: string;
-        languages?: string[];
-        idempotencyKey?: string;
-        /** publish (default) | rollback | retry_outbox */
-        action?: string;
-        manifestId?: string;
-        targetVersion?: string;
-      };
+    const {
+      projectId,
+      version,
+      languages,
+      idempotencyKey,
+      action,
+      manifestId,
+      targetVersion,
+      onlyApproved,
+    } = body as {
+      projectId?: string;
+      version?: string;
+      languages?: string[];
+      idempotencyKey?: string;
+      onlyApproved?: boolean;
+      /** publish (default) | rollback | retry_outbox */
+      action?: string;
+      manifestId?: string;
+      targetVersion?: string;
+    };
 
     const org = await resolveOrg(req, 'publish');
     if ('error' in org) return org.error;
@@ -124,6 +133,7 @@ export async function POST(req: Request) {
     const actor = await actorFromRequest(req, 'scopes' in org);
     const result = await publishWithAudit(projectId, String(version).trim(), actor, languages, {
       idempotencyKey,
+      onlyApproved: onlyApproved === true,
     });
 
     const { appCdnSliceUrl, appCdnLanguagesUrl, publicCdnBase } = await import('@/lib/cdn-storage');
