@@ -10,8 +10,14 @@
  *  - redirects are never followed (a 3xx is a failure);
  *  - a timeout, a limit on the request size, and the response body is never read;
  *  - errors are reported as short codes: they never contain the URL (it is a secret).
+ *
+ * The same address guard (isBlockedAddress, guardedLookup) also protects the project webhooks
+ * (lib/webhooks.ts) through sendWebhook below. Those may target any host, so there is no host
+ * list; instead every resolved address must be public unless the operator opted in with
+ * WEBHOOK_ALLOW_PRIVATE_HOSTS.
  */
 import { lookup as dnsLookup } from 'dns/promises';
+import { request as httpRequest } from 'http';
 import { request as httpsRequest } from 'https';
 import { isIP } from 'net';
 
@@ -32,10 +38,32 @@ const HOSTS: Record<TargetType, readonly string[]> = {
   ],
 };
 
+/** Env: extra Teams webhook hosts (comma-separated: `name.example.com` or `*.example.com`). */
+export const TEAMS_EXTRA_HOSTS_ENV = 'NOTIFICATION_TEAMS_EXTRA_HOSTS';
+
+function patternMatches(host: string, p: string): boolean {
+  return p.startsWith('*.') ? host.length > p.length - 1 && host.endsWith(p.slice(1)) : host === p;
+}
+
+const HOST_LABELS = /^(\*\.)?([a-z0-9]([a-z0-9-]*[a-z0-9])?\.)+[a-z0-9]([a-z0-9-]*[a-z0-9])?$/;
+
+/**
+ * Host patterns from a comma-separated env value. Entries that are not a plain DNS name
+ * (IP literals, single labels, URLs, ports, a wildcard on a bare TLD) are ignored.
+ */
+export function parseHostPatterns(raw: string | undefined): string[] {
+  const out: string[] = [];
+  for (const part of (raw ?? '').split(',')) {
+    const p = part.trim().toLowerCase().replace(/\.$/, '');
+    if (!p || isIP(p) || !HOST_LABELS.test(p)) continue;
+    out.push(p);
+  }
+  return out;
+}
+
 function hostAllowed(host: string, type: TargetType): boolean {
-  return HOSTS[type].some((p) =>
-    p.startsWith('*.') ? host.length > p.length - 1 && host.endsWith(p.slice(1)) : host === p,
-  );
+  const extra = type === 'teams' ? parseHostPatterns(process.env[TEAMS_EXTRA_HOSTS_ENV]) : [];
+  return [...HOSTS[type], ...extra].some((p) => patternMatches(host, p));
 }
 
 export type UrlCheck =
@@ -105,6 +133,7 @@ function blockedV4(b: number[]): boolean {
     a === 127 ||
     (a === 100 && c >= 64 && c <= 127) ||
     (a === 169 && c === 254) ||
+    (a === 168 && c === 63 && d === 129 && b[3] === 16) || // Azure wire server
     (a === 172 && c >= 16 && c <= 31) ||
     (a === 192 && c === 0 && d <= 2) ||
     (a === 192 && c === 88 && d === 99) ||
@@ -159,7 +188,11 @@ export const BLOCKED = 'LX_BLOCKED_ADDRESS';
  * A lookup function for https.request: resolves the name, refuses the connection when any
  * address is not public, and hands back only the addresses that were checked.
  */
-export function guardedLookup(resolve: Resolver = defaultResolver) {
+export function guardedLookup(
+  resolve: Resolver = defaultResolver,
+  permit: (host: string, address: string) => boolean = (_host, address) =>
+    !isBlockedAddress(address),
+) {
   return (
     host: string,
     options: { all?: boolean },
@@ -167,7 +200,7 @@ export function guardedLookup(resolve: Resolver = defaultResolver) {
   ) => {
     resolve(host).then(
       (list) => {
-        if (list.length === 0 || list.some((a) => isBlockedAddress(a.address))) {
+        if (list.length === 0 || list.some((a) => !permit(host, a.address))) {
           cb(Object.assign(new Error('blocked address'), { code: BLOCKED }));
         } else if (options && options.all) {
           cb(null, list);
@@ -184,7 +217,14 @@ export type SendResult =
   | { ok: true; status: number }
   | {
       ok: false;
-      error: 'blocked_address' | 'too_large' | 'timeout' | 'redirect' | 'http_error' | 'network';
+      error:
+        | 'blocked_address'
+        | 'too_large'
+        | 'timeout'
+        | 'redirect'
+        | 'http_error'
+        | 'network'
+        | 'invalid_url';
       status?: number;
     };
 
@@ -195,15 +235,42 @@ export type SendDeps = {
   maxBodyBytes?: number;
 };
 
-/** POST a JSON body to a webhook URL that passed checkWebhookUrl. Never throws, never leaks the URL. */
-export function sendJson(url: URL, body: string, deps: SendDeps = {}): Promise<SendResult> {
-  const maxBytes = deps.maxBodyBytes ?? MAX_BODY_BYTES;
+type PostConfig = {
+  /** Protocols the caller accepts. */
+  protocols: readonly ('http:' | 'https:')[];
+  /** IP literals in the URL: refused, or checked against the same address rules. */
+  ipLiterals: 'refuse' | 'check';
+  /** Only the default port of the protocol, or any port. */
+  anyPort: boolean;
+  headers: Record<string, string>;
+  permit: (host: string, address: string) => boolean;
+  deps: SendDeps;
+};
+
+/** The one place that opens a connection: guarded lookup, no redirects, timeout, size cap. */
+function post(url: URL, body: string, cfg: PostConfig): Promise<SendResult> {
+  const maxBytes = cfg.deps.maxBodyBytes ?? MAX_BODY_BYTES;
   const bytes = Buffer.byteLength(body);
   if (bytes > maxBytes) return Promise.resolve({ ok: false, error: 'too_large' });
-  const host = url.hostname;
-  if (url.protocol !== 'https:' || isIP(host) || host.startsWith('[')) {
+  const protocol = url.protocol as 'http:' | 'https:';
+  if (!cfg.protocols.includes(protocol)) {
     return Promise.resolve({ ok: false, error: 'blocked_address' });
   }
+  const literal = url.hostname.startsWith('[') ? url.hostname.slice(1, -1) : url.hostname;
+  const isLiteral = isIP(literal) !== 0;
+  if (isLiteral && cfg.ipLiterals === 'refuse') {
+    return Promise.resolve({ ok: false, error: 'blocked_address' });
+  }
+  if (url.username || url.password || (url.port && !cfg.anyPort)) {
+    return Promise.resolve({ ok: false, error: 'invalid_url' });
+  }
+  const host = literal.toLowerCase().replace(/\.$/, '');
+  // A literal is connected to directly (Node does not look it up), so check it here.
+  if (isLiteral && !cfg.permit(host, literal)) {
+    return Promise.resolve({ ok: false, error: 'blocked_address' });
+  }
+  const defaultPort = protocol === 'https:' ? 443 : 80;
+  const send = cfg.deps.request ?? (protocol === 'https:' ? httpsRequest : httpRequest);
   return new Promise<SendResult>((resolve) => {
     let settled = false;
     let timer: ReturnType<typeof setTimeout> | undefined;
@@ -214,15 +281,15 @@ export function sendJson(url: URL, body: string, deps: SendDeps = {}): Promise<S
       resolve(r);
     };
     try {
-      const req = (deps.request ?? httpsRequest)(
+      const req = send(
         {
-          hostname: host,
-          port: 443,
+          hostname: literal,
+          port: url.port ? Number(url.port) : defaultPort,
           path: url.pathname + url.search,
           method: 'POST',
           agent: false,
-          headers: { 'Content-Type': 'application/json', 'Content-Length': bytes },
-          lookup: guardedLookup(deps.resolve) as never,
+          headers: { ...cfg.headers, 'Content-Type': 'application/json', 'Content-Length': bytes },
+          lookup: guardedLookup(cfg.deps.resolve, cfg.permit) as never,
         },
         (res) => {
           const status = res.statusCode ?? 0;
@@ -236,7 +303,7 @@ export function sendJson(url: URL, body: string, deps: SendDeps = {}): Promise<S
       timer = setTimeout(() => {
         req.destroy();
         finish({ ok: false, error: 'timeout' });
-      }, deps.timeoutMs ?? SEND_TIMEOUT_MS);
+      }, cfg.deps.timeoutMs ?? SEND_TIMEOUT_MS);
       req.on('error', (e: NodeJS.ErrnoException) =>
         finish({ ok: false, error: e.code === BLOCKED ? 'blocked_address' : 'network' }),
       );
@@ -244,5 +311,147 @@ export function sendJson(url: URL, body: string, deps: SendDeps = {}): Promise<S
     } catch {
       finish({ ok: false, error: 'network' });
     }
+  });
+}
+
+const publicOnly = (_host: string, address: string) => !isBlockedAddress(address);
+
+/** POST a JSON body to a webhook URL that passed checkWebhookUrl. Never throws, never leaks the URL. */
+export function sendJson(url: URL, body: string, deps: SendDeps = {}): Promise<SendResult> {
+  return post(url, body, {
+    protocols: ['https:'],
+    ipLiterals: 'refuse',
+    anyPort: false,
+    headers: {},
+    permit: publicOnly,
+    deps,
+  });
+}
+
+// ── Project webhooks: any host, but never an internal address ─────────────────────────────
+
+/** Env: hostnames and/or CIDRs that project webhooks may reach although they are internal. */
+export const ALLOW_PRIVATE_ENV = 'WEBHOOK_ALLOW_PRIVATE_HOSTS';
+export const MAX_PROJECT_WEBHOOK_BYTES = 262_144;
+export const PROJECT_WEBHOOK_TIMEOUT_MS = 10_000;
+
+type Cidr = { bytes: number[]; bits: number };
+export type PrivateAllow = { hosts: string[]; cidrs: Cidr[] };
+
+// Cloud metadata services: reachable only through an explicit CIDR, never through a host name entry.
+const METADATA = [
+  '169.254.169.254',
+  '169.254.170.2',
+  '168.63.129.16',
+  '100.100.100.200',
+  '192.0.0.192',
+];
+
+/** IPv4 as 4 bytes (IPv4-mapped IPv6 included), IPv6 as 16 bytes, anything else as no bytes. */
+function addressBytes(ip: string): number[] {
+  const kind = isIP(ip);
+  if (kind === 4) return parseIPv4(ip);
+  if (kind !== 6) return [];
+  const b = parseIPv6(ip);
+  return b.slice(0, 10).every((x) => x === 0) && b[10] === 0xff && b[11] === 0xff ? b.slice(12) : b;
+}
+
+function parseCidr(text: string): Cidr | null {
+  const parts = text.split('/');
+  const bytes = addressBytes(parts[0]);
+  if (parts.length !== 2 || !bytes.length || !/^\d{1,3}$/.test(parts[1])) return null;
+  const ip = parts[0];
+  let bits = Number(parts[1]);
+  // A mapped IPv6 prefix such as ::ffff:10.0.0.0/104 is the IPv4 prefix 10.0.0.0/8.
+  if (bytes.length === 4 && isIP(ip) === 6) bits -= 96;
+  if (bits < 0 || bits > bytes.length * 8) return null;
+  return { bytes, bits };
+}
+
+function inCidr(bytes: number[], c: Cidr): boolean {
+  if (bytes.length !== c.bytes.length) return false;
+  for (let i = 0; i < c.bits; i += 1) {
+    const mask = 0x80 >> (i % 8);
+    if ((bytes[i >> 3] & mask) !== (c.bytes[i >> 3] & mask)) return false;
+  }
+  return true;
+}
+
+const METADATA_V6 = parseCidr('fd00:ec2::254/128') as Cidr;
+
+const allowCache = new Map<string, PrivateAllow>();
+
+/**
+ * Parse WEBHOOK_ALLOW_PRIVATE_HOSTS: comma-separated host names (`db.internal`, `*.corp.example`),
+ * IP addresses and CIDR ranges (`10.0.0.0/8`, `fd00::/8`). Invalid entries are ignored.
+ */
+export function parsePrivateAllow(raw: string | undefined): PrivateAllow {
+  const key = raw ?? '';
+  const hit = allowCache.get(key);
+  if (hit) return hit;
+  const out: PrivateAllow = { hosts: [], cidrs: [] };
+  for (const part of key.split(',')) {
+    const p = part
+      .trim()
+      .toLowerCase()
+      .replace(/^\[|\]$/g, '');
+    if (!p) continue;
+    if (p.includes('/')) {
+      const c = parseCidr(p);
+      if (c) out.cidrs.push(c);
+    } else if (isIP(p)) {
+      const bytes = addressBytes(p);
+      out.cidrs.push({ bytes, bits: bytes.length * 8 });
+    } else if (
+      /^(\*\.)?[a-z0-9]([a-z0-9-]*[a-z0-9])?(\.[a-z0-9]([a-z0-9-]*[a-z0-9])?)*\.?$/.test(p)
+    ) {
+      out.hosts.push(p.replace(/\.$/, ''));
+    }
+  }
+  if (allowCache.size > 8) allowCache.clear();
+  allowCache.set(key, out);
+  return out;
+}
+
+function isMetadata(address: string): boolean {
+  const bytes = addressBytes(address);
+  return bytes.length === 4 ? METADATA.includes(bytes.join('.')) : inCidr(bytes, METADATA_V6);
+}
+
+/** May a webhook to `host` connect to `address`? Public addresses always; internal ones only when opted in. */
+export function isAddressPermitted(host: string, address: string, allow: PrivateAllow): boolean {
+  if (!isBlockedAddress(address)) return true;
+  const bytes = addressBytes(address);
+  if (allow.cidrs.some((c) => inCidr(bytes, c))) return true;
+  const name = host.toLowerCase().replace(/\.$/, '');
+  return !isMetadata(address) && allow.hosts.some((p) => patternMatches(name, p));
+}
+
+export type WebhookSendDeps = SendDeps & { allow?: PrivateAllow };
+
+/**
+ * POST a JSON body to a project webhook URL (http or https, any host and port). The host is
+ * resolved at send time, every address must be public (or allowed by WEBHOOK_ALLOW_PRIVATE_HOSTS),
+ * and the connection goes to the address that was checked. Redirects are failures. Never throws,
+ * never leaks the URL.
+ */
+export function sendWebhook(
+  url: URL,
+  body: string,
+  headers: Record<string, string>,
+  deps: WebhookSendDeps = {},
+): Promise<SendResult> {
+  const allow = deps.allow ?? parsePrivateAllow(process.env[ALLOW_PRIVATE_ENV]);
+  return post(url, body, {
+    protocols: ['https:', 'http:'],
+    ipLiterals: 'check',
+    anyPort: true,
+    headers,
+    permit: (host, address) => isAddressPermitted(host, address, allow),
+    deps: {
+      ...deps,
+      maxBodyBytes: deps.maxBodyBytes ?? MAX_PROJECT_WEBHOOK_BYTES,
+      timeoutMs: deps.timeoutMs ?? PROJECT_WEBHOOK_TIMEOUT_MS,
+    },
   });
 }
