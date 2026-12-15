@@ -66,3 +66,19 @@ export function resolveAuthLang(opts: {
 }
 
 export const LANG_COOKIE = 'lexisync.lng';
+
+/** The stored language choice: the `lexisync.lng` cookie set by the language switcher. */
+export function storedLangCookie(req: Request): string | null {
+  const cookies = req.headers.get('cookie') || '';
+  for (const part of cookies.split(';')) {
+    const [name, ...rest] = part.trim().split('=');
+    if (name === LANG_COOKIE) {
+      try {
+        return decodeURIComponent(rest.join('='));
+      } catch {
+        return null;
+      }
+    }
+  }
+  return null;
+}

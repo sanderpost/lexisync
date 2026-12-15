@@ -1,26 +1,10 @@
 import { NextResponse } from 'next/server';
 import { appBaseUrl, requestPasswordReset } from '@/lib/password-reset';
 import { clientIp } from '@/lib/rate-limit';
-import { LANG_COOKIE, authText, resolveAuthLang } from '@/lib/auth-i18n';
+import { authText, resolveAuthLang, storedLangCookie } from '@/lib/auth-i18n';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
-
-/** The stored language choice: the `lexisync.lng` cookie set by the language switcher. */
-export function storedLangCookie(req: Request): string | null {
-  const cookies = req.headers.get('cookie') || '';
-  for (const part of cookies.split(';')) {
-    const [name, ...rest] = part.trim().split('=');
-    if (name === LANG_COOKIE) {
-      try {
-        return decodeURIComponent(rest.join('='));
-      } catch {
-        return null;
-      }
-    }
-  }
-  return null;
-}
 
 /** POST { email } — "Wachtwoord vergeten" (P1-06). */
 export async function POST(req: Request) {

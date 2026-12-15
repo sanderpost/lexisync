@@ -133,6 +133,7 @@ from git tags `vX.Y.Z`. `lexisync-mcp` is versioned and published separately.
   `PasswordResetToken`, `PasswordResetAttempt`).
 
 ### Fixed
+- `next build --webpack` type-check: the password-reset request route exported a helper (`storedLangCookie`), which Next.js rejects in route files. It now lives in `lib/auth-i18n`, and a unit test fails when any route file exports something other than HTTP methods or route segment config.
 - CLI `lexisync init`: when the server reuses an existing organization it returns `null` keys
   (keys are stored hashed and cannot be shown again). `init` no longer stores `null` over a
   previously saved key. It prints "Organization exists, key not retrievable; create/rotate one
