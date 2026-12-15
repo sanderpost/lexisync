@@ -311,6 +311,16 @@ export const en = {
       saveFailed: 'Could not save this change. Try again.',
       smtpOff: 'Email is not set up on this instance, so no email is sent.',
     },
+    threshold: {
+      title: 'Review queue limit',
+      hint: 'Reviewers get a notification when this many translations are waiting for review in this project. Leave empty to use the default ({{default}}).',
+      label: 'Number of translations',
+      save: 'Save limit',
+      saving: 'Saving…',
+      saved: 'Saved.',
+      invalid: 'Enter a whole number from 1 to {{max}}, or leave the field empty.',
+      saveFailed: 'Could not save the limit. Try again.',
+    },
     mail: {
       open: 'Open in LexiSync:',
       footer:

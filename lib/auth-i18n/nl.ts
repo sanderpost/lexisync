@@ -319,6 +319,16 @@ export const nl: AuthCopy = {
       smtpOff:
         'E-mail is op deze installatie niet ingesteld, dus er worden geen e-mails verstuurd.',
     },
+    threshold: {
+      title: 'Limiet reviewwachtrij',
+      hint: 'Reviewers krijgen een melding zodra zoveel vertalingen in dit project op review wachten. Laat leeg voor de standaardwaarde ({{default}}).',
+      label: 'Aantal vertalingen',
+      save: 'Limiet opslaan',
+      saving: 'Opslaan…',
+      saved: 'Opgeslagen.',
+      invalid: 'Vul een geheel getal van 1 tot {{max}} in, of laat het veld leeg.',
+      saveFailed: 'De limiet kon niet worden opgeslagen. Probeer het opnieuw.',
+    },
     mail: {
       open: 'Openen in LexiSync:',
       footer:

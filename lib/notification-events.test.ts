@@ -2,6 +2,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 const db = vi.hoisted(() => ({
   project: { findUnique: vi.fn() },
+  translation: { count: vi.fn() },
   membership: { findMany: vi.fn() },
   translateJob: { findUnique: vi.fn() },
   publicationManifest: { findUnique: vi.fn() },
@@ -16,11 +17,17 @@ import {
   notifyJobFinished,
   notifyMentions,
   notifyPublishFailed,
+  checkReviewQueue,
+  resetReviewQueueThrottle,
   resolveMentions,
 } from './notification-events';
 
 beforeEach(() => {
   vi.clearAllMocks();
+  resetReviewQueueThrottle();
+  db.project.findUnique.mockReset();
+  db.membership.findMany.mockReset();
+  db.translation.count.mockReset();
   notify.mockResolvedValue({ inApp: 1, emailed: 0 });
 });
 
@@ -193,5 +200,100 @@ describe('notifyPublishFailed', () => {
     db.publicationManifest.findUnique.mockRejectedValue(new Error('db down'));
     await expect(notifyPublishFailed('m1')).resolves.toBeUndefined();
     err.mockRestore();
+  });
+});
+
+describe('checkReviewQueue', () => {
+  const NOW = new Date('2026-12-15T12:00:00Z');
+  const project = (over: Record<string, unknown> = {}) => ({
+    name: 'Web',
+    organizationId: 'o1',
+    referenceLng: 'en',
+    reviewQueueThreshold: null,
+    ...over,
+  });
+  const members = [
+    { userId: 'u-own', role: 'owner', languages: [] },
+    { userId: 'u-man', role: 'manager', languages: [] },
+    { userId: 'u-rev', role: 'reviewer', languages: ['nl'] },
+    { userId: 'u-dev', role: 'developer', languages: [] },
+    { userId: 'u-tr', role: 'translator', languages: ['nl'] },
+    { userId: 'u-view', role: 'viewer', languages: [] },
+  ];
+
+  it('counts unreviewed target translations and tells everyone who may review, once a day', async () => {
+    db.project.findUnique.mockResolvedValue(project());
+    db.translation.count.mockResolvedValue(25);
+    db.membership.findMany.mockResolvedValue(members);
+    await checkReviewQueue('p1', NOW);
+    expect(db.translation.count).toHaveBeenCalledWith({
+      where: {
+        reviewStatus: 'unreviewed',
+        value: { not: '' },
+        languageCode: { not: 'en' },
+        key: { namespace: { projectId: 'p1' } },
+      },
+    });
+    const call = notify.mock.calls[0][0];
+    expect(call.type).toBe('review_queue');
+    expect(call.userIds).toEqual(['u-own', 'u-man', 'u-rev']);
+    expect(call.params).toEqual({ project: 'Web', count: 25, threshold: 25, projectId: 'p1' });
+    expect(call.url).toBe('/projects/p1');
+    expect(call.dedupe).toEqual({
+      param: 'projectId',
+      since: new Date('2026-12-14T12:00:00Z'),
+    });
+  });
+
+  it('uses the limit of the project and stays quiet below it', async () => {
+    db.project.findUnique.mockResolvedValue(project({ reviewQueueThreshold: 5 }));
+    db.membership.findMany.mockResolvedValue(members);
+    db.translation.count.mockResolvedValue(4);
+    await checkReviewQueue('p1', NOW);
+    expect(notify).not.toHaveBeenCalled();
+    db.translation.count.mockResolvedValue(5);
+    await checkReviewQueue('p2', NOW);
+    expect(notify.mock.calls[0][0].params).toMatchObject({ count: 5, threshold: 5 });
+  });
+
+  it('counts at most once per ten minutes per project', async () => {
+    db.project.findUnique.mockResolvedValue(project());
+    db.translation.count.mockResolvedValue(1);
+    await checkReviewQueue('p1', NOW);
+    await checkReviewQueue('p1', new Date(NOW.getTime() + 9 * 60 * 1000));
+    expect(db.translation.count).toHaveBeenCalledTimes(1);
+    await checkReviewQueue('p2', NOW);
+    expect(db.translation.count).toHaveBeenCalledTimes(2);
+    await checkReviewQueue('p1', new Date(NOW.getTime() + 10 * 60 * 1000));
+    expect(db.translation.count).toHaveBeenCalledTimes(3);
+  });
+
+  it('ignores unknown projects, defaults the clock and never throws', async () => {
+    db.project.findUnique.mockResolvedValue(null);
+    await checkReviewQueue('gone');
+    expect(db.translation.count).not.toHaveBeenCalled();
+    const err = vi.spyOn(console, 'error').mockImplementation(() => {});
+    db.project.findUnique.mockRejectedValue(new Error('db down'));
+    await expect(checkReviewQueue('p9')).resolves.toBeUndefined();
+    expect(err).toHaveBeenCalled();
+    err.mockRestore();
+  });
+
+  it('is also checked when a translate job has ended, with or without a starter', async () => {
+    db.translateJob.findUnique.mockResolvedValue({
+      id: 'j1',
+      createdById: null,
+      organizationId: 'o1',
+      projectId: 'p1',
+      itemCount: 1,
+      doneCount: 1,
+      status: 'completed',
+      project: { name: 'Web' },
+    });
+    db.project.findUnique.mockResolvedValue(project());
+    db.translation.count.mockResolvedValue(0);
+    await notifyJobFinished('j1');
+    await vi.waitFor(() => expect(db.translation.count).toHaveBeenCalled());
+    expect(notify).not.toHaveBeenCalled();
   });
 });
