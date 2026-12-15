@@ -8,6 +8,7 @@ import { runBulk, type BulkAction } from '@/lib/bulk';
 import { parseQualityConfig } from '@/lib/quality-config';
 import { isWebhookEvent } from '@/lib/webhook-events';
 import { randomBytes } from 'crypto';
+import { checkProjectWebhookUrl } from '@/lib/safe-webhook';
 
 export async function GET(req: Request) {
   try {
@@ -334,8 +335,10 @@ export async function POST(req: Request) {
 
     if (op === 'webhook_create') {
       const url = String(body.url || '');
-      if (!url.startsWith('http')) {
-        return NextResponse.json({ error: 'url must be http(s)' }, { status: 400 });
+      // Same rules as the send-time SSRF guard, without a lookup (DEV-32).
+      const urlCheck = checkProjectWebhookUrl(url);
+      if (!urlCheck.ok) {
+        return NextResponse.json({ error: urlCheck.message, code: urlCheck.code }, { status: 400 });
       }
       const events = Array.isArray(body.events)
         ? (body.events as string[]).filter(isWebhookEvent)
