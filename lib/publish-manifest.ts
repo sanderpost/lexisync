@@ -2,7 +2,7 @@ import { createHash } from 'crypto';
 import prisma from '@/lib/prisma';
 import { putCdnLanguages, putCdnSlice } from '@/lib/cdn-storage';
 import { enqueueOutbox, processOutboxEvent } from '@/lib/outbox';
-import { isPublishable } from '@/lib/editor-v2/publish';
+import { approvedPublishValue, isPublishable } from '@/lib/editor-v2/publish';
 import { valueHash } from '@/lib/revisions';
 import type { PublishActor } from '@/lib/publish-audit';
 import { validateProject } from '@/lib/quality';
@@ -39,19 +39,35 @@ export async function publishWithManifest(
   version: string,
   actor: PublishActor = {},
   languages?: string[],
-  opts?: { idempotencyKey?: string; restoredFromId?: string; source?: string },
+  opts?: {
+    idempotencyKey?: string;
+    restoredFromId?: string;
+    source?: string;
+    /** P2-05: publish approvedRevisionId for target languages. Default publishes the current value. */
+    onlyApproved?: boolean;
+  },
 ): Promise<ManifestPublishResult> {
-  const idempotencyKey =
-    opts?.idempotencyKey ||
-    hashKey([
-      'publish',
-      projectId,
-      version,
-      (languages || []).slice().sort().join(','),
-      opts?.restoredFromId || 'head',
-      // bucket by minute so explicit client keys can still dedupe; without client key allow new publish
-      opts?.idempotencyKey ? '' : String(Date.now()),
-    ]);
+  const onlyApproved = opts?.onlyApproved === true;
+  const idempotencyKey = onlyApproved
+    ? hashKey([
+        'publish-approved',
+        opts?.idempotencyKey || '',
+        projectId,
+        version,
+        (languages || []).slice().sort().join(','),
+        opts?.restoredFromId || 'head',
+        opts?.idempotencyKey ? '' : String(Date.now()),
+      ])
+    : opts?.idempotencyKey ||
+      hashKey([
+        'publish',
+        projectId,
+        version,
+        (languages || []).slice().sort().join(','),
+        opts?.restoredFromId || 'head',
+        // bucket by minute so explicit client keys can still dedupe; without client key allow new publish
+        opts?.idempotencyKey ? '' : String(Date.now()),
+      ]);
 
   // Idempotent return if this key already fully published
   const existing = await prisma.publicationManifest.findUnique({
@@ -79,6 +95,7 @@ export async function publishWithManifest(
     languages,
     version,
     persist: true,
+    onlyApproved,
   });
   if (!gate.ready) {
     void dispatchWebhooks(projectId, 'issue', {
@@ -151,13 +168,41 @@ export async function publishWithManifest(
   };
   const entries: EntryRow[] = [];
 
+  const approvedValues = new Map<string, string>();
+  if (onlyApproved) {
+    const ids = [
+      ...new Set(
+        namespaces.flatMap((ns) =>
+          ns.keys.flatMap((key) =>
+            key.translations.map((t) => t.approvedRevisionId).filter((id): id is string => !!id),
+          ),
+        ),
+      ),
+    ];
+    if (ids.length) {
+      const revs = await prisma.translationRevision.findMany({
+        where: { id: { in: ids } },
+        select: { id: true, value: true },
+      });
+      for (const rev of revs) approvedValues.set(rev.id, rev.value);
+    }
+  }
+
   for (const ns of namespaces) {
     for (const key of ns.keys) {
       for (const lang of langs) {
         const hit = key.translations.find((t) => t.languageCode === lang);
         // ED-P1: drafts are not published; the key is omitted (i18next fallback).
         if (!hit || !isPublishable(hit)) continue;
+        let value = hit.value;
         let revId = hit.currentRevisionId;
+        // P2-05: target languages publish the approved revision, not a newer unapproved edit.
+        if (onlyApproved && lang !== referenceLng) {
+          const chosen = approvedPublishValue(hit.approvedRevisionId, approvedValues);
+          if (!chosen) continue;
+          value = chosen.value;
+          revId = chosen.revisionId;
+        }
         // Backfill head revision if legacy row has no revision yet
         if (!revId) {
           const { writeTranslationValue } = await import('@/lib/revisions');
@@ -165,7 +210,7 @@ export async function publishWithManifest(
             projectId,
             keyId: key.id,
             languageCode: lang,
-            value: hit.value,
+            value,
             origin: (hit.origin as 'human') || 'system',
             referenceLng,
             skipIfUnchanged: false,
@@ -180,8 +225,8 @@ export async function publishWithManifest(
           languageCode: lang,
           translationRevisionId: revId,
           sourceRevisionId: hit.basedOnSourceRevisionId,
-          value: hit.value,
-          valueHash: valueHash(hit.value),
+          value,
+          valueHash: valueHash(value),
         });
       }
     }

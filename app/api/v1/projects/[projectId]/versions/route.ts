@@ -60,7 +60,7 @@ export async function POST(req: Request, ctx: Ctx) {
   const project = await requireProject(auth.org.id, projectId);
   if (!project) return apiError('not_found', 'Project not found', 404);
 
-  let body: { version?: string; languages?: string[] };
+  let body: { version?: string; languages?: string[]; onlyApproved?: boolean };
   try {
     body = await req.json();
   } catch {
@@ -78,6 +78,7 @@ export async function POST(req: Request, ctx: Ctx) {
     version,
     { source: 'api', userEmail: null, userName: null, userId: null },
     body.languages,
+    { onlyApproved: body.onlyApproved === true },
   );
   return apiOk(
     {
