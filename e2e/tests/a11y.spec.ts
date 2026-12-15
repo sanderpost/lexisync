@@ -38,10 +38,51 @@ test.describe('accessibility (axe, WCAG A/AA)', () => {
     await expectNoSeriousViolations(page);
   });
 
-  test('account settings', async ({ page }) => {
+  test('account settings, with the members panel', async ({ page }) => {
     await page.goto('/settings');
     await expect(page.getByRole('heading').first()).toBeVisible();
+    await expect(page.getByTestId('member-row').first()).toBeVisible();
     await expectNoSeriousViolations(page);
+  });
+
+  test('members panel with a sent invitation and a pending list (P2-01)', async ({ page }) => {
+    await page.goto('/settings');
+    await expect(page.getByTestId('member-row').first()).toBeVisible();
+    await page.getByTestId('invite-email').fill('axe-' + Date.now() + '@lexisync.test');
+    await page.getByTestId('invite-submit').click();
+    await expect(page.getByTestId('invite-result')).toBeVisible();
+    await expect(page.getByTestId('pending-list')).toBeVisible();
+    await expectNoSeriousViolations(page);
+    // Also the removal confirmation on a member row.
+    await page.getByTestId('member-remove').first().click();
+    await expect(page.getByTestId('member-remove-confirm')).toBeVisible();
+    await expectNoSeriousViolations(page);
+  });
+
+  test('invite page: wrong account signed in, create-account form, invalid link (P2-01)', async ({
+    page,
+    browser,
+  }) => {
+    const res = await page.request.post('/api/org/members/invitations', {
+      data: { email: 'axe-page-' + Date.now() + '@lexisync.test', role: 'member' },
+    });
+    expect(res.status()).toBe(201);
+    const { url } = (await res.json()) as { url: string };
+    const path = new URL(url).pathname + new URL(url).search;
+    // The owner is signed in: the invitation is for someone else.
+    await page.goto(path);
+    await expect(page.getByTestId('invite-mismatch')).toBeVisible();
+    await expectNoSeriousViolations(page);
+    // A visitor sees the create-account form.
+    const ctx = await browser.newContext({ ignoreHTTPSErrors: true });
+    const guest = await ctx.newPage();
+    await guest.goto(path);
+    await expect(guest.getByTestId('invite-register')).toBeVisible();
+    await expectNoSeriousViolations(guest);
+    await guest.goto('/invite?token=not-a-real-token');
+    await expect(guest.getByTestId('invite-invalid')).toBeVisible();
+    await expectNoSeriousViolations(guest);
+    await ctx.close();
   });
 
   test('platform admin', async ({ page }) => {

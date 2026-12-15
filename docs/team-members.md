@@ -10,6 +10,10 @@ An organization has members with a role: `owner`, `admin` or `member`. (Finer ro
 
 The last owner of an organization cannot be removed or demoted (`409 last_owner`).
 
+## Screens
+
+Settings > Members (owners and admins): the member list, an invite form (email + role), the link to copy after sending, pending invitations with Revoke, and per-member role change and Remove. The invitee opens /invite?token=...: with no account they create one (name and password, the email is fixed); with an account they sign in (the login page returns to the invitation) and accept.
+
 ## Invitations
 
 - An invitation is for one email address and one role. The link (`/invite?token=…`) is valid for
