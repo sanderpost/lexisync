@@ -5,6 +5,7 @@ import {
   parseSingleTranslation,
   pluralCategory,
   withAiSuggestion,
+  withAiSuggestions,
 } from './ai-assist';
 import { numberSuggestions } from './assist';
 import { suggestionLabel } from './i18n/format';
@@ -87,6 +88,32 @@ describe('aiSuggestion', () => {
     expect(suggestionLabel(en, s)).toBe('AI');
     expect(s.findings?.every((f) => f.severity === 'warning')).toBe(true);
   });
+  it('labels the suggestion with the provider name', () => {
+    const broken = aiSuggestion({
+      text: 'Hallo',
+      source: 'Hello {{name}}',
+      model: 'deepl',
+      provider: 'deepl',
+    });
+    expect(suggestionLabel(nl, broken)).toBe('DeepL (met fout)');
+    expect(suggestionLabel(en, broken)).toBe('DeepL (with error)');
+    const clean = aiSuggestion({
+      text: 'Hallo {{name}}',
+      source: 'Hello {{name}}',
+      model: 'google-translate-v2',
+      provider: 'google',
+    });
+    expect(suggestionLabel(nl, clean)).toBe('Google Translate');
+    expect(suggestionLabel(en, clean)).toBe('Google Translate');
+    const openai = aiSuggestion({
+      text: 'Hallo {{name}}',
+      source: 'Hello {{name}}',
+      model: 'm',
+      provider: 'ai-gateway',
+    });
+    expect(suggestionLabel(en, openai)).toBe('OpenAI');
+    expect(openai.pick).toEqual({ kind: 'ai', model: 'm', provider: 'ai-gateway' });
+  });
 });
 
 describe('withAiSuggestion', () => {
@@ -112,5 +139,16 @@ describe('withAiSuggestion', () => {
   });
   it('no AI keeps the list', () => {
     expect(withAiSuggestion(base, null)).toBe(base);
+    expect(withAiSuggestions(base, [])).toBe(base);
+    expect(withAiSuggestions(base, null)).toBe(base);
+  });
+  it('keeps one suggestion per provider', () => {
+    const deepl = aiSuggestion({ text: 'a', source: 'a', model: 'deepl', provider: 'deepl' });
+    const google = aiSuggestion({ text: 'a', source: 'a', model: 'g', provider: 'google' });
+    const out = withAiSuggestions(base, [deepl, google]);
+    expect(out.filter((s) => s.kind === 'ai').map((s) => s.pick)).toEqual([
+      { kind: 'ai', model: 'deepl', provider: 'deepl' },
+      { kind: 'ai', model: 'g', provider: 'google' },
+    ]);
   });
 });

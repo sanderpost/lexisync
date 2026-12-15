@@ -18,7 +18,11 @@ export type AssistData = {
 };
 
 export type AiError = 'disabled' | 'rate_limited' | 'failed';
-type AiCell = { loading: boolean; error: AiError | null; suggestion: Omit<Suggestion, 'n'> | null };
+type AiCell = {
+  loading: boolean;
+  error: AiError | null;
+  suggestions: Omit<Suggestion, 'n'>[] | null;
+};
 
 /**
  * ED-10: single-key AI suggestion per cell, requested on demand (A / Mod+G
@@ -27,18 +31,27 @@ type AiCell = { loading: boolean; error: AiError | null; suggestion: Omit<Sugges
 export function useAiSuggestion(projectId: string, keyId: string | null, lng: string | null) {
   const [cells, setCells] = useState<Record<string, AiCell>>({});
   const id = keyId && lng ? `${keyId}:${lng}` : null;
-  const request = useCallback(async (): Promise<Omit<Suggestion, 'n'> | AiError> => {
+  const request = useCallback(async (): Promise<Omit<Suggestion, 'n'>[] | AiError> => {
     const cell = id!;
-    setCells((c) => ({ ...c, [cell]: { loading: true, error: null, suggestion: null } }));
-    let result: Omit<Suggestion, 'n'> | AiError;
+    setCells((c) => ({ ...c, [cell]: { loading: true, error: null, suggestions: null } }));
+    let result: Omit<Suggestion, 'n'>[] | AiError;
     try {
       const res = await fetch(`/api/projects/${projectId}/assist/ai`, {
         method: 'POST',
         headers: { 'content-type': 'application/json' },
         body: JSON.stringify({ keyId, lng }),
       });
-      if (res.ok) result = ((await res.json()) as { suggestion: Omit<Suggestion, 'n'> }).suggestion;
-      else
+      if (res.ok) {
+        const body = (await res.json()) as {
+          suggestion?: Omit<Suggestion, 'n'>;
+          suggestions?: Omit<Suggestion, 'n'>[];
+        };
+        result = Array.isArray(body.suggestions)
+          ? body.suggestions
+          : body.suggestion
+            ? [body.suggestion]
+            : [];
+      } else
         result = res.status === 403 ? 'disabled' : res.status === 429 ? 'rate_limited' : 'failed';
     } catch {
       result = 'failed';
@@ -48,14 +61,15 @@ export function useAiSuggestion(projectId: string, keyId: string | null, lng: st
       ...c,
       [cell]:
         typeof r === 'string'
-          ? { loading: false, error: r, suggestion: null }
-          : { loading: false, error: null, suggestion: r },
+          ? { loading: false, error: r, suggestions: null }
+          : { loading: false, error: null, suggestions: r },
     }));
     return r;
   }, [id, keyId, lng, projectId]);
   const cur = id ? cells[id] : undefined;
   return {
-    suggestion: cur?.suggestion ?? null,
+    suggestions: cur?.suggestions ?? null,
+    suggestion: cur?.suggestions?.[0] ?? null,
     loading: !!cur?.loading,
     error: cur?.error ?? null,
     request,

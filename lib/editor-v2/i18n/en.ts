@@ -485,10 +485,17 @@ export const en = {
     forbiddenAlt: ', use "{{target}}"',
     term: '{{lang}}: "{{target}}" ({{kind}}){{notes}}',
   },
+  mtProvider: {
+    deepl: 'DeepL',
+    google: 'Google Translate',
+    openai: 'OpenAI',
+  },
   suggestion: {
     tm: 'TM {{score}}%',
     ai: 'AI',
     aiError: 'AI (with error)',
+    aiProvider: '{{provider}}',
+    aiProviderError: '{{provider}} (with error)',
     duplicate: 'Same source: {{key}}',
     glossary: 'Glossary: {{term}}',
   },
