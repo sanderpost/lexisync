@@ -464,6 +464,10 @@ export const nl: AuthCopy = {
     recoveryDone: 'Ik heb de codes opgeslagen',
     disable: 'Tweestapsverificatie uitzetten',
     disableHelp: 'Vul een huidige verificatiecode of een herstelcode in.',
+    signInTitle: 'Controleer je authenticator',
+    signInIntro: 'Vul de code uit je authenticator-app in, of een herstelcode.',
+    signInSubmit: 'Verder',
+    signInBack: 'Terug naar inloggen',
     error: {
       generic: 'Dat is niet gelukt. Probeer het opnieuw.',
       already_enabled: 'Tweestapsverificatie staat al aan.',
@@ -471,6 +475,7 @@ export const nl: AuthCopy = {
       invalid_code: 'Deze code is niet geldig.',
       rate_limited: 'Te veel pogingen. Probeer het later opnieuw.',
       unauthorized: 'Log opnieuw in om verder te gaan.',
+      totp_expired: 'Deze inlogstap is verlopen. Log opnieuw in.',
     },
   },
 };
