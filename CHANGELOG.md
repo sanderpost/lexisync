@@ -10,6 +10,13 @@ from git tags `vX.Y.Z`. `lexisync-mcp` is versioned and published separately.
 ## [Unreleased]
 
 ### Added
+- Accessibility and performance gates in the browser CI (P1-05). New e2e specs `e2e/tests/a11y.spec.ts`
+  (axe-core, WCAG 2.x A/AA including colour contrast, on the dashboard, the editor, project
+  settings, account settings and the platform admin; fails on any serious or critical violation) and
+  `e2e/tests/perf.spec.ts` (the editor on a 10,000 keys x 10 languages project must be usable within
+  3 s, and ArrowDown, keydown to next paint, must have p95 below 100 ms locally and 250 ms on CI).
+  `e2e/seed-perf.mjs` seeds that project in the CI job. The Mailpit service image in the e2e job
+  is now pinned to v1.35.1 by digest instead of `latest`.
 - E2E scenarios for the core flow and project navigation (P1-04), on Chromium and WebKit.
   `e2e/tests/core-flow.spec.ts` checks that bootstrap is closed, then creates a project and a
   language, adds a key with Alt+N, translates, saves and publishes, and checks that the CDN URL

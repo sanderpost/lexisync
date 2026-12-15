@@ -32,9 +32,9 @@ jobs:
           --health-interval 5s
           --health-timeout 5s
           --health-retries 10
-      # P1-06: test mailbox for the password-reset scenario (no real SMTP).
+      # P1-06: test mailbox for the password-reset scenario (no real SMTP). Pinned (P1-05).
       mailpit:
-        image: axllent/mailpit:latest
+        image: axllent/mailpit:v1.35.1@sha256:1f1a10999bb1ff72519f4d2693b1e08d878dd90f3beeb6abb5ecf1889f960721
         ports:
           - 1025:1025
           - 8025:8025
@@ -79,6 +79,10 @@ jobs:
 
       - name: Seed
         run: node scripts/seed-ux-review.mjs > /dev/null
+
+      # P1-05: 10,000 keys x 10 languages in their own project for the editor perf budget.
+      - name: Seed perf project (10k x 10)
+        run: node e2e/seed-perf.mjs > /dev/null
 
       - name: Production build
         run: npm run build
