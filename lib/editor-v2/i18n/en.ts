@@ -34,8 +34,13 @@ export const en = {
   presetSourcePlusOne: 'Preset: source + one target language',
   presetPickLang: 'Choose the target language',
   publish: 'Publish',
+  publishOnlyApproved: 'Only approved',
+  publishOnlyApprovedHint:
+    'Publishes the last approved revision of each translation. A translation that was never approved is left out.',
   publishConfirm:
     'Publish the whole catalog as “production”?\n\n• All namespaces × all languages\n• Live on the CDN as soon as it is done',
+  publishApprovedConfirm:
+    'Publish only approved translations as “production”?\n\n• Each target language uses its last approved revision\n• A translation that was never approved is left out\n• Live on the CDN as soon as it is done',
   publishing: 'Publishing…',
   published: 'Published as “{{version}}”',
   publishFailed: 'Publishing failed',

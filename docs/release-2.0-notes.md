@@ -95,7 +95,7 @@ instances.
 
 ### Review per language (optional)
 
-A target language can require review. **Until you turn that on, nothing changes:** new and edited translations keep the status they have today, and publish is unchanged. When review is required for a language, a new or changed value in that language is stored as unreviewed, so the editor shows it as needs review. The source language cannot require review. The column is null on existing rows, and null means not required.
+A target language can require review. **Until you turn that on, nothing changes:** new and edited translations keep the status they have today, and the usual publish is unchanged. "Only approved" ("Alleen goedgekeurd") is a separate publish action: it writes the last approved revision and leaves out a translation that was never approved. It does nothing unless you choose it. When review is required for a language, a new or changed value in that language is stored as unreviewed, so the editor shows it as needs review. The source language cannot require review. The column is null on existing rows, and null means not required.
 
 ### Prisma 7
 

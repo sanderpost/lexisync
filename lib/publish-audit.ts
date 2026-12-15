@@ -18,11 +18,12 @@ export async function publishWithAudit(
   version: string,
   actor: PublishActor = {},
   languages?: string[],
-  opts?: { idempotencyKey?: string },
+  opts?: { idempotencyKey?: string; onlyApproved?: boolean },
 ): Promise<ManifestPublishResult & { eventId?: string }> {
   return publishWithManifest(projectId, version, actor, languages, {
     idempotencyKey: opts?.idempotencyKey,
     source: actor.source,
+    onlyApproved: opts?.onlyApproved,
   });
 }
 
