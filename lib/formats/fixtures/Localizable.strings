@@ -1,0 +1,5 @@
+/* Greeting */
+"hello" = "Hello";
+"lines" = "Hello\nworld";
+"items_one" = "%d item";
+"items_other" = "%d items";
