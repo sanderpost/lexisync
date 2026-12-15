@@ -266,6 +266,8 @@ export const nl: EditorCopyShape<typeof en> = {
   progressChip: '{{lang}}: {{translated}}% vertaald, {{reviewed}}% gereviewd',
   progressTranslated: '{{percent}}%: toon niet vertaalde keys in {{lang}}',
   progressReviewed: '{{percent}}%: toon te reviewen keys in {{lang}}',
+  progressToReview: '{{count}} te reviewen in {{lang}}',
+  toReviewCount: '{{count}} te reviewen',
   noAttention: 'Niets meer dat aandacht nodig heeft in {{lang}}.',
   noAttentionMore:
     'Niets meer dat aandacht nodig heeft in {{lang}} tussen de geladen keys; scroll om meer te laden.',
@@ -275,6 +277,14 @@ export const nl: EditorCopyShape<typeof en> = {
   approveSource: 'De brontaal hoeft niet gereviewd te worden.',
   approved: 'Goedgekeurd',
   reopened: 'Opnieuw geopend voor review',
+  rejected: 'Afgekeurd',
+  rejectEmpty: 'Niets om af te keuren: er is nog geen vertaling.',
+  rejectDraft: 'Niets om af te keuren: dit is een concept. Sla eerst op met Enter.',
+  rejectTitle: '{{lang}} afkeuren',
+  rejectReasonLabel: 'Reden',
+  rejectReasonHint: 'Een reden is verplicht.',
+  rejectCancel: 'Annuleren',
+  rejectSubmit: 'Afkeuren',
   reviewFailed: 'Review mislukt',
   conflictTitle: '{{author}} heeft deze vertaling intussen gewijzigd. Er is niets overschreven.',
   conflictSomeoneElse: 'Iemand anders',
@@ -449,6 +459,7 @@ export const nl: EditorCopyShape<typeof en> = {
     },
     review: {
       approve: 'Goedkeuren (niet bij fouten)',
+      reject: 'Afkeuren met een reden',
       reopen: 'Opnieuw openen voor review',
     },
     view: {

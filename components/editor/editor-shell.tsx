@@ -808,12 +808,13 @@ function EditorWorkspace({ projectId, userId, access }: ShellProps) {
     return () => window.removeEventListener('beforeunload', onBeforeUnload);
   }, [pendingSaves]);
 
-  /** R / U (ED-6): approve the current value (clears stale) or reopen. */
+  /** R / X / U: approve, reject with a reason, or reopen. */
   async function reviewCell(
     viewKey: CatalogKey,
     lang: string,
-    action: 'approve' | 'reopen',
+    action: 'approve' | 'reopen' | 'reject',
     value: string,
+    reason?: string,
   ): Promise<boolean> {
     const key = resolveRow(viewKey, lang);
     if (key.isNew) return false;
@@ -823,10 +824,11 @@ function EditorWorkspace({ projectId, userId, access }: ShellProps) {
       body: JSON.stringify({
         projectId,
         op: 'review',
-        action: action === 'approve' ? 'edit_and_approve' : 'reopen',
+        action: action === 'approve' ? 'edit_and_approve' : action,
         keyId: key.id,
         languageCode: lang,
         ...(action === 'approve' ? { value } : {}),
+        ...(action === 'reject' ? { reason } : {}),
       }),
     });
     if (!res.ok) return false;
@@ -836,7 +838,9 @@ function EditorWorkspace({ projectId, userId, access }: ShellProps) {
       value,
       action === 'approve'
         ? { reviewStatus: 'approved', stale: false }
-        : { reviewStatus: 'unreviewed' },
+        : action === 'reject'
+          ? { reviewStatus: 'rejected' }
+          : { reviewStatus: 'unreviewed' },
     );
     setCountsTick((n) => n + 1);
     return true;
@@ -1279,6 +1283,20 @@ function EditorWorkspace({ projectId, userId, access }: ShellProps) {
                   >
                     {r}%
                   </button>
+                  {typeof p?.toReview === 'number' && p.toReview > 0 && (
+                    <>
+                      <span aria-hidden>·</span>
+                      <button
+                        type="button"
+                        aria-label={t('progressToReview', { lang: c, count: p.toReview })}
+                        data-testid={`progress-to-review-${c}`}
+                        className="tabular-nums text-sky-800 hover:text-lx-accent"
+                        onClick={() => setFilters({ status: 'needs_review', flags: [], lang: c })}
+                      >
+                        {p.toReview}
+                      </button>
+                    </>
+                  )}
                 </>
               )}
             </span>

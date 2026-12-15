@@ -45,6 +45,7 @@ describe('bulkReview pairs (ED-11)', () => {
     expect(db.translation.update.mock.calls[0][0].data).toEqual({
       reviewStatus: 'approved',
       approvedRevisionId: 'r1',
+      reviewReason: null,
       stale: false,
     });
   });

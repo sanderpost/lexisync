@@ -48,9 +48,9 @@ const COUNTS = (language: string) => ({
   statuses: { untranslated: 1, draft: 1, needs_review: 1, reviewed: 1 },
   flags: { stale: 2, issues: 0, over_length: 1, ai: 3 },
   progress: {
-    en: { translated: 4, reviewed: 4 },
-    nl: { translated: 3, reviewed: 1 },
-    de: { translated: 1, reviewed: 0 },
+    en: { translated: 4, reviewed: 4, toReview: 0 },
+    nl: { translated: 3, reviewed: 1, toReview: 2 },
+    de: { translated: 1, reviewed: 0, toReview: 1 },
   },
 });
 
@@ -142,8 +142,14 @@ describe('ED-6 filters', () => {
     fireEvent.click(screen.getByTestId('progress-translated-de'));
     await waitFor(() => expect(last().get('status')).toBe('untranslated'));
     expect(last().get('language')).toBe('de');
-    fireEvent.click(screen.getByTestId('progress-reviewed-nl'));
+    expect(screen.getByRole('option', { name: 'nl · 2 te reviewen' })).toBeTruthy();
+    expect(screen.getByTestId('progress-to-review-nl').textContent).toBe('2');
+    fireEvent.click(screen.getByTestId('progress-to-review-de'));
     await waitFor(() => expect(last().get('status')).toBe('needs_review'));
+    expect(last().get('language')).toBe('de');
+    fireEvent.click(screen.getByTestId('progress-reviewed-nl'));
+    await waitFor(() => expect(last().get('language')).toBe('nl'));
+    expect(last().get('status')).toBe('needs_review');
     expect(screen.getByTestId('progress-chip-nl')).toBeTruthy();
     expect(screen.getByTestId('progress-chip-de')).toBeTruthy();
   });

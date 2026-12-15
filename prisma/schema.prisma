@@ -344,6 +344,8 @@ model Translation {
   currentRevisionId       String?
   /// Exact TranslationRevision.id that was approved (review-lite)
   approvedRevisionId      String?
+  /// P2-05: why a reviewer rejected this value. Null when it was not rejected.
+  reviewReason            String?               @db.Text
   basedOnSourceRevisionId String?
   createdAt               DateTime              @default(now())
   updatedAt               DateTime              @updatedAt
