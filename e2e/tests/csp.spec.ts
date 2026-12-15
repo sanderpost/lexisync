@@ -23,9 +23,9 @@ test.describe('security headers (P1-08)', () => {
 
     // Inline scripts in the HTML carry the same nonce.
     const html = await res.text();
-    const tags = [...html.matchAll(/<script\b[^>]*>/g)].map((m) => m[0]);
+    const tags = [...html.matchAll(/<script\b[^>]*>/gi)].map((m) => m[0]);
     expect(tags.length).toBeGreaterThan(0);
-    const inline = tags.filter((t) => !/\bsrc=/.test(t));
+    const inline = tags.filter((t) => !/\bsrc=/i.test(t));
     expect(inline.length).toBeGreaterThan(0);
     for (const tag of inline) expect(tag, 'inline script nonce').toContain('nonce="' + nonce + '"');
 
