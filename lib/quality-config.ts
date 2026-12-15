@@ -22,6 +22,7 @@ export type IssueCode =
   | 'missing_plural_form'
   | 'markup_mismatch'
   | 'unapproved_revision'
+  | 'glossary_inflection'
   | 'system_validation';
 
 export type ReviewRequirement = 'off' | 'optional' | 'required';

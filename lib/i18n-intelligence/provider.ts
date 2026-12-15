@@ -5,7 +5,7 @@
  * can be tested without spinning up Prisma.
  */
 import { checkTranslationPair } from '@/lib/quality-checks';
-import { assertGlossaryCompliance } from './glossary';
+import { classifyGlossaryCompliance, type GlossaryInflection } from './glossary';
 import type { ProviderId, Confidence, GlossaryTerm } from './types';
 
 export type TranslateRequestItem = {
@@ -101,16 +101,35 @@ export function machineTranslationRejectReason(
   text: string,
   terms: GlossaryTerm[] = [],
 ): MtRejectReason | null {
-  if (!text.trim()) return 'empty';
+  const check = checkMachineTranslation(source, text, terms);
+  if (check.reason) return check.reason;
+  return check.glossaryInflection.length ? 'glossary' : null;
+}
+
+/**
+ * Same checks as machineTranslationRejectReason, except for one case: when
+ * the only glossary problem is a required term that appears in an inflected
+ * form (see classifyGlossaryCompliance), the text is not rejected. The
+ * inflections come back so the caller can save it with a "check glossary
+ * term" review flag. Placeholder and ICU errors are always a reason.
+ */
+export function checkMachineTranslation(
+  source: string,
+  text: string,
+  terms: GlossaryTerm[] = [],
+): { reason: MtRejectReason | null; glossaryInflection: GlossaryInflection[] } {
+  if (!text.trim()) return { reason: 'empty', glossaryInflection: [] };
   const findings = checkTranslationPair(source, text);
   for (const code of BLOCKING_CODES) {
     if (findings.some((finding) => finding.severity === 'error' && finding.code === code)) {
-      return code;
+      return { reason: code, glossaryInflection: [] };
     }
   }
-  const glossary = assertGlossaryCompliance(text, terms, source);
-  if (!glossary.ok) return 'glossary';
-  return null;
+  const verdict = classifyGlossaryCompliance(text, terms, source);
+  if (verdict.kind === 'violation') return { reason: 'glossary', glossaryInflection: [] };
+  if (verdict.kind === 'inflection')
+    return { reason: null, glossaryInflection: verdict.inflections };
+  return { reason: null, glossaryInflection: [] };
 }
 
 /**
