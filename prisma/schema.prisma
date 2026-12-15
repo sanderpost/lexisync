@@ -33,8 +33,46 @@ model User {
   memberships     Membership[]
   keyComments     KeyComment[]
   passwordResetTokens PasswordResetToken[]
+  notifications Notification[]
+  notificationPreferences NotificationPreference[]
 
   @@map("User")
+}
+
+/// P2-07: in-app notification (the bell). The text is rendered when it is read, from type + params,
+/// in the reader's language.
+/// type: invite | mention | review_queue | job_done | publish_failed
+model Notification {
+  id             String       @id @default(cuid())
+  userId         String
+  user           User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+  organizationId String
+  organization   Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  type           String
+  /// Values for the message text (strings and numbers only).
+  params         Json         @default("{}")
+  /// App-relative link the notification opens.
+  url            String?
+  readAt         DateTime?
+  createdAt      DateTime     @default(now())
+
+  @@index([userId, createdAt])
+  @@index([organizationId])
+}
+
+/// P2-07: a user's override for one event type and channel. No row = the default (on).
+model NotificationPreference {
+  id        String   @id @default(cuid())
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  /// invite | mention | review_queue | job_done | publish_failed
+  type      String
+  /// in_app | email
+  channel   String
+  enabled   Boolean  @default(true)
+  updatedAt DateTime @updatedAt
+
+  @@unique([userId, type, channel])
 }
 
 /// P1-06: single-use password reset token. Only the SHA-256 of the token is stored.
@@ -155,6 +193,7 @@ model Organization {
   apiCredentials      ApiCredential[]
   translationMemory   TranslationMemoryEntry[]
   translateJobs       TranslateJob[]
+  notifications       Notification[]
 
   @@map("Organization")
   invitations         Invitation[]
