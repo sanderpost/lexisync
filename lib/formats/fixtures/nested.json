@@ -1,0 +1,16 @@
+{
+  "auth": {
+    "login": "Log in"
+  },
+  "common": {
+    "cart": {
+      "items_one": "{{count}} item",
+      "items_other": "{{count}} items",
+      "title": "Cart"
+    },
+    "hello": "Hello",
+    "lines": "Hello\nworld",
+    "place_ordinal_one": "1st",
+    "place_ordinal_other": "{{count}}th"
+  }
+}
