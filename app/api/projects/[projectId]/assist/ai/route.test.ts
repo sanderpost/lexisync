@@ -8,8 +8,11 @@ const db: any = {
 };
 const auth = vi.fn();
 const settings = { enabled: true, charBudgetPerRequest: 90_000 };
-const single = vi.fn();
-const glossary = vi.fn();
+const { single, glossary, mtTranslate } = vi.hoisted(() => ({
+  single: vi.fn(),
+  glossary: vi.fn(),
+  mtTranslate: vi.fn(),
+}));
 const ALLOW = { principal: { role: 'owner' }, can: () => true, canAll: () => true };
 vi.mock('@/lib/prisma', () => ({ default: db }));
 vi.mock('@/lib/dashboard-auth', () => ({
@@ -19,6 +22,13 @@ vi.mock('@/lib/ai-settings', () => ({ getAiSettings: async () => settings }));
 vi.mock('@/lib/ai-translate', () => ({ aiTranslateSingle: (o: unknown) => single(o) }));
 vi.mock('@/lib/i18n-intelligence/jobs', () => ({
   loadGlossary: (...a: unknown[]) => glossary(...a),
+}));
+vi.mock('@/lib/i18n-intelligence/providers/registry', () => ({
+  getProvider: (id: string) => ({
+    id,
+    translate: (req: unknown) => mtTranslate(id, req),
+    isTransientError: () => false,
+  }),
 }));
 
 const { POST } = await import('./route');
@@ -74,6 +84,7 @@ beforeEach(() => {
       enabled: true,
     },
   ]);
+  mtTranslate.mockReset();
   single.mockResolvedValue({
     content: '{"translation":"Je hebt {{count}} bestanden"}',
     usage: { model: 'gpt-x', inputTokens: 1, outputTokens: 1 },
@@ -106,7 +117,8 @@ describe('POST /api/projects/:id/assist/ai (ED-10)', () => {
   it('a dropped placeholder is returned with the error', async () => {
     single.mockResolvedValueOnce({ content: '{"translation":"Bestanden"}', usage: { model: 'm' } });
     const body = await (await call({ keyId: 'k1', lng: 'nl' })).json();
-    expect(suggestionLabel(makeT('nl'), body.suggestion)).toBe('AI (met fout)');
+    expect(suggestionLabel(makeT('nl'), body.suggestion)).toBe('OpenAI (met fout)');
+    expect(suggestionLabel(makeT('en'), body.suggestion)).toBe('OpenAI (with error)');
     expect(body.suggestion.findings[0].severity).toBe('error');
   });
 
@@ -163,5 +175,35 @@ describe('POST /api/projects/:id/assist/ai (ED-10)', () => {
     const res = await call({ keyId: 'k1', lng: 'nl' });
     expect(res.status).toBe(502);
     expect(await res.json()).toEqual({ error: 'ai_failed' });
+  });
+
+  it('returns one suggestion per provider in the project order, labelled by name', async () => {
+    const secret = 'super-secret-key-zzzz';
+    db.project.findUniqueOrThrow.mockResolvedValueOnce({
+      referenceLng: 'en',
+      autoTranslateConfig: { providerOrder: ['deepl', 'google', 'ai-gateway'] },
+    });
+    mtTranslate.mockImplementation(async (id: string) => {
+      if (id === 'google') throw new Error(`X-Goog-Api-Key: ${secret}`);
+      return {
+        provider: 'deepl',
+        model: 'deepl',
+        items: [{ id: 'k1', text: 'Je hebt {{count}} bestanden', confidence: 'medium' }],
+      };
+    });
+    const log = vi.spyOn(console, 'error').mockImplementation(() => {});
+    const res = await call({ keyId: 'k1', lng: 'nl' });
+    expect(res.status).toBe(200);
+    const body = await res.json();
+    expect(body.suggestions.map((s: { pick: { provider?: string } }) => s.pick.provider)).toEqual([
+      'deepl',
+      'ai-gateway',
+    ]);
+    expect(suggestionLabel(makeT('nl'), body.suggestions[0])).toBe('DeepL');
+    expect(suggestionLabel(makeT('nl'), body.suggestions[1])).toBe('OpenAI');
+    expect(JSON.stringify(body)).not.toContain(secret);
+    expect(log).not.toHaveBeenCalled();
+    expect(mtTranslate.mock.calls[0][1].glossaryTerms[0].targetTerm).toBe('bestand');
+    log.mockRestore();
   });
 });
