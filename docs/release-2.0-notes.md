@@ -97,3 +97,9 @@ the `OPENAI_*` variables before a future release removes the aliases.
   address (`429` with `Retry-After`).
 - Every login, OAuth callback and registration starts a fresh session.
 - Registration after the first admin stays closed unless `ALLOW_PUBLIC_SIGNUP=true`.
+- The Content-Security-Policy is enforcing (it was report-only), with a nonce per request for
+  scripts. It no longer allows browser connections to `ai-gateway.vercel.sh`, `api.openai.com`,
+  `*.openai.azure.com`, `*.s3.amazonaws.com` or `*.blob.vercel-storage.com`: the app calls those
+  from the server only. If you run a customised front end that fetches from other hosts in the
+  browser, see `docs/security-headers.md`. HSTS is sent only on https requests, and pages are
+  rendered per request.

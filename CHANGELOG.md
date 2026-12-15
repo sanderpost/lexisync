@@ -10,6 +10,16 @@ from git tags `vX.Y.Z`. `lexisync-mcp` is versioned and published separately.
 ## [Unreleased]
 
 ### Added
+- Content-Security-Policy enforcing, with nonces (P1-08). The policy was report-only; it is now
+  enforced with a nonce per request (proxy.ts, lib/csp.ts) and 'strict-dynamic', with no
+  'unsafe-inline' for scripts. Pages are rendered per request so every script carries the nonce.
+  The browser may now connect to the app and, when configured, the NEXT_PUBLIC_APP_URL and
+  NEXT_PUBLIC_CDN_URL origins only: the entries for ai-gateway.vercel.sh, api.openai.com,
+  *.openai.azure.com, *.s3.amazonaws.com and *.blob.vercel-storage.com are gone, because the app
+  calls those servers from the server side (left in place in P1-02, decided here). HSTS is only sent
+  on https requests; X-Frame-Options DENY and frame-ancestors 'none' stay (nothing is embedded).
+  The e2e suite fails on any CSP violation in the browser console, and e2e/tests/csp.spec.ts checks
+  the headers. See docs/security-headers.md.
 - First-admin e2e scenario (P1-04 follow-up). A second app instance on an empty database runs the
   bootstrap form on /login ('Create platform admin'): the new account is signed in and is a platform
   admin, registration is closed afterwards, and the account can sign in again. The e2e config

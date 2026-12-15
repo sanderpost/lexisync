@@ -1,46 +1,20 @@
 import type { NextConfig } from 'next';
 import { docsSiteRedirects } from './lib/docs-redirects';
 
-const isProd = process.env.NODE_ENV === 'production';
-
 const securityHeaders = [
-  // Sensible defaults; CDN host stays untouched (see matcher below).
+  // Static headers; CDN host stays untouched (see matcher below).
   { key: 'X-Content-Type-Options', value: 'nosniff' },
   { key: 'Referrer-Policy', value: 'strict-origin-when-cross-origin' },
   { key: 'X-DNS-Prefetch-Control', value: 'on' },
-  // HSTS only in production — Vercel already terminates TLS, so safe.
-  ...(isProd
-    ? [{ key: 'Strict-Transport-Security', value: 'max-age=31536000; includeSubDomains; preload' }]
-    : []),
   // Permissions policy — disable APIs the SaaS doesn't need.
   {
     key: 'Permissions-Policy',
     value: 'camera=(), microphone=(), geolocation=(), interest-cohort=()',
   },
-  // CSP report-only for now — flip to enforcing after we review Vercel logs.
-  // 'unsafe-inline' on style-src is needed for Next.js inline styles & Tailwind.
-  // 'unsafe-eval' on script-src is needed by Next.js dev runtime; we tighten in
-  // production by omitting it from the script-src allowlist for prod builds.
-  {
-    key: 'Content-Security-Policy-Report-Only',
-    value: [
-      "default-src 'self'",
-      isProd
-        ? "script-src 'self' 'unsafe-inline'"
-        : "script-src 'self' 'unsafe-inline' 'unsafe-eval'",
-      "style-src 'self' 'unsafe-inline'",
-      "img-src 'self' data: https:",
-      "font-src 'self' data:",
-      "connect-src 'self' https://*.s3.amazonaws.com https://*.blob.vercel-storage.com https://api.openai.com https://*.openai.azure.com https://ai-gateway.vercel.sh",
-      "frame-src 'self'",
-      "frame-ancestors 'none'",
-      "form-action 'self'",
-      "base-uri 'self'",
-      // report-uri omitted for now — add /api/csp-report when you start
-      // actively triaging violations. Browsers still capture violations
-      // in devtools without an explicit endpoint.
-    ].join('; '),
-  },
+  // Clickjacking: nothing in the app is meant to be embedded (frame-ancestors 'none' in the CSP too).
+  { key: 'X-Frame-Options', value: 'DENY' },
+  // The Content-Security-Policy (enforcing, with a nonce) and HSTS (https only) are set per
+  // request in proxy.ts, see lib/csp.ts and docs/security-headers.md.
 ];
 
 const nextConfig: NextConfig = {
