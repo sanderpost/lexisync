@@ -72,6 +72,11 @@ other scenarios keep using the seeded key.
 - tests/a11y.spec.ts: axe-core (WCAG 2.x A/AA, including colour contrast) on the dashboard, the
   editor, project settings, account settings and the platform admin; fails on any serious or
   critical violation. Chromium only. /admin needs PLATFORM_ADMIN_EMAILS set to the seeded owner.
+- tests/a11y-dialogs.spec.ts: the same axe check on the screenshot view, glossary quick add,
+  propagate offer, save conflict and bulk bar. `dialog-fixtures.ts` creates a project for the
+  check (and deletes it), then opens the dialog (screenshot upload, a source-text selection,
+  duplicate keys, a 409 save, a bulk selection). The UX Review Demo seed is not written.
+  Chromium only.
 - tests/perf.spec.ts: the editor on a 10,000 keys x 10 languages project ("Perf 10k") must be
   usable within 3 s, and ArrowDown (keydown to next paint) must have p95 < 100 ms locally and
   < 250 ms on CI. Seed the project with node e2e/seed-perf.mjs (after the demo seed). It is
