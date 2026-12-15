@@ -63,6 +63,7 @@ Every dashboard route checks the role of the signed-in member: 403 "Forbidden" w
 - API: /api/v1, /api/translations, /api/sync, /api/catalog, /api/publish and the MCP tools check the scope of the key and the role and languages of its creator (tests: app/api/v1/api-roles.test.ts, lib/api-key-creator-cap.test.ts). Translating checks the language; making keys needs keys.write; jobs and bulk calls without a language are for the unrestricted roles.
 - Settings: project settings, languages, glossary, quality settings and webhooks need project.manage; the organization name and rotating the organization keys need org.manage; deleting the organization needs org.delete.
 - API credentials need apikeys.manage to create, list or revoke.
+- Editor: languages a member may not edit are shown read-only in the grid (badge, aria-readonly, no editor, no review shortcut). This is a convenience only; the routes above stay the real check (lib/editor-v2/access.ts, components/editor/language-grid-readonly.test.tsx).
 - A role test (app/api/roles-matrix.test.ts) calls every guarded route as every role and compares with the matrix above.
 
 ## Not included yet
