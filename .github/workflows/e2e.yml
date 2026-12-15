@@ -88,7 +88,11 @@ jobs:
         run: npm run build
 
       - name: Run e2e tests
-        run: npx playwright test --config e2e/playwright.config.ts
+        run: npx playwright test --config e2e/playwright.config.ts --grep-invert @perf
+
+      # P1-05: the timing budget runs alone (one worker), so other specs do not load the runner.
+      - name: Run editor perf budget (10k x 10)
+        run: npx playwright test --config e2e/playwright.config.ts --grep @perf --workers=1
 
       - name: Upload traces, screenshots and report
         if: failure()

@@ -16,7 +16,7 @@ const CI = Boolean(process.env.CI);
 const BUDGET = { usableMs: 3000, p95Ms: CI ? 250 : 100 };
 const STEPS = 60;
 
-test('editor on 10k x 10 is usable in 3 s and ArrowDown stays within budget', async ({
+test('@perf editor on 10k x 10 is usable in 3 s and ArrowDown stays within budget', async ({
   page,
   browserName,
 }) => {
