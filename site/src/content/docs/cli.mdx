@@ -83,14 +83,23 @@ npx lexisync sync \
   -p $PROJECT_ID \
   -f ./locales/en/common.json \
   -l en
+
+npx lexisync sync -p $PROJECT_ID --format po -f ./locales/{lng}.po
 ```
 
 | Flag | Description |
 | ---- | ----------- |
-| `-f, --file <path>` | Path to local JSON file (default `./locales.json`) |
+| `-f, --file <path>` | Locale file, or a `{lng}` pattern such as `./locales/{lng}.json` |
 | `-p, --project <id>` | Project ID |
-| `-l, --lang <code>` | Language code (default `en`) |
+| `-l, --lang <code>` | Language code (default `en`). With `{lng}`, only that language is uploaded |
+| `--format <id>` | `json-nested`, `yaml`, `po`, `xliff-1.2`, `xliff-2.0`, `android-xml`, `arb`, `strings`, `stringsdict`, `xcstrings`, `csv`, `xlsx` |
 | `--strict-plurals` | Exit 1 when a CLDR plural form is missing |
+
+Without `--format`, the file is JSON. With `--format`, the file is sent as
+that format and the server parses it. A `{lng}` pattern uploads one file per
+language (the code is the path segment that replaces `{lng}`). Omitting `-l`
+uploads every match. `csv`, `xlsx` and `xcstrings` hold every language in one
+file, so use a single path and `-l` for those.
 
 The file is sent as the catalog payload for that language. Namespace handling
 follows the API (`/api/sync`).
@@ -106,16 +115,23 @@ Download a catalog namespace (working copy or a published version) to a file.
 
 ```bash
 npx lexisync pull -p $PROJECT_ID -n common -l en -v production -o ./locales/en.json
+
+npx lexisync pull -p $PROJECT_ID --format json-nested -o ./locales/{lng}.json
 ```
 
 | Flag | Description |
 | ---- | ----------- |
 | `-p, --project <id>` | Project ID |
 | `-n, --namespace <name>` | Namespace (default `common`) |
-| `-l, --lang <code>` | Language code (default `en`) |
+| `-l, --lang <code>` | Language code (default `en`). With `{lng}`, only that language is written |
 | `-v, --version <name>` | `latest` (default), `production`, or a specific tag |
-| `-o, --out <path>` | Output file (default `./locales.json`) |
+| `-o, --out <path>` | Output file, or a `{lng}` pattern such as `./locales/{lng}.json` |
+| `--format <id>` | Same ids as `sync`. `nested` and `flat` stay the JSON catalog |
 | `--strict-plurals` | Exit 1 when a CLDR plural form is missing |
+
+`--format` calls `GET /api/v1/projects/{id}/download`. A `{lng}` pattern writes
+one file per language and does not send `-l` unless you pass it. `csv`,
+`xlsx` and `xcstrings` come back as one file, so `--out` has no `{lng}`.
 
 Pull prints the same per-language plural summary as `sync`, for the
 downloaded catalog. It exits 1 for those gaps only with `--strict-plurals`.
