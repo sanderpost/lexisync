@@ -6,6 +6,7 @@
 import prisma from '@/lib/prisma';
 import { can, principalFrom } from '@/lib/permissions';
 import { notify } from '@/lib/notifications';
+import { DEFAULT_REVIEW_QUEUE_THRESHOLD } from '@/lib/notification-types';
 
 /** Names in a comment that mention someone: "@ann" (the part of the address before the @) or "@ann@x.nl". */
 export function extractMentions(body: string): string[] {
@@ -107,8 +108,10 @@ export async function notifyJobFinished(jobId: string) {
         project: { select: { name: true } },
       },
     });
-    if (!job || !job.createdById || !['completed', 'partial', 'failed'].includes(job.status))
-      return;
+    if (!job || !['completed', 'partial', 'failed'].includes(job.status)) return;
+    // A finished job usually leaves new translations waiting for review.
+    void checkReviewQueue(job.projectId);
+    if (!job.createdById) return;
     await notify({
       type: 'job_done',
       organizationId: job.organizationId,
@@ -165,5 +168,59 @@ export async function notifyPublishFailed(manifestId: string) {
     });
   } catch (e) {
     console.error('[notify] publish failed', e instanceof Error ? e.message : e);
+  }
+}
+
+const REVIEW_CHECK_EVERY_MS = 10 * 60 * 1000;
+const REVIEW_NOTIFY_EVERY_MS = 24 * 60 * 60 * 1000;
+const lastReviewCheck = new Map<string, number>();
+
+/** For tests: forget when projects were last checked. */
+export function resetReviewQueueThrottle() {
+  lastReviewCheck.clear();
+}
+
+/**
+ * Review queue over the limit: tell everyone who may review. The queue is the number of
+ * unreviewed translations in the project's target languages (empty values do not count). The
+ * limit is Project.reviewQueueThreshold, else 25. Checked at most once per 10 minutes per project
+ * and process (it counts rows), and a project is announced at most once per 24 hours.
+ */
+export async function checkReviewQueue(projectId: string, now: Date = new Date()) {
+  try {
+    const last = lastReviewCheck.get(projectId);
+    if (last !== undefined && now.getTime() - last < REVIEW_CHECK_EVERY_MS) return;
+    lastReviewCheck.set(projectId, now.getTime());
+    const project = await prisma.project.findUnique({
+      where: { id: projectId },
+      select: { name: true, organizationId: true, referenceLng: true, reviewQueueThreshold: true },
+    });
+    if (!project) return;
+    const threshold = project.reviewQueueThreshold ?? DEFAULT_REVIEW_QUEUE_THRESHOLD;
+    const count = await prisma.translation.count({
+      where: {
+        reviewStatus: 'unreviewed',
+        value: { not: '' },
+        languageCode: { not: project.referenceLng },
+        key: { namespace: { projectId } },
+      },
+    });
+    if (count < threshold) return;
+    const members = await prisma.membership.findMany({
+      where: { organizationId: project.organizationId },
+      select: { userId: true, role: true, languages: true },
+    });
+    await notify({
+      type: 'review_queue',
+      organizationId: project.organizationId,
+      userIds: members
+        .filter((m) => can(principalFrom(m.role, m.languages), 'review'))
+        .map((m) => m.userId),
+      params: { project: project.name, count, threshold, projectId },
+      url: '/projects/' + projectId,
+      dedupe: { param: 'projectId', since: new Date(now.getTime() - REVIEW_NOTIFY_EVERY_MS) },
+    });
+  } catch (e) {
+    console.error('[notify] review queue failed', e instanceof Error ? e.message : e);
   }
 }

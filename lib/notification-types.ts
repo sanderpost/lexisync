@@ -11,6 +11,10 @@ export const NOTIFICATION_TYPES = [
 ] as const;
 export type NotificationType = (typeof NOTIFICATION_TYPES)[number];
 
+/** Review-queue notification: the limit when a project has none of its own, and the allowed range. */
+export const DEFAULT_REVIEW_QUEUE_THRESHOLD = 25;
+export const MAX_REVIEW_QUEUE_THRESHOLD = 100000;
+
 export const NOTIFICATION_CHANNELS = ['in_app', 'email'] as const;
 export type NotificationChannel = (typeof NOTIFICATION_CHANNELS)[number];
 

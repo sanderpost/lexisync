@@ -73,6 +73,7 @@ instances.
 | `20261215120000_member_role_to_manager` | **Data-changing**: roles `member` become `manager` (memberships and invitations); snapshot first, record role counts before and after |
 | `20261215130000_add_notifications` | Additive (`Notification`, `NotificationPreference`) |
 | `20261215140000_add_job_creator` | Additive, nullable (`TranslateJob.createdById`), no backfill |
+| `20261215150000_add_review_queue_threshold` | Additive, nullable (`Project.reviewQueueThreshold`), no backfill |
 
 ### Prisma 7
 
