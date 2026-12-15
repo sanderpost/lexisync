@@ -52,6 +52,34 @@ describe('numberSuggestions', () => {
       [null, 'glossary', 'Opslaan'],
     ]);
   });
+  it('keeps the same text from two providers and still drops an unlabelled duplicate', () => {
+    const out = numberSuggestions([
+      {
+        kind: 'ai',
+        text: 'Hallo',
+        score: 0,
+        pick: { kind: 'ai', model: 'd', provider: 'deepl' },
+      },
+      {
+        kind: 'ai',
+        text: 'Hallo',
+        score: 0,
+        pick: { kind: 'ai', model: 'g', provider: 'google' },
+      },
+      { kind: 'ai', text: 'Hallo', score: 0, pick: { kind: 'ai', model: 'm' } },
+      {
+        kind: 'tm',
+        text: 'Hallo',
+        score: 100,
+        pick: { kind: 'tm', entryId: 'e', match: 'exact', score: 100 },
+      },
+    ]);
+    expect(out.map((s) => [s.kind, s.pick.kind === 'ai' ? s.pick.provider : 'tm'])).toEqual([
+      ['tm', 'tm'],
+      ['ai', 'deepl'],
+      ['ai', 'google'],
+    ]);
+  });
 });
 
 describe('tmScore / provenance / parse', () => {
@@ -76,6 +104,9 @@ describe('tmScore / provenance / parse', () => {
       },
     });
     expect(assistProvenance(tm, true).origin).toBe('human');
+    expect(
+      assistProvenance({ kind: 'ai', model: 'm', provider: 'deepl' }, false).provenance.provider,
+    ).toBe('deepl');
     expect(assistProvenance({ kind: 'ai', model: 'm' }, false)).toEqual({
       origin: 'ai',
       provenance: { assist: 'ai', edited: false, provider: 'ai-gateway', model: 'm' },
@@ -105,6 +136,22 @@ describe('tmScore / provenance / parse', () => {
     expect(parseAssistPick({ kind: 'tm', entryId: 'e', match: 'fuzzy', score: '1' })).toBeNull();
     expect(parseAssistPick({ kind: 'ai', model: 'gpt' })).toEqual({ kind: 'ai', model: 'gpt' });
     expect(parseAssistPick({ kind: 'ai' })).toEqual({ kind: 'ai', model: null });
+    expect(parseAssistPick({ kind: 'ai', provider: 'deepl' })).toEqual({
+      kind: 'ai',
+      model: null,
+      provider: 'deepl',
+    });
+    expect(parseAssistPick({ kind: 'ai', provider: 'google', model: 'g' })).toEqual({
+      kind: 'ai',
+      model: 'g',
+      provider: 'google',
+    });
+    expect(parseAssistPick({ kind: 'ai', provider: 'ai-gateway' })).toEqual({
+      kind: 'ai',
+      model: null,
+      provider: 'ai-gateway',
+    });
+    expect(parseAssistPick({ kind: 'ai', provider: 'other' })).toEqual({ kind: 'ai', model: null });
     expect(parseAssistPick({ kind: 'duplicate', keyId: 'k' })).toEqual({
       kind: 'duplicate',
       keyId: 'k',

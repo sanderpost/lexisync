@@ -67,7 +67,7 @@ export type TmMatch = 'exact' | 'normalized' | 'fuzzy';
 /** What an accepted suggestion came from; echoed back on save. */
 export type AssistPick =
   | { kind: 'tm'; entryId: string; match: TmMatch; score: number }
-  | { kind: 'ai'; model?: string | null }
+  | { kind: 'ai'; model?: string | null; provider?: 'deepl' | 'google' | 'ai-gateway' }
   | { kind: 'duplicate'; keyId: string }
   | { kind: 'glossary'; termId: string };
 
@@ -103,8 +103,11 @@ export function numberSuggestions(list: Omit<Suggestion, 'n'>[]): Suggestion[] {
   const out: Suggestion[] = [];
   for (const s of sorted) {
     if (s.kind !== 'glossary') {
-      if (seen.has(s.text)) continue;
-      seen.add(s.text);
+      const provider =
+        s.kind === 'ai' && s.pick.kind === 'ai' && s.pick.provider ? s.pick.provider : '';
+      const key = provider ? `ai:${provider}:${s.text}` : s.text;
+      if (seen.has(key)) continue;
+      seen.add(key);
     }
     out.push({ ...s, n: out.length < 9 ? out.length + 1 : null });
   }
@@ -146,7 +149,11 @@ export function assistProvenance(pick: AssistPick, edited: boolean): AssistProve
   if (pick.kind === 'ai') {
     return {
       origin: edited ? 'human' : 'ai',
-      provenance: { ...base, provider: 'ai-gateway', model: pick.model ?? undefined },
+      provenance: {
+        ...base,
+        provider: pick.provider ?? 'ai-gateway',
+        model: pick.model ?? undefined,
+      },
     };
   }
   if (pick.kind === 'duplicate') {
@@ -167,7 +174,12 @@ export function parseAssistPick(raw: unknown): AssistPick | null {
     return { kind: 'tm', entryId: r.entryId as string, match: r.match, score: r.score };
   }
   if (r.kind === 'ai') {
-    return { kind: 'ai', model: str(r.model) ? (r.model as string) : null };
+    const model = str(r.model) ? (r.model as string) : null;
+    const provider =
+      r.provider === 'deepl' || r.provider === 'google' || r.provider === 'ai-gateway'
+        ? r.provider
+        : undefined;
+    return provider ? { kind: 'ai', model, provider } : { kind: 'ai', model };
   }
   if (r.kind === 'duplicate') {
     return str(r.keyId) ? { kind: 'duplicate', keyId: r.keyId as string } : null;
