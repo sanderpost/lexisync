@@ -122,7 +122,7 @@ export function AssistPanel({
                 <span className="font-mono">
                   {d.namespace}:{d.identifier}
                 </span>{' '}
-                <span className={d.value ? 'text-slate-800' : 'text-slate-400'}>
+                <span className={d.value ? 'text-slate-800' : 'text-slate-600'}>
                   {d.value || t('assistDupEmpty')}
                 </span>
               </li>

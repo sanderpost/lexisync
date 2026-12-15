@@ -47,13 +47,37 @@ Both are done (see below).
   walking all ~100k stops; key blocks and language rows are memoised with
   stable callbacks; a row's own focus event no longer re-renders the grid.
 
-## Manual pass (P1-01)
+## Browser pass (P1-01)
+
+### Automated in browser CI (done, 15 Dec 2026)
+
+Playwright 1.66.0 (its bundled Chromium), @axe-core/playwright 4.14.1 / axe-core 4.14.1,
+rule tags WCAG 2.0/2.1 A + AA (including `color-contrast`), serious and critical
+violations fail the build. Specs: `e2e/tests/a11y.spec.ts` (pages) and
+`e2e/tests/a11y-editor.spec.ts` (editor), `e2e/tests/perf.spec.ts` (budgets).
+
+- Axe on the editor with each right-panel tab open (Context, Assist, Historie,
+  Reacties) and with the Add key dialog, the shortcut help and view settings open:
+  **0 serious or critical violations**.
+  - Findings, fixed in the same PR (#122): hints and empty-state text in the Context
+    tab, Assist tab, screenshots section and the shortcut help used `text-slate-400`
+    (2.56:1 on white, 4.5:1 needed); now `text-slate-600`.
+  - Not opened by the automated pass (no fixture data / need a pointer or selection):
+    the screenshot view dialog, glossary quick add, the propagate offer, a save
+    conflict and the bulk bar. They are covered by jsdom axe above; contrast of these
+    stays on the manual list below.
+- 10k × 10 catalog, scripted scroll for 3 s plus typing 38 characters in a cell on the
+  CI runner (headless Chromium, software rendering): **0 long tasks (worst 0 ms, budget
+  200 ms)**; scroll frame rate 59 fps (logged, not asserted).
+
+### Still manual (Sander)
 
 Seed: `PERF_PROJECT_ID=<id> node scripts/seed-editor-perf.mjs` (10k × 10 by
-default), open `/projects/<id>`.
+default), open `/projects/<id>`. Record date and versions here when done, and open an
+issue for every finding.
 
-1. Browser axe (axe DevTools extension) on the editor, each right-panel tab and
-   each dialog — confirms `color-contrast` and anything layout dependent.
+1. Axe DevTools extension (real browser), editor with the dialogs the CI cannot open:
+   screenshot view dialog, glossary quick add, propagate offer, save conflict, bulk bar.
 2. NVDA + Firefox and VoiceOver + Safari, for each:
    - Tab into the grid: the first language row reads key, language, status,
      value; arrow keys move between language rows and namespace rows; the key
@@ -67,8 +91,18 @@ default), open `/projects/<id>`.
      the screenshot view dialog (Esc closes, focus returns).
    - Add key (Alt+N), shortcut help (?), view settings: focus moves in and
      back, Esc closes.
-3. Performance profile while scrolling the seeded project: ≥ 50 fps, no long
-   tasks > 200 ms when typing in a cell.
+3. Performance profile (DevTools Performance) while scrolling the seeded project on a
+   real GPU: ≥ 50 fps (CI measured 59 fps in software rendering, which is only an
+   indication).
+
+| Check | Browser + screenreader | Version | Date | Result / issue |
+| --- | --- | --- | --- | --- |
+| Axe DevTools, remaining dialogs | Chrome | | | |
+| Grid, editor, bulk bar, variant tabs | NVDA + Firefox | | | |
+| Grid, editor, bulk bar, variant tabs | VoiceOver + Safari | | | |
+| Panel tabs and dialogs | NVDA + Firefox | | | |
+| Panel tabs and dialogs | VoiceOver + Safari | | | |
+| Scroll profile (≥ 50 fps) | Chrome | | | |
 
 ## Flag flip and legacy removal
 

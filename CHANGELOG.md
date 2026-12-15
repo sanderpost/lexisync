@@ -10,6 +10,7 @@ from git tags `vX.Y.Z`. `lexisync-mcp` is versioned and published separately.
 ## [Unreleased]
 
 ### Added
+- Browser CI: axe on every editor right-panel tab and dialog (add key, shortcut help, view settings), and a long-task budget (< 200 ms) while scrolling and typing on 10k x 10 (P1-01, automatable part).
 - Content-Security-Policy enforcing, with nonces (P1-08). The policy was report-only; it is now
   enforced with a nonce per request (proxy.ts, lib/csp.ts) and 'strict-dynamic', with no
   'unsafe-inline' for scripts. Pages are rendered per request so every script carries the nonce.
@@ -51,6 +52,7 @@ from git tags `vX.Y.Z`. `lexisync-mcp` is versioned and published separately.
   starts Mailpit as a service.
 
 ### Changed
+- Colour contrast in the editor (P1-01): hints and empty-state text in the Context tab, Assist tab, screenshots section and shortcut help moved from slate-400 to slate-600 (axe found 2.56:1, needs 4.5:1).
 - Colour contrast on the sign-in pages (P1-05). On `/login`, `/forgot-password` and `/reset-password` the
   primary buttons and the logo badge use sky-700 instead of sky-500 (white text 2.8:1 to 5.9:1), and
   the small muted notes use slate-400 instead of slate-500 on the dark background. The axe check in the
