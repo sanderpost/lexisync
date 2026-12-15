@@ -62,10 +62,9 @@ violations fail the build. Specs: `e2e/tests/a11y.spec.ts` (pages) and
   - Findings, fixed in the same PR (#122): hints and empty-state text in the Context
     tab, Assist tab, screenshots section and the shortcut help used `text-slate-400`
     (2.56:1 on white, 4.5:1 needed); now `text-slate-600`.
-  - Not opened by the automated pass (no fixture data / need a pointer or selection):
-    the screenshot view dialog, glossary quick add, the propagate offer, a save
-    conflict and the bulk bar. They are covered by jsdom axe above; contrast of these
-    stays on the manual list below.
+  - The screenshot view, glossary quick add, propagate offer, save conflict and bulk bar
+    are opened by `e2e/tests/a11y-dialogs.spec.ts` (`e2e/dialog-fixtures.ts`) and included
+    in the same serious/critical axe gate. jsdom axe above still covers them without layout.
 - 10k × 10 catalog, scripted scroll for 3 s plus typing 38 characters in a cell on the
   CI runner (headless Chromium, software rendering): **0 long tasks (worst 0 ms, budget
   200 ms)**; scroll frame rate 59 fps (logged, not asserted).
@@ -76,8 +75,8 @@ Seed: `PERF_PROJECT_ID=<id> node scripts/seed-editor-perf.mjs` (10k × 10 by
 default), open `/projects/<id>`. Record date and versions here when done, and open an
 issue for every finding.
 
-1. Axe DevTools extension (real browser), editor with the dialogs the CI cannot open:
-   screenshot view dialog, glossary quick add, propagate offer, save conflict, bulk bar.
+1. Screenreader pass on the dialogs CI now opens with axe (screenshot view, glossary quick add,
+   propagate offer, save conflict, bulk bar). Colour contrast on those dialogs is in the browser CI.
 2. NVDA + Firefox and VoiceOver + Safari, for each:
    - Tab into the grid: the first language row reads key, language, status,
      value; arrow keys move between language rows and namespace rows; the key
@@ -97,7 +96,7 @@ issue for every finding.
 
 | Check | Browser + screenreader | Version | Date | Result / issue |
 | --- | --- | --- | --- | --- |
-| Axe DevTools, remaining dialogs | Chrome | | | |
+| Axe on those dialogs | Chrome | | | covered by e2e/tests/a11y-dialogs.spec.ts |
 | Grid, editor, bulk bar, variant tabs | NVDA + Firefox | | | |
 | Grid, editor, bulk bar, variant tabs | VoiceOver + Safari | | | |
 | Panel tabs and dialogs | NVDA + Firefox | | | |
