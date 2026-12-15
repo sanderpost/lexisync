@@ -1,0 +1,10 @@
+msgid ""
+msgstr ""
+"Content-Type: text/plain; charset=UTF-8\n"
+"Language: en\n"
+"Plural-Forms: nplurals=2; plural=(n != 1);\n"
+
+msgid "items"
+msgid_plural "items"
+msgstr[0] "{{count}} item"
+msgstr[1] "{{count}} items"
