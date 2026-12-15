@@ -28,6 +28,12 @@ from git tags `vX.Y.Z`. `lexisync-mcp` is versioned and published separately.
   starts Mailpit as a service.
 
 ### Changed
+- Colour contrast and accessible names (P1-05, groundwork for the axe check in CI). The accent colour is
+  a little darker (`--lx-accent` #0284c7 to #0369a1), sky-600 text and buttons moved to sky-700, and
+  muted text on the sand background and in the empty-value placeholder moved from slate-400/500 to
+  slate-600 on the dashboard, project settings, platform admin and editor. This brings these pages to
+  WCAG AA contrast. The per-language progress buttons in the editor header now start their
+  accessible name with the visible percentage ("45%: show untranslated keys in de").
 - Upgrade test always reports (for making it a required check). The `upgrade-test` workflow no longer
   filters PRs and pushes by path, so the check "Upgrade from 1.1.0 + backup restore" always runs and
   reports. The path check now happens inside the job: the image build and `scripts/upgrade-test.sh`

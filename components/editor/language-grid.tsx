@@ -1018,7 +1018,7 @@ function GroupRow({
           {item.collapsed ? '▸' : '▾'}
         </button>
         <span className="font-mono">{item.name}</span>
-        <span className="text-slate-500">{t('keysCount', { count: item.count })}</span>
+        <span className="text-slate-600">{t('keysCount', { count: item.count })}</span>
       </div>
     </div>
   );
@@ -1511,7 +1511,7 @@ const LanguageRow = memo(function LanguageRow({
             )}
           </div>
         ) : (
-          <p data-testid="row-placeholder" className="italic text-slate-400">
+          <p data-testid="row-placeholder" className="italic text-slate-600">
             {isSource ? t('emptySource') : t('emptyTarget')}
           </p>
         )}

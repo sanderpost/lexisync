@@ -1259,7 +1259,7 @@ function EditorWorkspace({ projectId, userId }: { projectId: string; userId?: st
                 <>
                   <button
                     type="button"
-                    aria-label={t('progressTranslated', { lang: c })}
+                    aria-label={t('progressTranslated', { lang: c, percent: tp })}
                     data-testid={`progress-translated-${c}`}
                     className="tabular-nums hover:text-lx-accent"
                     onClick={() => setFilters({ status: 'untranslated', flags: [], lang: c })}
@@ -1269,7 +1269,7 @@ function EditorWorkspace({ projectId, userId }: { projectId: string; userId?: st
                   <span aria-hidden>·</span>
                   <button
                     type="button"
-                    aria-label={t('progressReviewed', { lang: c })}
+                    aria-label={t('progressReviewed', { lang: c, percent: r })}
                     data-testid={`progress-reviewed-${c}`}
                     className="tabular-nums text-emerald-700 hover:text-lx-accent"
                     onClick={() => setFilters({ status: 'needs_review', flags: [], lang: c })}

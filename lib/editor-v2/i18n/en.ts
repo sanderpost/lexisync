@@ -256,8 +256,8 @@ export const en = {
     comments: 'Open comments',
   },
   progressChip: '{{lang}}: {{translated}}% translated, {{reviewed}}% reviewed',
-  progressTranslated: 'Show untranslated keys in {{lang}}',
-  progressReviewed: 'Show keys to review in {{lang}}',
+  progressTranslated: '{{percent}}%: show untranslated keys in {{lang}}',
+  progressReviewed: '{{percent}}%: show keys to review in {{lang}}',
   noAttention: 'Nothing left that needs attention in {{lang}}.',
   noAttentionMore:
     'Nothing left that needs attention in {{lang}} among the loaded keys; scroll to load more.',

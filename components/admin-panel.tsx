@@ -58,7 +58,7 @@ type Overview = {
 function Stat({ label, value }: { label: string; value: string | number }) {
   return (
     <div className="bg-white border border-slate-200 rounded-xl p-4">
-      <p className="text-xs font-medium text-slate-500 uppercase tracking-wide">{label}</p>
+      <p className="text-xs font-medium text-slate-600 uppercase tracking-wide">{label}</p>
       <p className="text-2xl font-bold text-slate-900 mt-1">{value}</p>
     </div>
   );
@@ -224,7 +224,7 @@ export function AdminPanel({
     return (
       <div className="p-4 sm:p-6 lg:p-8">
         <p className="mb-4 text-red-600">{error}</p>
-        <Link href="/dashboard" className="text-sm text-sky-600">
+        <Link href="/dashboard" className="text-sm text-sky-700">
           ← Dashboard
         </Link>
       </div>
@@ -233,7 +233,7 @@ export function AdminPanel({
 
   if (!data) {
     return (
-      <div className="p-4 text-slate-500 sm:p-6 lg:p-8">
+      <div className="p-4 text-slate-600 sm:p-6 lg:p-8">
         {t('admin.loading', { defaultValue: 'Loading admin…' })}
       </div>
     );
@@ -321,13 +321,13 @@ export function AdminPanel({
   return (
     <div className="mx-auto w-full max-w-6xl p-4 sm:p-6 lg:p-8">
       <div className="mb-6">
-        <Link href="/dashboard" className="text-sm text-sky-600">
+        <Link href="/dashboard" className="text-sm text-sky-700">
           ← {t('admin.backToDashboard', { defaultValue: 'Dashboard' })}
         </Link>
         <h1 className="mt-2 text-2xl font-bold text-slate-900 sm:text-3xl">
           {t('admin.title', { defaultValue: 'Platform admin' })}
         </h1>
-        <p className="mt-1 text-sm text-slate-500">
+        <p className="mt-1 text-sm text-slate-600">
           {t('admin.header.signedInAs', {
             defaultValue: 'Signed in as {{email}} · root operator',
             email: data.admin.email,
@@ -357,7 +357,7 @@ export function AdminPanel({
             className={`-mb-px shrink-0 px-3 py-2 text-sm font-medium border-b-2 sm:px-4 ${
               tab === id
                 ? 'border-sky-600 text-sky-700'
-                : 'border-transparent text-slate-500 hover:text-slate-800'
+                : 'border-transparent text-slate-600 hover:text-slate-800'
             }`}
           >
             {label}
@@ -422,7 +422,7 @@ export function AdminPanel({
               {t('admin.cdn.title', { defaultValue: 'CDN downloads (14 days)' })}
             </h2>
             {data.cdnByDay.length === 0 ? (
-              <p className="text-sm text-slate-500">
+              <p className="text-sm text-slate-600">
                 {t('admin.cdn.empty', { defaultValue: 'No CDN traffic yet.' })}
               </p>
             ) : (
@@ -432,7 +432,7 @@ export function AdminPanel({
                   const pct = Math.round((d.hits / max) * 100);
                   return (
                     <div key={d.day} className="flex items-center gap-3 text-sm">
-                      <span className="w-24 shrink-0 font-mono text-xs text-slate-500">
+                      <span className="w-24 shrink-0 font-mono text-xs text-slate-600">
                         {d.day}
                       </span>
                       <div className="h-2 min-w-0 flex-1 overflow-hidden rounded-full bg-slate-100">
@@ -454,7 +454,7 @@ export function AdminPanel({
             <h3 className="text-sm font-semibold text-slate-900">
               {t('admin.users.createTitle', { defaultValue: 'Create local account' })}
             </h3>
-            <p className="mt-1 text-xs text-slate-500">
+            <p className="mt-1 text-xs text-slate-600">
               {t('admin.users.createHelp', {
                 defaultValue:
                   'Self-host without OIDC: create email/password users. They get Pro features by default.',
@@ -493,7 +493,7 @@ export function AdminPanel({
               type="button"
               disabled={createUserBusy || !createUserEmail || createUserPassword.length < 8}
               onClick={() => void createLocalUser()}
-              className="mt-3 rounded-lg bg-sky-600 px-3 py-1.5 text-sm font-medium text-white disabled:opacity-40"
+              className="mt-3 rounded-lg bg-sky-700 px-3 py-1.5 text-sm font-medium text-white disabled:opacity-40"
             >
               {createUserBusy
                 ? t('admin.users.creating', { defaultValue: 'Creating…' })
@@ -531,7 +531,7 @@ export function AdminPanel({
                   <tr key={u.id} className="align-top border-t border-slate-100">
                     <td className="px-3 py-3 sm:px-4">
                       <div className="font-medium text-slate-900">{u.name || '—'}</div>
-                      <div className="break-all text-xs text-slate-500">{u.email}</div>
+                      <div className="break-all text-xs text-slate-600">{u.email}</div>
                       {u.isPlatformAdmin && (
                         <span className="mt-1 inline-block rounded bg-violet-100 px-1.5 py-0.5 text-[10px] uppercase tracking-wide text-violet-700">
                           {t('admin.users.platformAdmin', { defaultValue: 'platform admin' })}
@@ -542,13 +542,13 @@ export function AdminPanel({
                     <td className="px-3 py-3 text-xs sm:px-4">
                       {u.orgs.map((o) => (
                         <div key={o.id}>
-                          {o.name} <span className="text-slate-400">({o.role})</span>
+                          {o.name} <span className="text-slate-600">({o.role})</span>
                         </div>
                       ))}
                     </td>
                     <td className="px-3 py-3 sm:px-4">
                       <div>{u.loginCount}</div>
-                      <div className="text-xs text-slate-400">
+                      <div className="text-xs text-slate-600">
                         {u.lastLoginAt
                           ? new Date(u.lastLoginAt).toLocaleString()
                           : t('admin.users.never', { defaultValue: 'never' })}
@@ -659,7 +659,7 @@ export function AdminPanel({
               {t('admin.users.resetClose', { defaultValue: 'Sluiten' })}
             </button>
           </div>
-          <p className="mt-1 text-xs text-slate-500">
+          <p className="mt-1 text-xs text-slate-600">
             {t('admin.users.resetExpires', {
               defaultValue: 'Geldig tot {{time}}',
               time: new Date(resetLink.expiresAt).toLocaleString('nl-NL'),
@@ -692,11 +692,11 @@ export function AdminPanel({
                 <tr key={o.id} className="border-t border-slate-100">
                   <td className="px-3 py-3 sm:px-4">
                     <div className="font-medium">{o.name}</div>
-                    <div className="font-mono text-xs text-slate-400">{o.slug}</div>
+                    <div className="font-mono text-xs text-slate-600">{o.slug}</div>
                   </td>
                   <td className="px-3 py-3 sm:px-4">{o._count.projects}</td>
                   <td className="px-3 py-3 sm:px-4">{o._count.memberships}</td>
-                  <td className="px-3 py-3 text-xs text-slate-500 sm:px-4">
+                  <td className="px-3 py-3 text-xs text-slate-600 sm:px-4">
                     {new Date(o.createdAt).toLocaleDateString()}
                   </td>
                 </tr>
@@ -712,7 +712,7 @@ export function AdminPanel({
             <h2 className="text-base font-semibold text-slate-900">
               {t('admin.ai.title', { defaultValue: 'AI settings' })}
             </h2>
-            <p className="mt-1 text-sm text-slate-500">
+            <p className="mt-1 text-sm text-slate-600">
               {t('admin.ai.help', {
                 defaultValue:
                   'Bring your own key for any OpenAI-compatible endpoint. AI translate runs when it is enabled here and stays within the per-request limits below.',
@@ -744,7 +744,7 @@ export function AdminPanel({
                   onChange={(e) => setAiSettings({ ...aiSettings, baseUrl: e.target.value })}
                   placeholder="https://api.openai.com/v1"
                 />
-                <span className="mt-1 block text-xs text-slate-400">
+                <span className="mt-1 block text-xs text-slate-600">
                   {t('admin.ai.baseUrlHintCompat', {
                     defaultValue:
                       'Must be OpenAI REST-compatible (/v1). Works with OpenAI, Azure OpenAI (compatible) and any other OpenAI-compatible endpoint.',
@@ -767,7 +767,7 @@ export function AdminPanel({
                       : 'sk-…'
                   }
                 />
-                <span className="mt-1 block text-xs text-slate-400">
+                <span className="mt-1 block text-xs text-slate-600">
                   {aiSettings.apiKeyConfigured
                     ? t('admin.ai.apiKeyStored', {
                         defaultValue: 'A key is stored (encrypted). Leave blank to keep it.',
@@ -828,7 +828,7 @@ export function AdminPanel({
                   type="button"
                   disabled={aiBusy}
                   onClick={() => void saveAiSettings()}
-                  className="rounded-lg bg-sky-600 px-4 py-2 text-sm font-semibold text-white hover:bg-sky-500 disabled:opacity-50"
+                  className="rounded-lg bg-sky-700 px-4 py-2 text-sm font-semibold text-white hover:bg-sky-600 disabled:opacity-50"
                 >
                   {aiBusy
                     ? t('admin.ai.saving', { defaultValue: 'Saving…' })
@@ -874,7 +874,7 @@ export function AdminPanel({
             <tbody>
               {(data.auditLogs || []).length === 0 ? (
                 <tr>
-                  <td colSpan={5} className="px-4 py-8 text-center text-slate-500">
+                  <td colSpan={5} className="px-4 py-8 text-center text-slate-600">
                     {t('admin.audit.empty', { defaultValue: 'No audit events yet.' })}
                   </td>
                 </tr>
@@ -904,18 +904,18 @@ export function AdminPanel({
                       <td className="break-all px-3 py-2 text-xs sm:px-4">
                         <div>{e.targetEmail || e.targetName || '—'}</div>
                         {e.targetName && e.targetEmail && (
-                          <div className="text-slate-400">{e.targetName}</div>
+                          <div className="text-slate-600">{e.targetName}</div>
                         )}
                       </td>
                       <td className="px-3 py-2 font-mono text-xs text-slate-600 sm:px-4">
                         <div>{e.ip || '—'}</div>
                         {provider && (
-                          <div className="text-slate-400">
+                          <div className="text-slate-600">
                             {t('admin.audit.provider', { defaultValue: 'provider' })}: {provider}
                           </div>
                         )}
                         {deletedOrgs && (
-                          <div className="text-slate-400">
+                          <div className="text-slate-600">
                             {t('admin.audit.orgsWiped', { defaultValue: 'orgs wiped' })}:{' '}
                             {deletedOrgs}
                           </div>

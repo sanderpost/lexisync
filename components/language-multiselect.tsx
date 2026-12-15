@@ -140,7 +140,7 @@ export function LanguageMultiSelect({
             data-testid="language-clear-all"
             type="button"
             onClick={() => onChange([])}
-            className="text-sky-600 hover:underline"
+            className="text-sky-700 hover:underline"
           >
             Clear all
           </button>
@@ -182,7 +182,7 @@ export function LanguageMultiSelect({
                     {lang.nativeName && lang.nativeName !== lang.name && (
                       <span className="text-slate-400">({lang.nativeName})</span>
                     )}
-                    {isSelected && <span className="ml-auto text-sky-600">✓</span>}
+                    {isSelected && <span className="ml-auto text-sky-700">✓</span>}
                   </button>
                 );
               })}

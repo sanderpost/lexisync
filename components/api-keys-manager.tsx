@@ -124,7 +124,7 @@ export function ApiKeysManager({ projectId }: { projectId: string }) {
           </p>
           <a
             href={`/projects/${projectId}?tab=intelligence`}
-            className="mt-1 inline-block text-sm text-sky-600 hover:underline"
+            className="mt-1 inline-block text-sm text-sky-700 hover:underline"
             data-testid="intelligence-tab-link"
           >
             Need auto-translate policies or style guides? Open Intelligence tab →
@@ -145,7 +145,7 @@ export function ApiKeysManager({ projectId }: { projectId: string }) {
           <button
             data-testid="create-key-button"
             onClick={() => setCreateOpen(true)}
-            className="h-10 rounded-lg bg-sky-600 px-4 py-2 text-sm font-semibold text-white hover:bg-sky-500"
+            className="h-10 rounded-lg bg-sky-700 px-4 py-2 text-sm font-semibold text-white hover:bg-sky-600"
           >
             {filtered.length === 0
               ? t('apiKeys.emptyCta', { defaultValue: 'Create your first key' })
@@ -178,7 +178,7 @@ export function ApiKeysManager({ projectId }: { projectId: string }) {
             data-testid="api-keys-empty-cta"
             autoFocus
             onClick={() => setCreateOpen(true)}
-            className="mt-4 h-10 rounded-lg bg-sky-600 px-4 py-2 text-sm font-semibold text-white hover:bg-sky-500"
+            className="mt-4 h-10 rounded-lg bg-sky-700 px-4 py-2 text-sm font-semibold text-white hover:bg-sky-600"
           >
             Create your first key
           </button>
@@ -308,7 +308,7 @@ export function ApiKeysManager({ projectId }: { projectId: string }) {
                       setSecret(null);
                       setCreateOpen(false);
                     }}
-                    className="rounded-lg bg-sky-600 px-4 py-2 text-sm font-semibold text-white hover:bg-sky-500"
+                    className="rounded-lg bg-sky-700 px-4 py-2 text-sm font-semibold text-white hover:bg-sky-600"
                   >
                     {t('apiKeys.secret.done', { defaultValue: 'Done' })}
                   </button>
@@ -361,7 +361,7 @@ export function ApiKeysManager({ projectId }: { projectId: string }) {
                     <button
                       type="button"
                       onClick={() => setScopes([...SCOPES])}
-                      className="mt-2 text-xs text-sky-600 hover:underline"
+                      className="mt-2 text-xs text-sky-700 hover:underline"
                     >
                       {t('apiKeys.dialog.selectAll', { defaultValue: 'Select all' })}
                     </button>
@@ -418,7 +418,7 @@ export function ApiKeysManager({ projectId }: { projectId: string }) {
                   <button
                     onClick={createKey}
                     disabled={!name.trim() || scopes.length === 0 || busy}
-                    className="rounded-lg bg-sky-600 px-4 py-2 text-sm font-semibold text-white hover:bg-sky-500 disabled:opacity-40"
+                    className="rounded-lg bg-sky-700 px-4 py-2 text-sm font-semibold text-white hover:bg-sky-600 disabled:opacity-40"
                   >
                     {t('apiKeys.dialog.submit', { defaultValue: 'Create key' })}
                   </button>
