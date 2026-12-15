@@ -1,14 +1,17 @@
-# Multi-arch (amd64 + arm64) image build on every push to main, without pushing.
-# This used to run on every pull request inside release.yml (10-20 min under QEMU, not a
-# required check). It now runs after merge instead, so arm64 build coverage stays on main,
-# and it fills the GitHub Actions layer cache that the PR smoke build reads from.
-# The image itself is only published by release.yml on a v* tag.
+# Image build on every push to main, without pushing: amd64 on a normal runner and arm64 on a
+# native arm64 runner (no QEMU, ~3-4 min instead of 10-20). This used to run on every pull
+# request inside release.yml as a QEMU multi-arch build (not a required check), which made the
+# whole PR run ~18 min. It now runs after merge, so arm64 build coverage stays on main, and the
+# amd64 job fills the GitHub Actions layer cache that the PR smoke build reads from.
+# The image itself is only published by release.yml on a v* tag (multi-arch there, as before).
 
 name: Image build (main)
 
 on:
   push:
     branches: [main]
+  schedule:
+    - cron: '41 3 * * *'
   workflow_dispatch:
 
 concurrency:
@@ -19,30 +22,37 @@ permissions:
   contents: read
 
 jobs:
-  multi-arch:
-    name: Multi-arch image build (amd64 + arm64, no push)
-    runs-on: ubuntu-latest
-    timeout-minutes: 40
+  image:
+    name: Image build (${{ matrix.arch }}, no push)
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - arch: amd64
+            runner: ubuntu-latest
+            scope: buildkit
+          - arch: arm64
+            runner: ubuntu-24.04-arm
+            scope: arm64
     steps:
       - name: Checkout
         uses: actions/checkout@v7
 
-      - name: Set up QEMU
-        uses: docker/setup-qemu-action@v4
-
       - name: Set up Docker Buildx
         uses: docker/setup-buildx-action@v4
 
-      - name: Build (amd64 + arm64, not pushed)
+      - name: Build (not pushed)
         uses: docker/build-push-action@v7
         with:
           context: .
           file: Dockerfile
-          platforms: linux/amd64,linux/arm64
+          platforms: linux/${{ matrix.arch }}
           push: false
           build-args: |
             VERSION=main
             REVISION=${{ github.sha }}
-          cache-from: type=gha
-          cache-to: type=gha,mode=max
+          cache-from: type=gha,scope=${{ matrix.scope }}
+          cache-to: type=gha,mode=max,scope=${{ matrix.scope }}
           provenance: false
