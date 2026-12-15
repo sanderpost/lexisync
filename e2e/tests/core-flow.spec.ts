@@ -45,11 +45,14 @@ async function editRow(page: Page, key: string, lang: string, value: string) {
     )
     .first();
   await expect(row).toBeVisible();
-  await row.focus();
-  await expect(row).toBeFocused();
-  await page.keyboard.press('Enter');
   const editor = row.getByTestId('row-editor');
-  await expect(editor).toBeVisible();
+  // The grid can still be re-rendering after the key was added (focus is lost); retry the open.
+  await expect(async () => {
+    await row.focus();
+    await expect(row).toBeFocused({ timeout: 2_000 });
+    await page.keyboard.press('Enter');
+    await expect(editor).toBeVisible({ timeout: 3_000 });
+  }).toPass({ timeout: 20_000 });
   // The row editor is CodeMirror (a contenteditable textbox), with a textarea fallback.
   const input = editor.locator('textarea, [contenteditable="true"]').first();
   await expect(input).toBeVisible();
