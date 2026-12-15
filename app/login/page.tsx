@@ -163,7 +163,7 @@ function LoginInner() {
     <div className="min-h-screen bg-slate-950 text-white flex flex-col">
       <header className="px-6 py-6 max-w-lg mx-auto w-full flex items-center justify-between gap-3">
         <Link href="/" className="inline-flex items-center gap-2 font-bold text-lg">
-          <span className="w-8 h-8 rounded-lg bg-sky-500 flex items-center justify-center text-xs">
+          <span className="w-8 h-8 rounded-lg bg-sky-700 flex items-center justify-center text-xs">
             LX
           </span>
           {t('brand')}
@@ -190,7 +190,7 @@ function LoginInner() {
           )}
 
           {loading ? (
-            <p className="text-slate-500 text-sm">{t('loadingProviders')}</p>
+            <p className="text-slate-400 text-sm">{t('loadingProviders')}</p>
           ) : alreadyIn ? (
             <p className="text-slate-400 text-sm">{t('alreadyIn')}</p>
           ) : providersError && !localAuth ? (
@@ -263,7 +263,7 @@ function LoginInner() {
                   <button
                     type="submit"
                     disabled={localBusy}
-                    className="w-full rounded-xl bg-sky-500 px-4 py-3 text-sm font-semibold text-white hover:bg-sky-400 disabled:opacity-50"
+                    className="w-full rounded-xl bg-sky-700 px-4 py-3 text-sm font-semibold text-white hover:bg-sky-600 disabled:opacity-50"
                   >
                     {localBusy
                       ? t('working')
@@ -292,7 +292,7 @@ function LoginInner() {
                     </button>
                   )}
                   {!bootstrap && !publicSignup && (
-                    <p className="text-xs text-slate-500">{t('adminCreatesAccounts')}</p>
+                    <p className="text-xs text-slate-400">{t('adminCreatesAccounts')}</p>
                   )}
                 </form>
               )}
@@ -303,7 +303,7 @@ function LoginInner() {
                     <div className="w-full border-t border-slate-800" />
                   </div>
                   <div className="relative flex justify-center text-xs">
-                    <span className="bg-slate-900 px-2 text-slate-500">{t('orOauth')}</span>
+                    <span className="bg-slate-900 px-2 text-slate-400">{t('orOauth')}</span>
                   </div>
                 </div>
               )}
@@ -332,7 +332,7 @@ function LoginInner() {
             </div>
           )}
 
-          <p className="mt-8 text-xs text-slate-500 leading-relaxed">{t('footerNote')}</p>
+          <p className="mt-8 text-xs text-slate-400 leading-relaxed">{t('footerNote')}</p>
         </div>
       </main>
     </div>

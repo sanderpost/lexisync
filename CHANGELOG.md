@@ -35,6 +35,10 @@ from git tags `vX.Y.Z`. `lexisync-mcp` is versioned and published separately.
   starts Mailpit as a service.
 
 ### Changed
+- Colour contrast on the sign-in pages (P1-05). On `/login`, `/forgot-password` and `/reset-password` the
+  primary buttons and the logo badge use sky-700 instead of sky-500 (white text 2.8:1 to 5.9:1), and
+  the small muted notes use slate-400 instead of slate-500 on the dark background. The axe check in the
+  browser CI now also covers these three pages.
 - Colour contrast and accessible names (P1-05, groundwork for the axe check in CI). The accent colour is
   a little darker (`--lx-accent` #0284c7 to #0369a1), sky-600 text and buttons moved to sky-700, and
   muted text on the sand background and in the empty-value placeholder moved from slate-400/500 to

@@ -1,5 +1,5 @@
 import AxeBuilder from '@axe-core/playwright';
-import { expect, test } from '@playwright/test';
+import { expect, test, type Page } from '@playwright/test';
 import { OWNER } from '../fixtures';
 import { signIn } from '../auth';
 import { projectIdByName } from '../projects';
@@ -9,6 +9,27 @@ import { projectIdByName } from '../projects';
  * dashboard, the editor, the settings pages and the platform admin. Fails on any
  * serious or critical violation. Chromium only: axe results do not depend on the engine.
  */
+async function expectNoSeriousViolations(page: Page) {
+  const { violations } = await new AxeBuilder({ page })
+    .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'])
+    .analyze();
+  const bad = violations.filter((v) => v.impact === 'serious' || v.impact === 'critical');
+  const report = bad.map(
+    (v) =>
+      v.impact +
+      ' ' +
+      v.id +
+      ': ' +
+      v.help +
+      '\n' +
+      v.nodes
+        .slice(0, 5)
+        .map((n) => '    ' + n.target.join(' ') + ' | ' + (n.any[0]?.message || n.failureSummary))
+        .join('\n'),
+  );
+  expect(report, 'axe violations:\n' + report.join('\n')).toEqual([]);
+}
+
 test.describe('accessibility (axe, WCAG A/AA)', () => {
   test.beforeEach(async ({ page, browserName }) => {
     test.skip(browserName !== 'chromium', 'axe runs on Chromium only');
@@ -16,27 +37,6 @@ test.describe('accessibility (axe, WCAG A/AA)', () => {
     await signIn(page, OWNER.email, OWNER.password);
     await page.waitForURL((url) => !url.pathname.startsWith('/login'));
   });
-
-  async function expectNoSeriousViolations(page: import('@playwright/test').Page) {
-    const { violations } = await new AxeBuilder({ page })
-      .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'])
-      .analyze();
-    const bad = violations.filter((v) => v.impact === 'serious' || v.impact === 'critical');
-    const report = bad.map(
-      (v) =>
-        v.impact +
-        ' ' +
-        v.id +
-        ': ' +
-        v.help +
-        '\n' +
-        v.nodes
-          .slice(0, 5)
-          .map((n) => '    ' + n.target.join(' ') + ' | ' + (n.any[0]?.message || n.failureSummary))
-          .join('\n'),
-    );
-    expect(report, 'axe violations:\n' + report.join('\n')).toEqual([]);
-  }
 
   test('dashboard', async ({ page }) => {
     await page.goto('/dashboard');
@@ -68,6 +68,32 @@ test.describe('accessibility (axe, WCAG A/AA)', () => {
   test('platform admin', async ({ page }) => {
     await page.goto('/admin');
     await expect(page.getByRole('heading').first()).toBeVisible();
+    await expectNoSeriousViolations(page);
+  });
+});
+
+// The public auth pages (P1-05 follow-up): no sign-in needed.
+test.describe('accessibility of the public auth pages (axe, WCAG A/AA)', () => {
+  test.beforeEach(({ browserName }) => {
+    test.skip(browserName !== 'chromium', 'axe runs on Chromium only');
+  });
+
+  test('login', async ({ page }) => {
+    await page.goto('/login');
+    await expect(page.locator('input[type="password"]')).toBeVisible();
+    await expectNoSeriousViolations(page);
+  });
+
+  test('forgot password', async ({ page }) => {
+    await page.goto('/forgot-password');
+    await expect(page.locator('input[type="email"]')).toBeVisible();
+    await expectNoSeriousViolations(page);
+  });
+
+  test('reset password', async ({ page }) => {
+    // Any token renders the form; it is only checked on submit.
+    await page.goto('/reset-password?token=axe-check');
+    await expect(page.locator('input[type="password"]').first()).toBeVisible();
     await expectNoSeriousViolations(page);
   });
 });
