@@ -210,6 +210,10 @@ export const en = {
   saveConflictSaid:
     '{{key}} ({{lang}}) was changed by someone else in the meantime. Choose which version stays.',
   outsideLabel: 'outside view',
+  readOnlyLabel: 'read-only',
+  readOnlyAnnounce: '{{lang}} is read-only for you.',
+  reviewNotAllowed: 'You may not review {{lang}}.',
+  emptyReadOnly: 'Not translated yet (read-only)',
   emptySource: 'Empty source, press Enter to write',
   emptyTarget: 'Not translated yet, press Enter to write',
   status: {

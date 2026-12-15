@@ -85,6 +85,7 @@ import {
   viewPairIds,
   type PluralCategory,
 } from '@/lib/editor-v2/plurals';
+import type { EditorAccess } from '@/lib/editor-v2/access';
 import { keyIndex, parseContextId, projectVariants, resolveRow } from '@/lib/editor-v2/variants';
 import { GlossaryQuickAdd, type QuickAddState, type QuickAddValue } from './glossary-quick-add';
 import {
@@ -109,11 +110,13 @@ import { PresetLanguagePicker, ViewSettingsPopover } from './view-settings-popov
  * Quality, Intelligence, Releases and CDN & audit are their own routes
  * (ED-22, /projects/[id]/…); the top bar links to them as tabs.
  */
-export function EditorShell({ projectId, userId }: { projectId: string; userId?: string | null }) {
-  return <EditorWorkspace projectId={projectId} userId={userId} />;
+type ShellProps = { projectId: string; userId?: string | null; access?: EditorAccess };
+
+export function EditorShell({ projectId, userId, access }: ShellProps) {
+  return <EditorWorkspace projectId={projectId} userId={userId} access={access} />;
 }
 
-function EditorWorkspace({ projectId, userId }: { projectId: string; userId?: string | null }) {
+function EditorWorkspace({ projectId, userId, access }: ShellProps) {
   const t = useEditorT();
   const rootRef = useRef<HTMLDivElement>(null);
   const searchRef = useRef<HTMLInputElement>(null);
@@ -1381,6 +1384,7 @@ function EditorWorkspace({ projectId, userId }: { projectId: string; userId?: st
               )}
               <LanguageGrid
                 keys={viewKeys}
+                access={access}
                 onPluralTab={onPluralTab}
                 onVariantTab={onVariantTab}
                 source={refLang}

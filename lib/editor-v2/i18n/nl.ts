@@ -213,6 +213,10 @@ export const nl: EditorCopyShape<typeof en> = {
   saveConflictSaid:
     '{{key}} ({{lang}}) is intussen door iemand anders gewijzigd. Kies welke versie blijft.',
   outsideLabel: 'buiten weergave',
+  readOnlyLabel: 'alleen lezen',
+  readOnlyAnnounce: '{{lang}} is voor jou alleen lezen.',
+  reviewNotAllowed: 'Je mag {{lang}} niet reviewen.',
+  emptyReadOnly: 'Nog niet vertaald (alleen lezen)',
   emptySource: 'Lege bron, druk op Enter om te schrijven',
   emptyTarget: 'Nog niet vertaald, druk op Enter om te schrijven',
   status: {
