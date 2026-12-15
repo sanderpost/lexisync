@@ -1,0 +1,48 @@
+# Multi-arch (amd64 + arm64) image build on every push to main, without pushing.
+# This used to run on every pull request inside release.yml (10-20 min under QEMU, not a
+# required check). It now runs after merge instead, so arm64 build coverage stays on main,
+# and it fills the GitHub Actions layer cache that the PR smoke build reads from.
+# The image itself is only published by release.yml on a v* tag.
+
+name: Image build (main)
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+concurrency:
+  group: image-main-${{ github.ref }}
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  multi-arch:
+    name: Multi-arch image build (amd64 + arm64, no push)
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Set up QEMU
+        uses: docker/setup-qemu-action@v4
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v4
+
+      - name: Build (amd64 + arm64, not pushed)
+        uses: docker/build-push-action@v7
+        with:
+          context: .
+          file: Dockerfile
+          platforms: linux/amd64,linux/arm64
+          push: false
+          build-args: |
+            VERSION=main
+            REVISION=${{ github.sha }}
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+          provenance: false
