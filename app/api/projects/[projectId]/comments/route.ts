@@ -12,6 +12,7 @@ import {
   type CommentDto,
 } from '@/lib/editor-v2/comments';
 import { canDeleteComment } from '@/lib/editor-v2/roles';
+import { notifyMentions } from '@/lib/notification-events';
 
 type Ctx = { params: Promise<{ projectId: string }> };
 
@@ -137,6 +138,15 @@ export async function POST(req: Request, ctx: Ctx) {
       auth.actor,
     ),
   );
+  void notifyMentions({
+    projectId,
+    organizationId: auth.organizationId,
+    body: row.body,
+    authorUserId: auth.actor.userId,
+    authorLabel: row.author?.name || row.author?.email || auth.actor.email || '',
+    keyIdentifier: key.identifier,
+    commentId: row.id,
+  });
   const role = await actorRole(auth);
   return NextResponse.json({ comment: dto(row, auth.actor.userId, role) }, { status: 201 });
 }
