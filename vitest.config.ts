@@ -62,6 +62,8 @@ export default defineConfig({
         'lib/password-reset.ts',
         'lib/members.ts',
         'lib/notifications.ts',
+        'lib/notification-events.ts',
+        'lib/notification-types.ts',
         'lib/permissions.ts',
         'lib/safe-return-to.ts',
         'lib/authz.ts',

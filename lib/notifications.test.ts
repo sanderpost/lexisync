@@ -3,7 +3,12 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 const db = vi.hoisted(() => ({
   user: { findMany: vi.fn() },
   notificationPreference: { findMany: vi.fn(), upsert: vi.fn() },
-  notification: { createMany: vi.fn() },
+  notification: {
+    createMany: vi.fn(),
+    findMany: vi.fn(),
+    count: vi.fn(),
+    updateMany: vi.fn(),
+  },
 }));
 vi.mock('@/lib/prisma', () => ({ default: db }));
 const mail = vi.hoisted(() => ({ sendMail: vi.fn(), configured: true }));
@@ -17,6 +22,9 @@ import {
   NOTIFICATION_TYPES,
   isNotificationChannel,
   isNotificationType,
+  listNotifications,
+  markAllNotificationsRead,
+  markNotificationsRead,
   loadPreferences,
   notificationMailText,
   notify,
@@ -187,6 +195,55 @@ describe('notify', () => {
     expect(second.subject).toBe('Ann mentioned you');
   });
 
+  it('sends only the asked channels', async () => {
+    db.user.findMany.mockResolvedValue([{ id: 'u1', email: 'a@x.nl', locale: null }]);
+    expect(await notify({ ...base, userIds: ['u1'], channels: ['in_app'] })).toEqual({
+      inApp: 1,
+      emailed: 0,
+    });
+    expect(mail.sendMail).not.toHaveBeenCalled();
+    db.notification.createMany.mockClear();
+    expect(await notify({ ...base, userIds: ['u1'], channels: ['email'] })).toEqual({
+      inApp: 0,
+      emailed: 1,
+    });
+    expect(db.notification.createMany).not.toHaveBeenCalled();
+  });
+
+  it('skips recipients that already have the same event (dedupe on a param)', async () => {
+    db.user.findMany.mockResolvedValue([
+      { id: 'u1', email: 'a@x.nl', locale: null },
+      { id: 'u2', email: 'b@x.nl', locale: null },
+    ]);
+    db.notification.findMany.mockResolvedValue([{ userId: 'u1' }]);
+    const r = await notify({
+      ...base,
+      userIds: ['u1', 'u2'],
+      params: { ...PARAMS.mention, commentId: 'c1' },
+      dedupe: { param: 'commentId', unreadOnly: true },
+    });
+    expect(r).toEqual({ inApp: 1, emailed: 1 });
+    expect(db.notification.findMany).toHaveBeenCalledWith({
+      where: {
+        userId: { in: ['u1', 'u2'] },
+        type: 'mention',
+        readAt: null,
+        params: { path: ['commentId'], equals: 'c1' },
+      },
+      select: { userId: true },
+    });
+    expect(db.notification.createMany.mock.calls.at(-1)![0].data.map((d: any) => d.userId)).toEqual(
+      ['u2'],
+    );
+    db.notification.findMany.mockResolvedValue([]);
+    await notify({
+      ...base,
+      params: { ...PARAMS.mention, commentId: 'c1' },
+      dedupe: { param: 'commentId' },
+    });
+    expect(db.notification.findMany.mock.calls.at(-1)![0].where).not.toHaveProperty('readAt');
+  });
+
   it('respects the preferences per channel', async () => {
     db.user.findMany.mockResolvedValue([
       { id: 'u1', email: 'a@x.nl', locale: null },
@@ -245,5 +302,65 @@ describe('notify', () => {
     expect(await notify(base)).toEqual({ inApp: 0, emailed: 0 });
     expect(err).toHaveBeenCalled();
     err.mockRestore();
+  });
+});
+
+describe('listing and marking read', () => {
+  const row = (over: Record<string, unknown> = {}) => ({
+    id: 'n1',
+    userId: 'u1',
+    organizationId: 'o1',
+    type: 'job_done',
+    params: { project: 'Web', done: 3, total: 4 },
+    url: '/projects/p1',
+    readAt: null,
+    createdAt: new Date('2026-12-15T10:00:00Z'),
+    ...over,
+  });
+
+  it('lists the latest rows of the user in the organization, rendered in their language', async () => {
+    db.notification.findMany.mockResolvedValue([
+      row(),
+      row({ id: 'n2', readAt: new Date('2026-12-15T11:00:00Z'), url: null, params: null }),
+      row({ id: 'n3', type: 'from_the_future' }),
+      row({ id: 'n4', params: 'broken' }),
+    ]);
+    db.notification.count.mockResolvedValue(2);
+    const r = await listNotifications('u1', 'o1', 'nl');
+    expect(db.notification.findMany).toHaveBeenCalledWith({
+      where: { userId: 'u1', OR: [{ organizationId: 'o1' }, { type: 'invite' }] },
+      orderBy: { createdAt: 'desc' },
+      take: 30,
+    });
+    expect(db.notification.count).toHaveBeenCalledWith({
+      where: { userId: 'u1', OR: [{ organizationId: 'o1' }, { type: 'invite' }], readAt: null },
+    });
+    expect(r.unread).toBe(2);
+    expect(r.items.map((i) => i.id)).toEqual(['n1', 'n2', 'n4']);
+    expect(r.items[0]).toEqual({
+      id: 'n1',
+      type: 'job_done',
+      title: 'Vertaaltaak klaar in Web',
+      body: 'De vertaaltaak in Web is klaar: 3 van 4 items vertaald.',
+      url: '/projects/p1',
+      readAt: null,
+      createdAt: '2026-12-15T10:00:00.000Z',
+    });
+    expect(r.items[1].readAt).toBe('2026-12-15T11:00:00.000Z');
+    expect(r.items[1].url).toBeNull();
+  });
+
+  it("marks only the user's own unread notifications as read", async () => {
+    db.notification.updateMany.mockResolvedValue({ count: 2 });
+    expect(await markNotificationsRead('u1', ['a', 'b'])).toBe(2);
+    expect(db.notification.updateMany).toHaveBeenCalledWith({
+      where: { userId: 'u1', id: { in: ['a', 'b'] }, readAt: null },
+      data: { readAt: expect.any(Date) },
+    });
+    expect(await markAllNotificationsRead('u1', 'o1')).toBe(2);
+    expect(db.notification.updateMany).toHaveBeenLastCalledWith({
+      where: { userId: 'u1', OR: [{ organizationId: 'o1' }, { type: 'invite' }], readAt: null },
+      data: { readAt: expect.any(Date) },
+    });
   });
 });

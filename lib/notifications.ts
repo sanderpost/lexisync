@@ -6,29 +6,17 @@
 import prisma from '@/lib/prisma';
 import { isSmtpConfigured, sendMail } from '@/lib/smtp';
 import { authText, isAuthLang, type AuthLang } from '@/lib/auth-i18n';
+import {
+  NOTIFICATION_CHANNELS,
+  isNotificationType,
+  preferenceMatrix,
+  type NotificationChannel,
+  type NotificationParams,
+  type NotificationType,
+  type PreferenceMatrix,
+} from '@/lib/notification-types';
 
-export const NOTIFICATION_TYPES = [
-  'invite',
-  'mention',
-  'review_queue',
-  'job_done',
-  'publish_failed',
-] as const;
-export type NotificationType = (typeof NOTIFICATION_TYPES)[number];
-
-export const NOTIFICATION_CHANNELS = ['in_app', 'email'] as const;
-export type NotificationChannel = (typeof NOTIFICATION_CHANNELS)[number];
-
-export type NotificationParams = Record<string, string | number>;
-export type PreferenceMatrix = Record<NotificationType, Record<NotificationChannel, boolean>>;
-
-export function isNotificationType(v: unknown): v is NotificationType {
-  return typeof v === 'string' && (NOTIFICATION_TYPES as readonly string[]).includes(v);
-}
-
-export function isNotificationChannel(v: unknown): v is NotificationChannel {
-  return typeof v === 'string' && (NOTIFICATION_CHANNELS as readonly string[]).includes(v);
-}
+export * from '@/lib/notification-types';
 
 function fill(text: string, vars: NotificationParams): string {
   return text.replace(/\{\{(\w+)\}\}/g, (_, k: string) => String(vars[k] ?? ''));
@@ -46,22 +34,6 @@ export function renderNotification(
     title: fill(authText(lng, 'notifications.' + type + '.title'), vars),
     body: fill(authText(lng, 'notifications.' + type + '.body'), vars),
   };
-}
-
-/** The matrix of a user: every type and channel, on unless the user switched it off. */
-export function preferenceMatrix(
-  overrides: { type: string; channel: string; enabled: boolean }[],
-): PreferenceMatrix {
-  const matrix = {} as PreferenceMatrix;
-  for (const type of NOTIFICATION_TYPES) {
-    matrix[type] = { in_app: true, email: true };
-  }
-  for (const o of overrides) {
-    if (isNotificationType(o.type) && isNotificationChannel(o.channel)) {
-      matrix[o.type][o.channel] = o.enabled;
-    }
-  }
-  return matrix;
 }
 
 export async function loadPreferences(userId: string): Promise<PreferenceMatrix> {
@@ -95,6 +67,13 @@ export type NotifyInput = {
   url?: string;
   /** Base URL for the link in the email; NEXT_PUBLIC_APP_URL wins when it is set. */
   baseUrl?: string;
+  /** Only these channels (default: both, subject to each recipient's preferences). */
+  channels?: readonly NotificationChannel[];
+  /**
+   * Skip recipients that already have a notification of this type with the same value for
+   * params[param] (an event that is reported twice is shown once); unreadOnly: only unread ones.
+   */
+  dedupe?: { param: string; unreadOnly?: boolean };
 };
 
 export function notificationMailText(
@@ -126,6 +105,22 @@ export async function notify(input: NotifyInput): Promise<{ inApp: number; email
         select: { userId: true, type: true, channel: true, enabled: true },
       }),
     ]);
+    const seen = input.dedupe
+      ? new Set(
+          (
+            await prisma.notification.findMany({
+              where: {
+                userId: { in: ids },
+                type: input.type,
+                ...(input.dedupe.unreadOnly ? { readAt: null } : {}),
+                params: { path: [input.dedupe.param], equals: input.params[input.dedupe.param] },
+              },
+              select: { userId: true },
+            })
+          ).map((n) => n.userId),
+        )
+      : new Set<string>();
+    const channels = input.channels ?? NOTIFICATION_CHANNELS;
     const base = (process.env.NEXT_PUBLIC_APP_URL || input.baseUrl || '').trim().replace(/\/$/, '');
     const link = input.url && base ? base + input.url : null;
     const mail = isSmtpConfigured();
@@ -137,8 +132,9 @@ export async function notify(input: NotifyInput): Promise<{ inApp: number; email
       url: string | null;
     }[] = [];
     for (const user of users) {
+      if (seen.has(user.id)) continue;
       const matrix = preferenceMatrix(prefs.filter((p) => p.userId === user.id));
-      if (matrix[input.type].in_app) {
+      if (channels.includes('in_app') && matrix[input.type].in_app) {
         rows.push({
           userId: user.id,
           organizationId: input.organizationId,
@@ -147,7 +143,7 @@ export async function notify(input: NotifyInput): Promise<{ inApp: number; email
           url: input.url ?? null,
         });
       }
-      if (mail && matrix[input.type].email) {
+      if (mail && channels.includes('email') && matrix[input.type].email) {
         const lng = isAuthLang(user.locale) ? user.locale : 'en';
         try {
           await sendMail({
@@ -168,4 +164,68 @@ export async function notify(input: NotifyInput): Promise<{ inApp: number; email
     console.error('[notify] failed', input.type, e instanceof Error ? e.message : e);
   }
   return result;
+}
+
+export type NotificationItem = {
+  id: string;
+  type: NotificationType;
+  title: string;
+  body: string;
+  url: string | null;
+  readAt: string | null;
+  createdAt: string;
+};
+
+const LIST_LIMIT = 30;
+
+/** The latest notifications of a user in one organization, rendered in `lng`, and the unread count. */
+export async function listNotifications(
+  userId: string,
+  organizationId: string,
+  lng: AuthLang,
+): Promise<{ items: NotificationItem[]; unread: number }> {
+  const [rows, unread] = await Promise.all([
+    prisma.notification.findMany({
+      where: { userId, OR: [{ organizationId }, { type: 'invite' }] },
+      orderBy: { createdAt: 'desc' },
+      take: LIST_LIMIT,
+    }),
+    prisma.notification.count({
+      where: { userId, OR: [{ organizationId }, { type: 'invite' }], readAt: null },
+    }),
+  ]);
+  const items: NotificationItem[] = [];
+  for (const r of rows) {
+    if (!isNotificationType(r.type)) continue;
+    const params = (r.params && typeof r.params === 'object' ? r.params : {}) as NotificationParams;
+    items.push({
+      id: r.id,
+      type: r.type,
+      ...renderNotification(r.type, params, lng),
+      url: r.url,
+      readAt: r.readAt ? r.readAt.toISOString() : null,
+      createdAt: r.createdAt.toISOString(),
+    });
+  }
+  return { items, unread };
+}
+
+/** Marks the given notifications of this user as read (other users' ids are ignored). */
+export async function markNotificationsRead(userId: string, ids: string[]): Promise<number> {
+  const r = await prisma.notification.updateMany({
+    where: { userId, id: { in: ids }, readAt: null },
+    data: { readAt: new Date() },
+  });
+  return r.count;
+}
+
+export async function markAllNotificationsRead(
+  userId: string,
+  organizationId: string,
+): Promise<number> {
+  const r = await prisma.notification.updateMany({
+    where: { userId, OR: [{ organizationId }, { type: 'invite' }], readAt: null },
+    data: { readAt: new Date() },
+  });
+  return r.count;
 }

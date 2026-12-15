@@ -71,6 +71,8 @@ instances.
 | `20261215100000_add_invitations` | Additive (`Invitation`, nullable `ApiCredential.createdById`) |
 | `20261215110000_add_member_languages` | Additive (`Membership.languages`, `Invitation.languages`) |
 | `20261215120000_member_role_to_manager` | **Data-changing**: roles `member` become `manager` (memberships and invitations); snapshot first, record role counts before and after |
+| `20261215130000_add_notifications` | Additive (`Notification`, `NotificationPreference`) |
+| `20261215140000_add_job_creator` | Additive, nullable (`TranslateJob.createdById`), no backfill |
 
 ### Prisma 7
 

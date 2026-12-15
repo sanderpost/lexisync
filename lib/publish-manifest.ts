@@ -7,6 +7,7 @@ import { valueHash } from '@/lib/revisions';
 import type { PublishActor } from '@/lib/publish-audit';
 import { validateProject } from '@/lib/quality';
 import { dispatchWebhooks } from '@/lib/webhooks';
+import { notifyPublishFailed } from '@/lib/notification-events';
 
 function hashKey(parts: string[]): string {
   return createHash('sha256').update(parts.join('|'), 'utf8').digest('hex').slice(0, 40);
@@ -428,6 +429,7 @@ export async function materializeManifestArtifacts(manifestId: string) {
       where: { id: manifestId },
       data: { status: 'failed', error: blobError },
     });
+    void notifyPublishFailed(manifestId);
     throw new Error(blobError);
   }
 

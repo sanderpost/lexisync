@@ -1,0 +1,9 @@
+{
+  "@@locale": "en",
+  "hello": "Hello",
+  "@hello": {
+    "description": "Greeting"
+  },
+  "items_one": "{{count}} item",
+  "items_other": "{{count}} items"
+}
