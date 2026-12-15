@@ -6,6 +6,7 @@ import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { MembersPanel } from '@/components/members-panel';
 import { NotificationPreferencesPanel } from '@/components/notification-preferences-panel';
+import { TotpPanel } from '@/components/totp-panel';
 import { NotificationTargetsPanel } from '@/components/notification-targets-panel';
 
 export function SettingsView(props: { orgName: string; slug: string }) {
@@ -72,6 +73,8 @@ export function SettingsView(props: { orgName: string; slug: string }) {
           </Link>
         </p>
       </section>
+
+      <TotpPanel />
 
       <MembersPanel />
 

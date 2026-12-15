@@ -9,7 +9,11 @@ import { clientIp, rateLimit } from '@/lib/rate-limit';
 export const AUTH_RATE_LIMIT = 10;
 export const AUTH_RATE_WINDOW_MS = 15 * 60_000;
 
-export type AuthRateScope = 'login' | 'register';
+export type AuthRateScope = 'login' | 'register' | 'totp';
+
+/** P2-08: a TOTP or recovery code is limited to 5 attempts per 15 minutes per IP + user. */
+export const TOTP_RATE_LIMIT = 5;
+export const TOTP_RATE_WINDOW_MS = AUTH_RATE_WINDOW_MS;
 
 export function authRateKey(scope: AuthRateScope, ip: string, email: unknown): string {
   const normalized = typeof email === 'string' ? email.trim().toLowerCase() : '';
@@ -28,6 +32,16 @@ export async function checkAuthRateLimit(
     key: authRateKey(scope, clientIp(req), email),
     limit: AUTH_RATE_LIMIT,
     windowMs: AUTH_RATE_WINDOW_MS,
+  });
+  return { ok: r.ok, retryAfterSec: Math.max(1, Math.ceil((r.resetAt - Date.now()) / 1000)) };
+}
+
+/** Count one TOTP or recovery-code attempt for this IP + user. */
+export async function checkTotpRateLimit(req: Request, userId: string): Promise<AuthRateResult> {
+  const r = await rateLimit({
+    key: authRateKey('totp', clientIp(req), userId),
+    limit: TOTP_RATE_LIMIT,
+    windowMs: TOTP_RATE_WINDOW_MS,
   });
   return { ok: r.ok, retryAfterSec: Math.max(1, Math.ceil((r.resetAt - Date.now()) / 1000)) };
 }
