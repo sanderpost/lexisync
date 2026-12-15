@@ -38,6 +38,17 @@ test.describe('accessibility (axe, WCAG A/AA)', () => {
     await expectNoSeriousViolations(page);
   });
 
+  test('two-factor setup shows a QR code (P2-08)', async ({ page }) => {
+    // Opens the QR step and checks it under the enforcing axe rules.
+    await page.goto('/settings');
+    await expect(page.getByTestId('totp-start')).toBeVisible();
+    await page.getByTestId('totp-start').click();
+    await expect(page.getByTestId('totp-qr')).toBeVisible();
+    await expect(page.getByTestId('totp-secret')).not.toBeEmpty();
+    await expect(page.locator('#totp-code')).toBeVisible();
+    await expectNoSeriousViolations(page);
+  });
+
   test('account settings, with the members panel', async ({ page }) => {
     await page.goto('/settings');
     await expect(page.getByRole('heading').first()).toBeVisible();
