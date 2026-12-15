@@ -259,6 +259,37 @@ export const en = {
       copy_failed: 'Could not copy. Select the key and copy it yourself.',
     },
   },
+  mt: {
+    orderTitle: 'Machine translation order',
+    orderHelp:
+      'Batch and auto-translate try these providers from top to bottom. A result that breaks placeholders or ICU is not saved.',
+    moveUp: 'Move {{provider}} up',
+    moveDown: 'Move {{provider}} down',
+    add: 'Add {{provider}}',
+    remove: 'Remove {{provider}}',
+    adminTitle: 'Machine translation',
+    adminHelp:
+      'DeepL and Google Translate keys are stored encrypted. Only an owner or admin can change them. A stored key shows its last 4 characters.',
+    deeplKey: 'DeepL API key',
+    googleKey: 'Google Translate API key',
+    keyPlaceholder: 'Paste a new key',
+    keyStored: 'Stored, ending in {{last4}}. Leave blank to keep it.',
+    keyStoredShort: 'A key is stored. Leave blank to keep it.',
+    keyEmpty: 'No key stored.',
+    clear: 'Remove the stored key',
+    save: 'Save keys',
+    saving: 'Saving…',
+    saved: 'Machine translation keys saved.',
+    forbidden: 'Only an owner or admin can change these keys.',
+    readOnly: 'You can see that a key is stored. Only an owner or admin can change it.',
+    deeplHint: 'A key ending in :fx uses the DeepL free endpoint.',
+    googleHint: 'Sent as a header, not in the URL.',
+    provider: {
+      deepl: 'DeepL',
+      google: 'Google Translate',
+      openai: 'OpenAI',
+    },
+  },
   notifications: {
     types: {
       invite: 'Invitations',
