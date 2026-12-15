@@ -26,6 +26,7 @@ import { notifyJobFinished } from '@/lib/notification-events';
 import {
   DEFAULT_AUTO_TRANSLATE_CONFIG,
   parseAutoTranslateConfig,
+  resolveProviderOrder,
   resolveTargetLanguages,
   shouldEnqueueOnSourceWrite,
 } from './policy';
@@ -34,6 +35,8 @@ import { filterGlossaryForLang } from './glossary';
 import { buildItemContext, buildTranslateSystemExtras } from './context';
 import { lookupTm, bumpTmHitCount, upsertTmFromApproved } from './tm-store';
 import { getProvider } from './providers/registry';
+import { translateWithProviderOrder } from './mt-order';
+import { redactSecrets } from './provider';
 import { getAiSettings } from '@/lib/ai-settings';
 import type { AutoTranslateConfig, StyleGuide, GlossaryTerm, ProviderId } from './types';
 import type { Prisma } from '@/generated/prisma/client';
@@ -505,6 +508,7 @@ export async function processTranslateSegment(
   // Only the platform toggle and per-request limits (enforced by the
   // provider) gate AI translate.
   if (providerBatch.length > 0) {
+    const handled = new Set<string>();
     try {
       const groupByLang = new Map<string, typeof items>();
       for (const it of providerBatch) {
@@ -534,14 +538,15 @@ export async function processTranslateSegment(
           }),
         ]),
       );
+      const order = resolveProviderOrder(policy);
       for (const [targetLang, group] of groupByLang) {
-        const provider = getProvider(policy.provider as ProviderId);
         const glossaryTerms = await loadGlossary(projectId, targetLang);
         const systemExtras = buildTranslateSystemExtras({
           styleGuide,
           glossaryTerms,
         });
-        const res = await provider.translate({
+        const outcome = await translateWithProviderOrder({
+          order,
           items: group.map((it) => ({
             id: it.id,
             source: it.sourceText,
@@ -550,46 +555,69 @@ export async function processTranslateSegment(
           sourceLang: referenceLng,
           targetLang,
           systemExtras: systemExtras || undefined,
-          metadata: { jobId: job.id },
+          glossaryTerms,
+          translate: (providerId, batch) =>
+            getProvider(providerId).translate({
+              items: batch,
+              sourceLang: referenceLng,
+              targetLang,
+              systemExtras: systemExtras || undefined,
+              glossaryTerms,
+              metadata: { jobId: job.id },
+            }),
+          isTransient: (providerId, err) => getProvider(providerId).isTransientError(err),
         });
-        providerCalls += 1;
-        // Write each result via writeTranslationValue.
-        const byId = new Map(res.items.map((r) => [r.id, r]));
-        for (const it of group) {
-          const r = byId.get(it.id);
-          if (!r) {
-            await prisma.translateJobItem.update({
-              where: { id: it.id },
-              data: {
-                status: 'failed',
-                attempts: { increment: 1 },
-                lastError: 'provider_returned_no_result',
-              },
-            });
-            failed += 1;
-            continue;
-          }
+        providerCalls += outcome.calls;
+        const byId = new Map(group.map((it) => [it.id, it]));
+        for (const hit of outcome.accepted) {
+          const it = byId.get(hit.id);
+          if (!it) continue;
           await applyProviderWrite({
             item: it,
             projectId,
             referenceLng,
             jobId: job.id,
-            providerId: provider.id,
-            model: res.model,
-            resultText: r.text,
-            confidence: r.confidence,
+            providerId: hit.providerId,
+            model: hit.model,
+            resultText: hit.text,
+            confidence: hit.confidence,
             styleGuideHash: styleGuideHash(styleGuide),
             glossaryTermIds: glossaryTerms.map((g) => g.id),
             providerSourceHash: hashSource(it.sourceText),
             contentStatus,
           });
+          handled.add(it.id);
           written += 1;
+        }
+        for (const miss of outcome.rejected) {
+          const it = byId.get(miss.id);
+          if (!it) continue;
+          handled.add(it.id);
+          const attempts = it.attempts + 1;
+          if (outcome.retry && attempts < 3) {
+            await prisma.translateJobItem.update({
+              where: { id: it.id },
+              data: { attempts, lastError: outcome.retry.message },
+            });
+            continue;
+          }
+          await prisma.translateJobItem.update({
+            where: { id: it.id },
+            data: {
+              status: 'quarantined',
+              attempts,
+              lastError: miss.reason,
+              quarantineReason: outcome.retry ? 'retry_exhausted' : miss.reason,
+            },
+          });
+          quarantined += 1;
         }
       }
     } catch (e) {
       const transient = await isProviderErrorTransient(policy.provider as ProviderId, e);
-      const msg = e instanceof Error ? e.message : String(e);
+      const msg = redactSecrets(e instanceof Error ? e.message : String(e));
       for (const it of providerBatch) {
+        if (handled.has(it.id)) continue;
         const attempts = it.attempts + 1;
         if (transient && attempts < 3) {
           await prisma.translateJobItem.update({

@@ -132,4 +132,22 @@ describe('processTranslateSegment has no budget gate', () => {
     const written = JSON.stringify(calls.map((c) => c.args));
     expect(written).not.toMatch(/cost|budget|cents/i);
   });
+
+  it('does not save a result that drops a placeholder', async () => {
+    items[0].sourceText = 'Hello {{name}}';
+    translate.mockResolvedValue({
+      provider: 'ai-gateway',
+      model: 'm',
+      items: [{ id: 'it1', text: 'Hallo', confidence: 'medium' }],
+    });
+    try {
+      await processTranslateSegment({ jobId: 'job1', offset: 0, limit: 40 });
+      expect(writeTranslationValue).not.toHaveBeenCalled();
+      const updates = calls.filter((c) => c.model === 'translateJobItem' && c.op === 'update');
+      expect(JSON.stringify(updates)).toContain('placeholder_mismatch');
+      expect(JSON.stringify(updates)).not.toContain('Hallo');
+    } finally {
+      items[0].sourceText = 'Hello';
+    }
+  });
 });
