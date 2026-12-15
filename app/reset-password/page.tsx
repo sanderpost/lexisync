@@ -92,7 +92,7 @@ function ResetInner() {
               type="submit"
               data-testid="reset-submit"
               disabled={busy}
-              className="w-full rounded-xl bg-sky-500 px-4 py-3 text-sm font-semibold text-white hover:bg-sky-400 disabled:opacity-50"
+              className="w-full rounded-xl bg-sky-700 px-4 py-3 text-sm font-semibold text-white hover:bg-sky-600 disabled:opacity-50"
             >
               {busy ? t('working') : t('reset.submit')}
             </button>

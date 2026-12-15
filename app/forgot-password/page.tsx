@@ -55,13 +55,13 @@ export default function ForgotPasswordPage() {
               type="submit"
               data-testid="forgot-submit"
               disabled={busy}
-              className="w-full rounded-xl bg-sky-500 px-4 py-3 text-sm font-semibold text-white hover:bg-sky-400 disabled:opacity-50"
+              className="w-full rounded-xl bg-sky-700 px-4 py-3 text-sm font-semibold text-white hover:bg-sky-600 disabled:opacity-50"
             >
               {busy ? t('working') : t('forgot.submit')}
             </button>
           </form>
         )}
-        <p className="mt-4 text-xs text-slate-500">{t('forgot.noEmail')}</p>
+        <p className="mt-4 text-xs text-slate-400">{t('forgot.noEmail')}</p>
         <Link href="/login" className="mt-2 inline-block text-xs text-sky-400 hover:underline">
           {t('forgot.back')}
         </Link>
