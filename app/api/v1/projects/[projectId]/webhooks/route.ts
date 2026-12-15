@@ -13,7 +13,7 @@ type Ctx = { params: Promise<{ projectId: string }> };
 const EVENTS = WEBHOOK_EVENTS;
 
 export async function GET(req: Request, ctx: Ctx) {
-  const auth = await authenticateRequest(req, 'read');
+  const auth = await authenticateRequest(req, 'read', 'project.manage');
   if ('error' in auth) return auth.error;
   const { projectId } = await ctx.params;
   const project = await requireProject(auth.org.id, projectId);
@@ -37,7 +37,7 @@ export async function GET(req: Request, ctx: Ctx) {
 
 /** POST { url, events[], secret? } */
 export async function POST(req: Request, ctx: Ctx) {
-  const auth = await authenticateRequest(req, 'write');
+  const auth = await authenticateRequest(req, 'write', 'project.manage');
   if ('error' in auth) return auth.error;
   const { projectId } = await ctx.params;
   const project = await requireProject(auth.org.id, projectId);
@@ -81,7 +81,7 @@ export async function POST(req: Request, ctx: Ctx) {
 
 /** DELETE ?id= */
 export async function DELETE(req: Request, ctx: Ctx) {
-  const auth = await authenticateRequest(req, 'write');
+  const auth = await authenticateRequest(req, 'write', 'project.manage');
   if ('error' in auth) return auth.error;
   const { projectId } = await ctx.params;
   const project = await requireProject(auth.org.id, projectId);

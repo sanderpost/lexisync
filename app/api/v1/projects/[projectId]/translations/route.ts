@@ -1,5 +1,12 @@
 import prisma from '@/lib/prisma';
-import { authenticateRequest, apiOk, apiError, corsPreflight, requireProject } from '@/lib/api';
+import {
+  authenticateRequest,
+  apiOk,
+  apiError,
+  apiRoleGate,
+  corsPreflight,
+  requireProject,
+} from '@/lib/api';
 import { buildWorkingNamespace, getPublishedNamespace } from '@/lib/catalog';
 import { checkWriteBudget } from '@/lib/write-limits';
 import { ensureKey, writeTranslationValue } from '@/lib/revisions';
@@ -78,6 +85,12 @@ export async function PUT(req: Request, ctx: Ctx) {
   if (!(await rateLimit({ key: `v1write:${auth.org.id}`, limit: 300, windowMs: 3_600_000 })).ok) {
     return apiError('rate_limited', 'Too many writes', 429);
   }
+  // Source text is edited by whoever may edit keys; other languages by their translators (P2-02).
+  const roleDenied =
+    languageCode === project.referenceLng
+      ? apiRoleGate(preciseAuth.org, 'keys.write')
+      : apiRoleGate(preciseAuth.org, 'translate', languageCode);
+  if (roleDenied) return roleDenied;
   const entries = body.entries;
   if (!entries || typeof entries !== 'object' || Array.isArray(entries)) {
     return apiError('validation_error', 'entries must be an object of key → string');
@@ -98,6 +111,11 @@ export async function PUT(req: Request, ctx: Ctx) {
   });
   const existingSet = new Set(existing.map((k) => k.identifier));
   const newKeyCount = identifiers.filter((id) => !existingSet.has(id)).length;
+
+  if (newKeyCount > 0) {
+    const keyDenied = apiRoleGate(preciseAuth.org, 'keys.write');
+    if (keyDenied) return keyDenied;
+  }
 
   const budget = await checkWriteBudget({
     orgId: auth.org.id,

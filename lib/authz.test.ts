@@ -85,10 +85,10 @@ describe('API keys act as their creator', () => {
     expect(a.scopeFor('translate')).toBe('translation:write');
     expect(a.scopeFor('keys.write')).toBe('source:write');
     expect(a.scopeFor('publish')).toBe('publish');
+    expect(a.scopeFor('review')).toBe('translation:write');
+    expect(a.scopeFor('project.manage')).toBe('source:write');
     for (const x of [
-      'review',
       'comment',
-      'project.manage',
       'apikeys.manage',
       'members.manage',
       'org.manage',
@@ -103,11 +103,14 @@ describe('API keys act as their creator', () => {
     expect(a.keyMayDo(ORG({ scopes: ['read'] }), 'translate')).toBe(false);
     expect(a.keyMayDo(ORG({ scopes: ['translation:write'] }), 'read')).toBe(true);
     expect(a.keyMayDo(ORG({ scopes: [], legacyKey: true }), 'keys.write')).toBe(true);
-    expect(a.keyMayDo(ORG(), 'review')).toBe(false);
+    expect(a.keyMayDo(ORG(), 'review')).toBe(true);
+    expect(a.keyMayDo(ORG(), 'comment')).toBe(false);
     expect(a.keyMayDo(ORG(), 'org.manage')).toBe(false);
     const translator = ORG({ creator: { role: 'translator', languages: ['nl'] } });
     expect(a.keyMayDo(translator, 'translate')).toBe(true);
     expect(a.keyMayDo(translator, 'publish')).toBe(false);
+    expect(a.keyMayDo(translator, 'review')).toBe(false);
+    expect(a.keyMayDo(translator, 'translate', 'fr')).toBe(false);
     expect(a.accessForKey(translator).can('translate', 'fr')).toBe(false);
     expect(a.accessForKey(translator).can('translate', 'nl')).toBe(true);
     expect(a.accessForKey(ORG()).can('translate', 'fr')).toBe(true);

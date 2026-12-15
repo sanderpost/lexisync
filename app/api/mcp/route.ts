@@ -53,6 +53,8 @@ async function handle(req: NextRequest) {
       return out;
     },
     setTranslation: async (projectId, nsName, identifier, lang, value) => {
+      // P2-02: the key acts as the member who made it: their languages and role.
+      if (!auth.org.access.can('translate', lang)) throw new Error('forbidden');
       const ns = await prisma.namespace.findFirst({ where: { projectId, name: nsName } });
       if (!ns) throw new Error('namespace_not_found');
       const key = await prisma.key.findFirst({ where: { namespaceId: ns.id, identifier } });
@@ -65,6 +67,7 @@ async function handle(req: NextRequest) {
       return row;
     },
     publish: async (projectId, version, langs) => {
+      if (!auth.org.access.can('publish')) throw new Error('forbidden');
       return publishProjectVersion(projectId, version, langs);
     },
     getQualityStatus: async (projectId) => {

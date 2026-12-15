@@ -1,4 +1,11 @@
-import { authenticateRequest, apiOk, apiError, corsPreflight, requireProject } from '@/lib/api';
+import {
+  authenticateRequest,
+  apiForbidden,
+  apiOk,
+  apiError,
+  corsPreflight,
+  requireProject,
+} from '@/lib/api';
 import prisma from '@/lib/prisma';
 import { cancelTranslateJob, retryQuarantinedItems } from '@/lib/i18n-intelligence/jobs';
 
@@ -143,8 +150,11 @@ type JobActionBody = { action?: string };
  *                           resets attempts, re-enqueues a segment).
  */
 export async function POST(req: Request, ctx: Ctx) {
-  const auth = await authenticateRequest(req, 'write');
+  const auth = await authenticateRequest(req, 'write', 'translate');
   if ('error' in auth) return auth.error;
+  // Jobs work in every language: not for translators and reviewers (P2-02).
+  if (!auth.org.access.canAll('translate'))
+    return apiForbidden('Your API key may not do this in every language.');
   const { projectId, jobId } = await ctx.params;
   const project = await requireProject(auth.org.id, projectId);
   if (!project) return apiError('not_found', 'Project not found', 404);

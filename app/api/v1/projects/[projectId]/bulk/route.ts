@@ -1,4 +1,12 @@
-import { authenticateRequest, apiOk, apiError, corsPreflight, requireProject } from '@/lib/api';
+import {
+  authenticateRequest,
+  apiOk,
+  apiError,
+  apiGate,
+  apiGateAll,
+  corsPreflight,
+  requireProject,
+} from '@/lib/api';
 import { runBulk, type BulkAction } from '@/lib/bulk';
 
 export const runtime = 'nodejs';
@@ -51,6 +59,12 @@ export async function POST(req: Request, ctx: Ctx) {
   if (!body.action || !allowed.includes(body.action)) {
     return apiError('validation_error', `action must be one of ${allowed.join('|')}`);
   }
+
+  // Reviews need review rights, the rest writes translations; per language when one is given (P2-02).
+  const need = ['approve', 'reject', 'reopen'].includes(body.action) ? 'review' : 'translate';
+  const lang = body.filter?.languageCode;
+  const denied = lang ? apiGate(auth.org, need, lang) : apiGateAll(auth.org, need);
+  if (denied) return denied;
 
   try {
     const result = await runBulk({
