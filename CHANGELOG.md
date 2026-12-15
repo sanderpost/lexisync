@@ -10,6 +10,12 @@ from git tags `vX.Y.Z`. `lexisync-mcp` is versioned and published separately.
 ## [Unreleased]
 
 ### Added
+- First-admin e2e scenario (P1-04 follow-up). A second app instance on an empty database runs the
+  bootstrap form on /login ('Create platform admin'): the new account is signed in and is a platform
+  admin, registration is closed afterwards, and the account can sign in again. The e2e config
+  starts that instance when E2E_EMPTY_DATABASE_URL is set (CI creates the database). The core-flow
+  language picker now types the code on every retry, which fixes a WebKit flake where the dropdown
+  never opened.
 - Accessibility and performance gates in the browser CI (P1-05). New e2e specs `e2e/tests/a11y.spec.ts`
   (axe-core, WCAG 2.x A/AA including colour contrast, on the dashboard, the editor, project
   settings, account settings and the platform admin; fails on any serious or critical violation) and

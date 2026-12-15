@@ -50,6 +50,8 @@ jobs:
       MAILPIT_URL: http://127.0.0.1:8025
       # The password-reset scenario creates its own user through the admin API.
       PLATFORM_ADMIN_EMAILS: ux-review-owner@lexisync.test
+      # First-admin bootstrap scenario: a second app instance on an empty, migrated database.
+      E2E_EMPTY_DATABASE_URL: postgresql://lexisync:lexisync@127.0.0.1:5432/lexisync_empty
 
     steps:
       - name: Checkout
@@ -76,6 +78,11 @@ jobs:
 
       - name: Apply migrations
         run: npx prisma migrate deploy
+
+      - name: Create and migrate the empty database (first-admin scenario)
+        run: |
+          PGPASSWORD=lexisync psql -h 127.0.0.1 -U lexisync -d lexisync -c 'CREATE DATABASE lexisync_empty'
+          DATABASE_URL="$E2E_EMPTY_DATABASE_URL" npx prisma migrate deploy
 
       - name: Seed
         run: node scripts/seed-ux-review.mjs > /dev/null

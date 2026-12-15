@@ -21,8 +21,12 @@ async function pickLanguage(page: Page, input: ReturnType<Page['getByPlaceholder
   const dropdown = page.getByTestId('language-dropdown');
   let index = -1;
   await expect(async () => {
-    if (!(await dropdown.isVisible())) await input.focus();
-    if ((await input.inputValue()) !== code) await input.fill(code);
+    // Type the code with key presses on every try. A fill() that ran before React attached its
+    // handlers leaves the DOM value set without the dropdown state (seen on WebKit), and
+    // checking the input value would then never retype it.
+    await input.focus();
+    await input.fill('');
+    await input.pressSequentially(code);
     await expect(dropdown).toBeVisible({ timeout: 2_000 });
     await expect(option).toHaveCount(1, { timeout: 2_000 });
     // Keyboard selection: find the exact code (not e.g. nl-BE) in the list that is shown now.

@@ -17,11 +17,13 @@ if (!existsSync(path.join(standalone, 'server.js'))) {
   console.error('No production build found. Run `npm run build` first.');
   process.exit(1);
 }
-cpSync(path.join(root, '.next', 'static'), path.join(standalone, '.next', 'static'), {
-  recursive: true,
-});
-if (existsSync(path.join(root, 'public'))) {
-  cpSync(path.join(root, 'public'), path.join(standalone, 'public'), { recursive: true });
+if (!process.env.E2E_SKIP_ASSET_COPY) {
+  cpSync(path.join(root, '.next', 'static'), path.join(standalone, '.next', 'static'), {
+    recursive: true,
+  });
+  if (existsSync(path.join(root, 'public'))) {
+    cpSync(path.join(root, 'public'), path.join(standalone, 'public'), { recursive: true });
+  }
 }
 
 const httpsPort = Number(process.env.E2E_PORT || 3100);
