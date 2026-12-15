@@ -165,6 +165,7 @@ export async function POST(req: Request, ctx: { params: Promise<{ projectId: str
         pairs: asFilter(pairs),
         writeAsDraft: true,
         segmentLimit: EDITOR_JOB_SEGMENT,
+        createdById: auth.actor.userId,
       });
       return NextResponse.json({
         jobId: job.jobId,

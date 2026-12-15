@@ -24,11 +24,15 @@ const db: any = {
   $transaction: vi.fn(async (fn: any) => fn(db)),
 };
 const audit = vi.fn();
+const notifyInvited = vi.fn();
 const sendMail = vi.fn();
 let smtp = true;
 let localAuth = true;
 vi.mock('@/lib/prisma', () => ({ default: db }));
 vi.mock('@/lib/audit-log', () => ({ writeAuditLog: (...a: unknown[]) => audit(...a) }));
+vi.mock('@/lib/notification-events', () => ({
+  notifyInvited: (...a: unknown[]) => notifyInvited(...a),
+}));
 vi.mock('@/lib/smtp', () => ({
   isSmtpConfigured: () => smtp,
   sendMail: (...a: unknown[]) => sendMail(...a),
@@ -294,6 +298,22 @@ describe('inviteMember', () => {
         meta: expect.objectContaining({ role: 'admin', emailed: true, via: 'dashboard' }),
       }),
     );
+  });
+
+  it('adds an in-app notice for an existing account only', async () => {
+    db.user.findUnique.mockResolvedValue({ id: 'u-known', locale: 'nl', memberships: [] });
+    await m.inviteMember({ ...base, email: 'a@x.nl', role: 'manager', actor: OWNER });
+    expect(notifyInvited).toHaveBeenCalledWith({
+      userId: 'u-known',
+      organizationId: 'org1',
+      orgName: 'Acme',
+      inviter: 'o@x.nl',
+      role: 'manager',
+    });
+    notifyInvited.mockClear();
+    db.user.findUnique.mockResolvedValue(null);
+    await m.inviteMember({ ...base, email: 'new@x.nl', role: 'manager', actor: KEY });
+    expect(notifyInvited).not.toHaveBeenCalled();
   });
 
   it('mails in the invitee locale, else the given language; works without SMTP or when mail fails', async () => {

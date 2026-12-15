@@ -13,6 +13,7 @@ const db: any = {
 };
 const auth = vi.fn();
 const hooks = vi.fn();
+const mentions = vi.fn();
 const ALLOW = { principal: { role: 'owner' }, can: () => true, canAll: () => true };
 vi.mock('@/lib/prisma', () => ({ default: db }));
 vi.mock('@/lib/dashboard-auth', () => ({
@@ -20,6 +21,10 @@ vi.mock('@/lib/dashboard-auth', () => ({
 }));
 vi.mock('@/lib/webhooks', () => ({
   dispatchWebhooks: (...a: unknown[]) => hooks(...a),
+}));
+
+vi.mock('@/lib/notification-events', () => ({
+  notifyMentions: (...a: unknown[]) => mentions(...a),
 }));
 
 const { GET, POST, PATCH, DELETE } = await import('./route');
@@ -110,6 +115,21 @@ describe('comments route (ED-17)', () => {
       languageCode: 'nl',
       body: 'Wat betekent dit?',
       actorEmail: 's@x.nl',
+    });
+  });
+
+  it('POST hands the new comment to the mention notifier', async () => {
+    db.keyComment.create.mockResolvedValue(row({ id: 'c9', body: 'Kijk even @ann' }));
+    const r = await POST(req('POST', { keyId: 'k1', body: 'Kijk even @ann' }), ctx);
+    expect(r.status).toBe(201);
+    expect(mentions).toHaveBeenCalledWith({
+      projectId: 'p1',
+      organizationId: 'o1',
+      body: 'Kijk even @ann',
+      authorUserId: 'u1',
+      authorLabel: 'Sander',
+      keyIdentifier: 'title',
+      commentId: 'c9',
     });
   });
 
