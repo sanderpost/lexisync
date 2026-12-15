@@ -21,7 +21,9 @@ import {
  * the /api/catalog filters, so a count always equals the filtered total.
  *
  * Response: { totalKeys, units, language, statuses, flags,
- *   progress: { [lang]: { translated, reviewed } } (out of `units`: a plural group is one unit),
+ *   progress: { [lang]: { translated, reviewed, toReview } } (translated and reviewed
+ *   are out of `units`: a plural group is one unit; toReview is the key count
+ *   of the "needs review" filter),
  *   publish: { published, draft } }
  *
  * `publish` (ED-P1) is project-wide, all languages: values a publish writes to
@@ -73,11 +75,13 @@ export async function GET(req: Request) {
     }
 
     const codes = [...new Set([ref, ...project.languages.map((l) => l.code)])];
-    const progress: Record<string, { translated: number; reviewed: number }> = {};
+    const progress: Record<string, { translated: number; reviewed: number; toReview: number }> = {};
     for (const code of codes) {
       const untranslated = await count(statusKeyWhere('untranslated', code, ref));
       const reviewed = await count(statusKeyWhere('reviewed', code, ref));
-      progress[code] = { translated: totalKeys - untranslated, reviewed };
+      // Same where-clause as the "Needs review" / "Te reviewen" filter.
+      const toReview = await count(statusKeyWhere('needs_review', code, ref));
+      progress[code] = { translated: totalKeys - untranslated, reviewed, toReview };
     }
 
     // ED-14: a plural group is one progress unit, translated (reviewed) only
@@ -118,6 +122,7 @@ export async function GET(req: Request) {
         progress[code] = {
           translated: progress[code].translated - t.doneMembers + t.doneGroups,
           reviewed: progress[code].reviewed - r.doneMembers + r.doneGroups,
+          toReview: progress[code].toReview,
         };
         units = totalKeys - t.members + t.groups;
       }

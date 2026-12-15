@@ -35,6 +35,7 @@ exports[`ShortcutHelp > lists exactly the registry entries (snapshot) 1`] = `
   "Geselecteerde brontekst als glossaryterm toevoegen | raster | Ctrl+Shift+G",
   "Laatste opgeslagen wijziging ongedaan maken | raster | Ctrl+Z",
   "Goedkeuren (niet bij fouten) | raster | R",
+  "Afkeuren met een reden | raster | X",
   "Opnieuw openen voor review | raster | U",
   "Zijbalk tonen of verbergen | overal | Ctrl+B",
   "Rechterpaneel tonen of verbergen | overal | Ctrl+.",

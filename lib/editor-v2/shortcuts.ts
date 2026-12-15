@@ -45,6 +45,7 @@ export type ShortcutId =
   | 'select.extendUp'
   | 'select.all'
   | 'review.approve'
+  | 'review.reject'
   | 'review.reopen'
   | 'view.toggleSidebar'
   | 'view.togglePanel'
@@ -257,6 +258,12 @@ export const SHORTCUTS: ShortcutDef[] = [
   {
     id: 'review.approve',
     keys: ['R'],
+    mode: 'grid',
+    group: 'editing',
+  },
+  {
+    id: 'review.reject',
+    keys: ['X'],
     mode: 'grid',
     group: 'editing',
   },

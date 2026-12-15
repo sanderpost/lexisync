@@ -598,6 +598,28 @@ const SCENARIOS: Record<ShortcutId, () => Promise<void>> = {
     key('n');
     expect(announced()).toContain('Niets meer');
   },
+  'review.reject': async () => {
+    await mount();
+    at(row('k1', 'en'));
+    key('x');
+    await waitFor(() => expect(announced()).toBe('De brontaal hoeft niet gereviewd te worden.'));
+    at(row('k3', 'nl'));
+    key('x');
+    const input = await screen.findByTestId('reject-reason-input');
+    const submit = screen.getByTestId('reject-reason-submit') as HTMLButtonElement;
+    expect(submit.disabled).toBe(true);
+    fireEvent.change(input, { target: { value: 'Verkeerde term' } });
+    fireEvent.click(submit);
+    await waitFor(() => expect(announced()).toBe('Afgekeurd'));
+    expect(posts.at(-1)).toMatchObject({
+      op: 'review',
+      action: 'reject',
+      keyId: 'k3',
+      languageCode: 'nl',
+      reason: 'Verkeerde term',
+    });
+    expect(screen.queryByTestId('reject-reason')).toBeNull();
+  },
   'review.reopen': async () => {
     await mount();
     at(row('k2', 'nl'));
@@ -731,10 +753,11 @@ describe('ED-3 shortcut map', () => {
     fireEvent.click(screen.getByTestId('view-singleKeys'));
     fireEvent.keyDown(screen.getByTestId('view-settings'), { key: 'Escape' });
     at(row('k1', 'nl'));
-    for (const k of ['?', 'e', ']', '1', '/']) key(k);
+    for (const k of ['?', 'e', ']', '1', '/', 'x']) key(k);
     expect(active()).toBe(row('k1', 'nl'));
     expect(screen.queryByTestId('shortcut-help')).toBeNull();
     expect(screen.queryByTestId('preset-picker')).toBeNull();
+    expect(screen.queryByTestId('reject-reason')).toBeNull();
     key('ArrowDown', { ctrlKey: true });
     expect(active()).toBe(row('k2', 'nl'));
   });

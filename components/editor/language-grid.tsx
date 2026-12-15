@@ -64,6 +64,7 @@ import { findShortcut, isAiCombo } from '@/lib/editor-v2/shortcuts';
 import { rowFlags, rowStatus, type RowStatus } from '@/lib/editor-v2/row-status';
 import { computeKeyRows, type KeyRow, type ViewSettings } from '@/lib/editor-v2/view-settings';
 import { addIds, checkState, pairId, parsePairId, toggleIds } from '@/lib/editor-v2/selection';
+import { RejectReasonDialog } from './reject-reason-dialog';
 import { useEditorT } from './use-editor-t';
 import { findingMessage } from '@/lib/editor-v2/i18n/format';
 import {
@@ -203,8 +204,9 @@ export type LanguageGridProps = {
   onReview?: (
     key: CatalogKey,
     lang: string,
-    action: 'approve' | 'reopen',
+    action: 'approve' | 'reopen' | 'reject',
     value: string,
+    reason?: string,
   ) => Promise<boolean>;
 };
 
@@ -461,6 +463,11 @@ export function LanguageGrid(props: LanguageGridProps) {
   }, []);
 
   const [announcement, setAnnouncement] = useState('');
+  const [rejecting, setRejecting] = useState<{
+    key: CatalogKey;
+    lang: string;
+    value: string;
+  } | null>(null);
 
   // ED-27: stable callbacks for key blocks and rows (memo stays effective).
   // A row's onFocus after a keyboard move reports the position we already
@@ -643,6 +650,11 @@ export function LanguageGrid(props: LanguageGridProps) {
         e.preventDefault();
         void review(cellKey, focus.lang, sc.id === 'review.approve' ? 'approve' : 'reopen');
         return;
+      case 'review.reject':
+        if (!cellKey || focus?.type !== 'cell') return;
+        e.preventDefault();
+        void beginReject(cellKey, focus.lang);
+        return;
       case 'meta.description':
         if (!cellKey) return;
         e.preventDefault();
@@ -657,11 +669,36 @@ export function LanguageGrid(props: LanguageGridProps) {
   };
 
   const onReview = props.onReview;
+  const cellValue = (key: CatalogKey, lang: string) => {
+    const entry = saves[posId({ type: 'cell', keyId: key.id, lang })];
+    return { entry, value: entry?.value ?? key.translations[lang] ?? '' };
+  };
+  const beginReject = async (key: CatalogKey, lang: string) => {
+    if (lang === source) return setAnnouncement(t('approveSource'));
+    if (!mayReview(lang)) return setAnnouncement(t('reviewNotAllowed', { lang }));
+    const { entry, value } = cellValue(key, lang);
+    if (!value.trim()) return setAnnouncement(t('rejectEmpty'));
+    if ((entry?.status ?? key.meta[lang]?.contentStatus) === 'draft') {
+      return setAnnouncement(t('rejectDraft'));
+    }
+    setRejecting({ key, lang, value });
+  };
+  const confirmReject = async (reason: string) => {
+    const pending = rejecting;
+    if (!pending) return;
+    setRejecting(null);
+    let ok = false;
+    try {
+      ok = (await onReview?.(pending.key, pending.lang, 'reject', pending.value, reason)) ?? false;
+    } catch {
+      ok = false;
+    }
+    setAnnouncement(ok ? t('rejected') : t('reviewFailed'));
+  };
   const review = async (key: CatalogKey, lang: string, action: 'approve' | 'reopen') => {
     if (lang === source) return setAnnouncement(t('approveSource'));
     if (!mayReview(lang)) return setAnnouncement(t('reviewNotAllowed', { lang }));
-    const entry = saves[posId({ type: 'cell', keyId: key.id, lang })];
-    const value = entry?.value ?? key.translations[lang] ?? '';
+    const { entry, value } = cellValue(key, lang);
     if (action === 'approve') {
       if (!value.trim()) return setAnnouncement(t('approveEmpty'));
       if ((entry?.status ?? key.meta[lang]?.contentStatus) === 'draft') {
@@ -991,6 +1028,13 @@ export function LanguageGrid(props: LanguageGridProps) {
             <div aria-live="polite" data-testid="grid-announcer" className="sr-only">
               {announcement}
             </div>
+            {rejecting && (
+              <RejectReasonDialog
+                lang={rejecting.lang}
+                onCancel={() => setRejecting(null)}
+                onConfirm={(reason) => void confirmReject(reason)}
+              />
+            )}
           </EditAccessContext.Provider>
         </PresenceContext.Provider>
       </GlossaryContext.Provider>
