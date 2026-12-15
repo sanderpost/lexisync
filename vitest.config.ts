@@ -66,6 +66,7 @@ export default defineConfig({
         'lib/notification-targets.ts',
         'lib/notification-targets-session.ts',
         'lib/safe-webhook.ts',
+        'lib/webhooks.ts',
         'lib/notification-types.ts',
         'lib/permissions.ts',
         'lib/safe-return-to.ts',

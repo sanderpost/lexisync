@@ -24,6 +24,8 @@ services:
       # --- Required secrets ---
       SESSION_SECRET: ${SESSION_SECRET:?set SESSION_SECRET >= 32 chars}
       ENCRYPTION_KEY: ${ENCRYPTION_KEY:-}
+      WEBHOOK_ALLOW_PRIVATE_HOSTS: ${WEBHOOK_ALLOW_PRIVATE_HOSTS:-}
+      NOTIFICATION_TEAMS_EXTRA_HOSTS: ${NOTIFICATION_TEAMS_EXTRA_HOSTS:-}
       # --- Deploy mode (self-host defaults) ---
       SELF_HOSTED: ${SELF_HOSTED:-true}
       LOCAL_AUTH: ${LOCAL_AUTH:-true}

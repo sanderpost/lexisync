@@ -45,6 +45,15 @@ instances.
     `-`, `_`, `@` and `.` only (no `..`, at most 128 characters). Anything else (a tag, a space, a
     path) is refused unless that exact code is configured (`supportedLngs`, `fallbackLng`, `preload`,
     or a language already in `resources`).
+- **Project webhooks no longer reach internal addresses (behaviour change).** A project webhook
+  can still target any host, but when it is sent the host name is resolved and every address must
+  be public. Loopback, private, link-local, CGNAT, multicast/reserved and cloud-metadata
+  addresses (IPv4 and IPv6, including IPv4-mapped forms) are refused, redirects are not followed
+  (a `3xx` is a failed delivery) and the payload is capped at 256 KiB. A webhook that pointed at a
+  service on your own network now fails with `blocked_address` in its delivery log. **To keep it
+  working, add its host name or network to `WEBHOOK_ALLOW_PRIVATE_HOSTS`** (comma-separated host
+  names and/or CIDRs, for example `ci.internal,10.20.0.0/16`). Cloud metadata addresses can only be
+  opened with an explicit CIDR. Webhook URLs are never logged.
 - **Stricter TLS for `sslmode=require`** (Prisma 7 / node-pg): see below.
 
 ## Upgrade from 1.1.0
@@ -124,8 +133,22 @@ the `OPENAI_*` variables before a future release removes the aliases.
   the login/registration limit also applies across all replicas. See the **Scaling** page in
   the self-hosting docs.
 
+### Encryption key and rotation
+
+`ENCRYPTION_KEY` (fallback `SESSION_SECRET`) encrypts stored AI and translation provider keys and
+the Slack / Microsoft Teams webhook URLs. **Rotating it makes those values unreadable until they
+are entered again.** If you run without `ENCRYPTION_KEY`, set it to your current `SESSION_SECRET`
+value now, so a later `SESSION_SECRET` rotation no longer touches stored secrets.
+
+### Notification targets (optional)
+
+`NOTIFICATION_TEAMS_EXTRA_HOSTS` adds host names (`name.example.com`, `*.example.com`) that
+Microsoft Teams notification targets may use, next to the built-in Microsoft hosts. Slack and
+Teams targets always refuse internal addresses; `WEBHOOK_ALLOW_PRIVATE_HOSTS` does not apply to them.
+
 ### Security changes
 
+- Project webhooks are SSRF-guarded (see **Breaking changes**).
 - The login "returnTo" parameter only accepts same-origin relative paths (no open redirect).
 - Login and registration are limited to 10 attempts per 15 minutes per client IP and email
   address (`429` with `Retry-After`).
