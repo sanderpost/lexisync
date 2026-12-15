@@ -9,6 +9,7 @@ import { getFormat, parse, serialize } from './index';
 /** language → namespace → key → value. The nested catalog the download API already builds. */
 export type NestedCatalog = Record<string, Record<string, Record<string, string>>>;
 
+/** CSV, XLSX and xcstrings hold every language in one file. The others are one file per language. */
 const MULTI_LANGUAGE = new Set(['csv', 'xlsx', 'xcstrings']);
 
 function encoded(output: string | Uint8Array): { encoding: 'utf-8' | 'base64'; content: string } {
