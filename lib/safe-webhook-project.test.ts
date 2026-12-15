@@ -6,6 +6,8 @@ import {
   ALLOW_PRIVATE_ENV,
   BLOCKED,
   MAX_PROJECT_WEBHOOK_BYTES,
+  MAX_URL_LENGTH,
+  checkProjectWebhookUrl,
   TEAMS_EXTRA_HOSTS_ENV,
   checkWebhookUrl,
   isAddressPermitted,
@@ -482,5 +484,103 @@ describe('NOTIFICATION_TEAMS_EXTRA_HOSTS', () => {
       ok: false,
       error: 'invalid_url',
     });
+  });
+});
+
+describe('checkProjectWebhookUrl (create-time validation)', () => {
+  const code = (raw: unknown, allow?: string) => {
+    const r = checkProjectWebhookUrl(raw, parsePrivateAllow(allow));
+    return r.ok ? 'ok' : r.code;
+  };
+
+  it('accepts http(s) URLs with a public IP literal or any host name, on any port', () => {
+    for (const u of [
+      'https://example.com/hook',
+      'http://example.com:8080/hook?x=1',
+      'https://8.8.8.8/hook',
+      'http://[2606:4700::1111]/hook',
+      'https://internal.example', // a name is not resolved at create time
+      '  https://example.com/hook  ',
+    ]) {
+      expect(code(u), u).toBe('ok');
+    }
+  });
+
+  it('refuses values that are not a URL', () => {
+    for (const u of ['', '   ', 'not a url', 'http://', 42, undefined, null, {}]) {
+      expect(code(u), String(u)).toBe('invalid_url');
+    }
+    expect(code('https://example.com/' + 'a'.repeat(MAX_URL_LENGTH))).toBe('invalid_url');
+  });
+
+  it('refuses protocols other than http and https', () => {
+    for (const u of [
+      'ftp://example.com/x',
+      'file:///etc/passwd',
+      'gopher://example.com/',
+      'javascript:alert(1)',
+      'httpfoo://example.com',
+    ]) {
+      expect(code(u), u).toBe('not_http');
+    }
+  });
+
+  it('refuses credentials in the URL', () => {
+    expect(code('https://user:pw@example.com/hook')).toBe('credentials');
+    expect(code('https://user@example.com/hook')).toBe('credentials');
+    expect(code('http://admin:admin@8.8.8.8/')).toBe('credentials');
+  });
+
+  it('refuses IP literals in blocked ranges, including decimal, hex, octal, short and mapped forms', () => {
+    for (const u of [
+      'http://127.0.0.1/hook',
+      'http://2130706433/hook',
+      'http://0x7f000001/hook',
+      'http://0177.0.0.1/hook',
+      'http://127.1/hook',
+      'http://0/hook',
+      'http://10.0.0.1/',
+      'http://172.16.5.5/',
+      'http://192.168.1.1/',
+      'http://100.64.0.1/',
+      'http://169.254.169.254/latest/meta-data',
+      'http://2852039166/latest/meta-data', // 169.254.169.254 in decimal
+      'http://168.63.129.16/',
+      'http://[::1]/',
+      'http://[::]/',
+      'http://[fd00::1]/',
+      'http://[fe80::1]/',
+      'http://[::ffff:127.0.0.1]/',
+      'http://[::ffff:7f00:1]/',
+      'http://[::ffff:169.254.169.254]/',
+      'http://[64:ff9b::a00:1]/',
+      'http://[2002:7f00:1::]/',
+    ]) {
+      expect(code(u), u).toBe('blocked_address');
+    }
+  });
+
+  it('honours WEBHOOK_ALLOW_PRIVATE_HOSTS addresses and CIDRs, also for mapped forms', () => {
+    expect(code('http://10.1.2.3/hook', '10.0.0.0/8')).toBe('ok');
+    expect(code('http://192.168.1.1/hook', '10.0.0.0/8')).toBe('blocked_address');
+    expect(code('http://127.0.0.1/hook', '127.0.0.1')).toBe('ok');
+    expect(code('http://2130706433/hook', '127.0.0.0/8')).toBe('ok');
+    expect(code('http://[::ffff:10.0.0.1]/hook', '10.0.0.0/8')).toBe('ok');
+    expect(code('http://[fd00::1]/hook', 'fd00::/8')).toBe('ok');
+    expect(code('http://169.254.169.254/', '169.254.169.254/32')).toBe('ok');
+    // A host name entry does not allow an IP literal.
+    expect(code('http://10.0.0.1/', 'internal.example,*.corp.example')).toBe('blocked_address');
+  });
+
+  it('reads the allowlist from the environment by default', () => {
+    vi.stubEnv(ALLOW_PRIVATE_ENV, '10.0.0.0/8');
+    expect(checkProjectWebhookUrl('http://10.0.0.1/')).toEqual({ ok: true });
+    vi.stubEnv(ALLOW_PRIVATE_ENV, '');
+    const r = checkProjectWebhookUrl('http://10.0.0.1/');
+    expect(r.ok).toBe(false);
+    if (!r.ok) {
+      expect(r.code).toBe('blocked_address');
+      expect(r.message).toContain('WEBHOOK_ALLOW_PRIVATE_HOSTS');
+    }
   });
 });
