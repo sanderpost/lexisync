@@ -2,6 +2,7 @@ import { NextResponse } from 'next/server';
 import prisma from '@/lib/prisma';
 import { accessForKey, forbidden } from '@/lib/access';
 import { requireOrgFromApiKey } from '@/lib/auth';
+import { syncEntriesFromFile } from '@/lib/formats/exchange';
 import { applySyncBatch, applySyncKeyMeta, flattenLocaleJson, parseSyncKeyMeta } from '@/lib/sync';
 import { utf8Bytes } from '@/lib/limits';
 
@@ -15,10 +16,14 @@ export async function POST(req: Request) {
     const body = await req.json();
     const projectId = body.projectId as string;
     const languageCode = (body.languageCode as string) || 'en';
+    const format = typeof body.format === 'string' ? body.format : '';
     const payload = body.data as Record<string, unknown>;
 
-    if (!projectId || !payload) {
-      return NextResponse.json({ error: 'projectId and data required' }, { status: 400 });
+    if (!projectId || (format ? typeof body.raw !== 'string' : !payload)) {
+      return NextResponse.json(
+        { error: format ? 'projectId and raw required' : 'projectId and data required' },
+        { status: 400 },
+      );
     }
 
     const project = await prisma.project.findFirst({
@@ -50,13 +55,31 @@ export async function POST(req: Request) {
       return NextResponse.json({ error: keyMeta.error }, { status: 400 });
     }
 
-    const entries = flattenLocaleJson(payload, languageCode);
+    let entries = format ? [] : flattenLocaleJson(payload, languageCode);
+    let warnings: { code: string; message: string; path?: string }[] = [];
+    let locale: Record<string, string> | undefined;
+    if (format) {
+      const parsed = syncEntriesFromFile({
+        format,
+        raw: body.raw as string,
+        encoding: typeof body.encoding === 'string' ? body.encoding : undefined,
+        languageCode,
+      });
+      if ('error' in parsed) {
+        return NextResponse.json({ error: parsed.error }, { status: 400 });
+      }
+      entries = parsed.entries;
+      warnings = parsed.warnings;
+      locale = parsed.locale;
+    }
 
     const result = await applySyncBatch(projectId, entries, { origin: 'sync' });
     const metaUpdated = await applySyncKeyMeta(projectId, keyMeta.entries);
     return NextResponse.json({
       ok: true,
       ...result,
+      ...(warnings.length ? { warnings } : {}),
+      ...(locale ? { locale } : {}),
       ...(keyMeta.entries.length ? { metaUpdated } : {}),
     });
   } catch (e) {
