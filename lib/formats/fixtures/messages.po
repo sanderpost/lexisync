@@ -1,0 +1,39 @@
+msgid ""
+msgstr ""
+"Content-Type: text/plain; charset=UTF-8\n"
+"Language: en\n"
+"Plural-Forms: nplurals=2; plural=(n != 1);\n"
+"X-LexiSync-Plural-Categories: one other\n"
+"MIME-Version: 1.0\n"
+
+#. Greeting
+msgctxt "common"
+msgid "hello"
+msgstr "Hello"
+
+msgctxt "common"
+msgid "lines"
+msgstr ""
+"Hello\n"
+"world"
+
+msgctxt "common"
+msgid "cart.items"
+msgid_plural "cart.items"
+msgstr[0] "{{count}} item"
+msgstr[1] "{{count}} items"
+
+msgctxt "common"
+msgid "place_ordinal_one"
+msgstr "1st"
+
+msgctxt "common"
+msgid "place_ordinal_other"
+msgstr "{{count}}th"
+
+msgctxt "auth"
+msgid "login"
+msgstr "Log in"
+
+msgid "bare"
+msgstr "Bare"
