@@ -26,6 +26,7 @@ const AUTH_FILES = [
   'components/notification-bell.tsx',
   'components/notification-preferences-panel.tsx',
   'components/review-queue-threshold.tsx',
+  'components/notification-targets-panel.tsx',
   'app/api/account/notification-preferences/route.ts',
   'app/api/notifications/route.ts',
   'components/org-api-keys.tsx',

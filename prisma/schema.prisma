@@ -197,6 +197,7 @@ model Organization {
 
   @@map("Organization")
   invitations         Invitation[]
+  notificationTargets NotificationTarget[]
 }
 
 model Project {
@@ -836,4 +837,48 @@ model PresenceEntry {
   @@id([projectId, clientId])
   @@index([updatedAt])
   @@map("PresenceEntry")
+}
+
+/// P2-07 part 5: an organization-level Slack or Teams incoming webhook that receives
+/// organization events (review queue, finished jobs, failed publishes).
+model NotificationTarget {
+  id             String                       @id @default(cuid())
+  organizationId String
+  organization   Organization                 @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  /// slack | teams
+  type           String
+  name           String
+  /// The webhook URL, encrypted (AES-GCM, lib/secrets-crypto). A secret: write-only, never returned or logged.
+  urlEncrypted   String                       @db.Text
+  /// Host of the URL (hooks.slack.com), shown in the UI. Not secret.
+  urlHost        String
+  enabled        Boolean                      @default(true)
+  /// review_queue | job_done | publish_failed
+  events         String[]                     @default([])
+  /// Language of the messages: en | nl (the language of the admin who created it)
+  lng            String                       @default("en")
+  createdById    String?
+  createdAt      DateTime                     @default(now())
+  updatedAt      DateTime                     @updatedAt
+  deliveries     NotificationTargetDelivery[]
+
+  @@index([organizationId])
+}
+
+/// One attempt to post to a target. The error is a short code, never the URL.
+model NotificationTargetDelivery {
+  id        String             @id @default(cuid())
+  targetId  String
+  target    NotificationTarget @relation(fields: [targetId], references: [id], onDelete: Cascade)
+  /// An event type, or "test"
+  type      String
+  /// "param:value", to send an event once (for example projectId:p1)
+  dedupeKey String?
+  ok        Boolean
+  statusCode Int?
+  error     String?
+  createdAt DateTime           @default(now())
+
+  @@index([targetId, createdAt])
+  @@index([targetId, type, dedupeKey])
 }

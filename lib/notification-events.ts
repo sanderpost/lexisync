@@ -6,6 +6,7 @@
 import prisma from '@/lib/prisma';
 import { can, principalFrom } from '@/lib/permissions';
 import { notify } from '@/lib/notifications';
+import { notifyTargets } from '@/lib/notification-targets';
 import { DEFAULT_REVIEW_QUEUE_THRESHOLD } from '@/lib/notification-types';
 
 /** Names in a comment that mention someone: "@ann" (the part of the address before the @) or "@ann@x.nl". */
@@ -92,7 +93,10 @@ export async function notifyMentions(opts: {
   }
 }
 
-/** A translate job reached its end: tell whoever started it (jobs without a known starter: nobody). */
+/**
+ * A translate job reached its end: tell whoever started it (jobs without a known starter: nobody)
+ * and the Slack/Teams targets that listen to finished jobs.
+ */
 export async function notifyJobFinished(jobId: string) {
   try {
     const job = await prisma.translateJob.findUnique({
@@ -111,18 +115,28 @@ export async function notifyJobFinished(jobId: string) {
     if (!job || !['completed', 'partial', 'failed'].includes(job.status)) return;
     // A finished job usually leaves new translations waiting for review.
     void checkReviewQueue(job.projectId);
+    const params = {
+      project: job.project.name,
+      done: job.doneCount,
+      total: job.itemCount,
+      jobId: job.id,
+    };
+    const url = '/projects/' + job.projectId;
+    // Slack/Teams targets that listen to finished jobs get every job, with or without a starter.
+    await notifyTargets({
+      type: 'job_done',
+      organizationId: job.organizationId,
+      params,
+      url,
+      dedupe: { param: 'jobId' },
+    });
     if (!job.createdById) return;
     await notify({
       type: 'job_done',
       organizationId: job.organizationId,
       userIds: [job.createdById],
-      params: {
-        project: job.project.name,
-        done: job.doneCount,
-        total: job.itemCount,
-        jobId: job.id,
-      },
-      url: '/projects/' + job.projectId,
+      params,
+      url,
       dedupe: { param: 'jobId' },
     });
   } catch (e) {
@@ -154,16 +168,25 @@ export async function notifyPublishFailed(manifestId: string) {
     if (manifest.actorUserId && members.some((m) => m.userId === manifest.actorUserId)) {
       ids.add(manifest.actorUserId);
     }
+    const params = {
+      project: manifest.project.name,
+      version: manifest.version,
+      manifestId: manifest.id,
+    };
+    const url = '/projects/' + manifest.projectId;
+    await notifyTargets({
+      type: 'publish_failed',
+      organizationId: manifest.project.organizationId,
+      params,
+      url,
+      dedupe: { param: 'manifestId' },
+    });
     await notify({
       type: 'publish_failed',
       organizationId: manifest.project.organizationId,
       userIds: [...ids],
-      params: {
-        project: manifest.project.name,
-        version: manifest.version,
-        manifestId: manifest.id,
-      },
-      url: '/projects/' + manifest.projectId,
+      params,
+      url,
       dedupe: { param: 'manifestId' },
     });
   } catch (e) {
@@ -210,15 +233,24 @@ export async function checkReviewQueue(projectId: string, now: Date = new Date()
       where: { organizationId: project.organizationId },
       select: { userId: true, role: true, languages: true },
     });
+    const params = { project: project.name, count, threshold, projectId };
+    const dedupe = { param: 'projectId', since: new Date(now.getTime() - REVIEW_NOTIFY_EVERY_MS) };
+    await notifyTargets({
+      type: 'review_queue',
+      organizationId: project.organizationId,
+      params,
+      url: '/projects/' + projectId,
+      dedupe,
+    });
     await notify({
       type: 'review_queue',
       organizationId: project.organizationId,
       userIds: members
         .filter((m) => can(principalFrom(m.role, m.languages), 'review'))
         .map((m) => m.userId),
-      params: { project: project.name, count, threshold, projectId },
+      params,
       url: '/projects/' + projectId,
-      dedupe: { param: 'projectId', since: new Date(now.getTime() - REVIEW_NOTIFY_EVERY_MS) },
+      dedupe,
     });
   } catch (e) {
     console.error('[notify] review queue failed', e instanceof Error ? e.message : e);

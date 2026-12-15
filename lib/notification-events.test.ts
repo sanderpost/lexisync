@@ -8,8 +8,12 @@ const db = vi.hoisted(() => ({
   publicationManifest: { findUnique: vi.fn() },
 }));
 const notify = vi.hoisted(() => vi.fn());
+const targets = vi.hoisted(() => vi.fn());
 vi.mock('@/lib/prisma', () => ({ default: db }));
 vi.mock('@/lib/notifications', () => ({ notify: (...a: unknown[]) => notify(...a) }));
+vi.mock('@/lib/notification-targets', () => ({
+  notifyTargets: (...a: unknown[]) => targets(...a),
+}));
 
 import {
   extractMentions,
@@ -29,6 +33,7 @@ beforeEach(() => {
   db.membership.findMany.mockReset();
   db.translation.count.mockReset();
   notify.mockResolvedValue({ inApp: 1, emailed: 0 });
+  targets.mockResolvedValue(undefined);
 });
 
 describe('mentions', () => {
@@ -295,5 +300,81 @@ describe('checkReviewQueue', () => {
     await notifyJobFinished('j1');
     await vi.waitFor(() => expect(db.translation.count).toHaveBeenCalled());
     expect(notify).not.toHaveBeenCalled();
+  });
+});
+
+describe('Slack/Teams targets (P2-07 part 5)', () => {
+  it('finished jobs go to the targets even without a starter, once per job', async () => {
+    db.translateJob.findUnique.mockResolvedValue({
+      id: 'j1',
+      createdById: null,
+      organizationId: 'o1',
+      projectId: 'p1',
+      itemCount: 4,
+      doneCount: 3,
+      status: 'partial',
+      project: { name: 'Web' },
+    });
+    db.project.findUnique.mockResolvedValue(null);
+    await notifyJobFinished('j1');
+    expect(targets).toHaveBeenCalledWith({
+      type: 'job_done',
+      organizationId: 'o1',
+      params: { project: 'Web', done: 3, total: 4, jobId: 'j1' },
+      url: '/projects/p1',
+      dedupe: { param: 'jobId' },
+    });
+    expect(notify).not.toHaveBeenCalled();
+  });
+
+  it('failed publishes go to the targets, once per publication', async () => {
+    db.publicationManifest.findUnique.mockResolvedValue({
+      id: 'm1',
+      version: 'v3',
+      actorUserId: null,
+      projectId: 'p1',
+      project: { name: 'Web', organizationId: 'o1' },
+    });
+    db.membership.findMany.mockResolvedValue([{ userId: 'u-own', role: 'owner' }]);
+    await notifyPublishFailed('m1');
+    expect(targets).toHaveBeenCalledWith({
+      type: 'publish_failed',
+      organizationId: 'o1',
+      params: { project: 'Web', version: 'v3', manifestId: 'm1' },
+      url: '/projects/p1',
+      dedupe: { param: 'manifestId' },
+    });
+  });
+
+  it('the review queue goes to the targets with a 24 hour dedupe, even when nobody can review', async () => {
+    const now = new Date('2026-12-15T12:00:00Z');
+    db.project.findUnique.mockResolvedValue({
+      name: 'Web',
+      organizationId: 'o1',
+      referenceLng: 'en',
+      reviewQueueThreshold: 5,
+    });
+    db.translation.count.mockResolvedValue(9);
+    db.membership.findMany.mockResolvedValue([{ userId: 'u-view', role: 'viewer', languages: [] }]);
+    await checkReviewQueue('p1', now);
+    expect(targets).toHaveBeenCalledWith({
+      type: 'review_queue',
+      organizationId: 'o1',
+      params: { project: 'Web', count: 9, threshold: 5, projectId: 'p1' },
+      url: '/projects/p1',
+      dedupe: { param: 'projectId', since: new Date('2026-12-14T12:00:00Z') },
+    });
+  });
+
+  it('nothing goes to the targets below the limit', async () => {
+    db.project.findUnique.mockResolvedValue({
+      name: 'Web',
+      organizationId: 'o1',
+      referenceLng: 'en',
+      reviewQueueThreshold: 5,
+    });
+    db.translation.count.mockResolvedValue(4);
+    await checkReviewQueue('p1');
+    expect(targets).not.toHaveBeenCalled();
   });
 });
