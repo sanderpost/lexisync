@@ -18,5 +18,5 @@ export async function GET(req: Request) {
     viewerId: gate.userId,
     status,
   });
-  return NextResponse.json({ tasks });
+  return NextResponse.json({ tasks, manage: gate.access.can('tasks.manage') });
 }

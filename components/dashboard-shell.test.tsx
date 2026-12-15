@@ -92,9 +92,9 @@ describe('DashboardShell', () => {
   it('mobile bottom nav contains first nav items + More', () => {
     render(<DashboardShell orgName="Acme">{null}</DashboardShell>);
     const nav = screen.getByTestId('mobile-bottom-nav');
-    // not admin: Projects, API keys, Docs => 3 links + More
+    // not admin: Projects, My tasks, Settings, Docs => 4 links + More
     const links = nav.querySelectorAll('a');
-    expect(links.length).toBe(3);
+    expect(links.length).toBe(4);
     expect(nav.textContent).toContain('More');
   });
 
@@ -102,6 +102,7 @@ describe('DashboardShell', () => {
     render(<DashboardShell orgName="Acme">{null}</DashboardShell>);
     const hrefs = Array.from(document.querySelectorAll('a')).map((a) => a.getAttribute('href'));
     expect(hrefs).toContain('/');
+    expect(hrefs).toContain('/tasks');
     expect(hrefs).toContain('/settings');
     expect(hrefs).toContain('https://lexisync.app/');
   });

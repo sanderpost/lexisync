@@ -49,6 +49,8 @@ export type CatalogQuery = {
   language: string;
   /** ED-6 flags (AND), only with a language. */
   flags?: string[];
+  /** P2-12: only the keys of this task. */
+  task?: string;
 };
 
 export type CatalogPage = {
@@ -113,6 +115,7 @@ export function buildCatalogParams(
   if (query.status && query.status !== 'all') params.set('status', query.status);
   if (query.language) params.set('language', query.language);
   if (query.flags?.length) params.set('flags', query.flags.join(','));
+  if (query.task) params.set('task', query.task);
   // Filtered pages still carry every language's values (ED-6).
   if (query.language) params.set('include', 'all');
   if (cursor) params.set('cursor', cursor);
