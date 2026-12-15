@@ -455,3 +455,51 @@ export function sendWebhook(
     },
   });
 }
+
+/** Codes for a project webhook URL refused when it is created (or updated). */
+export type ProjectWebhookUrlError = 'invalid_url' | 'not_http' | 'credentials' | 'blocked_address';
+
+export type ProjectWebhookUrlCheck =
+  { ok: true } | { ok: false; code: ProjectWebhookUrlError; message: string };
+
+/** English messages (the API source). The dashboard shows the Dutch or English copy for the code. */
+export const PROJECT_WEBHOOK_URL_MESSAGES: Record<ProjectWebhookUrlError, string> = {
+  invalid_url: 'url must be a valid URL',
+  not_http: 'url must be http(s)',
+  credentials: 'url must not contain a username or password',
+  blocked_address:
+    'url points to a private or internal address, which is not allowed. The operator can allow it with WEBHOOK_ALLOW_PRIVATE_HOSTS.',
+};
+
+/**
+ * Check a project webhook URL when it is created. Pure and without a lookup: only http(s), no
+ * credentials, and an IP literal (also in decimal, hex, octal or IPv4-mapped form, which the URL
+ * parser normalizes) must pass the same address rules as at send time, including
+ * WEBHOOK_ALLOW_PRIVATE_HOSTS. A host name is not resolved here; send time stays the real guard.
+ */
+export function checkProjectWebhookUrl(
+  raw: unknown,
+  allow: PrivateAllow = parsePrivateAllow(process.env[ALLOW_PRIVATE_ENV]),
+): ProjectWebhookUrlCheck {
+  const fail = (code: ProjectWebhookUrlError): ProjectWebhookUrlCheck => ({
+    ok: false,
+    code,
+    message: PROJECT_WEBHOOK_URL_MESSAGES[code],
+  });
+  if (typeof raw !== 'string') return fail('invalid_url');
+  const text = raw.trim();
+  if (!text || text.length > MAX_URL_LENGTH) return fail('invalid_url');
+  let url: URL;
+  try {
+    url = new URL(text);
+  } catch {
+    return fail('invalid_url');
+  }
+  if (url.protocol !== 'http:' && url.protocol !== 'https:') return fail('not_http');
+  if (url.username || url.password) return fail('credentials');
+  const literal = url.hostname.startsWith('[') ? url.hostname.slice(1, -1) : url.hostname;
+  if (isIP(literal) !== 0 && !isAddressPermitted(literal, literal, allow)) {
+    return fail('blocked_address');
+  }
+  return { ok: true };
+}

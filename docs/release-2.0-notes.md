@@ -54,6 +54,10 @@ instances.
   working, add its host name or network to `WEBHOOK_ALLOW_PRIVATE_HOSTS`** (comma-separated host
   names and/or CIDRs, for example `ci.internal,10.20.0.0/16`). Cloud metadata addresses can only be
   opened with an explicit CIDR. Webhook URLs are never logged.
+- **Project webhook creation validates the URL (behaviour change).** Creating a project webhook
+  (dashboard and `POST /api/v1/projects/:id/webhooks`) now rejects an invalid or non-http(s) URL, a URL with
+  credentials in it, and an IP literal in a blocked range (allowed through
+  `WEBHOOK_ALLOW_PRIVATE_HOSTS`). Webhooks that are already stored are not re-checked.
 - **Stricter TLS for `sslmode=require`** (Prisma 7 / node-pg): see below.
 
 ## Upgrade from 1.1.0

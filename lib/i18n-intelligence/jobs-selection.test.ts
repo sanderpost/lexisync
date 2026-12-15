@@ -198,6 +198,7 @@ describe('processTranslateSegment for a Draft job', () => {
         groupBy: () => [{ status: 'written', _count: { _all: 2 } }],
       },
       glossaryTerm: { findMany: () => [] },
+      qualityIssue: { updateMany: () => ({ count: 0 }) },
       key: {
         findMany: () => [
           {

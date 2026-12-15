@@ -478,6 +478,9 @@ export const en = {
     glossary_forbidden: 'Glossary: do not use "{{source}}"',
     glossary_forbidden_alt: 'Glossary: do not use "{{source}}", use "{{target}}"',
   },
+  qualityIssue: {
+    glossary_inflection: 'Check glossary term: "{{expected}}" → "{{found}}"',
+  },
   glossaryHint: {
     allLanguages: 'all languages',
     notes: ' ({{notes}})',
