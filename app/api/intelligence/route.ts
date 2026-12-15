@@ -598,6 +598,7 @@ export async function POST(req: Request) {
           trigger: 'dashboard',
           idempotencyKey,
           policyOverride,
+          createdById: (auth as { actor?: { userId?: string | null } }).actor?.userId ?? null,
         });
         return NextResponse.json({
           jobId: result.jobId,

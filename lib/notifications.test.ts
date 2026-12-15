@@ -195,6 +195,55 @@ describe('notify', () => {
     expect(second.subject).toBe('Ann mentioned you');
   });
 
+  it('sends only the asked channels', async () => {
+    db.user.findMany.mockResolvedValue([{ id: 'u1', email: 'a@x.nl', locale: null }]);
+    expect(await notify({ ...base, userIds: ['u1'], channels: ['in_app'] })).toEqual({
+      inApp: 1,
+      emailed: 0,
+    });
+    expect(mail.sendMail).not.toHaveBeenCalled();
+    db.notification.createMany.mockClear();
+    expect(await notify({ ...base, userIds: ['u1'], channels: ['email'] })).toEqual({
+      inApp: 0,
+      emailed: 1,
+    });
+    expect(db.notification.createMany).not.toHaveBeenCalled();
+  });
+
+  it('skips recipients that already have the same event (dedupe on a param)', async () => {
+    db.user.findMany.mockResolvedValue([
+      { id: 'u1', email: 'a@x.nl', locale: null },
+      { id: 'u2', email: 'b@x.nl', locale: null },
+    ]);
+    db.notification.findMany.mockResolvedValue([{ userId: 'u1' }]);
+    const r = await notify({
+      ...base,
+      userIds: ['u1', 'u2'],
+      params: { ...PARAMS.mention, commentId: 'c1' },
+      dedupe: { param: 'commentId', unreadOnly: true },
+    });
+    expect(r).toEqual({ inApp: 1, emailed: 1 });
+    expect(db.notification.findMany).toHaveBeenCalledWith({
+      where: {
+        userId: { in: ['u1', 'u2'] },
+        type: 'mention',
+        readAt: null,
+        params: { path: ['commentId'], equals: 'c1' },
+      },
+      select: { userId: true },
+    });
+    expect(db.notification.createMany.mock.calls.at(-1)![0].data.map((d: any) => d.userId)).toEqual(
+      ['u2'],
+    );
+    db.notification.findMany.mockResolvedValue([]);
+    await notify({
+      ...base,
+      params: { ...PARAMS.mention, commentId: 'c1' },
+      dedupe: { param: 'commentId' },
+    });
+    expect(db.notification.findMany.mock.calls.at(-1)![0].where).not.toHaveProperty('readAt');
+  });
+
   it('respects the preferences per channel', async () => {
     db.user.findMany.mockResolvedValue([
       { id: 'u1', email: 'a@x.nl', locale: null },
@@ -279,12 +328,12 @@ describe('listing and marking read', () => {
     db.notification.count.mockResolvedValue(2);
     const r = await listNotifications('u1', 'o1', 'nl');
     expect(db.notification.findMany).toHaveBeenCalledWith({
-      where: { userId: 'u1', organizationId: 'o1' },
+      where: { userId: 'u1', OR: [{ organizationId: 'o1' }, { type: 'invite' }] },
       orderBy: { createdAt: 'desc' },
       take: 30,
     });
     expect(db.notification.count).toHaveBeenCalledWith({
-      where: { userId: 'u1', organizationId: 'o1', readAt: null },
+      where: { userId: 'u1', OR: [{ organizationId: 'o1' }, { type: 'invite' }], readAt: null },
     });
     expect(r.unread).toBe(2);
     expect(r.items.map((i) => i.id)).toEqual(['n1', 'n2', 'n4']);
@@ -310,7 +359,7 @@ describe('listing and marking read', () => {
     });
     expect(await markAllNotificationsRead('u1', 'o1')).toBe(2);
     expect(db.notification.updateMany).toHaveBeenLastCalledWith({
-      where: { userId: 'u1', organizationId: 'o1', readAt: null },
+      where: { userId: 'u1', OR: [{ organizationId: 'o1' }, { type: 'invite' }], readAt: null },
       data: { readAt: expect.any(Date) },
     });
   });

@@ -700,6 +700,8 @@ model TranslateJob {
   failedCount       Int                @default(0)
   quarantinedCount  Int                @default(0)
   error             String?            @db.Text
+  /// P2-07: the user who started the job from the dashboard; notified when it finishes. No FK.
+  createdById       String?
   startedAt         DateTime?
   finishedAt        DateTime?
   /// Idempotency key — collisions collapse to the same job.

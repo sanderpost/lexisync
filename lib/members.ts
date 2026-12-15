@@ -17,6 +17,7 @@ import prisma from '@/lib/prisma';
 import { hashPassword, validatePasswordStrength } from '@/lib/password';
 import { writeAuditLog } from '@/lib/audit-log';
 import { isSmtpConfigured, sendMail } from '@/lib/smtp';
+import { notifyInvited } from '@/lib/notification-events';
 import { authText, type AuthLang } from '@/lib/auth-i18n';
 import { getLimits, isUnlimited, limitMessage } from '@/lib/limits';
 import { isLocalAuthEnabled } from '@/lib/deploy-mode';
@@ -247,6 +248,7 @@ export async function inviteMember(opts: {
   const existing = await prisma.user.findUnique({
     where: { email },
     select: {
+      id: true,
       locale: true,
       memberships: { where: { organizationId: opts.organizationId }, select: { id: true } },
     },
@@ -284,6 +286,15 @@ export async function inviteMember(opts: {
   });
 
   const url = inviteUrl(opts.baseUrl, token);
+  if (existing) {
+    void notifyInvited({
+      userId: existing.id,
+      organizationId: opts.organizationId,
+      orgName: org.name,
+      inviter: opts.actor.email || org.name,
+      role,
+    });
+  }
   let emailed = false;
   if (isSmtpConfigured()) {
     const lng = ((existing?.locale as AuthLang | null) || opts.lng || 'en') as AuthLang;

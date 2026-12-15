@@ -22,6 +22,7 @@ import prisma from '@/lib/prisma';
 import { hashSource } from '@/lib/ai-translate';
 import { writeTranslationValue } from '@/lib/revisions';
 import { enqueueOutbox } from '@/lib/outbox';
+import { notifyJobFinished } from '@/lib/notification-events';
 import {
   DEFAULT_AUTO_TRANSLATE_CONFIG,
   parseAutoTranslateConfig,
@@ -61,6 +62,8 @@ export type CreateTranslateJobInput = {
   pairs?: { keyId: string; languageCode: string }[];
   /** Editor v2 (ED-11): write results as Draft (contentStatus=draft). */
   writeAsDraft?: boolean;
+  /** P2-07: the user who starts the job; they are notified when it finishes. */
+  createdById?: string | null;
 };
 
 export type CreateTranslateJobResult = {
@@ -317,6 +320,7 @@ export async function createTranslateJob(
       targetLanguages,
       itemCount: candidates.length,
       idempotencyKey: input.idempotencyKey,
+      createdById: input.createdById ?? null,
     },
   });
 
@@ -654,6 +658,10 @@ export async function processTranslateSegment(
     },
   });
 
+  if (jobStatus === 'completed' || jobStatus === 'partial' || jobStatus === 'failed') {
+    void notifyJobFinished(job.id);
+  }
+
   // Roll up into the org's TM after a successful provider run for
   // future auto-reuse. Best-effort, doesn't block the segment.
   if (providerCalls > 0) {
@@ -753,6 +761,7 @@ export async function runTranslateJobToCompletion(
         where: { id: jobId },
         data: { status: lastStatus, finishedAt: new Date(), doneCount: done },
       });
+      void notifyJobFinished(jobId);
       break;
     }
 
