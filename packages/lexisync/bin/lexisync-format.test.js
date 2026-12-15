@@ -125,4 +125,125 @@ describe('lexisync --format', () => {
     expect(result.stdout).toContain('missing plural forms (pl): 1');
     expect(result.stdout).toContain('files: many');
   });
+
+  it('sync {lng} uploads every matching language, and -l filters', async () => {
+    srv = await startServer((_req, res) => {
+      res.setHeader('content-type', 'application/json');
+      res.end(JSON.stringify({ ok: true, warnings: [], locale: {} }));
+    });
+    writeConfig();
+    const dir = path.join(home, 'locales');
+    fs.mkdirSync(dir);
+    fs.writeFileSync(path.join(dir, 'nl.po'), 'msgid "a"\nmsgstr "nl"\n');
+    fs.writeFileSync(path.join(dir, 'pl.po'), 'msgid "a"\nmsgstr "pl"\n');
+    const pattern = path.join(dir, '{lng}.po');
+    const all = await runCli(['sync', '--format', 'po', '-f', pattern], home);
+    expect(all.code).toBe(0);
+    expect(srv.requests).toHaveLength(2);
+    const codes = srv.requests.map((request) => JSON.parse(request.body).languageCode);
+    expect(codes).toEqual(['nl', 'pl']);
+    expect(JSON.parse(srv.requests[0].body).raw).toContain('msgstr "nl"');
+
+    srv.requests.length = 0;
+    const filtered = await runCli(['sync', '--format', 'po', '-f', pattern, '-l', 'pl'], home);
+    expect(filtered.code).toBe(0);
+    expect(srv.requests).toHaveLength(1);
+    expect(JSON.parse(srv.requests[0].body).languageCode).toBe('pl');
+  });
+
+  it('sync {lng} without --format posts each JSON file under its language', async () => {
+    srv = await startServer((_req, res) => {
+      res.setHeader('content-type', 'application/json');
+      res.end(JSON.stringify({ ok: true, locale: {} }));
+    });
+    writeConfig();
+    const dir = path.join(home, 'locales');
+    fs.mkdirSync(dir);
+    fs.writeFileSync(path.join(dir, 'en.json'), JSON.stringify({ hello: 'Hello' }));
+    fs.writeFileSync(path.join(dir, 'nl.json'), JSON.stringify({ hello: 'Hoi' }));
+    const result = await runCli(['sync', '-f', path.join(dir, '{lng}.json')], home);
+    expect(result.code).toBe(0);
+    const bodies = srv.requests.map((request) => JSON.parse(request.body));
+    expect(bodies.map((body) => body.languageCode)).toEqual(['en', 'nl']);
+    expect(bodies[0].data).toEqual({ hello: 'Hello' });
+    expect(bodies[0].format).toBeUndefined();
+  });
+
+  it('pull {lng} writes every language and omits the language query', async () => {
+    srv = await startServer((req, res) => {
+      expect(req.url).toContain('format=po');
+      expect(req.url).not.toContain('language=');
+      res.setHeader('content-type', 'application/json');
+      res.end(
+        JSON.stringify({
+          files: [
+            {
+              filename: 'nl.po',
+              language: 'nl',
+              encoding: 'utf-8',
+              content: 'nl body',
+              warnings: [],
+            },
+            {
+              filename: 'pl.po',
+              language: 'pl',
+              encoding: 'utf-8',
+              content: 'pl body',
+              warnings: [],
+            },
+          ],
+          locales: { nl: { hello: 'Hoi' }, pl: { hello: 'Czesc' } },
+        }),
+      );
+    });
+    writeConfig();
+    const pattern = path.join(home, 'locales', '{lng}.po');
+    const result = await runCli(['pull', '--format', 'po', '-o', pattern], home);
+    expect(result.code).toBe(0);
+    expect(fs.readFileSync(path.join(home, 'locales', 'nl.po'), 'utf8')).toBe('nl body');
+    expect(fs.readFileSync(path.join(home, 'locales', 'pl.po'), 'utf8')).toBe('pl body');
+    expect(result.stdout).toContain('missing plural forms (nl): 0');
+    expect(result.stdout).toContain('missing plural forms (pl): 0');
+  });
+
+  it('pull {lng} with -l asks the API for that language only', async () => {
+    srv = await startServer((req, res) => {
+      expect(req.url).toContain('language=nl');
+      res.setHeader('content-type', 'application/json');
+      res.end(
+        JSON.stringify({
+          files: [
+            {
+              filename: 'nl.po',
+              language: 'nl',
+              encoding: 'utf-8',
+              content: 'nl only',
+              warnings: [],
+            },
+          ],
+          locales: {},
+        }),
+      );
+    });
+    writeConfig();
+    const pattern = path.join(home, 'out', '{lng}.po');
+    const result = await runCli(['pull', '--format', 'po', '-o', pattern, '-l', 'nl'], home);
+    expect(result.code).toBe(0);
+    expect(fs.readFileSync(path.join(home, 'out', 'nl.po'), 'utf8')).toBe('nl only');
+    expect(fs.existsSync(path.join(home, 'out', 'pl.po'))).toBe(false);
+  });
+
+  it('refuses {lng} for a format that is one file', async () => {
+    srv = await startServer((_req, res) => {
+      res.end('{}');
+    });
+    writeConfig();
+    const result = await runCli(
+      ['pull', '--format', 'csv', '-o', path.join(home, '{lng}.csv')],
+      home,
+    );
+    expect(result.code).toBe(1);
+    expect(result.stderr).toContain('one file for every language');
+    expect(srv.requests).toHaveLength(0);
+  });
 });
