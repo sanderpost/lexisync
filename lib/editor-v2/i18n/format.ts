@@ -125,17 +125,33 @@ export function findingMessage(t: EditorT, f: Pick<LiveFinding, 'code' | 'params
 }
 
 /** Title of an Assist suggestion: "TM 100%", "AI", "Same source: key", "Glossary: term". */
+function mtProviderName(
+  t: EditorT,
+  provider: 'deepl' | 'google' | 'ai-gateway' | undefined,
+): string | null {
+  if (provider === 'deepl') return t('mtProvider.deepl');
+  if (provider === 'google') return t('mtProvider.google');
+  if (provider === 'ai-gateway') return t('mtProvider.openai');
+  return null;
+}
+
 export function suggestionLabel(
   t: EditorT,
-  s: Pick<Suggestion, 'kind' | 'score' | 'ref' | 'findings'>,
+  s: Pick<Suggestion, 'kind' | 'score' | 'ref' | 'findings'> & { pick?: Suggestion['pick'] },
 ): string {
   switch (s.kind) {
     case 'tm':
       return t('suggestion.tm', { score: s.score });
-    case 'ai':
-      return s.findings?.some((f) => f.severity === 'error')
-        ? t('suggestion.aiError')
-        : t('suggestion.ai');
+    case 'ai': {
+      const name = mtProviderName(t, s.pick?.kind === 'ai' ? s.pick.provider : undefined);
+      const broken = s.findings?.some((f) => f.severity === 'error');
+      if (name) {
+        return broken
+          ? t('suggestion.aiProviderError', { provider: name })
+          : t('suggestion.aiProvider', { provider: name });
+      }
+      return broken ? t('suggestion.aiError') : t('suggestion.ai');
+    }
     case 'duplicate':
       return t('suggestion.duplicate', { key: s.ref ?? '' });
     case 'glossary':
