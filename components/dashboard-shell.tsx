@@ -218,14 +218,14 @@ export function DashboardShell({
         {expanded ? (
           <>
             <div>
-              <p className="text-xs text-slate-400">
+              <p className="text-xs text-slate-300">
                 {t('nav.organization', { defaultValue: 'Organization' })}
               </p>
               <p className="truncate font-medium">{orgName}</p>
             </div>
             {userName && (
               <div>
-                <p className="text-xs text-slate-400">
+                <p className="text-xs text-slate-300">
                   {t('nav.signedIn', { defaultValue: 'Signed in' })}
                 </p>
                 <p className="truncate font-medium text-lx-line">{userName}</p>

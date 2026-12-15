@@ -1142,7 +1142,7 @@ const KeyBlock = memo(function KeyBlock(p: KeyBlockProps) {
               {key.description && <p className="line-clamp-2">{key.description}</p>}
               <div className="flex flex-wrap gap-1">
                 {key.maxLength ? (
-                  <span className="rounded bg-slate-100 px-1">
+                  <span className="rounded bg-slate-100 px-1 text-slate-600">
                     {t('maxLengthShort', { n: key.maxLength })}
                   </span>
                 ) : null}

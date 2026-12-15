@@ -75,9 +75,9 @@ export default function NewProjectPage() {
   return (
     <DashboardShell orgName="" commandPaletteSlot={null} readinessBadgeSlot={null}>
       <div data-testid="create-project-page" className="mx-auto max-w-2xl px-6 py-8">
-        <p className="mb-2 text-sm text-slate-500">Projects / New project</p>
+        <p className="mb-2 text-sm text-slate-600">Projects / New project</p>
         <h1 className="mb-2 text-2xl font-semibold text-slate-900">Create a project</h1>
-        <p className="mb-6 text-sm text-slate-500">
+        <p className="mb-6 text-sm text-slate-600">
           Set up a project, pick your base language and target languages. You can change these
           later.
         </p>
@@ -134,7 +134,7 @@ export default function NewProjectPage() {
               </div>
             )}
           </div>
-          <p className="mt-1 text-xs text-slate-500">
+          <p className="mt-1 text-xs text-slate-600">
             The language your source copy is written in. Can be changed later.
           </p>
         </div>
