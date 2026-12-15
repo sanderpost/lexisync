@@ -288,6 +288,29 @@ export const en = {
       title: 'Publishing failed in {{project}}',
       body: 'Publishing {{version}} of {{project}} failed.',
     },
+    ui: {
+      bell: 'Notifications',
+      bellUnread: 'Notifications, {{count}} unread',
+      title: 'Notifications',
+      empty: 'No notifications yet.',
+      loading: 'Loading notifications…',
+      loadFailed: 'Could not load the notifications.',
+      markAllRead: 'Mark all as read',
+      unread: 'Unread',
+      close: 'Close notifications',
+    },
+    prefs: {
+      title: 'Notifications',
+      intro:
+        'Choose which events notify you, and how. A change is saved at once. This applies to your account in every organization.',
+      eventColumn: 'Event',
+      checkbox: '{{type}}: {{channel}}',
+      loading: 'Loading your notification settings…',
+      loadFailed: 'Could not load your notification settings.',
+      saved: 'Saved.',
+      saveFailed: 'Could not save this change. Try again.',
+      smtpOff: 'Email is not set up on this instance, so no email is sent.',
+    },
     mail: {
       open: 'Open in LexiSync:',
       footer:

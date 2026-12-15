@@ -295,6 +295,30 @@ export const nl: AuthCopy = {
       title: 'Publiceren mislukt in {{project}}',
       body: 'Publiceren van {{version}} van {{project}} is mislukt.',
     },
+    ui: {
+      bell: 'Meldingen',
+      bellUnread: 'Meldingen, {{count}} ongelezen',
+      title: 'Meldingen',
+      empty: 'Nog geen meldingen.',
+      loading: 'Meldingen laden…',
+      loadFailed: 'De meldingen konden niet worden geladen.',
+      markAllRead: 'Alles als gelezen markeren',
+      unread: 'Ongelezen',
+      close: 'Meldingen sluiten',
+    },
+    prefs: {
+      title: 'Meldingen',
+      intro:
+        'Kies bij welke gebeurtenissen je een melding krijgt en hoe. Een wijziging wordt direct opgeslagen. Dit geldt voor je account in elke organisatie.',
+      eventColumn: 'Gebeurtenis',
+      checkbox: '{{type}}: {{channel}}',
+      loading: 'Je meldingsinstellingen laden…',
+      loadFailed: 'Je meldingsinstellingen konden niet worden geladen.',
+      saved: 'Opgeslagen.',
+      saveFailed: 'Deze wijziging kon niet worden opgeslagen. Probeer het opnieuw.',
+      smtpOff:
+        'E-mail is op deze installatie niet ingesteld, dus er worden geen e-mails verstuurd.',
+    },
     mail: {
       open: 'Openen in LexiSync:',
       footer:

@@ -5,6 +5,7 @@ import { useRouter } from 'next/navigation';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { MembersPanel } from '@/components/members-panel';
+import { NotificationPreferencesPanel } from '@/components/notification-preferences-panel';
 
 export function SettingsView(props: { orgName: string; slug: string }) {
   const { t } = useTranslation('dashboard');
@@ -72,6 +73,8 @@ export function SettingsView(props: { orgName: string; slug: string }) {
       </section>
 
       <MembersPanel />
+
+      <NotificationPreferencesPanel />
 
       <section className="rounded-xl border border-red-200 bg-red-50/40 p-4 shadow-sm sm:p-6">
         <h2 className="mb-1 font-semibold text-red-800">
