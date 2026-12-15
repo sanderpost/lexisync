@@ -266,4 +266,50 @@ export const nl: AuthCopy = {
       copy_failed: 'Kopiëren is niet gelukt. Selecteer de sleutel en kopieer hem zelf.',
     },
   },
+  notifications: {
+    types: {
+      invite: 'Uitnodigingen',
+      mention: '@vermeldingen',
+      review_queue: 'Reviewwachtrij',
+      job_done: 'Afgeronde taken',
+      publish_failed: 'Mislukte publicaties',
+    },
+    channels: { in_app: 'In de app', email: 'E-mail' },
+    invite: {
+      title: '{{inviter}} heeft je uitgenodigd voor {{org}}',
+      body: '{{inviter}} heeft je uitgenodigd om lid te worden van {{org}} op LexiSync als {{role}}.',
+    },
+    mention: {
+      title: '{{actor}} heeft je genoemd',
+      body: '{{actor}} heeft je genoemd in een opmerking bij {{key}} in {{project}}.',
+    },
+    review_queue: {
+      title: 'Reviewwachtrij in {{project}}',
+      body: '{{count}} vertalingen in {{project}} wachten op review (grens: {{threshold}}).',
+    },
+    job_done: {
+      title: 'Vertaaltaak klaar in {{project}}',
+      body: 'De vertaaltaak in {{project}} is klaar: {{done}} van {{total}} items vertaald.',
+    },
+    publish_failed: {
+      title: 'Publiceren mislukt in {{project}}',
+      body: 'Publiceren van {{version}} van {{project}} is mislukt.',
+    },
+    ui: {
+      bell: 'Meldingen',
+      bellUnread: 'Meldingen, {{count}} ongelezen',
+      title: 'Meldingen',
+      empty: 'Nog geen meldingen.',
+      loading: 'Meldingen laden…',
+      loadFailed: 'De meldingen konden niet worden geladen.',
+      markAllRead: 'Alles als gelezen markeren',
+      unread: 'Ongelezen',
+      close: 'Meldingen sluiten',
+    },
+    mail: {
+      open: 'Openen in LexiSync:',
+      footer:
+        'Je ontvangt deze e-mail vanwege je meldingsinstellingen. Je kunt ze wijzigen in LexiSync onder Instellingen > Meldingen.',
+    },
+  },
 };
