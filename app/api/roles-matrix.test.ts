@@ -351,6 +351,40 @@ const CASES: Case[] = [
     url: 'http://x/api/publish?projectId=p1&audit=1',
     action: 'read',
   },
+  {
+    name: 'list my tasks',
+    route: () => import('@/app/api/tasks/route'),
+    method: 'GET',
+    action: 'read',
+  },
+  {
+    name: 'list project tasks',
+    route: () => import('@/app/api/projects/[projectId]/tasks/route'),
+    method: 'GET',
+    action: 'read',
+    dynamic: true,
+  },
+  {
+    name: 'create task',
+    route: () => import('@/app/api/projects/[projectId]/tasks/route'),
+    method: 'POST',
+    body: {
+      type: 'translate',
+      languageCode: 'nl',
+      assigneeId: 'u2',
+      deadline: '2026-12-31T00:00:00.000Z',
+      keyIds: ['k1'],
+    },
+    action: 'tasks.manage',
+    dynamic: true,
+  },
+  {
+    name: 'close task',
+    route: () => import('@/app/api/projects/[projectId]/tasks/[taskId]/close/route'),
+    method: 'POST',
+    action: 'tasks.manage',
+    dynamic: true,
+  },
 ];
 
 async function status(c: Case): Promise<number | 'passed'> {

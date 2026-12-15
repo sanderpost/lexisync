@@ -227,6 +227,37 @@ const CASES: Case[] = [
     body: { projectId: 'p1' },
     needs: [['publish']],
   },
+  {
+    name: 'list my tasks',
+    route: () => import('@/app/api/v1/tasks/route'),
+    method: 'GET',
+    needs: [['read']],
+  },
+  {
+    name: 'list project tasks',
+    route: () => import('@/app/api/v1/projects/[projectId]/tasks/route'),
+    method: 'GET',
+    needs: [['read']],
+  },
+  {
+    name: 'create task',
+    route: () => import('@/app/api/v1/projects/[projectId]/tasks/route'),
+    method: 'POST',
+    body: {
+      type: 'translate',
+      languageCode: 'nl',
+      assigneeId: 'u2',
+      deadline: '2026-12-31T00:00:00.000Z',
+      keyIds: ['k1'],
+    },
+    needs: [['tasks.manage']],
+  },
+  {
+    name: 'close task',
+    route: () => import('@/app/api/v1/projects/[projectId]/tasks/[taskId]/close/route'),
+    method: 'POST',
+    needs: [['tasks.manage']],
+  },
 ];
 
 const params = { params: Promise.resolve({ projectId: 'p1', code: 'fr', jobId: 'j1', ns: 'c' }) };

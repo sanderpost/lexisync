@@ -87,6 +87,7 @@ describe('API keys act as their creator', () => {
     expect(a.scopeFor('publish')).toBe('publish');
     expect(a.scopeFor('review')).toBe('translation:write');
     expect(a.scopeFor('project.manage')).toBe('source:write');
+    expect(a.scopeFor('tasks.manage')).toBe('source:write');
     for (const x of [
       'comment',
       'apikeys.manage',

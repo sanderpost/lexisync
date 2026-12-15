@@ -115,6 +115,41 @@ export async function GET() {
           description: 'Full catalog export for offline/AI pipelines',
         },
       },
+      tasks: {
+        listMine: {
+          method: 'GET',
+          path: '/api/v1/tasks?status=open',
+          auth: 'any',
+          description: 'Tasks the key may see, across projects',
+        },
+        list: {
+          method: 'GET',
+          path: '/api/v1/projects/{projectId}/tasks',
+          auth: 'any',
+        },
+        create: {
+          method: 'POST',
+          path: '/api/v1/projects/{projectId}/tasks',
+          auth: 'secret',
+          body: {
+            type: 'translate | review',
+            languageCode: 'nl',
+            assigneeId: 'user id',
+            deadline: '2026-12-31T18:00:00.000Z',
+            keyIds: ['key id'],
+          },
+        },
+        get: {
+          method: 'GET',
+          path: '/api/v1/projects/{projectId}/tasks/{taskId}',
+          auth: 'any',
+        },
+        close: {
+          method: 'POST',
+          path: '/api/v1/projects/{projectId}/tasks/{taskId}/close',
+          auth: 'secret',
+        },
+      },
       versions: {
         list: { method: 'GET', path: '/api/v1/projects/{projectId}/versions', auth: 'any' },
         publish: {
