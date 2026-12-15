@@ -1,5 +1,6 @@
 'use client';
 
+import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -7,6 +8,7 @@ import { MembersPanel } from '@/components/members-panel';
 
 export function SettingsView(props: { orgName: string; slug: string }) {
   const { t } = useTranslation('dashboard');
+  const { t: tAuth } = useTranslation('auth');
   const router = useRouter();
   const [confirmEmail, setConfirmEmail] = useState('');
   const [busy, setBusy] = useState(false);
@@ -58,6 +60,15 @@ export function SettingsView(props: { orgName: string; slug: string }) {
           </div>
           <div></div>
         </dl>
+        <p className="mt-4">
+          <Link
+            href="/settings/api-keys"
+            data-testid="org-api-keys-link"
+            className="text-sm font-medium text-sky-700 hover:underline"
+          >
+            {tAuth('apiKeys.title')}
+          </Link>
+        </p>
       </section>
 
       <MembersPanel />

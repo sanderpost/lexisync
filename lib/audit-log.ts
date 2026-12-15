@@ -11,7 +11,7 @@ export type AuditAction =
   | 'user.make_admin'
   | 'user.revoke_admin';
 
-export async function writeAuditLog(opts: {
+export type AuditLogInput = {
   action: AuditAction | string;
   actorUserId?: string | null;
   actorEmail?: string | null;
@@ -21,21 +21,26 @@ export async function writeAuditLog(opts: {
   ip?: string | null;
   userAgent?: string | null;
   meta?: Prisma.InputJsonValue;
-}) {
+};
+
+/** Row written to AuditLog. Callers inside a transaction use this so a failure rolls the change back. */
+export function auditLogData(opts: AuditLogInput): Prisma.AuditLogCreateInput {
+  return {
+    action: opts.action,
+    actorUserId: opts.actorUserId || undefined,
+    actorEmail: opts.actorEmail || undefined,
+    targetUserId: opts.targetUserId || undefined,
+    targetEmail: opts.targetEmail || undefined,
+    targetName: opts.targetName || undefined,
+    ip: opts.ip || undefined,
+    userAgent: opts.userAgent?.slice(0, 500) || undefined,
+    meta: opts.meta ?? undefined,
+  };
+}
+
+export async function writeAuditLog(opts: AuditLogInput) {
   try {
-    return await prisma.auditLog.create({
-      data: {
-        action: opts.action,
-        actorUserId: opts.actorUserId || undefined,
-        actorEmail: opts.actorEmail || undefined,
-        targetUserId: opts.targetUserId || undefined,
-        targetEmail: opts.targetEmail || undefined,
-        targetName: opts.targetName || undefined,
-        ip: opts.ip || undefined,
-        userAgent: opts.userAgent?.slice(0, 500) || undefined,
-        meta: opts.meta ?? undefined,
-      },
-    });
+    return await prisma.auditLog.create({ data: auditLogData(opts) });
   } catch (e) {
     console.error('[auditLog]', e);
     return null;

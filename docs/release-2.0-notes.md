@@ -30,6 +30,7 @@ instances.
   - **Keys follow their creator.** An API key can never do more than the member who created it
     (a translator's key cannot publish). **Keys with no creator** (the organization keys and
     credentials created before 2.0) are not capped by a role: they stay limited by their scopes only.
+    Settings → API keys (`/settings/api-keys`) lists them and marks them “rotate recommended”.
 - **Stricter TLS for `sslmode=require`** (Prisma 7 / node-pg): see below.
 
 ## Upgrade from 1.1.0

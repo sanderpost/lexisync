@@ -45,6 +45,13 @@ test.describe('accessibility (axe, WCAG A/AA)', () => {
     await expectNoSeriousViolations(page);
   });
 
+  test('organization API keys', async ({ page }) => {
+    await page.goto('/settings/api-keys');
+    await expect(page.getByTestId('org-api-keys')).toBeVisible();
+    await expect(page.getByTestId('legacy-key-secret')).toBeVisible();
+    await expectNoSeriousViolations(page);
+  });
+
   test('members panel with a sent invitation and a pending list (P2-01)', async ({ page }) => {
     await page.goto('/settings');
     await expect(page.getByTestId('member-row').first()).toBeVisible();

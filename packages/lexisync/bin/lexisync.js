@@ -53,7 +53,7 @@ program
 
       if (!apiKey) {
         // Existing organization: API keys are stored hashed, so the server returns null.
-        const settingsUrl = `${base}/settings`;
+        const settingsUrl = `${base}/settings/api-keys`;
         config.set('organizationId', id);
         const message =
           `Organization exists, key not retrievable; create/rotate one at ${settingsUrl} ` +
