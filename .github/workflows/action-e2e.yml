@@ -1,0 +1,184 @@
+# Optional check: the GitHub Action against an app image and Postgres.
+# Not a required status check. It does not replace Image smoke test.
+
+name: Action e2e
+
+on:
+  pull_request:
+    paths:
+      - action.yml
+      - packages/github-action/**
+      - packages/lexisync/**
+      - scripts/action-e2e-seed.mjs
+      - .github/workflows/action-e2e.yml
+      - Dockerfile
+  push:
+    branches: [main]
+    paths:
+      - action.yml
+      - packages/github-action/**
+      - packages/lexisync/**
+      - scripts/action-e2e-seed.mjs
+      - .github/workflows/action-e2e.yml
+      - Dockerfile
+  workflow_dispatch:
+
+concurrency:
+  group: action-e2e-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+permissions:
+  contents: read
+
+jobs:
+  action-e2e:
+    name: Action e2e (image + Postgres)
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: lexisync
+          POSTGRES_PASSWORD: lexisync
+          POSTGRES_DB: lexisync
+        ports: ['5432:5432']
+        options: >-
+          --health-cmd "pg_isready -U lexisync" --health-interval 5s --health-timeout 5s --health-retries 10
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v4
+
+      - name: Build (amd64, load)
+        uses: docker/build-push-action@v7
+        with:
+          context: .
+          file: Dockerfile
+          platforms: linux/amd64
+          load: true
+          tags: lexisync:smoke
+          cache-from: type=gha
+          provenance: false
+
+      - name: Run container
+        run: |
+          docker run -d --name lx --network host \
+            -e DATABASE_URL=postgresql://lexisync:lexisync@127.0.0.1:5432/lexisync \
+            -e SESSION_SECRET=action-e2e-session-secret-0123456789abcdef \
+            -e SELF_HOSTED=true -e LOCAL_AUTH=true \
+            -e NEXT_PUBLIC_APP_URL=http://127.0.0.1:3000 \
+            lexisync:smoke
+          for i in $(seq 1 60); do
+            s=$(docker inspect -f '{{.State.Health.Status}}' lx 2>/dev/null || echo missing)
+            [ "$s" = "healthy" ] && break
+            [ "$(docker inspect -f '{{.State.Running}}' lx)" = true ] || { docker logs lx; exit 1; }
+            sleep 3
+          done
+          docker logs lx
+          [ "$s" = "healthy" ] || { echo "::error::container not healthy ($s)"; exit 1; }
+
+      - name: Seed project and API key
+        id: seed
+        env:
+          BASE_URL: http://127.0.0.1:3000
+        run: node scripts/action-e2e-seed.mjs
+
+      - name: Write locale files
+        run: |
+          mkdir -p locales
+          printf '%s\n' '{"common":{"hello":"Hello","bye":"Bye"}}' > locales/en.json
+          printf '%s\n' '{"common":{"hello":"Hallo"}}' > locales/nl.json
+
+      - name: Sync {lng} files
+        uses: ./
+        with:
+          command: sync
+          format: json-nested
+          path: locales/{lng}.json
+          api-url: http://127.0.0.1:3000
+          api-key: ${{ env.LEXISYNC_API_KEY }}
+          project: ${{ steps.seed.outputs.project-id }}
+          cli-version: workspace
+
+      - name: Pull {lng} files
+        uses: ./
+        with:
+          command: pull
+          format: json-nested
+          path: round1/{lng}.json
+          api-url: http://127.0.0.1:3000
+          api-key: ${{ env.LEXISYNC_API_KEY }}
+          project: ${{ steps.seed.outputs.project-id }}
+          cli-version: workspace
+
+      - name: Check the first pull
+        run: |
+          node --input-type=module -e '
+            import fs from "node:fs";
+            const en = JSON.parse(fs.readFileSync("round1/en.json", "utf8"));
+            const nl = JSON.parse(fs.readFileSync("round1/nl.json", "utf8"));
+            if (en.common.hello !== "Hello" || en.common.bye !== "Bye") {
+              console.error("en mismatch");
+              process.exit(1);
+            }
+            if (nl.common.hello !== "Hallo" || nl.common.bye) {
+              console.error("nl mismatch");
+              process.exit(1);
+            }
+            console.log("pull wrote en and nl");
+          '
+
+      - name: Change Dutch and sync again
+        run: |
+          node --input-type=module -e '
+            import fs from "node:fs";
+            const data = JSON.parse(fs.readFileSync("round1/nl.json", "utf8"));
+            data.common.hello = "Hoi";
+            fs.writeFileSync("round1/nl.json", JSON.stringify(data) + "\n");
+          '
+
+      - name: Sync the edited files
+        uses: ./
+        with:
+          command: sync
+          format: json-nested
+          path: round1/{lng}.json
+          api-url: http://127.0.0.1:3000
+          api-key: ${{ env.LEXISYNC_API_KEY }}
+          project: ${{ steps.seed.outputs.project-id }}
+          cli-version: workspace
+
+      - name: Pull again
+        uses: ./
+        with:
+          command: pull
+          format: json-nested
+          path: round2/{lng}.json
+          api-url: http://127.0.0.1:3000
+          api-key: ${{ env.LEXISYNC_API_KEY }}
+          project: ${{ steps.seed.outputs.project-id }}
+          cli-version: workspace
+
+      - name: Check the round-trip
+        run: |
+          node --input-type=module -e '
+            import fs from "node:fs";
+            const en = JSON.parse(fs.readFileSync("round2/en.json", "utf8"));
+            const nl = JSON.parse(fs.readFileSync("round2/nl.json", "utf8"));
+            if (en.common.hello !== "Hello" || en.common.bye !== "Bye") {
+              console.error("en was not kept");
+              process.exit(1);
+            }
+            if (nl.common.hello !== "Hoi") {
+              console.error("nl was not updated");
+              process.exit(1);
+            }
+            console.log("sync and pull round-trip ok");
+          '
+
+      - name: Logs on failure
+        if: failure()
+        run: docker logs lx || true
