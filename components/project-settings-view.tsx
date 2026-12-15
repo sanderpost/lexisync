@@ -7,6 +7,7 @@ import Link from 'next/link';
 import { ApiKeysManager } from '@/components/api-keys-manager';
 import { ProjectWebhooksPanel } from '@/components/project-webhooks-panel';
 import { LanguageMultiSelect } from '@/components/language-multiselect';
+import { ReviewQueueThreshold } from '@/components/review-queue-threshold';
 
 /**
  * Curated BCP-47 list for project reference-language picker.
@@ -55,12 +56,14 @@ export function ProjectSettingsView({
   referenceLng,
   languageCount,
   languages = [],
+  reviewQueueThreshold = null,
 }: {
   projectId: string;
   projectName: string;
   referenceLng: string;
   languageCount: number;
   languages?: { code: string; name: string; isSource: boolean }[];
+  reviewQueueThreshold?: number | null;
 }) {
   const { t } = useTranslation();
   const router = useRouter();
@@ -210,6 +213,8 @@ export function ProjectSettingsView({
           </button>
         </div>
       </section>
+
+      <ReviewQueueThreshold projectId={projectId} initial={reviewQueueThreshold} />
 
       <p className="mt-4 text-sm text-slate-600">
         {t('projectSettings.intelligenceNote', {

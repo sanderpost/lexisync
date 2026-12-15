@@ -216,6 +216,8 @@ model Project {
   autoTranslateConfig  Json?
   /// Phase 3 style guide. See lib/i18n-intelligence/style.ts
   styleGuide           Json?
+  /// P2-07: notify reviewers when this many translations wait for review. Null = the default (25).
+  reviewQueueThreshold Int?
   webhooks             WebhookEndpoint[]
   namespaces           Namespace[]
   languages            ProjectLanguage[]
