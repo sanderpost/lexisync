@@ -296,7 +296,7 @@ export function MembersPanel() {
                     type="submit"
                     disabled={busy}
                     data-testid="invite-submit"
-                    className="rounded-lg bg-sky-700 px-4 py-2 text-sm font-semibold text-white hover:bg-sky-600 disabled:opacity-50"
+                    className="rounded-lg bg-sky-700 px-4 py-2 text-sm font-semibold text-white hover:bg-sky-800 disabled:opacity-50"
                   >
                     {t('members.invite.submit')}
                   </button>

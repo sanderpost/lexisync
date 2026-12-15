@@ -79,7 +79,7 @@ function InviteInner() {
   const loginHref = '/login?returnTo=' + encodeURIComponent('/invite?token=' + token);
   const link = 'mt-4 inline-block text-sm text-sky-400 hover:underline';
   const button =
-    'w-full rounded-xl bg-sky-700 px-4 py-3 text-sm font-semibold text-white hover:bg-sky-600 disabled:opacity-50';
+    'w-full rounded-xl bg-sky-700 px-4 py-3 text-sm font-semibold text-white hover:bg-sky-800 disabled:opacity-50';
 
   return (
     <main className="flex min-h-screen items-center justify-center bg-slate-950 px-4 text-slate-100">
@@ -147,7 +147,7 @@ function InviteInner() {
                 <Link
                   href={loginHref}
                   data-testid="invite-signin"
-                  className="block w-full rounded-xl bg-sky-700 px-4 py-3 text-center text-sm font-semibold text-white hover:bg-sky-600"
+                  className="block w-full rounded-xl bg-sky-700 px-4 py-3 text-center text-sm font-semibold text-white hover:bg-sky-800"
                 >
                   {t('invite.signInToAccept')}
                 </Link>
