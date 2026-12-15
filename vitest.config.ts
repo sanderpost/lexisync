@@ -60,6 +60,7 @@ export default defineConfig({
         'lib/editor-v2/**/*.ts',
         'lib/key-metadata.ts',
         'lib/password-reset.ts',
+        'lib/totp.ts',
         'lib/members.ts',
         'lib/notifications.ts',
         'lib/notification-events.ts',

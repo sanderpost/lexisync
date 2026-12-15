@@ -75,6 +75,7 @@ instances.
 | `20261215140000_add_job_creator` | Additive, nullable (`TranslateJob.createdById`), no backfill |
 | `20261215150000_add_review_queue_threshold` | Additive, nullable (`Project.reviewQueueThreshold`), no backfill |
 | `20261215160000_add_notification_targets` | Additive (`NotificationTarget`, `NotificationTargetDelivery`) |
+| `20261215170000_add_totp` | Additive, no backfill (`User.totpSecretEnc`, `User.totpEnabledAt`, `User.totpPendingEnc`, `Organization.requireTwoFactor` default false, table `TotpRecoveryCode`) |
 
 ### Prisma 7
 

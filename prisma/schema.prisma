@@ -27,6 +27,12 @@ model User {
   lastLoginAt     DateTime?
   /// UI language chosen with the language switcher while logged in ('en' | 'nl'); null = not set.
   locale          String?
+  /// P2-08: AES-GCM ciphertext of the active TOTP secret (lib/secrets-crypto). Null until 2FA is on.
+  totpSecretEnc   String?      @db.Text
+  /// Set when the user confirms a setup code. Null means two-factor authentication is off.
+  totpEnabledAt   DateTime?
+  /// Ciphertext of a secret that is shown as a QR code and is not active yet.
+  totpPendingEnc  String?      @db.Text
   createdAt       DateTime     @default(now())
   updatedAt       DateTime     @updatedAt
   accounts        Account[]
@@ -35,6 +41,7 @@ model User {
   passwordResetTokens PasswordResetToken[]
   notifications Notification[]
   notificationPreferences NotificationPreference[]
+  totpRecoveryCodes TotpRecoveryCode[]
 
   @@map("User")
 }
@@ -103,6 +110,19 @@ model PasswordResetAttempt {
   @@index([email, createdAt])
   @@index([ip, createdAt])
   @@map("PasswordResetAttempt")
+}
+
+/// P2-08: one-time recovery code for TOTP. Only the SHA-256 of the normalized code is stored.
+model TotpRecoveryCode {
+  id        String    @id @default(cuid())
+  userId    String
+  user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  codeHash  String
+  usedAt    DateTime?
+  createdAt DateTime  @default(now())
+
+  @@index([userId])
+  @@map("TotpRecoveryCode")
 }
 
 model Account {
@@ -186,6 +206,8 @@ model Organization {
   // ── Phase 3 AI concurrency ─────────────────────────────────────────────
   /// Maximum concurrent AI provider calls for this org.
   aiConcurrency       Int                      @default(2)
+  /// P2-08: when true, members without two-factor authentication are guided to set it up.
+  requireTwoFactor    Boolean                  @default(false)
   createdAt           DateTime                 @default(now())
   updatedAt           DateTime                 @updatedAt
   projects            Project[]
