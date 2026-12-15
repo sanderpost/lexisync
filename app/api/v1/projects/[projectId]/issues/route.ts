@@ -64,7 +64,7 @@ export async function GET(req: Request, ctx: Ctx) {
 
 /** PATCH — resolve/ignore issue { id, status: resolved|ignored|open } */
 export async function PATCH(req: Request, ctx: Ctx) {
-  const auth = await authenticateRequest(req, 'write');
+  const auth = await authenticateRequest(req, 'write', 'review');
   if ('error' in auth) return auth.error;
   const { projectId } = await ctx.params;
   const project = await requireProject(auth.org.id, projectId);

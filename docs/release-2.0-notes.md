@@ -19,6 +19,17 @@ instances.
     and `GET /api/org` return previews. `POST /api/organizations` returns `null` keys when it
     reuses an existing organization.
   - The migration **cannot be reversed**. **Take a database snapshot before upgrading.**
+- **Roles (behaviour change): existing members become managers.** 2.0 has seven roles (owner,
+  admin, manager, developer, translator, reviewer, viewer). Migration
+  `20261215120000_member_role_to_manager` rewrites every stored role `member` (memberships and
+  open invitations) to `manager`, the role with the rights `member` had. Owners and admins are
+  unchanged.
+  - **Snapshot the database first, and record the role counts before and after**:
+    `SELECT role, count(*) FROM "Membership" GROUP BY role;` (the migration cannot be told
+    apart from managers created later, so the counts are your rollback record).
+  - **Keys follow their creator.** An API key can never do more than the member who created it
+    (a translator's key cannot publish). **Keys with no creator** (the organization keys and
+    credentials created before 2.0) are not capped by a role: they stay limited by their scopes only.
 - **Stricter TLS for `sslmode=require`** (Prisma 7 / node-pg): see below.
 
 ## Upgrade from 1.1.0
@@ -42,6 +53,9 @@ instances.
 | `20261214100000_add_password_reset` | Additive (`User.sessionsValidAfter`, `PasswordResetToken`, `PasswordResetAttempt`) |
 | `20261214200000_add_replica_stores` | Additive (`RateLimitBucket`, `PresenceEntry`) |
 | `20261215000000_add_user_locale` | Additive, nullable (`User.locale`) |
+| `20261215100000_add_invitations` | Additive (`Invitation`, nullable `ApiCredential.createdById`) |
+| `20261215110000_add_member_languages` | Additive (`Membership.languages`, `Invitation.languages`) |
+| `20261215120000_member_role_to_manager` | **Data-changing**: roles `member` become `manager` (memberships and invitations); snapshot first, record role counts before and after |
 
 ### Prisma 7
 

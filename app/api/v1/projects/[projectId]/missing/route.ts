@@ -1,5 +1,12 @@
 import prisma from '@/lib/prisma';
-import { authenticateRequest, apiOk, apiError, corsPreflight, requireProject } from '@/lib/api';
+import {
+  authenticateRequest,
+  apiOk,
+  apiError,
+  apiRoleGate,
+  corsPreflight,
+  requireProject,
+} from '@/lib/api';
 import { ensureKey, writeTranslationValue } from '@/lib/revisions';
 import { rateLimit } from '@/lib/rate-limit';
 
@@ -40,6 +47,13 @@ export async function POST(req: Request, ctx: Ctx) {
     languageCode === project.referenceLng ? 'source:write' : 'translation:write',
   );
   if ('error' in preciseAuth) return preciseAuth.error;
+  // Reports keys that are missing: creates keys, and values in this language (P2-02).
+  const roleDenied =
+    apiRoleGate(preciseAuth.org, 'keys.write') ??
+    (languageCode === project.referenceLng
+      ? null
+      : apiRoleGate(preciseAuth.org, 'translate', languageCode));
+  if (roleDenied) return roleDenied;
   if (!(await rateLimit({ key: `v1write:${auth.org.id}`, limit: 300, windowMs: 3_600_000 })).ok) {
     return apiError('rate_limited', 'Too many writes', 429);
   }

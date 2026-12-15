@@ -1,4 +1,12 @@
-import { authenticateRequest, apiOk, apiError, corsPreflight, requireProject } from '@/lib/api';
+import {
+  authenticateRequest,
+  apiOk,
+  apiError,
+  apiGate,
+  apiGateAll,
+  corsPreflight,
+  requireProject,
+} from '@/lib/api';
 import { applyReview, type ReviewAction } from '@/lib/review';
 
 export const runtime = 'nodejs';
@@ -40,6 +48,24 @@ export async function POST(req: Request, ctx: Ctx) {
   if (!action || !['approve', 'reject', 'reopen', 'edit_and_approve'].includes(action)) {
     return apiError('validation_error', 'action must be approve|reject|reopen|edit_and_approve');
   }
+
+  // Reviewers review in their languages only (P2-02).
+  const reviewLang =
+    body.languageCode ??
+    (body.translationId
+      ? (
+          await (
+            await import('@/lib/prisma')
+          ).default.translation.findUnique({
+            where: { id: body.translationId },
+            select: { languageCode: true },
+          })
+        )?.languageCode
+      : undefined);
+  const denied = reviewLang
+    ? apiGate(auth.org, 'review', reviewLang)
+    : apiGateAll(auth.org, 'review');
+  if (denied) return denied;
 
   try {
     let keyId = body.keyId;

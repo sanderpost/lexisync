@@ -64,6 +64,7 @@ export default defineConfig({
         'lib/permissions.ts',
         'lib/safe-return-to.ts',
         'lib/authz.ts',
+        'lib/access.ts',
         'lib/smtp.ts',
         'packages/lexisync/lib/**/*.js',
         'packages/lexisync-react/src/createI18n.ts',

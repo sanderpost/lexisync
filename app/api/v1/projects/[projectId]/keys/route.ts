@@ -1,5 +1,12 @@
 import prisma from '@/lib/prisma';
-import { authenticateRequest, apiOk, apiError, corsPreflight, requireProject } from '@/lib/api';
+import {
+  authenticateRequest,
+  apiRoleGate,
+  apiOk,
+  apiError,
+  corsPreflight,
+  requireProject,
+} from '@/lib/api';
 import { checkWriteBudget } from '@/lib/write-limits';
 import { writeTranslationValue } from '@/lib/revisions';
 import {
@@ -182,6 +189,19 @@ export async function POST(req: Request, ctx: Ctx) {
   const newKeyCount = ids.filter((id) => !existingSet.has(id)).length;
   const values = normalized.filter((n) => n.value !== undefined).map((n) => n.value as string);
 
+  // Making keys or editing their metadata is for whoever may edit keys; values per language (P2-02).
+  if (newKeyCount > 0 || metaByIdentifier.size > 0) {
+    const keyDenied = apiRoleGate(preciseAuth.org, 'keys.write');
+    if (keyDenied) return keyDenied;
+  }
+  for (const lng of new Set(valueLanguages)) {
+    const valueDenied =
+      lng === project.referenceLng
+        ? apiRoleGate(preciseAuth.org, 'keys.write')
+        : apiRoleGate(preciseAuth.org, 'translate', lng);
+    if (valueDenied) return valueDenied;
+  }
+
   const budget = await checkWriteBudget({
     orgId: auth.org.id,
     newKeyCount,
@@ -231,7 +251,7 @@ export async function POST(req: Request, ctx: Ctx) {
 }
 
 export async function DELETE(req: Request, ctx: Ctx) {
-  const auth = await authenticateRequest(req, 'write');
+  const auth = await authenticateRequest(req, 'write', 'keys.write');
   if ('error' in auth) return auth.error;
   const { projectId } = await ctx.params;
   const project = await requireProject(auth.org.id, projectId);

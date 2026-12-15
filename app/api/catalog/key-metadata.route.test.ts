@@ -24,6 +24,7 @@ vi.mock('@/lib/api', async () => {
   const { NextResponse } = await import('next/server');
   return {
     authenticateRequest: async () => ({ org: { id: 'o1' } }),
+    apiRoleGate: () => null,
     requireProject: async () => ({ id: 'p1', referenceLng: 'en' }),
     apiOk: (data: unknown, init?: { status?: number }) =>
       NextResponse.json(data, { status: init?.status ?? 200 }),

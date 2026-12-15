@@ -39,7 +39,7 @@ export async function GET(req: Request, ctx: Ctx) {
 }
 
 export async function DELETE(req: Request, ctx: Ctx) {
-  const auth = await authenticateRequest(req, 'write');
+  const auth = await authenticateRequest(req, 'write', 'keys.write');
   if ('error' in auth) return auth.error;
   const { projectId, ns: raw } = await ctx.params;
   const name = decodeURIComponent(raw);

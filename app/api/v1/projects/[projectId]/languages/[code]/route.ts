@@ -10,7 +10,7 @@ export async function OPTIONS() {
 }
 
 export async function DELETE(req: Request, ctx: Ctx) {
-  const auth = await authenticateRequest(req, 'write');
+  const auth = await authenticateRequest(req, 'write', 'project.manage');
   if ('error' in auth) return auth.error;
   const { projectId, code: raw } = await ctx.params;
   const code = decodeURIComponent(raw).toLowerCase();
