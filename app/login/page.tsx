@@ -126,6 +126,7 @@ function LoginInner() {
         body: JSON.stringify({
           email,
           password,
+          returnTo,
           ...(mode === 'register' || bootstrap ? { name } : {}),
         }),
       });
@@ -139,7 +140,7 @@ function LoginInner() {
               : 'loginFailed',
         );
       }
-      window.location.href = returnTo;
+      window.location.href = body.totpRequired ? '/login/two-factor' : returnTo;
     } catch (err) {
       setLocalError(err instanceof Error ? err.message : 'loginFailed');
     } finally {

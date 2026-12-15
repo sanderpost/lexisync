@@ -177,6 +177,12 @@ export default async function AdminPage() {
     redirect('/login?returnTo=/admin');
   }
 
+  if (session.organizationId) {
+    const { twoFactorGatePath } = await import('@/lib/two-factor-gate');
+    const gate = await twoFactorGatePath(session.userId, session.organizationId);
+    if (gate) redirect(gate);
+  }
+
   const admin = await requirePlatformAdmin();
   if (!admin) {
     redirect('/dashboard');

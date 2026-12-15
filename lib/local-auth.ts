@@ -41,6 +41,8 @@ export type LocalUserResult = {
     isPlatformAdmin: boolean;
   };
   organizationId: string;
+  /** Password was correct and a TOTP or recovery code is still required. */
+  totpRequired?: boolean;
 };
 
 export async function registerLocalUser(opts: {
@@ -111,6 +113,7 @@ export async function loginLocalUser(opts: {
       isPlatformAdmin: true,
       passwordHash: true,
       disabledAt: true,
+      totpEnabledAt: true,
     },
   });
   if (!user || user.disabledAt) throw new Error('invalid_credentials');
@@ -119,10 +122,14 @@ export async function loginLocalUser(opts: {
     throw new Error('invalid_credentials');
   }
 
-  await prisma.user.update({
-    where: { id: user.id },
-    data: { lastLoginAt: new Date() },
-  });
+  const totpRequired = Boolean(user.totpEnabledAt);
+  // The second factor has not succeeded yet, so this is not a completed login.
+  if (!totpRequired) {
+    await prisma.user.update({
+      where: { id: user.id },
+      data: { lastLoginAt: new Date() },
+    });
+  }
 
   const organizationId = await ensureOrgForUser(user.id, user.email, user.name);
   return {
@@ -134,6 +141,7 @@ export async function loginLocalUser(opts: {
       isPlatformAdmin: user.isPlatformAdmin,
     },
     organizationId,
+    totpRequired,
   };
 }
 

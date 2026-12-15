@@ -97,6 +97,10 @@ export const en = {
     remove: 'Remove',
     removeConfirm: 'Remove {{name}}? Their API keys for this organization are revoked.',
     removeYes: 'Yes, remove',
+    resetTotp: 'Reset two-factor authentication',
+    resetTotpConfirm:
+      'Reset two-factor authentication for {{name}}? They sign in with a password only until they set it up again.',
+    resetTotpYes: 'Yes, reset',
     cancel: 'Cancel',
     limit: 'This organization can have at most {{max}} members, including pending invitations.',
     languages: 'Languages',
@@ -136,6 +140,8 @@ export const en = {
       last_owner: 'An organization needs at least one owner.',
       not_found: 'This member or invitation no longer exists.',
       rate_limited: 'Too many invitations. Try again later.',
+      self: 'You cannot reset your own two-factor authentication here.',
+      not_enabled: 'This member does not have two-factor authentication on.',
     },
   },
   invite: {
@@ -290,6 +296,15 @@ export const en = {
       openai: 'OpenAI',
     },
   },
+  projectWebhooks: {
+    errors: {
+      invalid_url: 'This is not a valid webhook URL.',
+      not_http: 'The webhook URL must start with http:// or https://.',
+      credentials: 'The webhook URL must not contain a username or password.',
+      blocked_address:
+        'This webhook URL points to a private or internal address, which is not allowed. The operator of this LexiSync can allow it with WEBHOOK_ALLOW_PRIVATE_HOSTS.',
+    },
+  },
   notifications: {
     types: {
       invite: 'Invitations',
@@ -434,6 +449,45 @@ export const en = {
       open: 'Open in LexiSync:',
       footer:
         'You receive this email because of your notification settings. You can change them in LexiSync under Settings > Notifications.',
+    },
+  },
+  totp: {
+    title: 'Two-factor authentication',
+    intro: 'Add an authenticator app as an extra step when you sign in.',
+    off: 'Two-factor authentication is off.',
+    on: 'Two-factor authentication is on.',
+    loading: 'Loading two-factor settings…',
+    loadFailed: 'Could not load two-factor settings.',
+    start: 'Set up two-factor authentication',
+    qrAlt: 'QR code for the authenticator app',
+    manual: 'Or enter this secret manually',
+    code: 'Verification code',
+    confirm: 'Confirm and show recovery codes',
+    working: 'Please wait…',
+    cancel: 'Cancel',
+    recoveryTitle: 'Save your recovery codes',
+    recoveryBody:
+      'These 10 codes are shown once. Each code works one time if you lose the authenticator app. Store them somewhere safe.',
+    recoveryDone: 'I have saved these codes',
+    disable: 'Turn off two-factor authentication',
+    disableHelp: 'Enter a current verification code or a recovery code.',
+    signInTitle: 'Check your authenticator',
+    signInIntro: 'Enter the code from your authenticator app, or a recovery code.',
+    signInSubmit: 'Continue',
+    signInBack: 'Back to sign in',
+    requiredBanner:
+      'This organization requires two-factor authentication. Set it up to keep using LexiSync.',
+    orgLabel: 'Require two-factor authentication',
+    orgHelp: 'People without it are guided here to set it up.',
+    error: {
+      generic: 'That did not work. Try again.',
+      already_enabled: 'Two-factor authentication is already on.',
+      not_pending: 'Start the setup again.',
+      invalid_code: 'That code is not valid.',
+      rate_limited: 'Too many attempts. Try again later.',
+      unauthorized: 'Sign in again to continue.',
+      totp_expired: 'This sign-in step has expired. Sign in again.',
+      forbidden: 'Only an owner or an admin can change this.',
     },
   },
 } as const;

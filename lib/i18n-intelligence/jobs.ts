@@ -31,7 +31,7 @@ import {
   shouldEnqueueOnSourceWrite,
 } from './policy';
 import { parseStyleGuide, styleGuideHash } from './style';
-import { filterGlossaryForLang } from './glossary';
+import { filterGlossaryForLang, type GlossaryInflection } from './glossary';
 import { buildItemContext, buildTranslateSystemExtras } from './context';
 import { lookupTm, bumpTmHitCount, upsertTmFromApproved } from './tm-store';
 import { getProvider } from './providers/registry';
@@ -585,6 +585,7 @@ export async function processTranslateSegment(
             glossaryTermIds: glossaryTerms.map((g) => g.id),
             providerSourceHash: hashSource(it.sourceText),
             contentStatus,
+            glossaryInflection: hit.glossaryInflection,
           });
           handled.add(it.id);
           written += 1;
@@ -968,6 +969,8 @@ async function applyProviderWrite(opts: {
   glossaryTermIds: string[];
   providerSourceHash: string;
   contentStatus?: 'draft';
+  /** Required terms present only in an inflected form: save, and flag for review. */
+  glossaryInflection?: GlossaryInflection[];
 }): Promise<void> {
   await writeTranslationValue({
     projectId: opts.projectId,
@@ -990,6 +993,14 @@ async function applyProviderWrite(opts: {
       sourceRevisionId: opts.item.sourceRevisionId || undefined,
     },
   });
+  await syncGlossaryInflectionIssue({
+    projectId: opts.projectId,
+    keyId: opts.item.keyId,
+    languageCode: opts.item.languageCode,
+    jobId: opts.jobId,
+    providerId: opts.providerId,
+    inflections: opts.glossaryInflection,
+  });
   await prisma.translateJobItem.update({
     where: { id: opts.item.id },
     data: {
@@ -1002,7 +1013,62 @@ async function applyProviderWrite(opts: {
         provider: opts.providerId,
         model: opts.model,
         confidence: opts.confidence,
+        ...(opts.glossaryInflection?.length ? { glossaryInflection: true } : {}),
       } as unknown as Prisma.InputJsonValue,
+    },
+  });
+}
+
+/**
+ * The "check glossary term" review flag: one open QualityIssue per
+ * key + language (code glossary_inflection, warning). A new machine write
+ * for the same cell replaces it: flagged again when it is still inflected,
+ * resolved when the new text uses the exact term.
+ */
+async function syncGlossaryInflectionIssue(opts: {
+  projectId: string;
+  keyId: string;
+  languageCode: string;
+  jobId: string;
+  providerId: string;
+  inflections: GlossaryInflection[] | undefined;
+}): Promise<void> {
+  const where = {
+    projectId: opts.projectId,
+    keyId: opts.keyId,
+    languageCode: opts.languageCode,
+    code: 'glossary_inflection',
+    status: 'open',
+  };
+  if (!opts.inflections?.length) {
+    await prisma.qualityIssue.updateMany({
+      where,
+      data: { status: 'resolved', resolvedAt: new Date() },
+    });
+    return;
+  }
+  const first = opts.inflections[0];
+  const message = 'Check glossary term: "' + first.expected + '" → "' + first.found + '"';
+  const meta = {
+    jobId: opts.jobId,
+    provider: opts.providerId,
+    terms: opts.inflections,
+  } as unknown as Prisma.InputJsonValue;
+  const open = await prisma.qualityIssue.findFirst({ where, select: { id: true } });
+  if (open) {
+    await prisma.qualityIssue.update({ where: { id: open.id }, data: { message, meta } });
+    return;
+  }
+  await prisma.qualityIssue.create({
+    data: {
+      projectId: opts.projectId,
+      keyId: opts.keyId,
+      languageCode: opts.languageCode,
+      code: 'glossary_inflection',
+      severity: 'warning',
+      message,
+      meta,
+      status: 'open',
     },
   });
 }

@@ -427,4 +427,101 @@ describe('task assigned', () => {
     });
     expect(notify).not.toHaveBeenCalled();
   });
+
+  it('uses the email when the actor has no name, and stays quiet when the lookup fails', async () => {
+    const err = vi.spyOn(console, 'error').mockImplementation(() => {});
+    db.user.findUnique.mockResolvedValue({ name: '  ', email: 'ann@x.nl' });
+    await notifyTaskAssigned({
+      organizationId: 'o1',
+      projectId: 'p1',
+      projectName: 'Web',
+      taskId: 't1',
+      assigneeId: 'u2',
+      actorUserId: 'u1',
+      type: 'translate',
+      languageCode: 'nl',
+      deadline: new Date('2026-12-31T00:00:00.000Z'),
+    });
+    expect(notify).toHaveBeenCalledWith(
+      expect.objectContaining({ params: expect.objectContaining({ actor: 'ann@x.nl' }) }),
+    );
+
+    notify.mockClear();
+    db.user.findUnique.mockResolvedValue(null);
+    await notifyTaskAssigned({
+      organizationId: 'o1',
+      projectId: 'p1',
+      projectName: 'Web',
+      taskId: 't2',
+      assigneeId: 'u2',
+      actorUserId: 'u1',
+      type: 'translate',
+      languageCode: 'nl',
+      deadline: new Date('2026-12-31T00:00:00.000Z'),
+    });
+    expect(notify).toHaveBeenCalledWith(
+      expect.objectContaining({ params: expect.objectContaining({ actor: '' }) }),
+    );
+
+    notify.mockClear();
+    db.user.findUnique.mockResolvedValue({ name: null, email: '' });
+    await notifyTaskAssigned({
+      organizationId: 'o1',
+      projectId: 'p1',
+      projectName: 'Web',
+      taskId: 't2b',
+      assigneeId: 'u2',
+      actorUserId: 'u1',
+      type: 'translate',
+      languageCode: 'nl',
+      deadline: new Date('2026-12-31T00:00:00.000Z'),
+    });
+    expect(notify).toHaveBeenCalledWith(
+      expect.objectContaining({ params: expect.objectContaining({ actor: '' }) }),
+    );
+
+    notify.mockClear();
+    await notifyTaskAssigned({
+      organizationId: 'o1',
+      projectId: 'p1',
+      projectName: 'Web',
+      taskId: 't3',
+      assigneeId: 'u2',
+      actorUserId: null,
+      type: 'review',
+      languageCode: 'de',
+      deadline: new Date('2026-12-31T00:00:00.000Z'),
+    });
+    expect(notify).toHaveBeenCalledWith(
+      expect.objectContaining({ params: expect.objectContaining({ actor: '' }) }),
+    );
+
+    notify.mockRejectedValueOnce(new Error('db down'));
+    await notifyTaskAssigned({
+      organizationId: 'o1',
+      projectId: 'p1',
+      projectName: 'Web',
+      taskId: 't4',
+      assigneeId: 'u2',
+      actorUserId: null,
+      type: 'review',
+      languageCode: 'de',
+      deadline: new Date('2026-12-31T00:00:00.000Z'),
+    });
+    notify.mockRejectedValueOnce('nope');
+    await notifyTaskAssigned({
+      organizationId: 'o1',
+      projectId: 'p1',
+      projectName: 'Web',
+      taskId: 't5',
+      assigneeId: 'u2',
+      actorUserId: null,
+      type: 'review',
+      languageCode: 'de',
+      deadline: new Date('2026-12-31T00:00:00.000Z'),
+    });
+    expect(err).toHaveBeenCalledWith('[notify] task assigned failed', 'db down');
+    expect(err).toHaveBeenCalledWith('[notify] task assigned failed', 'nope');
+    err.mockRestore();
+  });
 });

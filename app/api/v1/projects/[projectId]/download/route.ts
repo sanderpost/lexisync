@@ -8,6 +8,7 @@ import {
   listProjectLanguages,
 } from '@/lib/api';
 import { buildWorkingNamespace, getPublishedNamespace } from '@/lib/catalog';
+import { renderFormatDownload, type NestedCatalog } from '@/lib/formats/exchange';
 
 export const runtime = 'nodejs';
 
@@ -21,9 +22,10 @@ export async function OPTIONS() {
  * Full catalog download — primary endpoint for AI products and offline builds.
  * format=nested → { ns: { key: value } } per language
  * format=flat → { "ns:key": value }
+ * any lib/formats id → files[] (utf-8 or base64) plus warnings
  */
 export async function GET(req: Request, ctx: Ctx) {
-  const auth = await authenticateRequest(req, 'read');
+  const auth = await authenticateRequest(req, 'read', 'read');
   if ('error' in auth) return auth.error;
   const { projectId } = await ctx.params;
   const project = await requireProject(auth.org.id, projectId);
@@ -31,7 +33,7 @@ export async function GET(req: Request, ctx: Ctx) {
 
   const { searchParams } = new URL(req.url);
   const version = searchParams.get('version') || 'latest';
-  const format = (searchParams.get('format') || 'nested') as 'nested' | 'flat';
+  const format = searchParams.get('format') || 'nested';
   const languageFilter = searchParams.get('language')?.toLowerCase();
   const namespaceFilter = searchParams.get('namespace');
 
@@ -64,42 +66,45 @@ export async function GET(req: Request, ctx: Ctx) {
     namespaces = [...new Set(published.map((p) => p.namespace as string))];
   }
 
-  const catalog: Record<string, unknown> = {};
-
+  const nested: NestedCatalog = {};
   for (const lang of languages) {
-    if (format === 'flat') {
-      const flat: Record<string, string> = {};
-      for (const ns of namespaces) {
-        const data =
-          version === 'latest'
-            ? await buildWorkingNamespace(projectId, ns, lang)
-            : (await getPublishedNamespace(projectId, version, lang, ns)) || {};
-        for (const [k, v] of Object.entries(data)) {
-          flat[`${ns}:${k}`] = v;
-        }
-      }
-      catalog[lang] = flat;
-    } else {
-      const nested: Record<string, Record<string, string>> = {};
-      for (const ns of namespaces) {
-        nested[ns] =
-          version === 'latest'
-            ? await buildWorkingNamespace(projectId, ns, lang)
-            : (await getPublishedNamespace(projectId, version, lang, ns)) || {};
-      }
-      catalog[lang] = nested;
+    nested[lang] = {};
+    for (const ns of namespaces) {
+      nested[lang][ns] =
+        version === 'latest'
+          ? await buildWorkingNamespace(projectId, ns, lang)
+          : (await getPublishedNamespace(projectId, version, lang, ns)) || {};
     }
   }
 
-  return apiOk({
+  const base = {
     projectId,
     projectName: project.name,
     referenceLng: project.referenceLng,
     version,
     format,
-    languages: Object.keys(catalog),
+    languages: Object.keys(nested),
     namespaces,
-    catalog,
     downloadedAt: new Date().toISOString(),
-  });
+  };
+
+  if (format === 'nested' || format === 'flat') {
+    const catalog =
+      format === 'flat'
+        ? Object.fromEntries(
+            Object.entries(nested).map(([lang, namespaces]) => {
+              const flat: Record<string, string> = {};
+              for (const [ns, keys] of Object.entries(namespaces)) {
+                for (const [key, value] of Object.entries(keys)) flat[`${ns}:${key}`] = value;
+              }
+              return [lang, flat];
+            }),
+          )
+        : nested;
+    return apiOk({ ...base, catalog });
+  }
+
+  const rendered = renderFormatDownload(format, nested, { sourceLanguage: project.referenceLng });
+  if ('error' in rendered) return apiError('bad_request', rendered.error, 400);
+  return apiOk({ ...base, ...rendered });
 }

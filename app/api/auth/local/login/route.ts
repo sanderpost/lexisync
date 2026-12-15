@@ -3,12 +3,13 @@ import { loginLocalUser } from '@/lib/local-auth';
 import { recordLoginEvent } from '@/lib/audit-log';
 import { clientIp } from '@/lib/rate-limit';
 import { checkAuthRateLimit } from '@/lib/auth-rate-limit';
-import { startLoginSession } from '@/lib/session';
+import { safeReturnTo } from '@/lib/safe-return-to';
+import { startLoginSession, startTotpChallenge } from '@/lib/session';
 
 export const runtime = 'nodejs';
 
 export async function POST(req: Request) {
-  let body: { email?: string; password?: string };
+  let body: { email?: string; password?: string; returnTo?: unknown };
   try {
     body = await req.json();
   } catch {
@@ -26,6 +27,19 @@ export async function POST(req: Request) {
       email: body.email || '',
       password: body.password || '',
     });
+    if (result.totpRequired) {
+      // Password was correct. The session stays logged out until the second factor.
+      await startTotpChallenge({
+        userId: result.user.id,
+        email: result.user.email,
+        name: result.user.name || undefined,
+        image: result.user.image || undefined,
+        organizationId: result.organizationId,
+        returnTo: safeReturnTo(body.returnTo),
+        provider: 'local',
+      });
+      return NextResponse.json({ ok: true, totpRequired: true });
+    }
     await startLoginSession({
       userId: result.user.id,
       email: result.user.email,

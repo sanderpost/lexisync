@@ -12,6 +12,7 @@ const {
   publishVersion,
   listVersions,
   cdnUrl,
+  downloadCatalog,
 } = require('../lib/client');
 const { reportMissingPlurals } = require('../lib/plurals');
 
@@ -27,6 +28,77 @@ function apiBase() {
     );
   }
   return resolveApiUrl(url);
+}
+
+/** csv, xlsx and xcstrings are one file for every language. */
+const ONE_FILE_FORMATS = new Set(['csv', 'xlsx', 'xcstrings']);
+
+function optionPassed(flags) {
+  return process.argv.some(
+    (arg) => flags.includes(arg) || flags.some((flag) => arg.startsWith(`${flag}=`)),
+  );
+}
+
+function patternFiles(pattern) {
+  if (pattern.split('{lng}').length !== 2) {
+    return { error: 'The path pattern must contain {lng} once.' };
+  }
+  const absolute = path.resolve(pattern);
+  const parts = absolute.split(path.sep);
+  const index = parts.findIndex((part) => part.includes('{lng}'));
+  const [prefix, suffix] = parts[index].split('{lng}');
+  const directory = parts.slice(0, index).join(path.sep) || path.sep;
+  const rest = parts.slice(index + 1);
+  if (!fs.existsSync(directory) || !fs.statSync(directory).isDirectory()) return { files: [] };
+  const files = [];
+  for (const name of fs.readdirSync(directory)) {
+    if (!name.startsWith(prefix) || (suffix && !name.endsWith(suffix))) continue;
+    const language = suffix
+      ? name.slice(prefix.length, name.length - suffix.length)
+      : name.slice(prefix.length);
+    if (!language || language === '.' || language === '..' || /[\\/]/.test(language)) continue;
+    const filePath = path.join(directory, name, ...rest);
+    let stat;
+    try {
+      stat = fs.statSync(filePath);
+    } catch {
+      continue;
+    }
+    if (!stat.isFile()) continue;
+    files.push({ language, filePath });
+  }
+  files.sort((a, b) => a.language.localeCompare(b.language));
+  return { files };
+}
+
+function pathLanguage(language) {
+  if (!language || /[\\/]/.test(language) || language.includes('..')) return null;
+  return language;
+}
+
+async function syncOneFile({ filePath, language, projectId, format, strictPlurals, apiKey }) {
+  const binary = format === 'xlsx';
+  const file = fs.readFileSync(filePath);
+  const data = format ? undefined : JSON.parse(file.toString('utf8'));
+  console.log(`Syncing ${filePath} → project ${projectId} (${language}) [latest]...`);
+  const response = await axios.post(
+    `${apiBase()}/api/sync`,
+    format
+      ? {
+          projectId,
+          languageCode: language,
+          format,
+          encoding: binary ? 'base64' : 'utf-8',
+          raw: binary ? file.toString('base64') : file.toString('utf8'),
+        }
+      : { projectId, languageCode: language, data },
+    { headers: { 'x-api-key': apiKey } },
+  );
+  console.log('Sync complete:', response.data);
+  for (const warning of response.data.warnings || []) {
+    console.error(`Warning: ${warning.message}`);
+  }
+  return reportMissingPlurals(language, response.data.locale || data, { strict: strictPlurals });
 }
 
 program
@@ -90,10 +162,22 @@ program
 
 program
   .command('sync')
-  .description('Upload a local JSON locale file to the working copy (latest)')
-  .option('-f, --file <path>', 'Path to local JSON file', './locales.json')
+  .description('Upload a local locale file to the working copy (latest)')
+  .option(
+    '-f, --file <path>',
+    'Locale file, or a pattern such as ./locales/{lng}.json',
+    './locales.json',
+  )
   .option('-p, --project <id>', 'Project ID (or set in config)')
-  .option('-l, --lang <code>', 'Language code', 'en')
+  .option(
+    '-l, --lang <code>',
+    'Language code. With {lng} this filters; otherwise the default is en',
+    'en',
+  )
+  .option(
+    '--format <id>',
+    'File format (json-nested, yaml, po, xliff-1.2, android-xml, strings, csv, xlsx, ...)',
+  )
   .option(
     '--strict-plurals',
     'Exit 1 when a CLDR plural form is missing (i18next falls back to _other)',
@@ -115,20 +199,39 @@ program
     }
 
     try {
-      const filePath = path.resolve(options.file);
-      const data = JSON.parse(fs.readFileSync(filePath, 'utf8'));
-      console.log(`Syncing ${filePath} → project ${projectId} (${options.lang}) [latest]...`);
-
-      const response = await axios.post(
-        `${apiBase()}/api/sync`,
-        { projectId, languageCode: options.lang, data },
-        { headers: { 'x-api-key': apiKey } },
-      );
-
-      console.log('Sync complete:', response.data);
-      const pluralExit = reportMissingPlurals(options.lang, data, {
-        strict: options.strictPlurals,
-      });
+      const targets = options.file.includes('{lng}')
+        ? patternFiles(options.file)
+        : { files: [{ language: options.lang, filePath: path.resolve(options.file) }] };
+      if (targets.error) {
+        console.error(`Error: ${targets.error}`);
+        process.exitCode = 1;
+        return;
+      }
+      let files = targets.files;
+      if (options.file.includes('{lng}') && optionPassed(['-l', '--lang'])) {
+        files = files.filter((file) => file.language === options.lang);
+      }
+      if (!files.length) {
+        console.error(
+          options.file.includes('{lng}') && optionPassed(['-l', '--lang'])
+            ? `Error: No file matched ${options.file} for language ${options.lang}.`
+            : `Error: No files matched ${options.file}.`,
+        );
+        process.exitCode = 1;
+        return;
+      }
+      let pluralExit = 0;
+      for (const file of files) {
+        const code = await syncOneFile({
+          filePath: file.filePath,
+          language: file.language,
+          projectId,
+          format: options.format,
+          strictPlurals: options.strictPlurals,
+          apiKey,
+        });
+        if (code) pluralExit = code;
+      }
       if (pluralExit) process.exitCode = pluralExit;
     } catch (err) {
       console.error(`Error: ${err.response?.data?.error || err.message}`);
@@ -141,9 +244,21 @@ program
   .description('Download a catalog namespace (working copy or published version)')
   .option('-p, --project <id>', 'Project ID')
   .option('-n, --namespace <name>', 'Namespace', 'common')
-  .option('-l, --lang <code>', 'Language code', 'en')
+  .option(
+    '-l, --lang <code>',
+    'Language code. With {lng} this filters; otherwise the default is en',
+    'en',
+  )
   .option('-v, --version <name>', 'Catalog version (latest | production | 1.0.0)', 'latest')
-  .option('-o, --out <path>', 'Output file', './locales.json')
+  .option(
+    '-o, --out <path>',
+    'Output file, or a pattern such as ./locales/{lng}.json',
+    './locales.json',
+  )
+  .option(
+    '--format <id>',
+    'File format (json-nested, yaml, po, xliff-1.2, android-xml, strings, csv, xlsx, ...)',
+  )
   .option(
     '--strict-plurals',
     'Exit 1 when a CLDR plural form is missing (i18next falls back to _other)',
@@ -156,6 +271,83 @@ program
       return;
     }
     try {
+      if (!options.format && options.out.includes('{lng}')) {
+        console.error('Error: {lng} in --out needs --format, so every language is written.');
+        process.exitCode = 1;
+        return;
+      }
+      if (options.format) {
+        const apiKey = config.get('apiKey');
+        if (!apiKey) {
+          console.error('Error: Not authenticated. Run lexisync init or set apiKey in config.');
+          process.exitCode = 1;
+          return;
+        }
+        const patterned = options.out.includes('{lng}');
+        if (patterned && options.out.split('{lng}').length !== 2) {
+          console.error('Error: The path pattern must contain {lng} once.');
+          process.exitCode = 1;
+          return;
+        }
+        if (patterned && ONE_FILE_FORMATS.has(options.format)) {
+          console.error(
+            `Error: ${options.format} is one file for every language. Use --out without {lng}.`,
+          );
+          process.exitCode = 1;
+          return;
+        }
+        const filterLanguage = !patterned || optionPassed(['-l', '--lang']);
+        const result = await downloadCatalog({
+          apiUrl: apiBase(),
+          apiKey,
+          projectId,
+          version: options.version,
+          format: options.format,
+          language: filterLanguage ? options.lang : undefined,
+          namespace: options.namespace,
+        });
+        const files = result.files || [];
+        if (!files.length) {
+          console.error('Error: The server returned no files.');
+          process.exitCode = 1;
+          return;
+        }
+        for (const file of files) {
+          let target;
+          if (patterned) {
+            const language = pathLanguage(file.language);
+            if (!language) {
+              console.error(
+                'Error: {lng} needs one file per language, and a file had no language.',
+              );
+              process.exitCode = 1;
+              return;
+            }
+            target = path.resolve(options.out.replaceAll('{lng}', language));
+            fs.mkdirSync(path.dirname(target), { recursive: true });
+          } else if (files.length === 1) {
+            target = path.resolve(options.out);
+            fs.mkdirSync(path.dirname(target), { recursive: true });
+          } else {
+            const dir = path.resolve(options.out);
+            fs.mkdirSync(dir, { recursive: true });
+            target = path.join(dir, file.filename);
+          }
+          const body =
+            file.encoding === 'base64' ? Buffer.from(file.content, 'base64') : file.content;
+          fs.writeFileSync(target, body);
+          console.log(`Wrote ${target} (${file.filename})`);
+          for (const warning of file.warnings || []) console.error(`Warning: ${warning.message}`);
+        }
+        const locales = result.locales || {};
+        let pluralExit = 0;
+        for (const [lang, locale] of Object.entries(locales)) {
+          const code = reportMissingPlurals(lang, locale, { strict: options.strictPlurals });
+          if (code) pluralExit = code;
+        }
+        if (pluralExit) process.exitCode = pluralExit;
+        return;
+      }
       const resource = await getTranslations({
         apiUrl: apiBase(),
         projectId,

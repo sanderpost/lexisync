@@ -2,6 +2,7 @@ import { getIronSession, SessionOptions, type IronSession } from 'iron-session';
 import { cookies } from 'next/headers';
 import prisma from '@/lib/prisma';
 import { sessionInvalidated } from '@/lib/password-reset';
+import { safeReturnTo } from '@/lib/safe-return-to';
 
 export interface SessionData {
   /** Authenticated user id (social login) */
@@ -24,7 +25,21 @@ export interface SessionData {
   oauthState?: string;
   oauthProvider?: string;
   oauthReturnTo?: string;
+  /**
+   * P2-08: password or OAuth succeeded, but the user still has to enter a TOTP
+   * or recovery code. This is not a logged-in session (isLoggedIn stays false).
+   */
+  totpUserId?: string;
+  totpEmail?: string;
+  totpName?: string;
+  totpImage?: string;
+  totpOrgId?: string;
+  totpReturnTo?: string;
+  totpExp?: number;
+  totpProvider?: string;
 }
+
+const TOTP_CHALLENGE_MS = 5 * 60_000;
 
 export const sessionOptions: SessionOptions = {
   password: process.env.SESSION_SECRET || 'complex_password_at_least_32_characters_long_dev_only',
@@ -121,4 +136,52 @@ export async function requireUserSession() {
   const session = await getSession();
   if (!session.isLoggedIn || !session.userId) return null;
   return session;
+}
+
+export type TotpChallenge = {
+  userId: string;
+  email?: string;
+  name?: string;
+  image?: string;
+  organizationId?: string;
+  returnTo: string;
+  provider: string;
+};
+
+/** Remember who just passed the first factor. Does not log them in. */
+export async function startTotpChallenge(
+  identity: LoginIdentity & { returnTo: string; provider: string },
+) {
+  const session = await getSession();
+  for (const k of Object.keys(session)) {
+    delete (session as unknown as Record<string, unknown>)[k];
+  }
+  session.isLoggedIn = false;
+  session.totpUserId = identity.userId;
+  session.totpEmail = identity.email;
+  session.totpName = identity.name;
+  session.totpImage = identity.image;
+  session.totpOrgId = identity.organizationId;
+  session.totpReturnTo = safeReturnTo(identity.returnTo);
+  session.totpExp = Date.now() + TOTP_CHALLENGE_MS;
+  session.totpProvider = identity.provider;
+  await session.save();
+  return session;
+}
+
+/** The pending second factor, or null when there is none or it has expired. */
+export async function readTotpChallenge(now = Date.now()): Promise<TotpChallenge | null> {
+  const session = await getSession();
+  if (session.isLoggedIn || !session.totpUserId || !session.totpExp || session.totpExp <= now) {
+    return null;
+  }
+  return {
+    userId: session.totpUserId,
+    email: session.totpEmail,
+    name: session.totpName,
+    image: session.totpImage,
+    organizationId: session.totpOrgId,
+    returnTo: safeReturnTo(session.totpReturnTo),
+    provider: session.totpProvider || 'local',
+  };
 }
