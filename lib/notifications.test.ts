@@ -42,6 +42,13 @@ const PARAMS = {
   review_queue: { project: 'Web', count: 12, threshold: 10 },
   job_done: { project: 'Web', done: 8, total: 10 },
   publish_failed: { project: 'Web', version: 'v3' },
+  task_assigned: {
+    actor: 'Ann',
+    project: 'Web',
+    language: 'nl',
+    taskType: 'translate',
+    deadline: '2026-12-31',
+  },
 } as const;
 
 beforeEach(() => {
@@ -88,6 +95,12 @@ describe('types and copy', () => {
   it('shows the role by its translated name and defaults to English', () => {
     expect(renderNotification('invite', PARAMS.invite, 'nl').body).toContain('vertaler');
     expect(renderNotification('invite', PARAMS.invite).body).toContain('translator');
+    expect(renderNotification('task_assigned', PARAMS.task_assigned, 'nl').body).toContain(
+      'vertaalwerk',
+    );
+    expect(
+      renderNotification('task_assigned', { ...PARAMS.task_assigned, actor: '' }, 'nl').body,
+    ).toContain('Iemand');
     expect(renderNotification('job_done', { project: 'P' }).body).toContain('of  items');
   });
 
