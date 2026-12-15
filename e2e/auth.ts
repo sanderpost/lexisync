@@ -1,4 +1,4 @@
-import { randomBytes } from 'node:crypto';
+import { randomInt } from 'node:crypto';
 import type { Page } from '@playwright/test';
 
 /**
@@ -10,7 +10,7 @@ import type { Page } from '@playwright/test';
  * scenario does). The limit itself stays in place.
  */
 export async function signIn(page: Page, email: string, password: string) {
-  const ip = `192.0.${randomBytes(1)[0]}.${1 + (randomBytes(1)[0] % 250)}`;
+  const ip = `192.0.${randomInt(256)}.${randomInt(1, 251)}`;
   await page.setExtraHTTPHeaders({ 'x-forwarded-for': ip });
   await page.goto('/login');
   await page.locator('input[type="email"]').fill(email);

@@ -1,4 +1,4 @@
-import { randomBytes } from 'node:crypto';
+import { randomBytes, randomInt } from 'node:crypto';
 import { expect, test, type Page } from '@playwright/test';
 import { OWNER } from '../fixtures';
 import { signIn } from '../auth';
@@ -70,7 +70,7 @@ test.describe('core flow (P1-04)', () => {
     expect(((await status.json()) as { bootstrap?: boolean }).bootstrap).toBe(false);
     const again = await request.post('/api/auth/local/register', {
       data: { email: `e2e-second-admin-${id}@lexisync.test`, password: 'another-admin-password' },
-      headers: { 'x-forwarded-for': `203.0.113.${1 + Math.floor(Math.random() * 250)}` },
+      headers: { 'x-forwarded-for': `203.0.113.${randomInt(1, 251)}` },
     });
     expect(again.status()).toBe(403);
 
