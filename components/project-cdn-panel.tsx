@@ -47,7 +47,7 @@ export function CdnStatsSection({ insights }: { insights: Insights | null }) {
           per version.
         </p>
         {!insights ? (
-          <p className="text-slate-400 text-sm">Loading…</p>
+          <p className="text-slate-600 text-sm">Loading…</p>
         ) : (
           <>
             <p className="text-3xl font-bold text-lx-ink mb-4">

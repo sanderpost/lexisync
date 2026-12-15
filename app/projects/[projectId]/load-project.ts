@@ -1,6 +1,8 @@
 import { redirect } from 'next/navigation';
 import prisma from '@/lib/prisma';
 import { getSession } from '@/lib/session';
+import { loadAccess } from '@/lib/authz';
+import { editorAccess } from '@/lib/editor-v2/access';
 
 /**
  * Shared auth + project lookup for the /projects/[projectId] pages. Redirects
@@ -23,11 +25,15 @@ export async function loadProjectPage(projectId: string, returnTo: string) {
     where: { id: projectId, organizationId: org.id },
   });
   if (!project) redirect('/dashboard');
+  const member = await loadAccess(session.userId, org.id);
+  if (!member) redirect('/dashboard');
 
   const { resolveIsPlatformAdmin } = await import('@/lib/resolve-admin');
   const isPlatformAdmin = await resolveIsPlatformAdmin(session.userId);
   return {
     userId: session.userId,
+    /** P2-02: what the member may edit in the editor. */
+    access: editorAccess(member.principal),
     project,
     shell: {
       orgName: org.name,

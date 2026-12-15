@@ -86,7 +86,7 @@ export function AuthNav({
         {label ? (
           <span
             className={`hidden max-w-[10rem] truncate text-xs sm:inline ${
-              variant === 'dark' ? 'text-slate-400' : 'text-slate-500'
+              variant === 'dark' ? 'text-slate-400' : 'text-slate-600'
             }`}
             title={user?.email || undefined}
           >

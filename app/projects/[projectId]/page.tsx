@@ -18,7 +18,7 @@ export default async function ProjectCatalogPage({
   const ctx = await loadProjectPage(projectId, `/projects/${projectId}`);
   return (
     <DashboardShell {...ctx.shell}>
-      <EditorShell projectId={ctx.project.id} userId={ctx.userId} />
+      <EditorShell projectId={ctx.project.id} userId={ctx.userId} access={ctx.access} />
     </DashboardShell>
   );
 }

@@ -133,7 +133,7 @@ export function LanguageMultiSelect({
           aria-label={ariaLabel}
         />
       </div>
-      <div className="mt-1 flex items-center gap-3 text-xs text-slate-500">
+      <div className="mt-1 flex items-center gap-3 text-xs text-slate-600">
         <span>{value.length} selected</span>
         {value.length > 0 && (
           <button
@@ -180,7 +180,7 @@ export function LanguageMultiSelect({
                     <span className="font-mono text-xs text-slate-500">{lang.code}</span>
                     <span>{lang.name}</span>
                     {lang.nativeName && lang.nativeName !== lang.name && (
-                      <span className="text-slate-400">({lang.nativeName})</span>
+                      <span className="text-slate-600">({lang.nativeName})</span>
                     )}
                     {isSelected && <span className="ml-auto text-sky-700">✓</span>}
                   </button>
