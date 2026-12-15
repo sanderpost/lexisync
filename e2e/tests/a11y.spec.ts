@@ -40,6 +40,7 @@ test.describe('accessibility (axe, WCAG A/AA)', () => {
 
   test('two-factor setup shows a QR code (P2-08)', async ({ page }) => {
     // Opens the QR step and checks it under the enforcing axe rules.
+    // Retried after a WebKit shard timed out while installing the browser.
     await page.goto('/settings');
     await expect(page.getByTestId('totp-start')).toBeVisible();
     await page.getByTestId('totp-start').click();
