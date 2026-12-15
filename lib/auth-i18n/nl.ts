@@ -295,6 +295,17 @@ export const nl: AuthCopy = {
       title: 'Publiceren mislukt in {{project}}',
       body: 'Publiceren van {{version}} van {{project}} is mislukt.',
     },
+    ui: {
+      bell: 'Meldingen',
+      bellUnread: 'Meldingen, {{count}} ongelezen',
+      title: 'Meldingen',
+      empty: 'Nog geen meldingen.',
+      loading: 'Meldingen laden…',
+      loadFailed: 'De meldingen konden niet worden geladen.',
+      markAllRead: 'Alles als gelezen markeren',
+      unread: 'Ongelezen',
+      close: 'Meldingen sluiten',
+    },
     mail: {
       open: 'Openen in LexiSync:',
       footer:

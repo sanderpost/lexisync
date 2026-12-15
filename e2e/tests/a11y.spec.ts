@@ -45,6 +45,21 @@ test.describe('accessibility (axe, WCAG A/AA)', () => {
     await expectNoSeriousViolations(page);
   });
 
+  test('notification bell, open (P2-07)', async ({ page }) => {
+    await page.goto('/dashboard');
+    await page.getByTestId('notification-bell-button').click();
+    await expect(page.getByTestId('notification-panel')).toBeVisible();
+    await expect(
+      page.getByTestId('notification-empty').or(page.getByTestId('notification-list')),
+    ).toBeVisible();
+    await expectNoSeriousViolations(page);
+    const api = await page.request.get('/api/notifications');
+    expect(api.status()).toBe(200);
+    const body = (await api.json()) as { items: unknown[]; unread: number };
+    expect(Array.isArray(body.items)).toBe(true);
+    expect(typeof body.unread).toBe('number');
+  });
+
   test('organization API keys', async ({ page }) => {
     await page.goto('/settings/api-keys');
     await expect(page.getByTestId('org-api-keys')).toBeVisible();
