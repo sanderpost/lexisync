@@ -30,6 +30,20 @@ instances.
   - **Keys follow their creator.** An API key can never do more than the member who created it
     (a translator's key cannot publish). **Keys with no creator** (the organization keys and
     credentials created before 2.0) are not capped by a role: they stay limited by their scopes only.
+- **i18next 27 (behaviour change).** Plural lookup and empty translations follow i18next 27.
+  - **A missing CLDR plural form uses that language's `_other` key before the fallback language.**
+    Polish with only `cart.items_one` (`{{count}} produkt`), `cart.items_few` (`{{count}} produkty`)
+    and `cart.items_other` (`{{count}} produktu`) — no `many` — returns `5 produktu` for count 5,
+    instead of the English fallback `5 items`.
+  - **Empty strings fall back like missing keys.** `returnEmptyString` defaults to `false`, so an
+    empty translation is treated as missing and falls back (to the fallback language, the default
+    value, or the key) instead of rendering blank.
+  - **`fallbackLng` defaults to `false`.** i18next no longer implies `dev`. LexiSync still sets
+    `fallbackLng` to `en` in `createLexiSyncI18n` and in the app.
+  - **Language codes that look like markup or paths are rejected.** A code may use letters, digits,
+    `-`, `_`, `@` and `.` only (no `..`, at most 128 characters). Anything else (a tag, a space, a
+    path) is refused unless that exact code is configured (`supportedLngs`, `fallbackLng`, `preload`,
+    or a language already in `resources`).
 - **Stricter TLS for `sslmode=require`** (Prisma 7 / node-pg): see below.
 
 ## Upgrade from 1.1.0
