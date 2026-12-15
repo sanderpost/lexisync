@@ -1,0 +1,4 @@
+namespace,key,language,value,comment,source
+common,hello,en,"Hello, world",Greeting,Hi
+common,items_one,en,%d item,,
+common,items_other,nl,%d items,,

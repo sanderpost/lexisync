@@ -1,8 +1,11 @@
 import { androidXml } from './android';
+import { stringsFormat, stringsdictFormat, xcstringsFormat } from './apple';
 import { arbFormat } from './arb';
+import { csvFormat } from './csv';
 import { jsonFlat, jsonNested } from './json';
 import { poFormat } from './po';
 import { xliff12, xliff20 } from './xliff';
+import { xlsxFormat } from './xlsx';
 import { yamlFormat } from './yaml';
 import {
   UnknownFormatError,
@@ -23,6 +26,11 @@ const adapters: readonly FormatAdapter[] = [
   xliff20,
   androidXml,
   arbFormat,
+  stringsFormat,
+  stringsdictFormat,
+  xcstringsFormat,
+  csvFormat,
+  xlsxFormat,
 ];
 
 const byId = new Map<string, FormatAdapter>(adapters.map((adapter) => [adapter.id, adapter]));
