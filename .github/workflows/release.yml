@@ -123,8 +123,10 @@ jobs:
 
   docker-build:
     name: Build and push image
-    # workflow_dispatch is for npm republish; image is only pushed on v* tags.
-    if: github.event_name != 'workflow_dispatch'
+    # Multi-arch (amd64 + arm64 under QEMU, 10-20 min) only for the v* tag push, where the image
+    # is published. PRs and merge_group get the amd64 build via the smoke job below; main gets
+    # the arm64 build via image-main.yml. workflow_dispatch is for npm republish only.
+    if: github.event_name == 'push'
     runs-on: ubuntu-latest
     permissions:
       contents: read
