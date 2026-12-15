@@ -16,7 +16,7 @@ import { glossaryHits, termsForLanguage } from '@/lib/editor-v2/glossary';
  */
 export async function GET(req: Request, ctx: { params: Promise<{ projectId: string }> }) {
   const { projectId } = await ctx.params;
-  const auth = await requireSessionProject(projectId);
+  const auth = await requireSessionProject(projectId, 'read');
   if ('error' in auth) return NextResponse.json({ error: auth.error }, { status: auth.status });
   const params = new URL(req.url).searchParams;
   const keyId = params.get('keyId') || '';

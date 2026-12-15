@@ -5,7 +5,7 @@ import { SELECTION_MAX } from '@/lib/editor-v2/selection';
 import type { Prisma } from '@/generated/prisma/client';
 import prisma from '@/lib/prisma';
 import { getSession } from '@/lib/session';
-import { requireOrgFromApiKey } from '@/lib/auth';
+import { forbidden, keyMayDo, languageForbidden, resolveCaller } from '@/lib/authz';
 import { keyMetadataOut, parseKeyMetadata } from '@/lib/key-metadata';
 import { assistProvenance, parseAssistPick } from '@/lib/editor-v2/assist';
 import {
@@ -39,13 +39,6 @@ import {
 const DEFAULT_LIMIT = 50;
 const MAX_LIMIT = 200;
 const NS_SUMMARY_HARD_CAP = 200; // cheap; cheap groupBy would be ideal but list kept small.
-
-async function resolveOrgId(req: Request) {
-  const org = await requireOrgFromApiKey(req);
-  if (org) return org.id;
-  const session = await getSession();
-  return session.organizationId || null;
-}
 
 type StatusFilter = 'all' | 'empty' | 'stale' | 'unapproved' | EditorStatus;
 
@@ -137,10 +130,9 @@ async function overLengthKeyIds(projectId: string, lang: string): Promise<string
 
 export async function GET(req: Request) {
   try {
-    const organizationId = await resolveOrgId(req);
-    if (!organizationId) {
-      return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
-    }
+    const caller = await resolveCaller(req, 'read');
+    if ('error' in caller) return caller.error;
+    const { organizationId } = caller;
 
     const { searchParams } = new URL(req.url);
     const projectId = searchParams.get('projectId');
@@ -434,10 +426,9 @@ export async function GET(req: Request) {
 /** Upsert one translation in the working copy (translate UI). */
 export async function PATCH(req: Request) {
   try {
-    const organizationId = await resolveOrgId(req);
-    if (!organizationId) {
-      return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
-    }
+    const caller = await resolveCaller(req, 'translate');
+    if ('error' in caller) return caller.error;
+    const { organizationId, access } = caller;
 
     const body = await req.json();
     const { projectId, namespace, identifier, languageCode, value } = body;
@@ -449,6 +440,10 @@ export async function PATCH(req: Request) {
     if (contentStatus !== undefined && contentStatus !== 'active' && contentStatus !== 'draft') {
       return NextResponse.json({ error: 'contentStatus must be active or draft' }, { status: 400 });
     }
+
+    // P2-02: translators write in their languages only.
+    if (!access.can('translate', String(languageCode)))
+      return languageForbidden(String(languageCode));
 
     // Editor v2 (ED-8): optional optimistic-concurrency guard.
     const baseRevisionId = body.baseRevisionId as unknown;
@@ -494,6 +489,14 @@ export async function PATCH(req: Request) {
     const session = await getSession();
     const { ensureKey, writeTranslationValue, RevisionConflictError, currentRevisionState } =
       await import('@/lib/revisions');
+    // Only whoever may edit keys can make a new one by saving a translation.
+    if (!access.can('keys.write')) {
+      const known = await prisma.key.findFirst({
+        where: { identifier, namespace: { projectId, name: namespace } },
+        select: { id: true },
+      });
+      if (!known) return forbidden();
+    }
     const { keyId } = await ensureKey(projectId, namespace, identifier);
     const conflict = (current: Awaited<ReturnType<typeof currentRevisionState>>) =>
       NextResponse.json({ error: 'conflict', current }, { status: 409 });
@@ -543,17 +546,17 @@ export async function PATCH(req: Request) {
 /** Add a language to the project catalog. */
 export async function POST(req: Request) {
   try {
-    const organizationId = await resolveOrgId(req);
-    if (!organizationId) {
-      return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
-    }
+    const caller = await resolveCaller(req, 'read');
+    if ('error' in caller) return caller.error;
+    const { organizationId, access, org: keyOrg } = caller;
 
     const body = await req.json();
     const projectId = body.projectId as string | undefined;
     const identifier = (body.identifier as string | undefined)?.trim();
     if (projectId && identifier) {
-      const organizationId = await resolveOrgId(req);
-      if (!organizationId) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+      const caller = await resolveCaller(req, 'keys.write');
+      if ('error' in caller) return caller.error;
+      const { organizationId } = caller;
       const project = await prisma.project.findFirst({ where: { id: projectId, organizationId } });
       if (!project) return NextResponse.json({ error: 'Not found' }, { status: 404 });
       const meta = parseKeyMetadata({
@@ -607,6 +610,10 @@ export async function POST(req: Request) {
 
     if (!projectId || !codeRaw) {
       return NextResponse.json({ error: 'projectId and code required' }, { status: 400 });
+    }
+    // Adding a language: project managers (a key needs the source:write scope).
+    if (!(keyOrg ? keyMayDo(keyOrg, 'keys.write') : access.can('project.manage'))) {
+      return forbidden();
     }
     if (!/^[a-z]{2,3}(-[a-z0-9]+)?$/i.test(codeRaw)) {
       return NextResponse.json({ error: 'code must look like en, nl, en-US' }, { status: 400 });

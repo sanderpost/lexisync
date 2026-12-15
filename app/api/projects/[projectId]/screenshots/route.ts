@@ -71,7 +71,7 @@ const rectJson = (rect: unknown) =>
  */
 export async function GET(req: Request, ctx: Ctx) {
   const { projectId } = await ctx.params;
-  const auth = await requireSessionProject(projectId);
+  const auth = await requireSessionProject(projectId, 'read');
   if ('error' in auth) return NextResponse.json({ error: auth.error }, { status: auth.status });
   const q = new URL(req.url).searchParams;
   if (q.get('all')) {
@@ -104,7 +104,7 @@ export async function GET(req: Request, ctx: Ctx) {
  */
 export async function POST(req: Request, ctx: Ctx) {
   const { projectId } = await ctx.params;
-  const auth = await requireSessionProject(projectId);
+  const auth = await requireSessionProject(projectId, 'keys.write');
   if ('error' in auth) return NextResponse.json({ error: auth.error }, { status: auth.status });
   const declared = Number(req.headers.get('content-length') || 0);
   // Multipart overhead is small; refuse clearly oversized bodies before reading them.
@@ -167,7 +167,7 @@ export async function POST(req: Request, ctx: Ctx) {
  */
 export async function PATCH(req: Request, ctx: Ctx) {
   const { projectId } = await ctx.params;
-  const auth = await requireSessionProject(projectId);
+  const auth = await requireSessionProject(projectId, 'keys.write');
   if ('error' in auth) return NextResponse.json({ error: auth.error }, { status: auth.status });
   const body = (await req.json().catch(() => null)) as Record<string, unknown> | null;
   const screenshotId = typeof body?.screenshotId === 'string' ? body.screenshotId : '';
@@ -194,7 +194,7 @@ export async function PATCH(req: Request, ctx: Ctx) {
 /** DELETE ?keyId&screenshotId → unlinks it from the key (the image itself stays). */
 export async function DELETE(req: Request, ctx: Ctx) {
   const { projectId } = await ctx.params;
-  const auth = await requireSessionProject(projectId);
+  const auth = await requireSessionProject(projectId, 'keys.write');
   if ('error' in auth) return NextResponse.json({ error: auth.error }, { status: auth.status });
   const q = new URL(req.url).searchParams;
   const screenshotId = q.get('screenshotId') || '';

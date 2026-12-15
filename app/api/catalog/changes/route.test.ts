@@ -2,8 +2,11 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 const db: any = { translation: { findMany: vi.fn() }, user: { findUnique: vi.fn() } };
 const auth = vi.fn();
+const ALLOW = { principal: { role: 'owner' }, can: () => true, canAll: () => true };
 vi.mock('@/lib/prisma', () => ({ default: db }));
-vi.mock('@/lib/dashboard-auth', () => ({ requireSessionProject: (id: string) => auth(id) }));
+vi.mock('@/lib/dashboard-auth', () => ({
+  requireSessionProject: (id: string, action: string) => auth(id, action),
+}));
 
 const { GET } = await import('./route');
 const { presence } = await import('@/lib/editor-v2/presence-store');
@@ -29,7 +32,10 @@ beforeEach(async () => {
   vi.clearAllMocks();
   vi.useFakeTimers({ toFake: ['Date'] });
   vi.setSystemTime(T0 + 60_000);
-  auth.mockResolvedValue({ actor: { userId: 'u1', email: 'me@x.nl' } });
+  auth.mockResolvedValue({
+    access: ALLOW,
+    actor: { userId: 'u1', email: 'me@x.nl' },
+  });
   db.translation.findMany.mockResolvedValue([]);
   db.user.findUnique.mockResolvedValue({ name: 'Sander' });
   await presence.set('p1', 'tab-me', null, 0);

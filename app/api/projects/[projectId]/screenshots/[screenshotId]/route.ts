@@ -10,7 +10,7 @@ type Ctx = { params: Promise<{ projectId: string; screenshotId: string }> };
 /** ED-18: the image, for signed-in project members only (never via the CDN). */
 export async function GET(_req: Request, ctx: Ctx) {
   const { projectId, screenshotId } = await ctx.params;
-  const auth = await requireSessionProject(projectId);
+  const auth = await requireSessionProject(projectId, 'read');
   if ('error' in auth) return NextResponse.json({ error: auth.error }, { status: auth.status });
   const shot = await prisma.screenshot.findFirst({
     where: { id: screenshotId, projectId },

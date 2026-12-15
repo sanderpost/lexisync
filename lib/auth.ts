@@ -1,6 +1,7 @@
 import prisma from '@/lib/prisma';
 import { generateApiKey } from '@/lib/utils';
 import { apiKeyPreview, hashApiKey } from '@/lib/api-key-hash';
+import { principalFrom, scopesAllowedFor, type Role } from '@/lib/permissions';
 
 export type ApiScope = 'read' | 'source:write' | 'translation:write' | 'publish' | 'mcp';
 
@@ -28,6 +29,11 @@ export type AuthOrg = {
    * Source-language writes via /api/translations are validated against this.
    */
   sourceLanguage: string | null;
+  /**
+   * P2-02: the member who created the credential, as they are now. The credential never does more
+   * than this member. Absent for the legacy key and for credentials without a creator.
+   */
+  creator?: { role: Role | null; languages: string[] } | null;
 };
 
 export function parseScopes(scopes: string[] | undefined | null): ApiScope[] {
@@ -72,16 +78,32 @@ export async function getOrganizationByKey(apiKey: string): Promise<AuthOrg | nu
       where: { id: cred.id },
       data: { lastUsedAt: new Date() },
     });
+    let scopes = parseScopes(cred.scopes);
+    let creator: AuthOrg['creator'] = null;
+    if (cred.createdById) {
+      // P2-02: never more than the member who made the key, as their role is today.
+      const m = await prisma.membership.findUnique({
+        where: {
+          userId_organizationId: { userId: cred.createdById, organizationId: cred.organization.id },
+        },
+        select: { role: true, languages: true },
+      });
+      const principal = principalFrom(m?.role, m?.languages);
+      const allowed = scopesAllowedFor(principal);
+      scopes = scopes.filter((s) => allowed.includes(s));
+      creator = { role: principal.role, languages: m?.languages ?? [] };
+    }
     return {
       id: cred.organization.id,
       apiKey: cred.organization.apiKey,
       publicApiKey: cred.organization.publicApiKey,
       name: cred.organization.name,
       slug: cred.organization.slug,
-      scopes: parseScopes(cred.scopes),
+      scopes,
       credentialId: cred.id,
       legacyKey: false,
       sourceLanguage: cred.sourceLanguage,
+      creator,
     };
   }
 

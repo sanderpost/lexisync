@@ -92,7 +92,7 @@ async function actorRole(auth: Auth): Promise<string | null> {
  */
 export async function GET(req: Request, ctx: Ctx) {
   const { projectId } = await ctx.params;
-  const auth = await requireSessionProject(projectId);
+  const auth = await requireSessionProject(projectId, 'read');
   if ('error' in auth) return NextResponse.json({ error: auth.error }, { status: auth.status });
   const keyId = new URL(req.url).searchParams.get('keyId') || '';
   if (!keyId) return bad('keyId required');
@@ -111,7 +111,7 @@ export async function GET(req: Request, ctx: Ctx) {
 /** POST { keyId, languageCode?, body } → the new comment; webhook 'comment' (created). */
 export async function POST(req: Request, ctx: Ctx) {
   const { projectId } = await ctx.params;
-  const auth = await requireSessionProject(projectId);
+  const auth = await requireSessionProject(projectId, 'comment');
   if ('error' in auth) return NextResponse.json({ error: auth.error }, { status: auth.status });
   const input = parseCommentCreate(await req.json().catch(() => null));
   if ('error' in input) return bad(input.error);
@@ -147,7 +147,7 @@ export async function POST(req: Request, ctx: Ctx) {
  */
 export async function PATCH(req: Request, ctx: Ctx) {
   const { projectId } = await ctx.params;
-  const auth = await requireSessionProject(projectId);
+  const auth = await requireSessionProject(projectId, 'comment');
   if ('error' in auth) return NextResponse.json({ error: auth.error }, { status: auth.status });
   const input = parseCommentPatch(await req.json().catch(() => null));
   if ('error' in input) return bad(input.error);
@@ -192,7 +192,7 @@ export async function PATCH(req: Request, ctx: Ctx) {
  */
 export async function DELETE(req: Request, ctx: Ctx) {
   const { projectId } = await ctx.params;
-  const auth = await requireSessionProject(projectId);
+  const auth = await requireSessionProject(projectId, 'comment');
   if ('error' in auth) return NextResponse.json({ error: auth.error }, { status: auth.status });
   const commentId = new URL(req.url).searchParams.get('commentId') || '';
   if (!commentId) return bad('commentId required');

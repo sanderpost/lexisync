@@ -3,6 +3,7 @@ export const runtime = 'nodejs';
 import { NextResponse } from 'next/server';
 import prisma from '@/lib/prisma';
 import { requireSessionProject } from '@/lib/dashboard-auth';
+import { languageForbidden } from '@/lib/authz';
 import { loadDuplicateGroups } from '@/lib/duplicates';
 import { writeTranslationValue } from '@/lib/revisions';
 import { planPropagation } from '@/lib/editor-v2/duplicates';
@@ -38,7 +39,7 @@ async function othersWithValues(ids: string[], lng: string) {
  */
 export async function GET(req: Request, ctx: Ctx) {
   const { projectId } = await ctx.params;
-  const auth = await requireSessionProject(projectId);
+  const auth = await requireSessionProject(projectId, 'read');
   if ('error' in auth) return NextResponse.json({ error: auth.error }, { status: auth.status });
   const sp = new URL(req.url).searchParams;
   const keyId = sp.get('keyId') || '';
@@ -72,7 +73,7 @@ export async function GET(req: Request, ctx: Ctx) {
  */
 export async function POST(req: Request, ctx: Ctx) {
   const { projectId } = await ctx.params;
-  const auth = await requireSessionProject(projectId);
+  const auth = await requireSessionProject(projectId, 'translate');
   if ('error' in auth) return NextResponse.json({ error: auth.error }, { status: auth.status });
   const body = (await req.json().catch(() => null)) as {
     fromKeyId?: unknown;
@@ -89,6 +90,7 @@ export async function POST(req: Request, ctx: Ctx) {
   if (!fromKeyId || !lng || !keyIds?.length || !overwrite) {
     return NextResponse.json({ error: 'fromKeyId, lng and keyIds required' }, { status: 400 });
   }
+  if (!auth.access.can('translate', lng)) return languageForbidden(lng);
   try {
     const { ref, others } = await groupFor(projectId, fromKeyId);
     if (lng === ref) {

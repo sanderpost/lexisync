@@ -1,20 +1,19 @@
 import { NextResponse } from 'next/server';
-import { getSession } from '@/lib/session';
+import { requireSessionAccess } from '@/lib/authz';
 import prisma from '@/lib/prisma';
 import { clientIp } from '@/lib/rate-limit';
 
 export async function POST(req: Request) {
-  const session = await getSession();
-  if (!session.isLoggedIn || !session.userId || !session.organizationId) {
-    return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
-  }
+  const auth = await requireSessionAccess('org.delete');
+  if ('error' in auth) return auth.error;
+  const { session } = auth;
   let body: { confirmEmail?: string } = {};
   try {
     body = await req.json();
   } catch {}
   const confirmEmail = typeof body.confirmEmail === 'string' ? body.confirmEmail : '';
   const user = await prisma.user.findUnique({
-    where: { id: session.userId },
+    where: { id: auth.userId },
     select: { email: true },
   });
   if (!user) return NextResponse.json({ error: 'User not found' }, { status: 404 });

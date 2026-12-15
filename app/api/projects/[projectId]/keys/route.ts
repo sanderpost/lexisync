@@ -1,18 +1,12 @@
 import { NextResponse } from 'next/server';
 import prisma from '@/lib/prisma';
-import { getSession } from '@/lib/session';
+import { forbidden, requireSessionAccess, scopesBeyondRole } from '@/lib/authz';
 import { createScopedCredential, ALL_SCOPES, parseScopes } from '@/lib/auth';
 import { generateApiKey } from '@/lib/utils';
 import { writeAuditLog } from '@/lib/audit-log';
 import { clientIp } from '@/lib/rate-limit';
 
-async function requireSessionOrg() {
-  const session = await getSession();
-  if (!session.isLoggedIn || !session.userId || !session.organizationId) return null;
-  return session;
-}
-
-async function ensureProjectOwnership(session: any, projectId: string) {
+async function ensureProjectOwnership(session: { organizationId?: string }, projectId: string) {
   const project = await prisma.project.findFirst({
     where: { id: projectId, organizationId: session.organizationId },
     select: { id: true, organizationId: true, sourceLanguage: true },
@@ -22,10 +16,9 @@ async function ensureProjectOwnership(session: any, projectId: string) {
 
 export async function GET(_req: Request, ctx: { params: Promise<{ projectId: string }> }) {
   const { projectId } = await ctx.params;
-  const session = await requireSessionOrg();
-  if (!session?.organizationId) {
-    return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
-  }
+  const auth = await requireSessionAccess('apikeys.manage');
+  if ('error' in auth) return auth.error;
+  const { session } = auth;
   const project = await ensureProjectOwnership(session, projectId);
   if (!project) return NextResponse.json({ error: 'Not found' }, { status: 404 });
 
@@ -61,10 +54,9 @@ export async function GET(_req: Request, ctx: { params: Promise<{ projectId: str
 
 export async function POST(req: Request, ctx: { params: Promise<{ projectId: string }> }) {
   const { projectId } = await ctx.params;
-  const session = await requireSessionOrg();
-  if (!session?.organizationId || !session.userId) {
-    return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
-  }
+  const auth = await requireSessionAccess('apikeys.manage');
+  if ('error' in auth) return auth.error;
+  const { session } = auth;
   const project = await ensureProjectOwnership(session, projectId);
   if (!project) return NextResponse.json({ error: 'Not found' }, { status: 404 });
 
@@ -89,8 +81,12 @@ export async function POST(req: Request, ctx: { params: Promise<{ projectId: str
     expiresAt = new Date(Date.now() + body.expiresInDays * 86400000);
   }
 
+  // A credential never does more than the member who creates it.
+  const beyond = scopesBeyondRole(auth.access, scopes);
+  if (beyond.length) return forbidden('Your role does not allow the scopes: ' + beyond.join(', '));
+
   const row = await createScopedCredential({
-    organizationId: session.organizationId,
+    organizationId: auth.organizationId,
     projectId: project.id,
     name,
     scopes,
@@ -122,10 +118,9 @@ export async function POST(req: Request, ctx: { params: Promise<{ projectId: str
 
 export async function DELETE(req: Request, ctx: { params: Promise<{ projectId: string }> }) {
   const { projectId } = await ctx.params;
-  const session = await requireSessionOrg();
-  if (!session?.organizationId) {
-    return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
-  }
+  const auth = await requireSessionAccess('apikeys.manage');
+  if ('error' in auth) return auth.error;
+  const { session } = auth;
   const project = await ensureProjectOwnership(session, projectId);
   if (!project) return NextResponse.json({ error: 'Not found' }, { status: 404 });
 

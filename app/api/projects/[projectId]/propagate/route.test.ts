@@ -8,8 +8,11 @@ const db: any = {
 const auth = vi.fn();
 const write = vi.fn();
 let groups = new Map<string, string[]>();
+const ALLOW = { principal: { role: 'owner' }, can: () => true, canAll: () => true };
 vi.mock('@/lib/prisma', () => ({ default: db }));
-vi.mock('@/lib/dashboard-auth', () => ({ requireSessionProject: (id: string) => auth(id) }));
+vi.mock('@/lib/dashboard-auth', () => ({
+  requireSessionProject: (id: string, action: string) => auth(id, action),
+}));
 vi.mock('@/lib/revisions', () => ({ writeTranslationValue: (o: unknown) => write(o) }));
 vi.mock('@/lib/duplicates', () => ({ loadDuplicateGroups: async () => groups }));
 
@@ -43,7 +46,11 @@ const KEYS: Record<string, any> = {
 
 beforeEach(() => {
   vi.clearAllMocks();
-  auth.mockResolvedValue({ organizationId: 'o1', actor: { userId: 'u1', email: 'a@b' } });
+  auth.mockResolvedValue({
+    access: ALLOW,
+    organizationId: 'o1',
+    actor: { userId: 'u1', email: 'a@b' },
+  });
   db.project.findUniqueOrThrow.mockResolvedValue({ referenceLng: 'en' });
   groups = new Map([['a', ['a', 'b', 'c', 'd']]]);
   db.key.findMany.mockImplementation(async (q: any) => q.where.id.in.map((id: string) => KEYS[id]));

@@ -8,8 +8,11 @@ const auth = vi.fn();
 const bulkReview = vi.fn();
 const write = vi.fn();
 const createJob = vi.fn();
+const ALLOW = { principal: { role: 'owner' }, can: () => true, canAll: () => true };
 vi.mock('@/lib/prisma', () => ({ default: db }));
-vi.mock('@/lib/dashboard-auth', () => ({ requireSessionProject: (id: string) => auth(id) }));
+vi.mock('@/lib/dashboard-auth', () => ({
+  requireSessionProject: (id: string, action: string) => auth(id, action),
+}));
 vi.mock('@/lib/review', () => ({ bulkReview: (o: unknown) => bulkReview(o) }));
 vi.mock('@/lib/revisions', () => ({ writeTranslationValue: (o: unknown) => write(o) }));
 vi.mock('@/lib/i18n-intelligence/jobs', () => ({
@@ -47,7 +50,11 @@ const P = (keyId: string, lang: string) => ({ keyId, lang });
 
 beforeEach(() => {
   vi.clearAllMocks();
-  auth.mockResolvedValue({ organizationId: 'o1', actor: { userId: 'u1', email: 'a@b' } });
+  auth.mockResolvedValue({
+    access: ALLOW,
+    organizationId: 'o1',
+    actor: { userId: 'u1', email: 'a@b' },
+  });
   db.project.findUniqueOrThrow.mockResolvedValue({ referenceLng: 'en' });
   db.key.findMany.mockResolvedValue(KEYS);
   bulkReview.mockImplementation(async (o: any) => ({ ok: o.filter.pairs.length, failed: 0 }));

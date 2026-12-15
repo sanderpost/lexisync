@@ -4,6 +4,8 @@ import { randomBytes } from 'crypto';
 import { NextResponse } from 'next/server';
 import prisma from '@/lib/prisma';
 import { requireSessionProject } from '@/lib/dashboard-auth';
+import { forbidden } from '@/lib/authz';
+import type { Action } from '@/lib/permissions';
 import { bulkReview } from '@/lib/review';
 import { writeTranslationValue } from '@/lib/revisions';
 import { createTranslateJob } from '@/lib/i18n-intelligence/jobs';
@@ -17,11 +19,19 @@ import { EDITOR_JOB_SEGMENT } from '@/lib/editor-v2/limits';
  */
 export async function POST(req: Request, ctx: { params: Promise<{ projectId: string }> }) {
   const { projectId } = await ctx.params;
-  const auth = await requireSessionProject(projectId);
+  const auth = await requireSessionProject(projectId, 'read');
   if ('error' in auth) return NextResponse.json({ error: auth.error }, { status: auth.status });
   const parsed = parseBulkRequest(await req.json().catch(() => null));
   if (!parsed.ok) return NextResponse.json({ error: parsed.error }, { status: 400 });
   const { action, tag } = parsed.value;
+  // approve/reopen are reviews, tag edits keys, everything else writes translations (P2-02).
+  const need: Action =
+    action === 'approve' || action === 'reopen'
+      ? 'review'
+      : action === 'tag'
+        ? 'keys.write'
+        : 'translate';
+  if (!auth.access.can(need)) return forbidden();
   try {
     const project = await prisma.project.findUniqueOrThrow({
       where: { id: projectId },
@@ -47,7 +57,9 @@ export async function POST(req: Request, ctx: { params: Promise<{ projectId: str
       },
     });
     const keys = new Map(keyRows.map((k) => [k.id, k]));
-    const pairs: Pair[] = parsed.value.pairs.filter((p) => keys.has(p.keyId) && p.lang !== ref);
+    const pairs: Pair[] = parsed.value.pairs.filter(
+      (p) => keys.has(p.keyId) && p.lang !== ref && auth.access.can(need, p.lang),
+    );
     const ignored = parsed.value.pairs.length - pairs.length;
     const value = (keyId: string, lang: string) =>
       keys.get(keyId)!.translations.find((t) => t.languageCode === lang);

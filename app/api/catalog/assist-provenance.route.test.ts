@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 const db = {
+  membership: { findUnique: async () => ({ role: 'owner', languages: [] }) },
   project: { findFirst: vi.fn() },
   projectLanguage: { upsert: vi.fn() },
   translation: { findUniqueOrThrow: vi.fn() },
@@ -8,9 +9,9 @@ const db = {
 const write = vi.fn();
 vi.mock('@/lib/prisma', () => ({ default: db }));
 vi.mock('@/lib/session', () => ({
-  getSession: async () => ({ organizationId: 'o1', userId: 'u1' }),
+  getSession: async () => ({ organizationId: 'o1', isLoggedIn: true, userId: 'u1' }),
 }));
-vi.mock('@/lib/auth', () => ({ requireOrgFromApiKey: async () => null }));
+vi.mock('@/lib/auth', () => ({ getOrganizationByKey: async () => null }));
 vi.mock('@/lib/revisions', () => ({
   ensureKey: async () => ({ keyId: 'k1', namespaceId: 'ns1' }),
   writeTranslationValue: write,
