@@ -17,6 +17,8 @@ export const DEFAULT_AUTO_TRANSLATE_CONFIG: AutoTranslateConfig = {
   targetLanguages: 'all',
   provider: 'ai-gateway',
   fallbackProviders: [],
+  /** Empty: derive the order from `provider` then `fallbackProviders`. */
+  providerOrder: [],
   preferTranslationMemory: true,
   tm: {
     exact: true,
@@ -53,6 +55,7 @@ export function parseAutoTranslateConfig(raw: unknown): AutoTranslateConfig {
     tm?: Partial<AutoTranslateConfig['tm']>;
     targetLanguages?: unknown;
     fallbackProviders?: unknown;
+    providerOrder?: unknown;
   };
 
   const targetLanguages =
@@ -63,6 +66,13 @@ export function parseAutoTranslateConfig(raw: unknown): AutoTranslateConfig {
   const fallbackProviders = Array.isArray(src.fallbackProviders)
     ? (src.fallbackProviders.filter((v) => typeof v === 'string') as string[])
     : [...def.fallbackProviders];
+
+  const providerOrder = Array.isArray(src.providerOrder)
+    ? src.providerOrder
+        .filter((v): v is string => typeof v === 'string')
+        .map((v) => v.trim())
+        .filter((v) => v.length > 0)
+    : [...def.providerOrder];
 
   return {
     enabled: bool(src.enabled, def.enabled),
@@ -80,6 +90,7 @@ export function parseAutoTranslateConfig(raw: unknown): AutoTranslateConfig {
     targetLanguages,
     provider: typeof src.provider === 'string' ? src.provider : def.provider,
     fallbackProviders,
+    providerOrder,
     preferTranslationMemory: bool(src.preferTranslationMemory, def.preferTranslationMemory),
     tm: {
       exact: bool(src.tm?.exact, def.tm.exact),
@@ -150,4 +161,26 @@ export function resolveTargetLanguages(
   return config.targetLanguages
     .map((code) => String(code).toLowerCase())
     .filter((code) => code !== ref && code.length > 0);
+}
+
+/** Providers the job runner knows how to call, in a stable id. */
+export const KNOWN_MT_PROVIDERS = ['ai-gateway', 'deepl', 'google'] as const;
+export type KnownMtProvider = (typeof KNOWN_MT_PROVIDERS)[number];
+
+/**
+ * Order for one batch: `providerOrder` when it lists anything, otherwise
+ * `provider` then `fallbackProviders`. Unknown ids are dropped. An empty
+ * result falls back to the OpenAI-compatible provider.
+ */
+export function resolveProviderOrder(config: AutoTranslateConfig): KnownMtProvider[] {
+  const known = new Set<string>(KNOWN_MT_PROVIDERS);
+  const source = config.providerOrder.length
+    ? config.providerOrder
+    : [config.provider, ...config.fallbackProviders];
+  const out: KnownMtProvider[] = [];
+  for (const id of source) {
+    if (!known.has(id) || out.includes(id as KnownMtProvider)) continue;
+    out.push(id as KnownMtProvider);
+  }
+  return out.length ? out : ['ai-gateway'];
 }
