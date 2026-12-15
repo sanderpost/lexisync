@@ -43,6 +43,7 @@ import { countRender } from '@/lib/editor-v2/render-probe';
 import { canApprove, liveChecks, splitTokens } from '@/lib/editor-v2/live-checks';
 import { hasIcu, icuSegments } from '@/lib/editor-v2/icu';
 import { formValues, pluralPreview, type PluralCategory } from '@/lib/editor-v2/plurals';
+import { missingPluralCategories } from 'lexisync/plurals';
 import { resolveRow, rowContent, stepFlat } from '@/lib/editor-v2/variants';
 import { rowOpenComments } from '@/lib/editor-v2/comments';
 import { cellId, initials, type PresenceEntry } from '@/lib/editor-v2/live';
@@ -207,6 +208,34 @@ export type LanguageGridProps = {
   ) => Promise<boolean>;
 };
 
+/** Suffix forms of a plural group that have a non-empty value in `lang`. */
+function filledPluralForms(
+  plural: NonNullable<CatalogKey['plural']>,
+  lang: string,
+  active: PluralCategory,
+  activeValue: string,
+): string[] {
+  const filled: string[] = [];
+  for (const cat of Object.keys(plural.group.forms) as PluralCategory[]) {
+    const raw = cat === active ? activeValue : plural.group.forms[cat]?.translations[lang];
+    if (typeof raw === 'string' && raw.trim()) filled.push(cat);
+  }
+  if (activeValue.trim() && !filled.includes(active)) filled.push(active);
+  return filled;
+}
+
+/** CLDR categories this language cell is still missing (i18next falls back to _other). */
+function pluralGapsFor(
+  plural: NonNullable<CatalogKey['plural']>,
+  lang: string,
+  active: PluralCategory,
+  activeValue: string,
+): string[] {
+  return missingPluralCategories(lang, filledPluralForms(plural, lang, active, activeValue), {
+    ordinal: plural.group.ordinal,
+  });
+}
+
 /**
  * Editor v2 grid (ED-2): two columns (Key | Vertalingen). Each key is one
  * variable-height block with a sub-row per visible language, source first.
@@ -284,6 +313,20 @@ export function LanguageGrid(props: LanguageGridProps) {
     () => withKeyRows(baseItems, rowsKeyId, (k) => rowsFor(k, true)),
     [baseItems, rowsKeyId, rowsFor],
   );
+  const pluralGaps = useMemo(() => {
+    let n = 0;
+    for (const it of items) {
+      if (it.type !== 'key') continue;
+      for (const row of it.rows) {
+        const content = rowContent(it.key, row.lang);
+        if (!content.plural) continue;
+        const value = content.translations[row.lang] ?? '';
+        if (pluralGapsFor(content.plural, row.lang, content.plural.active[row.lang], value).length)
+          n++;
+      }
+    }
+    return n;
+  }, [items]);
   const keyById = useMemo(() => new Map(keys.map((k) => [k.id, k])), [keys]);
 
   // ED-11: selected languages per key (a stable string keeps KeyBlock memoised).
@@ -870,6 +913,14 @@ export function LanguageGrid(props: LanguageGridProps) {
                     />
                   </div>
                   {t('colTranslations')}
+                  {pluralGaps > 0 && (
+                    <span
+                      data-testid="plural-gap-count"
+                      className="ml-2 whitespace-nowrap rounded bg-amber-50 px-1 text-[11px] font-medium text-amber-900"
+                    >
+                      {t('pluralGapCount', { count: pluralGaps })}
+                    </span>
+                  )}
                 </div>
               </div>
               <div className="relative w-full" style={{ height: virtualizer.getTotalSize() }}>
@@ -1260,6 +1311,8 @@ const LanguageRow = memo(function LanguageRow({
   const content = rowContent(keyData, row.lang);
   const sourceText = rowSource(keyData, row.lang, source);
   const plural = content.plural;
+  const missing = plural ? pluralGapsFor(plural, row.lang, plural.active[row.lang], value) : [];
+  const missingLabel = missing.length ? t('pluralMissing', { list: missing.join(', ') }) : '';
   const variant = keyData.variant;
   // ED-17: open comments of the key this row edits (its language + key-level).
   const realRow = resolveRow(keyData, row.lang);
@@ -1322,7 +1375,9 @@ const LanguageRow = memo(function LanguageRow({
         status: t(`status.${status}`),
         value,
         emptyLabel: t('emptyValue'),
-      })}${selected ? ` (${t('selectedLabel')})` : ''}${readOnly ? ` (${t('readOnlyLabel')})` : ''}`}
+      })}${selected ? ` (${t('selectedLabel')})` : ''}${readOnly ? ` (${t('readOnlyLabel')})` : ''}${
+        missingLabel ? ` (${missingLabel})` : ''
+      }`}
       aria-describedby={keyColumnId(keyData.id)}
       aria-selected={selected}
       onFocus={(e) => {
@@ -1506,6 +1561,15 @@ const LanguageRow = memo(function LanguageRow({
               );
             })}
           </div>
+        )}
+        {missingLabel && (
+          <span
+            data-testid="missing-plural"
+            title={t('pluralMissingHint')}
+            className="mb-0.5 inline-block rounded bg-amber-50 px-1 text-[11px] font-medium text-amber-900"
+          >
+            {missingLabel}
+          </span>
         )}
         {editing ? (
           <CellEditor

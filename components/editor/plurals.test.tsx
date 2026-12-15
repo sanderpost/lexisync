@@ -22,6 +22,7 @@ vi.mock('@tanstack/react-virtual', () => ({
   }),
 }));
 
+import axe from 'axe-core';
 import { usePaletteActions } from '@/components/palette-registry';
 import { cmKey, cmType, polyfillLayout } from './cm-test-helpers';
 import { EditorShell } from './editor-shell';
@@ -143,11 +144,37 @@ describe('ED-14 plurals', () => {
     expect(tabs(row(G, 'en'))).toEqual(['one', 'other']);
     expect(tabs(row(G, 'ja'))).toEqual(['other']);
     expect(within(row(G, 'ja')).getByTestId('row-value').textContent).toBe('{{count}} ファイル');
+    // Polish needs `many`; English and Japanese already have every CLDR form.
+    expect(within(row(G, 'pl')).getByTestId('missing-plural').textContent).toBe('Ontbreekt: many');
+    expect(row(G, 'pl').getAttribute('aria-label')).toContain('Ontbreekt: many');
+    expect(within(row(G, 'en')).queryByTestId('missing-plural')).toBeNull();
+    expect(within(row(G, 'ja')).queryByTestId('missing-plural')).toBeNull();
+    expect(screen.getByTestId('plural-gap-count').textContent).toBe('1 ontbrekende meervoudsvorm');
     // Missing required form is marked; no extra rows for forms.
     const many = within(row(G, 'pl')).getByText('many');
     expect(many.getAttribute('data-filled')).toBe('false');
     expect(within(blocks[0]).getAllByTestId('lang-row')).toHaveLength(3);
     expect(within(row('k4', 'pl')).queryByTestId('plural-tabs')).toBeNull();
+  });
+
+  it('the missing-plural badge passes axe (WCAG A/AA)', async () => {
+    await mount();
+    const badge = within(row(G, 'pl')).getByTestId('missing-plural');
+    expect(badge.textContent).toBe('Ontbreekt: many');
+    expect(badge.getAttribute('title')).toBe(
+      'Deze taal heeft deze CLDR-meervoudsvorm nodig. i18next gebruikt _other als die ontbreekt.',
+    );
+    const r = await axe.run(document.body, {
+      runOnly: {
+        type: 'tag',
+        values: ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'],
+      },
+      // Colour contrast needs real layout; the browser pass checks it.
+      rules: { 'color-contrast': { enabled: false } },
+    });
+    expect(
+      r.violations.map((v) => `${v.id} (${v.impact}) ${v.nodes[0]?.target.join(' ')}`),
+    ).toEqual([]);
   });
 
   it('click a tab shows that form; the preview fills {{count}} for 0, 1, 2, 5, 21', async () => {
@@ -180,6 +207,8 @@ describe('ED-14 plurals', () => {
     await waitFor(() =>
       expect(within(row(G, 'pl')).getByText('many').getAttribute('data-filled')).toBe('true'),
     );
+    expect(within(row(G, 'pl')).queryByTestId('missing-plural')).toBeNull();
+    expect(screen.queryByTestId('plural-gap-count')).toBeNull();
     expect(within(row(G, 'pl')).getByTestId('row-value').textContent).toBe('{{count}} plików');
     // Switching tabs after the save shows the other form again.
     fireEvent.click(within(row(G, 'pl')).getByText('one'));
