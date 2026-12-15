@@ -99,6 +99,10 @@ export const nl: AuthCopy = {
     removeConfirm:
       '{{name}} verwijderen? De API-sleutels van dit lid voor deze organisatie worden ingetrokken.',
     removeYes: 'Ja, verwijderen',
+    resetTotp: 'Tweestapsverificatie resetten',
+    resetTotpConfirm:
+      'Tweestapsverificatie van {{name}} resetten? Die persoon logt daarna alleen met een wachtwoord in tot die het opnieuw instelt.',
+    resetTotpYes: 'Ja, resetten',
     cancel: 'Annuleren',
     limit:
       'Deze organisatie mag maximaal {{max}} leden hebben, inclusief openstaande uitnodigingen.',
@@ -139,6 +143,8 @@ export const nl: AuthCopy = {
       last_owner: 'Een organisatie heeft minstens één eigenaar nodig.',
       not_found: 'Dit lid of deze uitnodiging bestaat niet meer.',
       rate_limited: 'Te veel uitnodigingen. Probeer het later opnieuw.',
+      self: 'Je kunt je eigen tweestapsverificatie hier niet resetten.',
+      not_enabled: 'Deze persoon heeft geen tweestapsverificatie aanstaan.',
     },
   },
   invite: {

@@ -11,6 +11,7 @@ type Member = {
   role: Role;
   languages: string[];
   lastActiveAt: string | null;
+  totpEnabled?: boolean;
 };
 type Invitation = { id: string; email: string; role: Role; languages: string[]; expiresAt: string };
 type Data = {
@@ -56,6 +57,7 @@ export function MembersPanel() {
   const [sent, setSent] = useState<{ email: string; url: string; emailed: boolean } | null>(null);
   const [copied, setCopied] = useState(false);
   const [confirming, setConfirming] = useState('');
+  const [resetting, setResetting] = useState('');
 
   const load = useCallback(async () => {
     const res = await fetch('/api/org/members', { cache: 'no-store' }).catch(() => null);
@@ -130,6 +132,15 @@ export function MembersPanel() {
     });
     setLangEdits(({ [userId]: _drop, ...rest }) => rest);
     await load();
+  }
+
+  async function resetTotp(userId: string) {
+    setResetting('');
+    if (
+      await call('/api/org/members/' + encodeURIComponent(userId) + '/totp', { method: 'POST' })
+    ) {
+      await load();
+    }
   }
 
   async function remove(userId: string) {
@@ -287,6 +298,46 @@ export function MembersPanel() {
                         {m.lastActiveAt ? fmt(m.lastActiveAt, true) : t('members.never')}
                       </td>
                       <td className="py-2 text-right">
+                        {data.canManage &&
+                          m.totpEnabled &&
+                          m.userId !== data.me.userId &&
+                          (resetting === m.userId ? (
+                            <span
+                              role="group"
+                              data-testid="member-totp-reset-confirm"
+                              aria-label={t('members.resetTotpConfirm', { name: label })}
+                              className="mb-2 block"
+                            >
+                              <span className="mr-2 text-xs text-slate-700">
+                                {t('members.resetTotpConfirm', { name: label })}
+                              </span>
+                              <button
+                                type="button"
+                                disabled={busy}
+                                onClick={() => void resetTotp(m.userId)}
+                                className="mr-2 rounded-md bg-sky-700 px-2 py-1 text-xs font-semibold text-white"
+                              >
+                                {t('members.resetTotpYes')}
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => setResetting('')}
+                                className="rounded-md border border-slate-300 px-2 py-1 text-xs text-slate-700"
+                              >
+                                {t('members.cancel')}
+                              </button>
+                            </span>
+                          ) : (
+                            <button
+                              type="button"
+                              data-testid="member-totp-reset"
+                              onClick={() => setResetting(m.userId)}
+                              className="mb-2 mr-2 rounded-md border border-slate-300 px-2 py-1 text-xs text-slate-800 hover:bg-slate-50"
+                            >
+                              {t('members.resetTotp')}
+                              <span className="sr-only"> {label}</span>
+                            </button>
+                          ))}
                         {editable &&
                           (confirming === m.userId ? (
                             <span
