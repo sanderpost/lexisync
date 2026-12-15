@@ -1,3 +1,4 @@
+import { safeReturnTo } from '@/lib/safe-return-to';
 import { NextResponse } from 'next/server';
 import { buildAuthorizeUrl, createOAuthState, type OAuthProvider } from '@/lib/oauth';
 import { getSession } from '@/lib/session';
@@ -28,12 +29,12 @@ export async function GET(req: Request, ctx: Ctx) {
   }
 
   const { searchParams } = new URL(req.url);
-  const returnTo = searchParams.get('returnTo') || '/dashboard';
+  const returnTo = safeReturnTo(searchParams.get('returnTo'));
 
   const session = await getSession();
   session.oauthState = state;
   session.oauthProvider = provider;
-  session.oauthReturnTo = returnTo.startsWith('/') ? returnTo : '/dashboard';
+  session.oauthReturnTo = returnTo;
   await session.save();
 
   return NextResponse.redirect(url);

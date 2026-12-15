@@ -1,5 +1,6 @@
 'use client';
 
+import { safeReturnTo } from '@/lib/safe-return-to';
 import Link from 'next/link';
 import { useSearchParams } from 'next/navigation';
 import { useEffect, useState, Suspense } from 'react';
@@ -61,7 +62,7 @@ function LoginInner() {
   /** Server error code (e.g. `invalid_credentials`) or a copy key; translated when rendered. */
   const [localError, setLocalError] = useState('');
   const errorCode = search.get('error') || '';
-  const returnTo = search.get('returnTo') || '/dashboard';
+  const returnTo = safeReturnTo(search.get('returnTo'));
 
   useEffect(() => {
     let cancelled = false;
@@ -89,7 +90,7 @@ function LoginInner() {
         }
         if (d.loggedIn) {
           setAlreadyIn(true);
-          window.location.replace(returnTo.startsWith('/') ? returnTo : '/dashboard');
+          window.location.replace(returnTo);
           return;
         }
         setProviders((d.providers || []) as Provider[]);
@@ -138,7 +139,7 @@ function LoginInner() {
               : 'loginFailed',
         );
       }
-      window.location.href = returnTo.startsWith('/') ? returnTo : '/dashboard';
+      window.location.href = returnTo;
     } catch (err) {
       setLocalError(err instanceof Error ? err.message : 'loginFailed');
     } finally {

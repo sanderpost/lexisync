@@ -62,6 +62,7 @@ export default defineConfig({
         'lib/password-reset.ts',
         'lib/members.ts',
         'lib/permissions.ts',
+        'lib/safe-return-to.ts',
         'lib/authz.ts',
         'lib/access.ts',
         'lib/smtp.ts',
