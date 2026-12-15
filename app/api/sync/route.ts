@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server';
 import prisma from '@/lib/prisma';
+import { accessForKey, forbidden } from '@/lib/access';
 import { requireOrgFromApiKey } from '@/lib/auth';
 import { applySyncBatch, applySyncKeyMeta, flattenLocaleJson, parseSyncKeyMeta } from '@/lib/sync';
 import { utf8Bytes } from '@/lib/limits';
@@ -34,6 +35,12 @@ export async function POST(req: Request) {
     }
     if (!isSource && !hasScope(org, 'translation:write')) {
       return NextResponse.json({ error: 'Missing scope: translation:write' }, { status: 403 });
+    }
+
+    // P2-02: sync makes keys and writes source text or translations of the member behind the key.
+    const access = accessForKey(org);
+    if (!access.can('keys.write') || (!isSource && !access.can('translate', languageCode))) {
+      return forbidden();
     }
 
     // Optional key metadata (Editor v2 ED-7):

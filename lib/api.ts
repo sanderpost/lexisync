@@ -3,6 +3,8 @@ import prisma from '@/lib/prisma';
 import { hashApiKey } from '@/lib/api-key-hash';
 import { scopeAllows, type AuthScope } from '@/lib/api-scopes';
 import type { ApiScope } from '@/lib/auth';
+import { accessFor, accessForKey, mayDo, type Access } from '@/lib/access';
+import type { Action } from '@/lib/permissions';
 
 export type { AuthScope } from '@/lib/api-scopes';
 
@@ -13,6 +15,8 @@ export type ApiOrg = {
   scope: 'read' | 'write';
   scopes: ApiScope[];
   legacyKey: boolean;
+  /** What the credential may do: its creator's role and languages (P2-02). */
+  access: Access;
 };
 
 export function apiOk<T>(data: T, init?: { status?: number; headers?: HeadersInit }) {
@@ -46,6 +50,39 @@ export function apiError(
   );
 }
 
+/** 403 for a credential whose scopes or creator's role do not allow the call (P2-02). */
+export function apiForbidden(message = 'Your API key may not do this.') {
+  return apiError('forbidden', message, 403);
+}
+
+/** Null when the credential may do `action` (in `language`); else the 403 to return. */
+export function apiGate(org: ApiOrg, action: Action, language?: string): NextResponse | null {
+  return mayDo(org, action, language)
+    ? null
+    : apiForbidden(
+        language ? 'Your API key may not do this in language ' + language + '.' : undefined,
+      );
+}
+
+/**
+ * The role check alone, for writes where the scope was already checked per language: may the
+ * member behind this credential do `action` (in `language`)?
+ */
+export function apiRoleGate(org: ApiOrg, action: Action, language?: string): NextResponse | null {
+  return org.access.can(action, language)
+    ? null
+    : apiForbidden(
+        language ? 'Your API key may not do this in language ' + language + '.' : undefined,
+      );
+}
+
+/** Like apiGate, for calls that touch every language: not for translators and reviewers. */
+export function apiGateAll(org: ApiOrg, action: Action): NextResponse | null {
+  return mayDo(org, action) && org.access.canAll(action)
+    ? null
+    : apiForbidden('Your API key may not do this in every language.');
+}
+
 export function corsPreflight() {
   return new NextResponse(null, {
     status: 204,
@@ -71,6 +108,8 @@ function extractApiKey(req: Request): string | null {
 export async function authenticateRequest(
   req: Request,
   need: AuthScope = 'read',
+  /** P2-02: what the call does, checked against the credential's scopes and its creator's role. */
+  action?: Action,
 ): Promise<{ org: ApiOrg } | { error: NextResponse }> {
   const key = extractApiKey(req);
   if (!key) {
@@ -95,16 +134,17 @@ export async function authenticateRequest(
       };
     }
     const orgRow = await prisma.organization.findUnique({ where: { id: scoped.id } });
-    return {
-      org: {
-        id: scoped.id,
-        name: scoped.name,
-        slug: scoped.slug,
-        scope: writeOk ? 'write' : 'read',
-        scopes: scoped.scopes,
-        legacyKey: scoped.legacyKey,
-      },
+    const org: ApiOrg = {
+      id: scoped.id,
+      name: scoped.name,
+      slug: scoped.slug,
+      scope: writeOk ? 'write' : 'read',
+      scopes: scoped.scopes,
+      legacyKey: scoped.legacyKey,
+      access: accessForKey(scoped),
     };
+    if (action && !mayDo(org, action)) return { error: apiForbidden() };
+    return { org };
   }
 
   const byPublic = await prisma.organization.findFirst({
@@ -128,6 +168,7 @@ export async function authenticateRequest(
         scope: 'read',
         scopes: ['read'],
         legacyKey: false,
+        access: accessFor({ role: 'viewer' }),
       },
     };
   }

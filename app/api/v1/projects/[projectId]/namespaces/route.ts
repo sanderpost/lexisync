@@ -33,7 +33,7 @@ export async function GET(req: Request, ctx: Ctx) {
 }
 
 export async function POST(req: Request, ctx: Ctx) {
-  const auth = await authenticateRequest(req, 'write');
+  const auth = await authenticateRequest(req, 'write', 'keys.write');
   if ('error' in auth) return auth.error;
   const { projectId } = await ctx.params;
   const project = await requireProject(auth.org.id, projectId);
