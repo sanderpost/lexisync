@@ -13,7 +13,7 @@ languages and work only in those languages. All other roles work in every langua
 | reviewer | Approves or rejects translations in the languages assigned to them. |
 | viewer | Read only. |
 
-The old role "member" (before P2-02) counts as manager.
+The old role "member" (before P2-02) counts as manager. Migration 20261215120000_member_role_to_manager rewrites stored "member" rows to "manager"; the code still reads a stray "member" as manager.
 
 ## Matrix
 

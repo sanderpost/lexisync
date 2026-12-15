@@ -114,7 +114,7 @@ model Invitation {
   /// Lower-cased address the invitation is for; the account that accepts must have this email.
   email          String
   /// owner | admin | manager | developer | translator | reviewer | viewer
-  role           String       @default("member")
+  role           String       @default("manager")
   /// Assigned languages for translator and reviewer.
   languages      String[]     @default([])
   tokenHash      String       @unique
