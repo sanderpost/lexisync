@@ -9,6 +9,9 @@ from git tags `vX.Y.Z`. `lexisync-mcp` is versioned and published separately.
 
 ## [Unreleased]
 
+### Changed
+- CI: the CI, E2E, Upgrade, CodeQL and Release workflows now also run on the `merge_group` event, so required checks report for GitHub merge queue runs. In-progress runs are only cancelled for pull request pushes.
+
 ### Added
 - Read-only languages in the editor grid (P2-02, part 4). A translator or reviewer only gets the editor in the languages they are assigned; other rows show a read-only badge, are announced as read-only and do not open the editor or the review shortcut. The server checks stay in force. No migration.
 - Roles enforced in the API and MCP (P2-02, part 3). /api/v1, /api/translations, /api/sync and the MCP tools (set translation, publish) now check what the member behind the API key may do, on top of its scopes: translating per language, making keys and source text only with keys.write, publishing, project settings (languages, webhooks, delete) with source:write and project.manage, review with review rights, jobs and language-less bulk calls only for the unrestricted roles. Before, any write scope allowed any write, such as deleting a project with a translation-only key. Test: every route with a key made by every role (app/api/v1/api-roles.test.ts). The organization legacy key and credentials without a creator behave as before. No migration.

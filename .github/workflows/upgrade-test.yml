@@ -10,6 +10,7 @@ name: Upgrade test
 on:
   pull_request:
     branches: [main]
+  merge_group:
   push:
     branches: [main]
   schedule:
@@ -22,7 +23,7 @@ permissions:
 
 concurrency:
   group: upgrade-test-${{ github.ref }}
-  cancel-in-progress: true
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
   upgrade:
