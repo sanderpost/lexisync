@@ -96,6 +96,7 @@ export async function POST(req: Request, ctx: { params: Promise<{ projectId: str
     scopes,
     sourceLanguage: project.sourceLanguage || 'en',
     expiresAt,
+    createdById: session.userId,
   });
 
   await writeAuditLog({

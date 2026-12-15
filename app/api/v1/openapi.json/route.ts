@@ -64,6 +64,59 @@ export async function GET() {
           responses: { '200': { description: 'Org + scope' } },
         },
       },
+      '/api/v1/members': {
+        get: {
+          summary: 'List members and pending invitations (organization secret key sk_ only)',
+          responses: { '200': { description: 'members[], invitations[]' } },
+        },
+        post: {
+          summary: 'Invite a member; returns the single-use link (valid 7 days)',
+          requestBody: {
+            required: true,
+            content: {
+              'application/json': {
+                schema: {
+                  type: 'object',
+                  required: ['email'],
+                  properties: {
+                    email: { type: 'string' },
+                    role: { type: 'string', enum: ['owner', 'admin', 'member'], default: 'member' },
+                  },
+                },
+              },
+            },
+          },
+          responses: {
+            '201': { description: 'invitation, url, emailed' },
+            '409': { description: 'already_member or member_limit (LIMIT_MAX_MEMBERS)' },
+          },
+        },
+      },
+      '/api/v1/members/{userId}': {
+        patch: {
+          summary: 'Change a member role',
+          parameters: [{ name: 'userId', in: 'path', required: true, schema: { type: 'string' } }],
+          responses: {
+            '200': { description: 'Updated role' },
+            '409': { description: 'last_owner: the last owner cannot be demoted' },
+          },
+        },
+        delete: {
+          summary: 'Remove a member and revoke the API keys they created',
+          parameters: [{ name: 'userId', in: 'path', required: true, schema: { type: 'string' } }],
+          responses: {
+            '200': { description: 'Removed' },
+            '409': { description: 'last_owner: the last owner cannot be removed' },
+          },
+        },
+      },
+      '/api/v1/invitations/{id}': {
+        delete: {
+          summary: 'Revoke a pending invitation',
+          parameters: [{ name: 'id', in: 'path', required: true, schema: { type: 'string' } }],
+          responses: { '200': { description: 'Revoked' } },
+        },
+      },
       '/api/v1/projects': {
         get: { summary: 'List projects', responses: { '200': { description: 'projects[]' } } },
         post: {

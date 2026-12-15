@@ -265,7 +265,7 @@ describe('P1-09 session rotation builds on P1-06 (sessionsValidAfter)', () => {
     const resetAt = new Date(Date.now() - 60_000);
     db.user.findUnique.mockImplementation(async (args: { select?: Record<string, boolean> }) =>
       args?.select?.sessionsValidAfter
-        ? { sessionsValidAfter: resetAt }
+        ? { sessionsValidAfter: resetAt, memberships: [{ organizationId: 'o1' }] }
         : {
             id: 'u1',
             email: 'a@example.test',

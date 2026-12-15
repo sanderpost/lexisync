@@ -32,6 +32,7 @@ describe('limits', () => {
     expect(l.maxKeys).toBe(UNLIMITED);
     expect(l.maxLanguages).toBe(UNLIMITED);
     expect(l.maxNamespaces).toBe(UNLIMITED);
+    expect(l.maxMembers).toBe(UNLIMITED);
     expect(l.maxValueBytes).toBe(UNLIMITED);
     expect(l.maxStorageBytes).toBe(UNLIMITED);
     expect(l.maxSourceWords).toBe(UNLIMITED);

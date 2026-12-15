@@ -20,6 +20,7 @@ const AUTH_FILES = [
   'app/reset-password/page.tsx',
   'components/auth-nav.tsx',
   'lib/password-reset.ts',
+  'lib/members.ts',
   'app/api/auth/password-reset/request/route.ts',
 ];
 

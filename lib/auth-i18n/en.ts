@@ -82,4 +82,17 @@ export const en = {
     openLink: 'Open this link within 60 minutes to choose a new password:',
     ignore: 'Did you not ask for this? You can ignore this email; your password stays the same.',
   },
+  invite: {
+    role: {
+      owner: 'owner',
+      admin: 'admin',
+      member: 'member',
+    },
+    mail: {
+      subject: '{{inviter}} invited you to {{org}} on LexiSync',
+      intro: '{{inviter}} invited you to join {{org}} on LexiSync as {{role}}.',
+      openLink: 'Open this link within 7 days to accept the invitation. It can be used once:',
+      ignore: 'Do not know {{inviter}} or did not expect this? You can ignore this email.',
+    },
+  },
 } as const;
