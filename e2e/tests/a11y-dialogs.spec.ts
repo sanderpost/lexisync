@@ -1,11 +1,10 @@
 import { expect, test } from '../test';
 import { OWNER } from '../fixtures';
 import { signIn } from '../auth';
-import { projectIdByName } from '../projects';
 import { expectNoSeriousViolations } from '../axe';
 import {
+  discardAxeProjects,
   openBulkBar,
-  openEditor,
   openGlossaryQuickAdd,
   openPropagateOffer,
   openSaveConflict,
@@ -15,7 +14,8 @@ import {
 /**
  * Dialogs the earlier editor axe pass left closed (no fixture data, or they need a
  * selection): screenshot view, glossary quick add, propagate offer, save conflict,
- * bulk bar. Fails on any serious or critical violation. Chromium only.
+ * bulk bar. Each test uses a project it creates and deletes. Fails on any serious
+ * or critical violation. Chromium only.
  */
 test.describe('editor dialogs not covered by the page axe pass', () => {
   test.beforeEach(async ({ page, browserName }) => {
@@ -25,18 +25,18 @@ test.describe('editor dialogs not covered by the page axe pass', () => {
     await page.waitForURL((url) => !url.pathname.startsWith('/login'));
   });
 
+  test.afterEach(async ({ page }) => {
+    await discardAxeProjects(page);
+  });
+
   test('screenshot view', async ({ page }) => {
-    const id = await projectIdByName(page, 'UX Review Demo');
-    await openEditor(page, id);
-    await openScreenshotView(page, id);
+    await openScreenshotView(page);
     await expectNoSeriousViolations(page);
     await page.keyboard.press('Escape');
     await expect(page.getByTestId('shot-view')).toBeHidden();
   });
 
   test('glossary quick add', async ({ page }) => {
-    const id = await projectIdByName(page, 'UX Review Demo');
-    await openEditor(page, id);
     await openGlossaryQuickAdd(page);
     await expectNoSeriousViolations(page);
     await page.keyboard.press('Escape');
@@ -44,23 +44,18 @@ test.describe('editor dialogs not covered by the page axe pass', () => {
   });
 
   test('propagate offer', async ({ page }) => {
-    const id = await projectIdByName(page, 'UX Review Demo');
-    await openPropagateOffer(page, id);
+    await openPropagateOffer(page);
     await expectNoSeriousViolations(page);
     await page.keyboard.press('Escape');
     await expect(page.getByTestId('propagate-offer')).toBeHidden();
   });
 
   test('save conflict', async ({ page }) => {
-    const id = await projectIdByName(page, 'UX Review Demo');
-    await openEditor(page, id);
     await openSaveConflict(page);
     await expectNoSeriousViolations(page);
   });
 
   test('bulk bar', async ({ page }) => {
-    const id = await projectIdByName(page, 'UX Review Demo');
-    await openEditor(page, id);
     await openBulkBar(page);
     await expectNoSeriousViolations(page);
   });
