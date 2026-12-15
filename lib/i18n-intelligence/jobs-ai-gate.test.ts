@@ -91,6 +91,7 @@ beforeEach(() => {
     },
     glossaryTerm: { findMany: () => [] },
     key: { findMany: () => [] },
+    qualityIssue: { updateMany: () => ({ count: 0 }) },
   });
 });
 
