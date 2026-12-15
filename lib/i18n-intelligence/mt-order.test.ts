@@ -174,3 +174,92 @@ describe('translateWithProviderOrder', () => {
     expect(out.rejected).toEqual([{ id: 'c', reason: 'missing_plural_form' }]);
   });
 });
+
+describe('inflection-only glossary mismatch', () => {
+  const term = {
+    id: 'g',
+    sourceTerm: 'Checkout',
+    targetTerm: 'Afrekenen',
+    kind: 'required' as const,
+    caseSensitive: true,
+  };
+  const one: MtOrderItem[] = [{ id: 'b', source: 'Click Checkout' }];
+
+  it('accepts the first provider result with a flag and does not call the next provider', async () => {
+    const translate = vi.fn(async (providerId: string) =>
+      result(providerId, [{ id: 'b', text: 'Klik op Afrekening' }]),
+    );
+    const out = await translateWithProviderOrder({
+      order: ['deepl', 'google'],
+      items: one,
+      sourceLang: 'en',
+      targetLang: 'nl',
+      glossaryTerms: [term],
+      translate,
+      isTransient: () => false,
+    });
+    expect(translate).toHaveBeenCalledTimes(1);
+    expect(out.rejected).toEqual([]);
+    expect(out.accepted).toHaveLength(1);
+    expect(out.accepted[0]).toMatchObject({
+      id: 'b',
+      text: 'Klik op Afrekening',
+      providerId: 'deepl',
+    });
+    expect(out.accepted[0].glossaryInflection).toEqual([
+      { termId: 'g', term: 'Checkout', expected: 'Afrekenen', found: 'Afrekening' },
+    ]);
+  });
+
+  it('gives an exact match no flag', async () => {
+    const translate = vi.fn(async () => result('deepl', [{ id: 'b', text: 'Klik op Afrekenen' }]));
+    const out = await translateWithProviderOrder({
+      order: ['deepl'],
+      items: one,
+      sourceLang: 'en',
+      targetLang: 'nl',
+      glossaryTerms: [term],
+      translate,
+      isTransient: () => false,
+    });
+    expect(out.accepted[0]).not.toHaveProperty('glossaryInflection');
+  });
+
+  it('still falls through when the term is missing, not just inflected', async () => {
+    const translate = vi.fn(async (providerId: string) =>
+      result(providerId, [
+        { id: 'b', text: providerId === 'deepl' ? 'Klik op de kassa' : 'Klik op Afrekenen' },
+      ]),
+    );
+    const out = await translateWithProviderOrder({
+      order: ['deepl', 'google'],
+      items: one,
+      sourceLang: 'en',
+      targetLang: 'nl',
+      glossaryTerms: [term],
+      translate,
+      isTransient: () => false,
+    });
+    expect(translate).toHaveBeenCalledTimes(2);
+    expect(out.accepted[0]).toMatchObject({ providerId: 'google', text: 'Klik op Afrekenen' });
+    expect(out.accepted[0]).not.toHaveProperty('glossaryInflection');
+  });
+
+  it('keeps a placeholder failure a hard failure even when the term is inflected', async () => {
+    const translate = vi.fn(async (providerId: string) =>
+      result(providerId, [{ id: 'b', text: 'Hallo Afrekening' }]),
+    );
+    const out = await translateWithProviderOrder({
+      order: ['deepl', 'google'],
+      items: [{ id: 'b', source: 'Hello {{name}}, Checkout' }],
+      sourceLang: 'en',
+      targetLang: 'nl',
+      glossaryTerms: [term],
+      translate,
+      isTransient: () => false,
+    });
+    expect(translate).toHaveBeenCalledTimes(2);
+    expect(out.accepted).toEqual([]);
+    expect(out.rejected).toEqual([{ id: 'b', reason: 'placeholder_mismatch' }]);
+  });
+});
