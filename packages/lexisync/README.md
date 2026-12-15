@@ -66,8 +66,10 @@ lexisync init [-n name] [--api-key <key>]
                                      Create org; if it already exists its key
                                      cannot be shown again, so pass --api-key
                                      or create one at <server>/settings/api-keys
-lexisync sync -p <id> -f <file> -l <lng> [-n namespace] [--strict-plurals]
-lexisync pull -p <id> -n <ns> -l <lng> [-v latest|production] -o <file> [--strict-plurals]
+lexisync sync -p <id> -f <file> -l <lng> [--format <id>] [--strict-plurals]
+lexisync sync -p <id> -f ./locales/{lng}.json [--format json-nested]
+lexisync pull -p <id> -n <ns> -l <lng> [-v latest|production] -o <file> [--format <id>] [--strict-plurals]
+lexisync pull -p <id> --format po -o ./locales/{lng}.po
 lexisync publish -p <id> -v <version>   Snapshot working copy → CDN
 lexisync versions -p <id>               List published versions
 ```
@@ -77,6 +79,13 @@ Global flags (where supported): `--api-url`, `--api-key` / env `LEXISYNC_API_KEY
 `sync` and `pull` print the CLDR plural forms missing for that language
 (i18next falls back to `_other`). They exit 1 for those gaps only with
 `--strict-plurals`.
+
+`--format` uploads or downloads a file format (`json-nested`, `yaml`, `po`,
+`xliff-1.2`, `xliff-2.0`, `android-xml`, `arb`, `strings`, `stringsdict`,
+`xcstrings`, `csv`, `xlsx`). A path with `{lng}` (`./locales/{lng}.json`)
+syncs every matching file and writes every language. Pass `-l` to keep a
+single language. `csv`, `xlsx` and `xcstrings` are one file for every
+language, so `{lng}` does not apply to those.
 
 ## i18next backend
 
