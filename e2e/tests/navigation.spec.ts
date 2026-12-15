@@ -30,6 +30,14 @@ async function demoProjectId(page: Page): Promise<string> {
 const tabPath = (id: string, tab: (typeof TABS)[number]) =>
   tab === 'translations' ? `/projects/${id}` : `/projects/${id}/${tab}`;
 
+/** DOM and visible text without "Vercel". Retries while a client-side redirect is still navigating. */
+async function expectNoVercel(page: Page, label: string) {
+  await expect(async () => {
+    expect(await page.content(), label + ' DOM').not.toMatch(/vercel/i);
+    expect(await page.locator('body').innerText(), label + ' text').not.toMatch(/vercel/i);
+  }).toPass({ timeout: 10_000 });
+}
+
 test.describe('project navigation (P1-04)', () => {
   test.beforeEach(async ({ page }) => {
     test.skip(!OWNER.password, 'SEED_ADMIN_PASSWORD must be set');
@@ -153,14 +161,13 @@ test.describe('project navigation (P1-04)', () => {
     for (const [from, to] of cases) {
       await page.goto(from);
       await expect(page).toHaveURL(new RegExp(`${to.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}$`));
-      expect(await page.content()).not.toMatch(/vercel/i);
+      await expectNoVercel(page, from);
     }
 
     for (const path of ['/', `/projects/${id}`, `/projects/${id}/cdn`, '/settings', '/login']) {
       await page.goto(path);
       await page.waitForLoadState('load');
-      expect(await page.content(), `${path} DOM`).not.toMatch(/vercel/i);
-      expect(await page.locator('body').innerText(), `${path} text`).not.toMatch(/vercel/i);
+      await expectNoVercel(page, path);
     }
 
     for (const path of ['/docs', '/docs/cli', '/docs/self-hosting/upgrade']) {

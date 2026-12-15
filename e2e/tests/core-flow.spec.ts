@@ -19,19 +19,20 @@ async function pickLanguage(page: Page, input: ReturnType<Page['getByPlaceholder
     .getByTestId('language-option')
     .filter({ has: page.locator('span.font-mono', { hasText: new RegExp(`^${code}$`) }) });
   const dropdown = page.getByTestId('language-dropdown');
+  let index = -1;
   await expect(async () => {
     if (!(await dropdown.isVisible())) await input.focus();
     if ((await input.inputValue()) !== code) await input.fill(code);
     await expect(dropdown).toBeVisible({ timeout: 2_000 });
     await expect(option).toHaveCount(1, { timeout: 2_000 });
+    // Keyboard selection: find the exact code (not e.g. nl-BE) in the list that is shown now.
+    const codes = await dropdown
+      .getByTestId('language-option')
+      .locator('span.font-mono')
+      .allTextContents();
+    index = codes.findIndex((c) => c.trim() === code);
+    expect(index, code + ' in dropdown').toBeGreaterThanOrEqual(0);
   }).toPass({ timeout: 20_000 });
-  // Keyboard selection: move the highlight to the exact code, then Enter.
-  const codes = await dropdown
-    .getByTestId('language-option')
-    .locator('span.font-mono')
-    .allTextContents();
-  const index = codes.findIndex((c) => c.trim() === code);
-  expect(index, `${code} in dropdown`).toBeGreaterThanOrEqual(0);
   for (let i = 0; i < index; i++) await input.press('ArrowDown');
   await input.press('Enter');
   await input.press('Escape');
@@ -44,10 +45,14 @@ async function editRow(page: Page, key: string, lang: string, value: string) {
     )
     .first();
   await expect(row).toBeVisible();
-  await row.focus();
-  await page.keyboard.press('Enter');
   const editor = row.getByTestId('row-editor');
-  await expect(editor).toBeVisible();
+  // The grid can still be re-rendering after the key was added (focus is lost); retry the open.
+  await expect(async () => {
+    await row.focus();
+    await expect(row).toBeFocused({ timeout: 2_000 });
+    await page.keyboard.press('Enter');
+    await expect(editor).toBeVisible({ timeout: 3_000 });
+  }).toPass({ timeout: 20_000 });
   // The row editor is CodeMirror (a contenteditable textbox), with a textarea fallback.
   const input = editor.locator('textarea, [contenteditable="true"]').first();
   await expect(input).toBeVisible();

@@ -45,7 +45,8 @@ Set `E2E_BASE_URL` to test an already running instance instead of starting the b
 mailbox, for example Mailpit:
 
 ```bash
-docker run -d --name lexisync-e2e-mail -p 127.0.0.1:1025:1025 -p 127.0.0.1:8025:8025 axllent/mailpit
+docker run -d --name lexisync-e2e-mail -p 127.0.0.1:1025:1025 -p 127.0.0.1:8025:8025 \
+  axllent/mailpit:v1.35.1
 export SMTP_URL=smtp://127.0.0.1:1025 SMTP_FROM='LexiSync e2e <noreply@lexisync.test>'
 export MAILPIT_URL=http://127.0.0.1:8025
 # The scenario creates its own user through the admin API.
@@ -57,3 +58,13 @@ from the Mailpit API, and checks that the new password works, the old password a
 from before the reset do not, and the link works only once. CI starts Mailpit as a service
 (`.github/workflows/e2e.yml`).
 
+
+## Accessibility and performance (P1-05)
+
+- tests/a11y.spec.ts: axe-core (WCAG 2.x A/AA, including colour contrast) on the dashboard, the
+  editor, project settings, account settings and the platform admin; fails on any serious or
+  critical violation. Chromium only. /admin needs PLATFORM_ADMIN_EMAILS set to the seeded owner.
+- tests/perf.spec.ts: the editor on a 10,000 keys x 10 languages project ("Perf 10k") must be
+  usable within 3 s, and ArrowDown (keydown to next paint) must have p95 < 100 ms locally and
+  < 250 ms on CI. Seed the project with node e2e/seed-perf.mjs (after the demo seed). It is
+  heavy: prefer running it in CI. Locally, run Playwright with --workers=1.
