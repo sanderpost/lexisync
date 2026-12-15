@@ -9,6 +9,10 @@ from git tags `vX.Y.Z`. `lexisync-mcp` is versioned and published separately.
 
 ## [Unreleased]
 
+### Changed
+- CI speed: the multi-arch (amd64 + arm64, QEMU) image build no longer runs on every pull request. PRs and merge queue runs build amd64 once in the required Image smoke test; the arm64 build runs after merge on push to main (new image-main.yml) and in the tag release as before. Pull request wall clock drops from ~18 to ~4 min. Required check names are unchanged.
+- CI: the CI, E2E, Upgrade, CodeQL and Release workflows now also run on the `merge_group` event, so required checks report for GitHub merge queue runs. In-progress runs are only cancelled for pull request pushes.
+
 ### Added
 - Browser axe checks for the editor dialogs the page pass could not open (screenshot view, glossary quick add, propagate offer, save conflict, bulk bar). Each check creates its own project (English and German, namespace `axe-dialogs`) and deletes it afterwards, so the UX Review Demo seed is not written. `e2e/tests/a11y-dialogs.spec.ts` fails on any serious or critical violation. Chromium only. The bulk bar tag field placeholder moved from the default gray-400 to slate-600 so that check can pass (about 2.5:1 before). No migration.
 - Roles enforced in the API and MCP (P2-02, part 3). /api/v1, /api/translations, /api/sync and the MCP tools (set translation, publish) now check what the member behind the API key may do, on top of its scopes: translating per language, making keys and source text only with keys.write, publishing, project settings (languages, webhooks, delete) with source:write and project.manage, review with review rights, jobs and language-less bulk calls only for the unrestricted roles. Before, any write scope allowed any write, such as deleting a project with a translation-only key. Test: every route with a key made by every role (app/api/v1/api-roles.test.ts). The organization legacy key and credentials without a creator behave as before. No migration.
