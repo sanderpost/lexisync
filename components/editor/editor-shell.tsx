@@ -1269,7 +1269,7 @@ function EditorWorkspace({ projectId, userId }: { projectId: string; userId?: st
                   <span aria-hidden>·</span>
                   <button
                     type="button"
-                    aria-label={t('progressReviewed', { lang: c, percent: r })}
+                    aria-label={t('progressReviewed', { lang: c, percent: r! })}
                     data-testid={`progress-reviewed-${c}`}
                     className="tabular-nums text-emerald-700 hover:text-lx-accent"
                     onClick={() => setFilters({ status: 'needs_review', flags: [], lang: c })}
