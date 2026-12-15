@@ -25,7 +25,7 @@ export async function GET(req: Request, ctx: Ctx) {
     viewerId: gate.actor.userId,
     status,
   });
-  return NextResponse.json({ tasks });
+  return NextResponse.json({ tasks, manage: gate.access.can('tasks.manage') });
 }
 
 /** Create a task. Owner, admin and manager only. */

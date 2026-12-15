@@ -25,7 +25,11 @@ export async function GET(req: Request, ctx: Ctx) {
     viewerId: await credentialUserId(auth.org.credentialId),
     status,
   });
-  return v1Result({ ok: true, status: 200, body: { tasks } });
+  return v1Result({
+    ok: true,
+    status: 200,
+    body: { tasks, manage: auth.org.access.can('tasks.manage') },
+  });
 }
 
 export async function POST(req: Request, ctx: Ctx) {

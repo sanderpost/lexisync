@@ -25,7 +25,7 @@ import {
   writeFilters,
   type EditorFilters,
 } from '@/lib/editor-v2/filter-url';
-import { useEditorT } from './use-editor-t';
+import { useEditorLocale, useEditorT } from './use-editor-t';
 import { shortcutLabel, spaceKeyName, withChord } from '@/lib/editor-v2/i18n/format';
 import { aiReadyText, bulkResultText, jobStartedText } from '@/lib/editor-v2/i18n/format';
 import { EditorRightPanel, type PanelTab } from './editor-right-panel';
@@ -155,21 +155,61 @@ function EditorWorkspace({ projectId, userId, access }: ShellProps) {
     }
   }, [filters]);
   const flagKey = filters.flags.join(',');
+  // P2-12: ?task= shows only that task's keys, with its progress.
+  // Read it after mount: the server render has no window, and hydration keeps that state.
+  const [taskId, setTaskId] = useState('');
+  useEffect(() => {
+    setTaskId(new URLSearchParams(window.location.search).get('task')?.trim() || '');
+  }, []);
+  type TaskBanner = {
+    type: 'translate' | 'review';
+    languageCode: string;
+    deadline: string;
+    progress: { done: number; total: number; percent: number };
+  };
+  const [taskBanner, setTaskBanner] = useState<TaskBanner | 'missing' | null>(null);
+  const locale = useEditorLocale();
   const catalogQuery = useMemo<CatalogQuery>(() => {
-    if ((!filters.status && !flagKey) || !filters.lang) return query;
-    return {
-      ...query,
-      status: filters.status ?? 'all',
-      language: filters.lang,
-      flags: flagKey ? flagKey.split(',') : [],
-    };
-  }, [query, filters.status, filters.lang, flagKey]);
+    const base: CatalogQuery =
+      (!filters.status && !flagKey) || !filters.lang
+        ? query
+        : {
+            ...query,
+            status: filters.status ?? 'all',
+            language: filters.lang,
+            flags: flagKey ? flagKey.split(',') : [],
+          };
+    return taskId ? { ...base, task: taskId } : base;
+  }, [query, filters.status, filters.lang, flagKey, taskId]);
 
   const catalog = useCatalog(projectId, catalogQuery);
   const [pendingSaves, setPendingSaves] = useState(0);
   const [lastSaveFailed, setLastSaveFailed] = useState(false);
   const [message, setMessage] = useState('');
   const [publishing, setPublishing] = useState(false);
+  useEffect(() => {
+    if (!taskId) {
+      setTaskBanner(null);
+      return;
+    }
+    let alive = true;
+    fetch('/api/projects/' + projectId + '/tasks/' + taskId, { cache: 'no-store' })
+      .then(async (res) => {
+        if (!alive) return;
+        if (!res.ok) {
+          setTaskBanner('missing');
+          return;
+        }
+        const body = (await res.json()) as { task?: TaskBanner };
+        setTaskBanner(body.task ?? 'missing');
+      })
+      .catch(() => {
+        if (alive) setTaskBanner('missing');
+      });
+    return () => {
+      alive = false;
+    };
+  }, [projectId, taskId, pendingSaves]);
 
   // Fill the viewport below whatever sits above the shell (app header).
   useLayoutEffect(() => {
@@ -1213,6 +1253,70 @@ function EditorWorkspace({ projectId, userId, access }: ShellProps) {
       className="flex flex-col overflow-hidden bg-[var(--lx-canvas)]"
       style={{ height: `calc(100dvh - ${top}px)` }}
     >
+      {taskId && (
+        <div
+          className="flex flex-wrap items-center gap-3 border-b border-lx-line bg-white px-3 py-2 text-sm text-slate-800"
+          data-testid="task-banner"
+        >
+          {taskBanner === 'missing' || taskBanner === null ? (
+            <span>{taskBanner === 'missing' ? t('tasks.filterMissing') : t('tasks.loading')}</span>
+          ) : (
+            <>
+              <span>
+                {t('tasks.filterBanner', {
+                  type:
+                    taskBanner.type === 'translate'
+                      ? t('tasks.typeTranslate')
+                      : t('tasks.typeReview'),
+                  language: taskBanner.languageCode,
+                })}
+              </span>
+              <span>
+                {new Date(taskBanner.deadline).getTime() < Date.now()
+                  ? t('tasks.overdue', {
+                      date: new Intl.DateTimeFormat(locale, { dateStyle: 'medium' }).format(
+                        new Date(taskBanner.deadline),
+                      ),
+                    })
+                  : t('tasks.due', {
+                      date: new Intl.DateTimeFormat(locale, { dateStyle: 'medium' }).format(
+                        new Date(taskBanner.deadline),
+                      ),
+                    })}
+              </span>
+              <span
+                role="meter"
+                aria-valuenow={taskBanner.progress.percent}
+                aria-valuemin={0}
+                aria-valuemax={100}
+                aria-label={t('tasks.progressLabel', {
+                  percent: taskBanner.progress.percent,
+                  done: taskBanner.progress.done,
+                  total: taskBanner.progress.total,
+                })}
+              >
+                {t('tasks.progress', {
+                  percent: taskBanner.progress.percent,
+                  done: taskBanner.progress.done,
+                  total: taskBanner.progress.total,
+                })}
+              </span>
+            </>
+          )}
+          <button
+            type="button"
+            className="ml-auto text-sky-800 underline"
+            onClick={() => {
+              setTaskId('');
+              const url = new URL(window.location.href);
+              url.searchParams.delete('task');
+              window.history.replaceState(window.history.state, '', url.toString());
+            }}
+          >
+            {t('tasks.clearFilter')}
+          </button>
+        </div>
+      )}
       <EditorTopBar
         projectId={projectId}
         projectName={catalog.project?.name || ''}
