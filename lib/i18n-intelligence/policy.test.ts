@@ -2,6 +2,7 @@ import { describe, it, expect } from 'vitest';
 import {
   DEFAULT_AUTO_TRANSLATE_CONFIG,
   parseAutoTranslateConfig,
+  resolveProviderOrder,
   shouldEnqueueOnSourceWrite,
   resolveTargetLanguages,
 } from './policy';
@@ -232,5 +233,48 @@ describe('resolveTargetLanguages — AI single-language request', () => {
   it('explicit nl works even when project language list is empty', () => {
     const cfg = parseAutoTranslateConfig({ targetLanguages: ['nl'] });
     expect(resolveTargetLanguages(cfg, [], 'en')).toEqual(['nl']);
+  });
+});
+
+describe('provider order', () => {
+  it('keeps string entries and drops blanks and non-strings', () => {
+    const c = parseAutoTranslateConfig({
+      providerOrder: [' deepl ', '', '  ', 3 as unknown as string, 'google'],
+    });
+    expect(c.providerOrder).toEqual(['deepl', 'google']);
+  });
+
+  it('falls back when providerOrder is not an array', () => {
+    expect(parseAutoTranslateConfig({ providerOrder: 'deepl' }).providerOrder).toEqual([]);
+  });
+
+  it('uses providerOrder, dropping unknown ids and duplicates', () => {
+    const c = parseAutoTranslateConfig({
+      providerOrder: ['deepl', 'nope', 'deepl', 'google', 'ai-gateway'],
+    });
+    expect(resolveProviderOrder(c)).toEqual(['deepl', 'google', 'ai-gateway']);
+  });
+
+  it('derives the order from provider and fallbacks when providerOrder is empty', () => {
+    const c = parseAutoTranslateConfig({
+      provider: 'google',
+      fallbackProviders: ['deepl', 'google', 'custom'],
+    });
+    expect(resolveProviderOrder(c)).toEqual(['google', 'deepl']);
+  });
+
+  it('falls back to the OpenAI-compatible provider when nothing known remains', () => {
+    expect(resolveProviderOrder(parseAutoTranslateConfig({ providerOrder: ['nope'] }))).toEqual([
+      'ai-gateway',
+    ]);
+    expect(
+      resolveProviderOrder(
+        parseAutoTranslateConfig({ provider: 'custom', fallbackProviders: ['also-custom'] }),
+      ),
+    ).toEqual(['ai-gateway']);
+  });
+
+  it('defaults to the OpenAI-compatible provider alone', () => {
+    expect(resolveProviderOrder(parseAutoTranslateConfig({}))).toEqual(['ai-gateway']);
   });
 });

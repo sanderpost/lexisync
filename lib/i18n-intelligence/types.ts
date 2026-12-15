@@ -50,6 +50,11 @@ export type AutoTranslateConfig = {
   targetLanguages: AutoTargetLanguages;
   provider: ProviderId;
   fallbackProviders: ProviderId[];
+  /**
+   * Providers to try, first to last. Empty means
+   * `[provider, ...fallbackProviders]`. Unknown ids are ignored at run time.
+   */
+  providerOrder: ProviderId[];
   preferTranslationMemory: boolean;
   tm: {
     exact: boolean;
