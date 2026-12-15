@@ -4,7 +4,9 @@
  * Pure interface + transient-error heuristic so adapters (OpenAI-compatible, MT, …)
  * can be tested without spinning up Prisma.
  */
-import type { ProviderId, Confidence } from './types';
+import { checkTranslationPair } from '@/lib/quality-checks';
+import { assertGlossaryCompliance } from './glossary';
+import type { ProviderId, Confidence, GlossaryTerm } from './types';
 
 export type TranslateRequestItem = {
   id: string;
@@ -18,6 +20,12 @@ export type TranslateRequest = {
   targetLang: string;
   /** Already-built system-prompt extras (glossary + style block). */
   systemExtras?: string;
+  /**
+   * Project glossary for this target language. Prompt providers already see
+   * it inside `systemExtras`. DeepL turns required and preferred terms into
+   * a DeepL glossary. Google protects those terms so the engine keeps them.
+   */
+  glossaryTerms?: GlossaryTerm[];
   metadata?: Record<string, unknown>;
 };
 
@@ -70,4 +78,57 @@ export function isTransientError(err: unknown): boolean {
   if (msg.includes('econnreset') || msg.includes('econnrefused')) return true;
 
   return false;
+}
+
+/** Why a machine-translation result must not be saved. Null when it may be saved. */
+export type MtRejectReason =
+  'empty' | 'placeholder_mismatch' | 'invalid_message_syntax' | 'missing_plural_form' | 'glossary';
+
+const BLOCKING_CODES = [
+  'placeholder_mismatch',
+  'invalid_message_syntax',
+  'missing_plural_form',
+] as const;
+
+/**
+ * Placeholders and ICU (unbalanced message syntax, missing plural `other`)
+ * are errors. Glossary required/forbidden violations are errors too.
+ * Warnings (markup, a missing non-`other` plural category, whitespace) do
+ * not block a save.
+ */
+export function machineTranslationRejectReason(
+  source: string,
+  text: string,
+  terms: GlossaryTerm[] = [],
+): MtRejectReason | null {
+  if (!text.trim()) return 'empty';
+  const findings = checkTranslationPair(source, text);
+  for (const code of BLOCKING_CODES) {
+    if (findings.some((finding) => finding.severity === 'error' && finding.code === code)) {
+      return code;
+    }
+  }
+  const glossary = assertGlossaryCompliance(text, terms, source);
+  if (!glossary.ok) return 'glossary';
+  return null;
+}
+
+/**
+ * Remove API keys from a string before it is logged, stored, or returned.
+ * Short fragments (under 4 characters) are left alone so ordinary words
+ * are not eaten. Header and query forms are always stripped.
+ */
+export function redactSecrets(
+  message: string,
+  secrets: Array<string | null | undefined> = [],
+): string {
+  let out = message;
+  for (const secret of secrets) {
+    if (!secret || secret.length < 4) continue;
+    out = out.split(secret).join('[redacted]');
+  }
+  return out
+    .replace(/DeepL-Auth-Key\s+\S+/gi, 'DeepL-Auth-Key [redacted]')
+    .replace(/X-Goog-Api-Key:\s*\S+/gi, 'X-Goog-Api-Key: [redacted]')
+    .replace(/([?&]key=)[^&\s'"]+/gi, '$1[redacted]');
 }
