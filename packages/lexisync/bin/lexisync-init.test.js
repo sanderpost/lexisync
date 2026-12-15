@@ -82,7 +82,7 @@ describe('lexisync init', () => {
     const r = await runCli(['init', '-n', 'Acme', '-u', srv.url], home);
     expect(r.code).toBe(1);
     expect(r.stderr).toContain(
-      `Organization exists, key not retrievable; create/rotate one at ${srv.url}/settings or pass --api-key <key>.`,
+      `Organization exists, key not retrievable; create/rotate one at ${srv.url}/settings/api-keys or pass --api-key <key>.`,
     );
     expect(r.stdout).not.toContain('Success.');
     // Previously stored keys are kept, not overwritten with null.
@@ -98,7 +98,7 @@ describe('lexisync init', () => {
     const r = await runCli(['init', '-n', 'Acme', '-u', srv.url, '--api-key', 'sk_given'], home);
     expect(r.code).toBe(0);
     expect(r.stdout).toContain(
-      `Organization exists, key not retrievable; create/rotate one at ${srv.url}/settings or pass --api-key <key>.`,
+      `Organization exists, key not retrievable; create/rotate one at ${srv.url}/settings/api-keys or pass --api-key <key>.`,
     );
     const cfg = readConfig();
     expect(cfg).toMatchObject({ organizationId: 'org_old', apiKey: 'sk_given' });

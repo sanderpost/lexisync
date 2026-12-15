@@ -30,6 +30,7 @@ instances.
   - **Keys follow their creator.** An API key can never do more than the member who created it
     (a translator's key cannot publish). **Keys with no creator** (the organization keys and
     credentials created before 2.0) are not capped by a role: they stay limited by their scopes only.
+    Settings → API keys (`/settings/api-keys`) lists them and marks them “rotate recommended”.
 - **i18next 27 (behaviour change).** Plural lookup and empty translations follow i18next 27.
   - **A missing CLDR plural form uses that language's `_other` key before the fallback language.**
     Polish with only `cart.items_one` (`{{count}} produkt`), `cart.items_few` (`{{count}} produkty`)
