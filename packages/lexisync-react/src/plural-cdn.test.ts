@@ -2,7 +2,9 @@
  * ED-14: a plural group on the CDN is plain i18next suffix keys. The
  * published golden slices (real publish output, lib/__fixtures__) load into
  * createLexiSyncI18n without any plural config, and t() with a count picks
- * the CLDR form. A form missing in a language (or a draft, ED-P1) falls back.
+ * the CLDR form. A missing CLDR form uses that language's `_other` key when it
+ * exists (i18next 27) before the fallback language. A form with no `_other`
+ * either (or a draft, ED-P1) still falls back.
  */
 import { describe, expect, it, vi } from 'vitest';
 import golden from '../../../lib/__fixtures__/cdn-golden.json';
@@ -12,7 +14,8 @@ const published = golden.published as Record<string, string>;
 const SLICES: Record<string, Record<string, string>> = {
   en: JSON.parse(published['cdn/p1/production/en/common.json']),
   nl: JSON.parse(published['cdn/p1/production/nl/common.json']),
-  // Polish needs one/few/many/other; "many" is missing here (e.g. still a draft).
+  // Polish needs one/few/many/other. "many" is missing (e.g. still a draft).
+  // i18next 27 then uses `_other` in Polish before falling back to English.
   pl: {
     'cart.items_one': '{{count}} produkt',
     'cart.items_few': '{{count}} produkty',
@@ -85,7 +88,7 @@ describe('plural CDN output with lexisync-react (i18next JSON v4)', () => {
         "pl": [
           "1 produkt",
           "2 produkty",
-          "5 items",
+          "5 produktu",
           "22 produkty",
         ],
       }
