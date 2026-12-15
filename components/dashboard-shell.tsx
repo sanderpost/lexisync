@@ -9,6 +9,7 @@ import { ProjectNavTree } from '@/components/project-nav-tree';
 import {
   BookOpen,
   ChevronDown,
+  ClipboardList,
   CreditCard,
   KeyRound,
   LayoutGrid,
@@ -25,6 +26,7 @@ import { LanguageSwitcher } from '@/components/i18n-provider';
 import { NotificationBell } from '@/components/notification-bell';
 import { OperationsCenter } from '@/components/operations-center';
 import { useTranslation } from 'react-i18next';
+import { useEditorT } from '@/components/editor/use-editor-t';
 
 export function DashboardShell({
   children,
@@ -44,6 +46,7 @@ export function DashboardShell({
   const pathname = usePathname();
   const router = useRouter();
   const { t } = useTranslation('dashboard');
+  const et = useEditorT();
   const [mobileOpen, setMobileOpen] = useState(false);
   const [moreOpen, setMoreOpen] = useState(false);
   const [pinned, setPinned] = useState(() => {
@@ -105,6 +108,11 @@ export function DashboardShell({
       href: '/',
       label: t('nav.projects', { defaultValue: 'Projects' }),
       icon: LayoutGrid,
+    },
+    {
+      href: '/tasks',
+      label: et('tasks.title'),
+      icon: ClipboardList,
     },
     {
       href: '/settings',

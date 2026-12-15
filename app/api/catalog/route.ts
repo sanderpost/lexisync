@@ -5,6 +5,7 @@ import { SELECTION_MAX } from '@/lib/editor-v2/selection';
 import type { Prisma } from '@/generated/prisma/client';
 import prisma from '@/lib/prisma';
 import { getSession } from '@/lib/session';
+import { credentialUserId, getTask } from '@/lib/task-store';
 import { forbidden, keyMayDo, languageForbidden, resolveCaller } from '@/lib/authz';
 import { keyMetadataOut, parseKeyMetadata } from '@/lib/key-metadata';
 import { assistProvenance, parseAssistPick } from '@/lib/editor-v2/assist';
@@ -216,10 +217,34 @@ export async function GET(req: Request) {
       orderBy: [{ isSource: 'desc' }, { code: 'asc' }],
     });
 
+    // P2-12: ?task= limits the page to that task's keys. A hidden task is not found.
+    const taskParam = searchParams.get('task')?.trim() || '';
+    let taskKeyIds: string[] | null = null;
+    if (taskParam) {
+      const session = caller.org ? null : await getSession();
+      const viewerId = caller.org
+        ? await credentialUserId(caller.org.credentialId)
+        : session?.userId || null;
+      const loaded = await getTask({
+        organizationId,
+        projectId,
+        taskId: taskParam,
+        manage: caller.access.can('tasks.manage'),
+        viewerId,
+      });
+      if (!loaded.ok) {
+        return NextResponse.json({ error: loaded.error }, { status: loaded.status });
+      }
+      taskKeyIds = loaded.body.task.keyIds ?? [];
+    }
+
     // Namespace list (with keyCount) for the editor sidebar — cheap groupBy.
     const nsRows = await prisma.key.groupBy({
       by: ['namespaceId'],
-      where: { namespace: { projectId } },
+      where: {
+        namespace: { projectId },
+        ...(taskKeyIds ? { id: { in: taskKeyIds } } : {}),
+      },
       _count: { _all: true },
     });
     const nsById = new Map(project.namespaces.map((n) => [n.id, n.name]));
@@ -243,6 +268,7 @@ export async function GET(req: Request) {
         ...(namespace ? { name: namespace } : {}),
       },
       ...(q ? { identifier: { contains: q } } : {}),
+      ...(taskKeyIds ? { id: { in: taskKeyIds } } : {}),
     };
 
     // Coarse status filters attach via translations: { some: ... }.
