@@ -320,11 +320,34 @@ export async function GET() {
         get: {
           summary: 'Download full multi-language catalog',
           description:
-            'Primary bulk export for AI products and CI. format=nested|flat, version=latest|production, optional language/namespace filters.',
+            'Primary bulk export for AI products and CI. format=nested|flat keeps the JSON catalog. Any lib/formats id (json-nested, yaml, po, xliff-1.2, xliff-2.0, android-xml, arb, strings, stringsdict, xcstrings, csv, xlsx) returns files[] plus warnings. version=latest|production, optional language/namespace filters.',
           parameters: [
             { name: 'projectId', in: 'path', required: true, schema: { type: 'string' } },
             { name: 'version', in: 'query', schema: { type: 'string', default: 'latest' } },
-            { name: 'format', in: 'query', schema: { type: 'string', enum: ['nested', 'flat'] } },
+            {
+              name: 'format',
+              in: 'query',
+              schema: {
+                type: 'string',
+                enum: [
+                  'nested',
+                  'flat',
+                  'json-nested',
+                  'json-flat',
+                  'yaml',
+                  'po',
+                  'xliff-1.2',
+                  'xliff-2.0',
+                  'android-xml',
+                  'arb',
+                  'strings',
+                  'stringsdict',
+                  'xcstrings',
+                  'csv',
+                  'xlsx',
+                ],
+              },
+            },
             { name: 'language', in: 'query', schema: { type: 'string' } },
             { name: 'namespace', in: 'query', schema: { type: 'string' } },
           ],

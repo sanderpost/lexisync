@@ -296,6 +296,15 @@ export const en = {
       openai: 'OpenAI',
     },
   },
+  projectWebhooks: {
+    errors: {
+      invalid_url: 'This is not a valid webhook URL.',
+      not_http: 'The webhook URL must start with http:// or https://.',
+      credentials: 'The webhook URL must not contain a username or password.',
+      blocked_address:
+        'This webhook URL points to a private or internal address, which is not allowed. The operator of this LexiSync can allow it with WEBHOOK_ALLOW_PRIVATE_HOSTS.',
+    },
+  },
   notifications: {
     types: {
       invite: 'Invitations',

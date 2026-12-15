@@ -304,6 +304,15 @@ export const nl: AuthCopy = {
       openai: 'OpenAI',
     },
   },
+  projectWebhooks: {
+    errors: {
+      invalid_url: 'Dit is geen geldige webhook-URL.',
+      not_http: 'De webhook-URL moet met http:// of https:// beginnen.',
+      credentials: 'De webhook-URL mag geen gebruikersnaam of wachtwoord bevatten.',
+      blocked_address:
+        'Deze webhook-URL wijst naar een privé- of intern adres, en dat is niet toegestaan. De beheerder van deze LexiSync kan het toestaan met WEBHOOK_ALLOW_PRIVATE_HOSTS.',
+    },
+  },
   notifications: {
     types: {
       invite: 'Uitnodigingen',
