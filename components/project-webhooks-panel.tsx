@@ -1,7 +1,10 @@
 'use client';
 
 import { useCallback, useEffect, useState } from 'react';
+import { useTranslation } from 'react-i18next';
 import { WEBHOOK_EVENTS } from '@/lib/webhook-events';
+
+const URL_ERROR_CODES = ['invalid_url', 'not_http', 'credentials', 'blocked_address'];
 
 type Webhook = {
   id: string;
@@ -13,6 +16,7 @@ type Webhook = {
 };
 
 export function ProjectWebhooksPanel({ projectId }: { projectId: string }) {
+  const { t } = useTranslation('auth');
   const [webhooks, setWebhooks] = useState<Webhook[]>([]);
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState<string | null>(null);
@@ -42,7 +46,15 @@ export function ProjectWebhooksPanel({ projectId }: { projectId: string }) {
         body: JSON.stringify({ projectId, op: 'webhook_create', url: whUrl, events: whEvents }),
       });
       const data = await res.json();
-      if (!res.ok) throw new Error(data.error || 'Create failed');
+      if (!res.ok) {
+        // URL validation errors come back as a code, shown in the user's language (EN/NL).
+        const code = String(data.code || '');
+        throw new Error(
+          URL_ERROR_CODES.includes(code)
+            ? t('projectWebhooks.errors.' + code)
+            : data.error || 'Create failed',
+        );
+      }
       setLastSecret(data.secret || null);
       setWhUrl('');
       setMsg('Webhook created — copy the secret now');
