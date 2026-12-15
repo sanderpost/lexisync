@@ -169,3 +169,65 @@ export async function notify(input: NotifyInput): Promise<{ inApp: number; email
   }
   return result;
 }
+
+export type NotificationItem = {
+  id: string;
+  type: NotificationType;
+  title: string;
+  body: string;
+  url: string | null;
+  readAt: string | null;
+  createdAt: string;
+};
+
+const LIST_LIMIT = 30;
+
+/** The latest notifications of a user in one organization, rendered in `lng`, and the unread count. */
+export async function listNotifications(
+  userId: string,
+  organizationId: string,
+  lng: AuthLang,
+): Promise<{ items: NotificationItem[]; unread: number }> {
+  const [rows, unread] = await Promise.all([
+    prisma.notification.findMany({
+      where: { userId, organizationId },
+      orderBy: { createdAt: 'desc' },
+      take: LIST_LIMIT,
+    }),
+    prisma.notification.count({ where: { userId, organizationId, readAt: null } }),
+  ]);
+  const items: NotificationItem[] = [];
+  for (const r of rows) {
+    if (!isNotificationType(r.type)) continue;
+    const params = (r.params && typeof r.params === 'object' ? r.params : {}) as NotificationParams;
+    items.push({
+      id: r.id,
+      type: r.type,
+      ...renderNotification(r.type, params, lng),
+      url: r.url,
+      readAt: r.readAt ? r.readAt.toISOString() : null,
+      createdAt: r.createdAt.toISOString(),
+    });
+  }
+  return { items, unread };
+}
+
+/** Marks the given notifications of this user as read (other users' ids are ignored). */
+export async function markNotificationsRead(userId: string, ids: string[]): Promise<number> {
+  const r = await prisma.notification.updateMany({
+    where: { userId, id: { in: ids }, readAt: null },
+    data: { readAt: new Date() },
+  });
+  return r.count;
+}
+
+export async function markAllNotificationsRead(
+  userId: string,
+  organizationId: string,
+): Promise<number> {
+  const r = await prisma.notification.updateMany({
+    where: { userId, organizationId, readAt: null },
+    data: { readAt: new Date() },
+  });
+  return r.count;
+}

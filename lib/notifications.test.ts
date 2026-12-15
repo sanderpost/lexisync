@@ -3,7 +3,12 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 const db = vi.hoisted(() => ({
   user: { findMany: vi.fn() },
   notificationPreference: { findMany: vi.fn(), upsert: vi.fn() },
-  notification: { createMany: vi.fn() },
+  notification: {
+    createMany: vi.fn(),
+    findMany: vi.fn(),
+    count: vi.fn(),
+    updateMany: vi.fn(),
+  },
 }));
 vi.mock('@/lib/prisma', () => ({ default: db }));
 const mail = vi.hoisted(() => ({ sendMail: vi.fn(), configured: true }));
@@ -17,6 +22,9 @@ import {
   NOTIFICATION_TYPES,
   isNotificationChannel,
   isNotificationType,
+  listNotifications,
+  markAllNotificationsRead,
+  markNotificationsRead,
   loadPreferences,
   notificationMailText,
   notify,
@@ -245,5 +253,65 @@ describe('notify', () => {
     expect(await notify(base)).toEqual({ inApp: 0, emailed: 0 });
     expect(err).toHaveBeenCalled();
     err.mockRestore();
+  });
+});
+
+describe('listing and marking read', () => {
+  const row = (over: Record<string, unknown> = {}) => ({
+    id: 'n1',
+    userId: 'u1',
+    organizationId: 'o1',
+    type: 'job_done',
+    params: { project: 'Web', done: 3, total: 4 },
+    url: '/projects/p1',
+    readAt: null,
+    createdAt: new Date('2026-12-15T10:00:00Z'),
+    ...over,
+  });
+
+  it('lists the latest rows of the user in the organization, rendered in their language', async () => {
+    db.notification.findMany.mockResolvedValue([
+      row(),
+      row({ id: 'n2', readAt: new Date('2026-12-15T11:00:00Z'), url: null, params: null }),
+      row({ id: 'n3', type: 'from_the_future' }),
+      row({ id: 'n4', params: 'broken' }),
+    ]);
+    db.notification.count.mockResolvedValue(2);
+    const r = await listNotifications('u1', 'o1', 'nl');
+    expect(db.notification.findMany).toHaveBeenCalledWith({
+      where: { userId: 'u1', organizationId: 'o1' },
+      orderBy: { createdAt: 'desc' },
+      take: 30,
+    });
+    expect(db.notification.count).toHaveBeenCalledWith({
+      where: { userId: 'u1', organizationId: 'o1', readAt: null },
+    });
+    expect(r.unread).toBe(2);
+    expect(r.items.map((i) => i.id)).toEqual(['n1', 'n2', 'n4']);
+    expect(r.items[0]).toEqual({
+      id: 'n1',
+      type: 'job_done',
+      title: 'Vertaaltaak klaar in Web',
+      body: 'De vertaaltaak in Web is klaar: 3 van 4 items vertaald.',
+      url: '/projects/p1',
+      readAt: null,
+      createdAt: '2026-12-15T10:00:00.000Z',
+    });
+    expect(r.items[1].readAt).toBe('2026-12-15T11:00:00.000Z');
+    expect(r.items[1].url).toBeNull();
+  });
+
+  it("marks only the user's own unread notifications as read", async () => {
+    db.notification.updateMany.mockResolvedValue({ count: 2 });
+    expect(await markNotificationsRead('u1', ['a', 'b'])).toBe(2);
+    expect(db.notification.updateMany).toHaveBeenCalledWith({
+      where: { userId: 'u1', id: { in: ['a', 'b'] }, readAt: null },
+      data: { readAt: expect.any(Date) },
+    });
+    expect(await markAllNotificationsRead('u1', 'o1')).toBe(2);
+    expect(db.notification.updateMany).toHaveBeenLastCalledWith({
+      where: { userId: 'u1', organizationId: 'o1', readAt: null },
+      data: { readAt: expect.any(Date) },
+    });
   });
 });
