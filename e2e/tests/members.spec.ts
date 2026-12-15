@@ -106,7 +106,7 @@ test.describe('team invitations (P2-01)', () => {
     });
     expect(created.status(), await created.text()).toBeLessThan(300);
     const invited = await page.request.post('/api/org/members/invitations', {
-      data: { email, role: 'member' },
+      data: { email, role: 'developer' },
     });
     expect(invited.status()).toBe(201);
     const { url } = (await invited.json()) as { url: string };

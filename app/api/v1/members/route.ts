@@ -21,12 +21,17 @@ export async function GET(req: Request) {
 export async function POST(req: Request) {
   const auth = await requireOwnerKey(req);
   if ('error' in auth) return auth.error;
-  const body = (await req.json().catch(() => null)) as { email?: unknown; role?: unknown } | null;
+  const body = (await req.json().catch(() => null)) as {
+    email?: unknown;
+    role?: unknown;
+    languages?: unknown;
+  } | null;
   if (!body) return apiError('invalid_json', 'Body must be JSON.', 400);
   const result = await inviteMember({
     organizationId: auth.org.id,
     email: body.email,
-    role: body.role ?? 'member',
+    role: body.role ?? 'viewer',
+    languages: body.languages,
     actor: keyActor(req),
     baseUrl: appBaseUrl(req),
   });

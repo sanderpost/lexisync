@@ -3,15 +3,16 @@
 import { useCallback, useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
-type Role = 'owner' | 'admin' | 'member';
+type Role = 'owner' | 'admin' | 'manager' | 'developer' | 'translator' | 'reviewer' | 'viewer';
 type Member = {
   userId: string;
   name: string | null;
   email: string;
   role: Role;
+  languages: string[];
   lastActiveAt: string | null;
 };
-type Invitation = { id: string; email: string; role: Role; expiresAt: string };
+type Invitation = { id: string; email: string; role: Role; languages: string[]; expiresAt: string };
 type Data = {
   me: { userId: string; role: Role };
   canManage: boolean;
@@ -21,7 +22,23 @@ type Data = {
   invitations: Invitation[];
 };
 
-const ROLES: Role[] = ['owner', 'admin', 'member'];
+const ROLES: Role[] = [
+  'owner',
+  'admin',
+  'manager',
+  'developer',
+  'translator',
+  'reviewer',
+  'viewer',
+];
+const SCOPED: Role[] = ['translator', 'reviewer'];
+
+/** 'nl, de' -> ['nl', 'de'] */
+const parseLangs = (text: string) =>
+  text
+    .split(/[\s,;]+/)
+    .map((s) => s.trim())
+    .filter(Boolean);
 
 /** Settings > Members (P2-01): list, invite, change role, remove. */
 export function MembersPanel() {
@@ -31,7 +48,10 @@ export function MembersPanel() {
   /** Error code from the server (or 'generic'); shown as members.error.<code>. */
   const [error, setError] = useState('');
   const [email, setEmail] = useState('');
-  const [role, setRole] = useState<Role>('member');
+  const [role, setRole] = useState<Role>('viewer');
+  const [langs, setLangs] = useState('');
+  /** Language text being edited per member (userId -> text). */
+  const [langEdits, setLangEdits] = useState<Record<string, string>>({});
   const [busy, setBusy] = useState(false);
   const [sent, setSent] = useState<{ email: string; url: string; emailed: boolean } | null>(null);
   const [copied, setCopied] = useState(false);
@@ -76,7 +96,11 @@ export function MembersPanel() {
     setCopied(false);
     const res = await call('/api/org/members/invitations', {
       method: 'POST',
-      body: JSON.stringify({ email, role }),
+      body: JSON.stringify({
+        email,
+        role,
+        ...(SCOPED.includes(role) ? { languages: parseLangs(langs) } : {}),
+      }),
     });
     if (!res) return;
     const body = (await res.json()) as {
@@ -86,6 +110,7 @@ export function MembersPanel() {
     };
     setSent({ email: body.invitation.email, url: body.url, emailed: body.emailed });
     setEmail('');
+    setLangs('');
     await load();
   }
 
@@ -95,6 +120,15 @@ export function MembersPanel() {
       body: JSON.stringify({ role: next }),
     });
     // Reload either way: after a refused change the select shows the real role again.
+    await load();
+  }
+
+  async function saveLanguages(userId: string, memberRole: Role, text: string) {
+    await call('/api/org/members/' + encodeURIComponent(userId), {
+      method: 'PATCH',
+      body: JSON.stringify({ role: memberRole, languages: parseLangs(text) }),
+    });
+    setLangEdits(({ [userId]: _drop, ...rest }) => rest);
     await load();
   }
 
@@ -171,6 +205,9 @@ export function MembersPanel() {
                     {t('members.role')}
                   </th>
                   <th scope="col" className="py-2 pr-3 font-medium">
+                    {t('members.languages')}
+                  </th>
+                  <th scope="col" className="py-2 pr-3 font-medium">
                     {t('members.lastActive')}
                   </th>
                   <th scope="col" className="py-2 font-medium">
@@ -209,6 +246,41 @@ export function MembersPanel() {
                           </select>
                         ) : (
                           <span data-testid="member-role-text">{t('invite.role.' + m.role)}</span>
+                        )}
+                      </td>
+                      <td className="py-2 pr-3 text-slate-700">
+                        {!SCOPED.includes(m.role) ? (
+                          <span aria-hidden="true">–</span>
+                        ) : editable ? (
+                          <span className="flex items-center gap-2">
+                            <input
+                              type="text"
+                              data-testid="member-languages"
+                              aria-label={t('members.languagesOf', { name: label })}
+                              value={langEdits[m.userId] ?? m.languages.join(', ')}
+                              onChange={(e) =>
+                                setLangEdits({ ...langEdits, [m.userId]: e.target.value })
+                              }
+                              className="w-28 rounded-md border border-slate-300 px-2 py-1 text-sm"
+                            />
+                            {langEdits[m.userId] !== undefined && (
+                              <button
+                                type="button"
+                                disabled={busy}
+                                data-testid="member-languages-save"
+                                onClick={() =>
+                                  void saveLanguages(m.userId, m.role, langEdits[m.userId])
+                                }
+                                className="rounded-md border border-slate-300 px-2 py-1 text-xs text-slate-800 hover:bg-slate-50"
+                              >
+                                {t('members.languagesSave')}
+                              </button>
+                            )}
+                          </span>
+                        ) : m.languages.length ? (
+                          m.languages.join(', ')
+                        ) : (
+                          t('members.noLanguages')
                         )}
                       </td>
                       <td className="py-2 pr-3 text-slate-700">
@@ -292,6 +364,19 @@ export function MembersPanel() {
                       ))}
                     </select>
                   </label>
+                  {SCOPED.includes(role) && (
+                    <label className="block text-sm">
+                      <span className="text-slate-700">{t('members.invite.languages')}</span>
+                      <input
+                        type="text"
+                        value={langs}
+                        data-testid="invite-languages"
+                        autoComplete="off"
+                        onChange={(e) => setLangs(e.target.value)}
+                        className="mt-1 block w-40 rounded-lg border border-slate-300 px-3 py-2 text-sm"
+                      />
+                    </label>
+                  )}
                   <button
                     type="submit"
                     disabled={busy}
@@ -301,6 +386,9 @@ export function MembersPanel() {
                     {t('members.invite.submit')}
                   </button>
                 </div>
+                {SCOPED.includes(role) && (
+                  <p className="text-xs text-slate-600">{t('members.languagesHint')}</p>
+                )}
                 {data.limit !== null && (
                   <p className="text-xs text-slate-600">
                     {t('members.limit', { max: data.limit })}
@@ -348,7 +436,10 @@ export function MembersPanel() {
                   {data.invitations.map((i) => (
                     <li key={i.id} className="flex flex-wrap items-center gap-3 py-2">
                       <span className="font-medium text-lx-ink">{i.email}</span>
-                      <span className="text-slate-700">{t('invite.role.' + i.role)}</span>
+                      <span className="text-slate-700">
+                        {t('invite.role.' + i.role)}
+                        {i.languages.length > 0 && ' (' + i.languages.join(', ') + ')'}
+                      </span>
                       <span className="text-slate-600">
                         {t('members.pending.expires', { date: fmt(i.expiresAt) })}
                       </span>

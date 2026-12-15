@@ -49,7 +49,8 @@ const INV = {
   id: 'inv1',
   organizationId: 'org1',
   email: 'new@x.nl',
-  role: 'member',
+  role: 'translator',
+  languages: ['nl', 'de'],
   expiresAt: new Date('2026-12-20T00:00:00Z'),
   acceptedAt: null,
   revokedAt: null,
@@ -78,7 +79,11 @@ afterEach(() => {
 describe('roles and helpers (P2-01)', () => {
   it('knows the roles and who may manage whom', () => {
     expect(m.isMemberRole('admin')).toBe(true);
-    expect(m.isMemberRole('translator')).toBe(false);
+    expect(m.isMemberRole('translator')).toBe(true);
+    expect(m.isMemberRole('member')).toBe(true); // legacy alias for manager
+    expect(m.isMemberRole('god')).toBe(false);
+    expect(m.parseRole('member')).toBe('manager');
+    expect(m.parseRole(5)).toBeNull();
     expect(m.isMemberRole(5)).toBe(false);
     expect(m.canManageMembers('owner')).toBe(true);
     expect(m.canManageMembers('admin')).toBe(true);
@@ -87,8 +92,10 @@ describe('roles and helpers (P2-01)', () => {
     expect(m.mayTouchRole('owner', 'owner')).toBe(true);
     expect(m.mayTouchRole('admin', 'admin')).toBe(true);
     expect(m.mayTouchRole('admin', 'owner')).toBe(false);
-    expect(m.mayTouchRole('member', 'member')).toBe(false);
-    expect(m.mayTouchRole(undefined, 'member')).toBe(false);
+    expect(m.mayTouchRole('manager', 'viewer')).toBe(false);
+    expect(m.mayTouchRole('member', 'viewer')).toBe(false);
+    expect(m.mayTouchRole(undefined, 'viewer')).toBe(false);
+    expect(m.mayTouchRole('admin', 'translator')).toBe(true);
   });
 
   it('hashes tokens, builds links and mail text in both languages', () => {
@@ -104,11 +111,11 @@ describe('roles and helpers (P2-01)', () => {
     expect(en.text).toContain('as admin');
     expect(en.text).toContain('https://u');
     const nl = m.inviteMailText(
-      { url: 'https://u', orgName: 'Acme', inviter: 'a@x.nl', role: 'member' },
+      { url: 'https://u', orgName: 'Acme', inviter: 'a@x.nl', role: 'viewer' },
       'nl',
     );
     expect(nl.subject).toContain('heeft je uitgenodigd voor Acme');
-    expect(nl.text).toContain('met de rol lid');
+    expect(nl.text).toContain('met de rol lezer');
     expect(nl.text).not.toContain('{{');
     expect(en.text).not.toContain('{{');
   });
@@ -119,6 +126,7 @@ describe('listMembers', () => {
     db.membership.findMany.mockResolvedValue([
       {
         role: 'owner',
+        languages: [],
         createdAt: new Date('2026-01-01T00:00:00Z'),
         user: {
           id: 'u1',
@@ -128,9 +136,22 @@ describe('listMembers', () => {
         },
       },
       {
-        role: 'member',
+        role: 'member', // legacy name of manager
+        languages: [],
         createdAt: new Date('2026-02-01T00:00:00Z'),
         user: { id: 'u2', name: null, email: 'b@x.nl', lastLoginAt: null },
+      },
+      {
+        role: 'mystery',
+        languages: ['nl'],
+        createdAt: new Date('2026-03-01T00:00:00Z'),
+        user: { id: 'u3', name: 'C', email: 'c@x.nl', lastLoginAt: null },
+      },
+      {
+        role: 'translator',
+        languages: ['nl'],
+        createdAt: new Date('2026-04-01T00:00:00Z'),
+        user: { id: 'u4', name: 'D', email: 'd@x.nl', lastLoginAt: null },
       },
     ]);
     db.invitation.findMany.mockResolvedValue([
@@ -138,6 +159,7 @@ describe('listMembers', () => {
         id: 'i1',
         email: 'c@x.nl',
         role: 'admin',
+        languages: [],
         expiresAt: new Date('2026-12-20T00:00:00Z'),
         createdAt: new Date('2026-12-13T00:00:00Z'),
         invitedByEmail: 'a@x.nl',
@@ -150,6 +172,7 @@ describe('listMembers', () => {
         name: 'A',
         email: 'a@x.nl',
         role: 'owner',
+        languages: [],
         joinedAt: '2026-01-01T00:00:00.000Z',
         lastActiveAt: '2026-12-14T08:00:00.000Z',
       },
@@ -157,10 +180,13 @@ describe('listMembers', () => {
         userId: 'u2',
         name: null,
         email: 'b@x.nl',
-        role: 'member',
+        role: 'manager',
+        languages: [],
         joinedAt: '2026-02-01T00:00:00.000Z',
         lastActiveAt: null,
       },
+      expect.objectContaining({ userId: 'u3', role: 'viewer' }),
+      expect.objectContaining({ userId: 'u4', role: 'translator', languages: ['nl'] }),
     ]);
     expect(res.invitations[0]).toMatchObject({ id: 'i1', email: 'c@x.nl', invitedBy: 'a@x.nl' });
     expect(db.invitation.findMany.mock.calls[0][0].where).toMatchObject({
@@ -361,7 +387,12 @@ describe('revokeInvitation', () => {
   });
 });
 
-const MEMBERSHIP = (role: string) => ({ id: 'm1', role, user: { email: 'b@x.nl', name: 'B' } });
+const MEMBERSHIP = (role: string, languages: string[] = []) => ({
+  id: 'm1',
+  role,
+  languages,
+  user: { email: 'b@x.nl', name: 'B' },
+});
 
 describe('changeMemberRole', () => {
   const call = (role: unknown, actor = OWNER) =>
@@ -383,26 +414,27 @@ describe('changeMemberRole', () => {
     expect(await call('admin')).toMatchObject({ error: 'last_owner', status: 409 });
     expect(db.membership.update).not.toHaveBeenCalled();
     db.membership.count.mockResolvedValue(2);
-    expect(await call('admin')).toEqual({ ok: true, role: 'admin' });
+    expect(await call('admin')).toEqual({ ok: true, role: 'admin', languages: [] });
     expect(db.membership.update).toHaveBeenCalledWith({
       where: { id: 'm1' },
-      data: { role: 'admin' },
+      data: { role: 'admin', languages: [] },
     });
   });
 
   it('changes a role with an audit line; the same role is a no-op', async () => {
     db.membership.findUnique.mockResolvedValue(MEMBERSHIP('member'));
-    expect(await call('admin', ADMIN)).toEqual({ ok: true, role: 'admin' });
+    expect(await call('admin', ADMIN)).toEqual({ ok: true, role: 'admin', languages: [] });
     expect(audit).toHaveBeenCalledWith(
       expect.objectContaining({
         action: 'org.member.role_change',
         actorUserId: 'u-admin',
         targetUserId: 'u2',
-        meta: expect.objectContaining({ from: 'member', to: 'admin' }),
+        meta: expect.objectContaining({ from: 'manager', to: 'admin' }),
       }),
     );
     db.membership.update.mockClear();
-    expect(await call('member')).toEqual({ ok: true, role: 'member' });
+    // 'member' is the old name of 'manager': the same role, nothing to write
+    expect(await call('manager')).toEqual({ ok: true, role: 'manager', languages: [] });
     expect(db.membership.update).not.toHaveBeenCalled();
   });
 });
@@ -465,7 +497,8 @@ describe('previewInvitation', () => {
       ok: true,
       organization: 'Acme',
       email: 'new@x.nl',
-      role: 'member',
+      role: 'translator',
+      languages: ['nl', 'de'],
       expiresAt: '2026-12-20T00:00:00.000Z',
       accountExists: false,
       localAuth: true,
@@ -513,13 +546,13 @@ describe('acceptInvitation', () => {
       data: { acceptedAt: NOW, acceptedById: 'u9' },
     });
     expect(db.membership.create).toHaveBeenCalledWith({
-      data: { userId: 'u9', organizationId: 'org1', role: 'member' },
+      data: { userId: 'u9', organizationId: 'org1', role: 'translator', languages: ['nl', 'de'] },
     });
     expect(audit).toHaveBeenCalledWith(
       expect.objectContaining({
         action: 'org.member.invite_accept',
         actorUserId: 'u9',
-        meta: expect.objectContaining({ newAccount: false, role: 'member' }),
+        meta: expect.objectContaining({ newAccount: false, role: 'translator' }),
       }),
     );
     // a second use of the same link loses the claim
@@ -584,7 +617,12 @@ describe('registerWithInvitation', () => {
     expect(data.passwordHash).toMatch(/^scrypt/);
     expect(data.passwordHash).not.toContain('correct horse');
     expect(db.membership.create).toHaveBeenCalledWith({
-      data: { userId: 'u-new', organizationId: 'org1', role: 'member' },
+      data: {
+        userId: 'u-new',
+        organizationId: 'org1',
+        role: 'translator',
+        languages: ['nl', 'de'],
+      },
     });
     expect(db.invitation.update).toHaveBeenCalledWith({
       where: { id: 'inv1' },
@@ -616,5 +654,88 @@ describe('registerWithInvitation', () => {
     await expect(call()).rejects.toThrow('db down');
     db.user.create.mockRejectedValueOnce(null);
     await expect(call()).rejects.toBeNull();
+  });
+});
+
+describe('roles with languages (P2-02)', () => {
+  const base = { organizationId: 'org1', baseUrl: 'https://ls.example', now: NOW };
+
+  it('stores the assigned languages of translators and reviewers, and none for other roles', async () => {
+    await m.inviteMember({
+      ...base,
+      email: 'a@x.nl',
+      role: 'translator',
+      languages: [' nl ', 'NL', 'de-DE'],
+      actor: ADMIN,
+    });
+    expect(db.invitation.create.mock.calls[0][0].data).toMatchObject({
+      role: 'translator',
+      languages: ['nl', 'de-DE'],
+    });
+    await m.inviteMember({
+      ...base,
+      email: 'a@x.nl',
+      role: 'developer',
+      languages: ['nl'],
+      actor: OWNER,
+    });
+    expect(db.invitation.create.mock.calls[1][0].data).toMatchObject({
+      role: 'developer',
+      languages: [],
+    });
+    await m.inviteMember({ ...base, email: 'a@x.nl', role: 'member', actor: OWNER });
+    expect(db.invitation.create.mock.calls[2][0].data).toMatchObject({ role: 'manager' });
+    await m.inviteMember({ ...base, email: 'a@x.nl', role: 'reviewer', actor: OWNER });
+    expect(db.invitation.create.mock.calls[3][0].data.languages).toEqual([]);
+  });
+
+  it('refuses bad language lists', async () => {
+    for (const languages of ['nl', ['not a code'], [5], Array(201).fill('nl')]) {
+      expect(
+        await m.inviteMember({
+          ...base,
+          email: 'a@x.nl',
+          role: 'translator',
+          languages,
+          actor: OWNER,
+        }),
+      ).toMatchObject({ error: 'invalid_languages', status: 400 });
+    }
+    db.membership.findUnique.mockResolvedValue(MEMBERSHIP('viewer'));
+    expect(
+      await m.changeMemberRole({
+        organizationId: 'org1',
+        userId: 'u2',
+        role: 'translator',
+        languages: ['!'],
+        actor: OWNER,
+      }),
+    ).toMatchObject({ error: 'invalid_languages' });
+  });
+
+  it('changes languages, keeps them when only the role changes between scoped roles, drops them otherwise', async () => {
+    const change = (role: string, languages?: unknown) =>
+      m.changeMemberRole({ organizationId: 'org1', userId: 'u2', role, languages, actor: OWNER });
+    db.membership.findUnique.mockResolvedValue(MEMBERSHIP('translator', ['nl']));
+    expect(await change('translator', ['nl', 'de'])).toEqual({
+      ok: true,
+      role: 'translator',
+      languages: ['nl', 'de'],
+    });
+    expect(db.membership.update).toHaveBeenLastCalledWith({
+      where: { id: 'm1' },
+      data: { role: 'translator', languages: ['nl', 'de'] },
+    });
+    // reviewer keeps the languages of the translator when none are sent
+    expect(await change('reviewer')).toMatchObject({ languages: ['nl'] });
+    // nothing changed: nothing written
+    db.membership.update.mockClear();
+    expect(await change('translator')).toMatchObject({ languages: ['nl'] });
+    expect(db.membership.update).not.toHaveBeenCalled();
+    // to a role without languages: dropped
+    expect(await change('developer', ['nl'])).toMatchObject({ role: 'developer', languages: [] });
+    // from a role without languages to a scoped role without any: starts empty
+    db.membership.findUnique.mockResolvedValue(MEMBERSHIP('viewer'));
+    expect(await change('translator')).toMatchObject({ languages: [] });
   });
 });

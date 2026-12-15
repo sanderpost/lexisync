@@ -80,7 +80,19 @@ export async function GET() {
                   required: ['email'],
                   properties: {
                     email: { type: 'string' },
-                    role: { type: 'string', enum: ['owner', 'admin', 'member'], default: 'member' },
+                    role: {
+                      type: 'string',
+                      enum: [
+                        'owner',
+                        'admin',
+                        'manager',
+                        'developer',
+                        'translator',
+                        'reviewer',
+                        'viewer',
+                      ],
+                      default: 'viewer',
+                    },
                   },
                 },
               },

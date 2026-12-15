@@ -15,7 +15,7 @@ export async function GET(req: Request) {
   const { members, invitations } = await listMembers(ctx.organizationId);
   const { maxMembers } = getLimits();
   return NextResponse.json({
-    me: { userId: ctx.userId, role: ctx.role },
+    me: { userId: ctx.userId, role: ctx.role, languages: ctx.languages },
     canManage,
     smtp: isSmtpConfigured(),
     limit: isUnlimited(maxMembers) ? null : maxMembers,

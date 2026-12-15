@@ -2,7 +2,8 @@ import { NextResponse } from 'next/server';
 import prisma from '@/lib/prisma';
 import { getSession } from '@/lib/session';
 import { clientIp } from '@/lib/rate-limit';
-import { isMemberRole, type Fail, type MemberActor, type MemberRole } from '@/lib/members';
+import type { Fail, MemberActor } from '@/lib/members';
+import { normalizeRole } from '@/lib/permissions';
 
 /** The signed-in member of the active organization, with their role. */
 export async function requireMemberContext(req: Request) {
@@ -14,10 +15,11 @@ export async function requireMemberContext(req: Request) {
     where: {
       userId_organizationId: { userId: session.userId, organizationId: session.organizationId },
     },
-    select: { role: true },
+    select: { role: true, languages: true },
   });
   if (!m) return { error: NextResponse.json({ error: 'unauthorized' }, { status: 401 }) };
-  const role: MemberRole = isMemberRole(m.role) ? m.role : 'member';
+  // A stored value this version does not know has no rights (viewer is the least a member can be).
+  const role = normalizeRole(m.role) ?? 'viewer';
   const actor: MemberActor = {
     userId: session.userId,
     email: session.email || null,
@@ -26,7 +28,13 @@ export async function requireMemberContext(req: Request) {
     ip: clientIp(req),
     userAgent: req.headers.get('user-agent'),
   };
-  return { userId: session.userId, organizationId: session.organizationId, role, actor };
+  return {
+    userId: session.userId,
+    organizationId: session.organizationId,
+    role,
+    languages: m.languages,
+    actor,
+  };
 }
 
 export function failResponse(f: Fail) {

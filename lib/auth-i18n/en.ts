@@ -99,7 +99,14 @@ export const en = {
     removeYes: 'Yes, remove',
     cancel: 'Cancel',
     limit: 'This organization can have at most {{max}} members, including pending invitations.',
+    languages: 'Languages',
+    languagesOf: 'Languages of {{name}}',
+    languagesSave: 'Save',
+    noLanguages: 'None yet',
+    languagesHint:
+      'Language codes separated by commas, for example nl, de. Translators and reviewers can only work in these languages.',
     invite: {
+      languages: 'Languages',
       title: 'Invite someone',
       email: 'Email address',
       role: 'Role',
@@ -120,6 +127,7 @@ export const en = {
     error: {
       generic: 'That did not work. Try again.',
       invalid_email: 'Enter a valid email address.',
+      invalid_languages: 'Enter valid language codes, separated by commas.',
       invalid_role: 'Choose a role.',
       forbidden: 'You are not allowed to do this.',
       unauthorized: 'Sign in again to continue.',
@@ -160,7 +168,11 @@ export const en = {
     role: {
       owner: 'owner',
       admin: 'admin',
-      member: 'member',
+      manager: 'manager',
+      developer: 'developer',
+      translator: 'translator',
+      reviewer: 'reviewer',
+      viewer: 'viewer',
     },
     mail: {
       subject: '{{inviter}} invited you to {{org}} on LexiSync',
