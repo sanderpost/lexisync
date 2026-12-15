@@ -13,7 +13,7 @@ languages and work only in those languages. All other roles work in every langua
 | reviewer | Approves or rejects translations in the languages assigned to them. |
 | viewer | Read only. |
 
-The old role "member" (before P2-02) counts as manager.
+The old role "member" (before P2-02) counts as manager. Migration 20261215120000_member_role_to_manager rewrites stored "member" rows to "manager"; the code still reads a stray "member" as manager.
 
 ## Matrix
 
@@ -68,3 +68,7 @@ Every dashboard route checks the role of the signed-in member: 403 "Forbidden" w
 ## Not included yet
 
 Per-project role overrides are not part of P2-02: roles apply to the whole organization.
+
+Backlog (not in 2.0): the settings UI should flag API keys with no creator (organization keys and
+credentials from before 2.0, which stay limited by their scopes only) and suggest rotating them.
+Per-project role overrides also stay on the backlog.
