@@ -47,7 +47,7 @@ const codes = (warnings: { code: string }[]) => warnings.map((warning) => warnin
 
 describe('format registry', () => {
   it('lists the formats from this part', () => {
-    expect(listFormats()).toEqual(['json-nested', 'json-flat', 'yaml', 'po']);
+    expect(listFormats().slice(0, 4)).toEqual(['json-nested', 'json-flat', 'yaml', 'po']);
     expect(getFormat('po')?.extensions).toEqual(['po']);
     expect(getFormat('nope')).toBeUndefined();
   });

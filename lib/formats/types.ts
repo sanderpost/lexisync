@@ -39,7 +39,8 @@ export type FormatOptions = {
   sourceLanguage?: string;
 };
 
-export type FormatId = 'json-nested' | 'json-flat' | 'yaml' | 'po';
+export type FormatId =
+  'json-nested' | 'json-flat' | 'yaml' | 'po' | 'xliff-1.2' | 'xliff-2.0' | 'android-xml' | 'arb';
 
 export type SerializeResult = {
   output: string | Uint8Array;
