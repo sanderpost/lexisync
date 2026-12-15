@@ -4,7 +4,7 @@ P1-03: browser tests against a **production build** and a Postgres database seed
 `scripts/seed-ux-review.mjs`. CI (`.github/workflows/e2e.yml`) runs Chromium and WebKit
 as two shards each, merges the blob reports, and uploads the HTML report as the
 `playwright-report` artifact. A shard that fails also uploads its traces and screenshots.
-The editor perf budget is a separate job with one worker.
+The editor perf budget is a separate job with one worker. The shard jobs and the perf job run at the same time.
 
 ## Layout
 
