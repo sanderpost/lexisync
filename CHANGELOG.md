@@ -10,6 +10,17 @@ from git tags `vX.Y.Z`. `lexisync-mcp` is versioned and published separately.
 ## [Unreleased]
 
 ### Added
+- E2E scenarios for the core flow and project navigation (P1-04), on Chromium and WebKit.
+  `e2e/tests/core-flow.spec.ts` checks that bootstrap is closed, then creates a project and a
+  language, adds a key with Alt+N, translates, saves and publishes, and checks that the CDN URL
+  returns the new values. `e2e/tests/navigation.spec.ts` checks the breadcrumb tabs (each renders
+  its own view, no "Meer" button), the key search in the namespace column, the active Projects
+  menu and the per-project sidebar links, the redirects of old `?tab=`/`?view=` URLs, that no
+  "Vercel" appears in the DOM, and the 308 from `/docs` to lexisync.app. The e2e server now uses
+  the self-host CDN defaults (files on the local filesystem), so published catalogs are served.
+  The shared sign-in helper gives each sign-in its own client IP, so the suite stays under the
+  login rate limit (10 per 15 minutes per IP and email).
+
 - Password-reset e2e scenario (P1-06). `e2e/tests/password-reset.spec.ts` runs on Chromium and
   WebKit. It creates its own user, requests a reset link on `/forgot-password`, and reads the link
   from a Mailpit test mailbox (no real SMTP). It checks that the new password works, the old

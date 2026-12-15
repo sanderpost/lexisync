@@ -64,6 +64,12 @@ const app = spawn(process.execPath, ['server.js'], {
     ...process.env,
     NODE_ENV: 'production',
     LOCAL_AUTH: process.env.LOCAL_AUTH || 'true',
+    // Self-host defaults (docker-compose): CDN files on the local filesystem,
+    // served through the app itself. The edge CDN route reads storage config
+    // from the environment.
+    CDN_STORAGE: process.env.CDN_STORAGE || 'fs',
+    CDN_DATA_DIR: process.env.CDN_DATA_DIR || mkdtempSync(path.join(tmpdir(), 'lexisync-e2e-cdn-')),
+    INTERNAL_APP_URL: process.env.INTERNAL_APP_URL || `http://127.0.0.1:${httpPort}`,
     PORT: String(httpPort),
     HOSTNAME: '127.0.0.1',
   },
