@@ -1,0 +1,52 @@
+---
+title: CI
+description: Pull translations into a repository with the GitHub Action or the GitLab template.
+---
+
+The GitHub Action and the GitLab template call the `lexisync` CLI. The API key
+stays in CI secrets, is masked, and is not printed.
+
+`cli-version` defaults to `workspace`, the CLI in the same commit as the
+action. A version such as `1.1.0` installs that release from npm. JSON files
+use the format id `json-nested`. A path `locales/{lng}.json` is one file per
+language; leave language empty to include every language.
+
+## GitHub Actions
+
+Pin `uses` to a commit. `create-pr: true` needs permission to write contents
+and to open pull requests. The push is never forced.
+
+```yaml
+permissions:
+  contents: write
+  pull-requests: write
+steps:
+  - uses: actions/checkout@v7
+  - uses: sanderpost/lexisync@<commit>
+    with:
+      command: pull
+      format: json-nested
+      path: locales/{lng}.json
+      api-url: ${{ secrets.LEXISYNC_API_URL }}
+      api-key: ${{ secrets.LEXISYNC_API_KEY }}
+      project: ${{ vars.LEXISYNC_PROJECT }}
+      cli-version: workspace
+      create-pr: true
+```
+
+`command` is `sync`, `pull` or `publish`. `sync` uploads `path`. `publish`
+freezes a version. `create-pr` commits the files `pull` wrote.
+
+## GitLab CI
+
+Mark `LEXISYNC_API_KEY` as a masked variable. The job runs when
+`LEXISYNC_API_URL`, `LEXISYNC_API_KEY` and `LEXISYNC_PROJECT` are set.
+
+```yaml
+include:
+  - local: ci/gitlab/lexisync.gitlab-ci.yml
+```
+
+The same names are available as `LEXISYNC_COMMAND`, `LEXISYNC_FORMAT`,
+`LEXISYNC_PATH`, `LEXISYNC_LANGUAGE`, `LEXISYNC_NAMESPACE`, `LEXISYNC_VERSION`
+and `LEXISYNC_CLI_VERSION`.
