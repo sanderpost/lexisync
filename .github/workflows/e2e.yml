@@ -13,12 +13,39 @@ concurrency:
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
-  e2e:
-    name: E2E (Playwright, Chromium + WebKit)
+  # Chromium (including the first-admin bootstrap project) and WebKit, two shards each.
+  # The required check "E2E (Playwright, Chromium + WebKit)" is the aggregate job below.
+  e2e-shard:
+    name: E2E shard (${{ matrix.label }})
     runs-on: ubuntu-latest
     timeout-minutes: 10
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - label: Chromium 1/2
+            browser: chromium
+            shard: 1/2
+            projects: --project=chromium --project=bootstrap
+            empty_db: true
+          - label: Chromium 2/2
+            browser: chromium
+            shard: 2/2
+            projects: --project=chromium --project=bootstrap
+            empty_db: true
+          - label: WebKit 1/2
+            browser: webkit
+            shard: 1/2
+            projects: --project=webkit
+            empty_db: false
+          - label: WebKit 2/2
+            browser: webkit
+            shard: 2/2
+            projects: --project=webkit
+            empty_db: false
     permissions:
       contents: read
+      actions: write
     services:
       postgres:
         image: postgres:16
@@ -52,6 +79,7 @@ jobs:
       # The password-reset scenario creates its own user through the admin API.
       PLATFORM_ADMIN_EMAILS: ux-review-owner@lexisync.test
       # First-admin bootstrap scenario: a second app instance on an empty, migrated database.
+      # WebKit shards override this to empty in the test step; they do not run bootstrap.
       E2E_EMPTY_DATABASE_URL: postgresql://lexisync:lexisync@127.0.0.1:5432/lexisync_empty
 
     steps:
@@ -67,20 +95,46 @@ jobs:
       - name: Install
         run: npm ci
 
+      - name: Playwright version
+        id: pw
+        run: echo "version=$(npx playwright --version | awk '{print $2}')" >> "$GITHUB_OUTPUT"
+
       - name: Cache Playwright browsers
         uses: actions/cache@v5
         id: playwright-cache
         with:
           path: ~/.cache/ms-playwright
-          key: playwright-${{ runner.os }}-${{ hashFiles('package-lock.json') }}
+          key: playwright-${{ runner.os }}-${{ steps.pw.outputs.version }}-${{ matrix.browser }}
 
-      - name: Install Playwright browsers (Chromium + WebKit)
-        run: npx playwright install --with-deps chromium webkit
+      # Cache hit: the browser binary is already there, only the OS packages are needed.
+      # apt on the runner occasionally stalls; kill that attempt and try once more.
+      - name: Install Playwright browser
+        timeout-minutes: 6
+        env:
+          CACHE_HIT: ${{ steps.playwright-cache.outputs.cache-hit }}
+          BROWSER: ${{ matrix.browser }}
+        run: |
+          set -euo pipefail
+          # timeout execs a program, so the install has to be a script, not a shell function.
+          cat > /tmp/pw-install.sh << 'EOF'
+          #!/bin/bash
+          set -euo pipefail
+          if [ "$CACHE_HIT" = "true" ]; then
+            npx playwright install-deps "$BROWSER"
+          else
+            npx playwright install --with-deps "$BROWSER"
+          fi
+          EOF
+          # The heredoc above is indented; strip the leading spaces.
+          sed -i 's/^          //' /tmp/pw-install.sh
+          chmod +x /tmp/pw-install.sh
+          timeout -k 20 90 /tmp/pw-install.sh || timeout -k 20 180 /tmp/pw-install.sh
 
       - name: Apply migrations
         run: npx prisma migrate deploy
 
       - name: Create and migrate the empty database (first-admin scenario)
+        if: matrix.empty_db
         run: |
           PGPASSWORD=lexisync psql -h 127.0.0.1 -U lexisync -d lexisync -c 'CREATE DATABASE lexisync_empty'
           DATABASE_URL="$E2E_EMPTY_DATABASE_URL" npx prisma migrate deploy
@@ -88,27 +142,232 @@ jobs:
       - name: Seed
         run: node scripts/seed-ux-review.mjs > /dev/null
 
-      # P1-05: 10,000 keys x 10 languages in their own project for the editor perf budget.
-      - name: Seed perf project (10k x 10)
-        run: node e2e/seed-perf.mjs > /dev/null
+      - name: Cache Next.js build cache
+        uses: actions/cache@v5
+        with:
+          path: .next/cache
+          key: nextjs-${{ runner.os }}-${{ hashFiles('package-lock.json') }}-${{ hashFiles('app/**', 'components/**', 'lib/**', 'next.config.*') }}
+          restore-keys: |
+            nextjs-${{ runner.os }}-${{ hashFiles('package-lock.json') }}-
 
       - name: Production build
         run: npm run build
 
       - name: Run e2e tests
-        run: npx playwright test --config e2e/playwright.config.ts --grep-invert @perf
+        env:
+          # Unique zip name so the aggregate can merge every shard into one directory.
+          PLAYWRIGHT_BLOB_OUTPUT_NAME: report-${{ strategy.job-index }}.zip
+          E2E_EMPTY_DATABASE_URL: ${{ matrix.empty_db && 'postgresql://lexisync:lexisync@127.0.0.1:5432/lexisync_empty' || '' }}
+        run: npx playwright test --config e2e/playwright.config.ts ${{ matrix.projects }} --shard=${{ matrix.shard }} --grep-invert @perf --reporter=blob,github
 
-      # P1-05: the timing budget runs alone (one worker), so other specs do not load the runner.
-      - name: Run editor perf budget (10k x 10)
-        run: npx playwright test --config e2e/playwright.config.ts --grep @perf --workers=1
+      - name: Upload blob report
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@v7
+        with:
+          name: blob-report-${{ strategy.job-index }}
+          path: blob-report
+          include-hidden-files: true
+          if-no-files-found: ignore
+          retention-days: 1
 
-      - name: Upload traces, screenshots and report
+      - name: Upload traces and screenshots
         if: failure()
         uses: actions/upload-artifact@v7
         with:
-          name: playwright-report
-          path: |
-            e2e/test-results/
-            e2e/playwright-report/
+          name: playwright-results-${{ strategy.job-index }}
+          path: e2e/test-results
           if-no-files-found: ignore
           retention-days: 7
+
+  # P1-05: the timing budget runs alone (one worker), so the sharded specs do not load the runner.
+  # Budgets stay in e2e/tests/perf.spec.ts (usable < 3 s, ArrowDown p95 < 250 ms on CI, long task < 200 ms).
+  e2e-perf:
+    name: E2E editor perf budget
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      actions: write
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: lexisync
+          POSTGRES_PASSWORD: lexisync
+          POSTGRES_DB: lexisync
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U lexisync"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+      mailpit:
+        image: axllent/mailpit:v1.35.1@sha256:1f1a10999bb1ff72519f4d2693b1e08d878dd90f3beeb6abb5ecf1889f960721
+        ports:
+          - 1025:1025
+          - 8025:8025
+    env:
+      DATABASE_URL: postgresql://lexisync:lexisync@127.0.0.1:5432/lexisync
+      SESSION_SECRET: e2e-ci-session-secret-0123456789abcdef
+      SEED_ADMIN_PASSWORD: e2e-ci-seed-password-0123
+      LOCAL_AUTH: 'true'
+      CI: 'true'
+      SMTP_URL: smtp://127.0.0.1:1025
+      SMTP_FROM: LexiSync e2e <noreply@lexisync.test>
+      MAILPIT_URL: http://127.0.0.1:8025
+      PLATFORM_ADMIN_EMAILS: ux-review-owner@lexisync.test
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Setup Node
+        uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+
+      - name: Install
+        run: npm ci
+
+      - name: Playwright version
+        id: pw
+        run: echo "version=$(npx playwright --version | awk '{print $2}')" >> "$GITHUB_OUTPUT"
+
+      - name: Cache Playwright browsers
+        uses: actions/cache@v5
+        id: playwright-cache
+        with:
+          path: ~/.cache/ms-playwright
+          key: playwright-${{ runner.os }}-${{ steps.pw.outputs.version }}-chromium
+
+      - name: Install Playwright browser
+        timeout-minutes: 6
+        env:
+          CACHE_HIT: ${{ steps.playwright-cache.outputs.cache-hit }}
+          BROWSER: chromium
+        run: |
+          set -euo pipefail
+          cat > /tmp/pw-install.sh << 'EOF'
+          #!/bin/bash
+          set -euo pipefail
+          if [ "$CACHE_HIT" = "true" ]; then
+            npx playwright install-deps "$BROWSER"
+          else
+            npx playwright install --with-deps "$BROWSER"
+          fi
+          EOF
+          sed -i 's/^          //' /tmp/pw-install.sh
+          chmod +x /tmp/pw-install.sh
+          timeout -k 20 90 /tmp/pw-install.sh || timeout -k 20 180 /tmp/pw-install.sh
+
+      - name: Apply migrations
+        run: npx prisma migrate deploy
+
+      - name: Seed
+        run: node scripts/seed-ux-review.mjs > /dev/null
+
+      - name: Seed perf project (10k x 10)
+        run: node e2e/seed-perf.mjs > /dev/null
+
+      - name: Cache Next.js build cache
+        uses: actions/cache@v5
+        with:
+          path: .next/cache
+          key: nextjs-${{ runner.os }}-${{ hashFiles('package-lock.json') }}-${{ hashFiles('app/**', 'components/**', 'lib/**', 'next.config.*') }}
+          restore-keys: |
+            nextjs-${{ runner.os }}-${{ hashFiles('package-lock.json') }}-
+
+      - name: Production build
+        run: npm run build
+
+      - name: Run editor perf budget (10k x 10)
+        env:
+          PLAYWRIGHT_BLOB_OUTPUT_NAME: report-perf.zip
+        run: npx playwright test --config e2e/playwright.config.ts --project=chromium --grep @perf --workers=1 --reporter=blob,github
+
+      - name: Upload blob report
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@v7
+        with:
+          name: blob-report-perf
+          path: blob-report
+          include-hidden-files: true
+          if-no-files-found: ignore
+          retention-days: 1
+
+      - name: Upload traces and screenshots
+        if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: playwright-results-perf
+          path: e2e/test-results
+          if-no-files-found: ignore
+          retention-days: 7
+
+  # The branch protection requires this exact name. It always runs (even when a shard or the
+  # perf job fails or is cancelled) and passes only when every one of them passed.
+  e2e:
+    name: E2E (Playwright, Chromium + WebKit)
+    needs: [e2e-shard, e2e-perf]
+    if: always()
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      actions: write
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Setup Node
+        uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+
+      - name: Install
+        run: npm ci
+
+      - name: Download blob reports
+        id: download
+        continue-on-error: true
+        uses: actions/download-artifact@v7
+        with:
+          pattern: blob-report-*
+          path: all-blob-reports
+          merge-multiple: true
+
+      - name: Merge blob reports
+        id: merge
+        continue-on-error: true
+        run: |
+          mkdir -p merged-blobs
+          if [ -d all-blob-reports ]; then
+            find all-blob-reports -type f -name '*.zip' -print -exec cp -n {} merged-blobs/ \;
+          fi
+          echo "blobs:"
+          ls -l merged-blobs || true
+          test -n "$(find merged-blobs -name '*.zip' -print -quit)"
+          npx playwright merge-reports --config e2e/playwright.config.ts --reporter=html merged-blobs
+          test -d playwright-report
+
+      - name: Upload merged HTML report
+        uses: actions/upload-artifact@v7
+        with:
+          name: playwright-report
+          path: playwright-report
+          if-no-files-found: ignore
+          retention-days: 7
+
+      - name: Require every shard to pass
+        env:
+          SHARD_RESULT: ${{ needs.e2e-shard.result }}
+          PERF_RESULT: ${{ needs.e2e-perf.result }}
+          MERGE_OUTCOME: ${{ steps.merge.outcome }}
+        run: |
+          echo "e2e-shard=$SHARD_RESULT e2e-perf=$PERF_RESULT merge=$MERGE_OUTCOME"
+          [ "$SHARD_RESULT" = "success" ]
+          [ "$PERF_RESULT" = "success" ]
+          [ "$MERGE_OUTCOME" = "success" ]
