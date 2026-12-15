@@ -97,6 +97,10 @@ export const en = {
     remove: 'Remove',
     removeConfirm: 'Remove {{name}}? Their API keys for this organization are revoked.',
     removeYes: 'Yes, remove',
+    resetTotp: 'Reset two-factor authentication',
+    resetTotpConfirm:
+      'Reset two-factor authentication for {{name}}? They sign in with a password only until they set it up again.',
+    resetTotpYes: 'Yes, reset',
     cancel: 'Cancel',
     limit: 'This organization can have at most {{max}} members, including pending invitations.',
     languages: 'Languages',
@@ -136,6 +140,8 @@ export const en = {
       last_owner: 'An organization needs at least one owner.',
       not_found: 'This member or invitation no longer exists.',
       rate_limited: 'Too many invitations. Try again later.',
+      self: 'You cannot reset your own two-factor authentication here.',
+      not_enabled: 'This member does not have two-factor authentication on.',
     },
   },
   invite: {
