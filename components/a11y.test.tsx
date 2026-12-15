@@ -72,7 +72,16 @@ describe('a11y smoke settings', () => {
 
   it('ProjectSettingsView has no critical/serious axe violations', async () => {
     const { container } = render(
-      <ProjectSettingsView projectId="p1" projectName="Demo" referenceLng="en" languageCount={3} />,
+      <ProjectSettingsView
+        projectId="p1"
+        projectName="Demo"
+        referenceLng="en"
+        languageCount={3}
+        languages={[
+          { code: 'en', name: 'English', isSource: true },
+          { code: 'nl', name: 'Nederlands', isSource: false },
+        ]}
+      />,
     );
     const violations = await runAxe(container);
     expect(violations).toEqual([]);

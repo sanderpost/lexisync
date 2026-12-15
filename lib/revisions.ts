@@ -1,6 +1,7 @@
 import { createHash } from 'crypto';
 import prisma from '@/lib/prisma';
 import type { Prisma } from '@/generated/prisma/client';
+import { reviewStatusOnWrite } from '@/lib/review-required';
 
 export type ContentOrigin = 'human' | 'ai' | 'memory' | 'sync' | 'import' | 'restore' | 'system';
 
@@ -172,6 +173,24 @@ export async function writeTranslationValue(
     let sourceRevisionId: string | null = existing?.basedOnSourceRevisionId || null;
     let staleMarked = 0;
 
+    // P2-05: only a language marked review-required drops a changed value back
+    // to unreviewed. The source language is never in that queue. Null (the
+    // column default for existing rows) means not required.
+    let reviewRequired = false;
+    if (!isSource) {
+      const lang = await tx.projectLanguage.findUnique({
+        where: { projectId_code: { projectId: input.projectId, code: languageCode } },
+        select: { reviewRequired: true },
+      });
+      reviewRequired = lang?.reviewRequired === true;
+    }
+    const nextReviewStatus = reviewStatusOnWrite({
+      reviewRequired,
+      origin: input.origin,
+      existingStatus: existing?.reviewStatus,
+      changed: true,
+    });
+
     if (isSource) {
       const rev = await nextSourceRevision(tx, input.keyId);
       const src = await tx.sourceRevision.create({
@@ -250,7 +269,7 @@ export async function writeTranslationValue(
           isReference: isSource,
           origin: input.origin,
           contentStatus: input.contentStatus ?? 'active',
-          reviewStatus: 'unreviewed',
+          reviewStatus: nextReviewStatus,
           stale: false,
           aiSourceHash: input.aiSourceHash ?? null,
           basedOnSourceRevisionId: sourceRevisionId,
@@ -283,7 +302,7 @@ export async function writeTranslationValue(
         isReference: isSource,
         origin: input.origin,
         contentStatus: input.contentStatus ?? 'active',
-        reviewStatus: input.origin === 'ai' ? 'unreviewed' : existing?.reviewStatus || 'unreviewed',
+        reviewStatus: nextReviewStatus,
         stale: false,
         currentRevisionId: tr.id,
         basedOnSourceRevisionId: sourceRevisionId,
