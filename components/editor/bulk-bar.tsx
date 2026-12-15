@@ -74,7 +74,7 @@ export function BulkBar({
           value={tag}
           placeholder={t('bulkTagPlaceholder')}
           onChange={(e) => setTag(e.target.value)}
-          className="w-24 rounded border border-lx-line px-1 py-0.5"
+          className="w-24 rounded border border-lx-line bg-white px-1 py-0.5 placeholder:text-slate-600"
         />
         <button type="submit" className={btn} disabled={busy || !tag.trim()}>
           {t('bulkTag')}
