@@ -1,5 +1,7 @@
 # Optional check: the GitHub Action against an app image and Postgres.
 # Not a required status check. It does not replace Image smoke test.
+# Also checks that uploads between 10 MB and their documented limit arrive complete
+# (scripts/upload-limit-check.mjs), against the same production image.
 
 name: Action e2e
 
@@ -10,6 +12,9 @@ on:
       - packages/github-action/**
       - packages/lexisync/**
       - scripts/action-e2e-seed.mjs
+      - scripts/upload-limit-check.mjs
+      - proxy.ts
+      - next.config.ts
       - .github/workflows/action-e2e.yml
       - Dockerfile
   push:
@@ -19,6 +24,9 @@ on:
       - packages/github-action/**
       - packages/lexisync/**
       - scripts/action-e2e-seed.mjs
+      - scripts/upload-limit-check.mjs
+      - proxy.ts
+      - next.config.ts
       - .github/workflows/action-e2e.yml
       - Dockerfile
   workflow_dispatch:
@@ -80,10 +88,20 @@ jobs:
           docker logs lx
           [ "$s" = "healthy" ] || { echo "::error::container not healthy ($s)"; exit 1; }
 
+      # Before the seed: this registers the first admin on the empty database.
+      - name: Upload body limit (15 MB uploads and restore arrive complete)
+        env:
+          BASE_URL: http://127.0.0.1:3000
+          UPLOAD_CHECK_EMAIL: upload-limit-check@example.com
+          UPLOAD_CHECK_PASSWORD: ${{ github.run_id }}-${{ github.run_attempt }}-upload-check
+        run: node scripts/upload-limit-check.mjs
+
       - name: Seed project and API key
         id: seed
         env:
           BASE_URL: http://127.0.0.1:3000
+          UPLOAD_CHECK_EMAIL: upload-limit-check@example.com
+          UPLOAD_CHECK_PASSWORD: ${{ github.run_id }}-${{ github.run_attempt }}-upload-check
         run: node scripts/action-e2e-seed.mjs
 
       - name: Write locale files

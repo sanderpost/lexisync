@@ -63,9 +63,9 @@ describe('POST /api/projects/restore (P2-13)', () => {
     expect(await res.json()).toEqual({ error: 'newer', code: 'newer_schema' });
   });
 
-  it('is not buffered by the proxy (no 10 MB cut), other paths still are', () => {
+  it('runs through the proxy, so its responses get the proxy security headers', () => {
     const matcher = new RegExp('^' + config.matcher[0] + '$');
-    expect(matcher.test('/api/projects/restore')).toBe(false);
+    expect(matcher.test('/api/projects/restore')).toBe(true);
     expect(matcher.test('/api/projects/p1/backup')).toBe(true);
     expect(matcher.test('/projects/new')).toBe(true);
   });

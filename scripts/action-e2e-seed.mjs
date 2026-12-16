@@ -91,13 +91,22 @@ export async function seedInstance(base, env = process.env) {
   const registered = await post(base, '/api/auth/local/register', {
     json: { email: 'action-e2e@lexisync.test', password, name: 'Action e2e' },
   });
-  if (registered.status !== 200)
+  let session = registered;
+  if (registered.status !== 200 && env.UPLOAD_CHECK_EMAIL && env.UPLOAD_CHECK_PASSWORD) {
+    // scripts/upload-limit-check.mjs ran first and registered the first admin with these credentials.
+    session = await post(base, '/api/auth/local/login', {
+      json: { email: env.UPLOAD_CHECK_EMAIL, password: env.UPLOAD_CHECK_PASSWORD },
+    });
+    if (session.status !== 200)
+      throw new Error(`login ${safeFailure(session.status, session.body)}`);
+  } else if (registered.status !== 200) {
     throw new Error(`register ${safeFailure(registered.status, registered.body)}`);
-  if (!registered.cookie.includes('lexisync_session='))
+  }
+  if (!session.cookie.includes('lexisync_session='))
     throw new Error('register returned no session');
 
   const created = await post(base, '/api/org/keys', {
-    cookie: registered.cookie,
+    cookie: session.cookie,
     json: {
       name: 'action-e2e',
       scopes: ['read', 'source:write', 'translation:write', 'publish'],

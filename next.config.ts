@@ -24,6 +24,11 @@ const nextConfig: NextConfig = {
   poweredByHeader: false,
   transpilePackages: ['lexisync', 'lexisync-react'],
   experimental: {
+    // When the proxy runs, Next.js buffers the request body and by default cuts it at 10 MB.
+    // Uploads promise up to 20 MB (file import, TM/glossary import) and the backup restore up to
+    // 100 MB, so keep the buffer above 100 MB. Bodies over a route's own cap are still refused
+    // by the route (413).
+    proxyClientMaxBodySize: '110mb',
     serverActions: {
       bodySizeLimit: '4mb',
     },

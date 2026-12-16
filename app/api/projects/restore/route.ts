@@ -11,7 +11,7 @@ export const dynamic = 'force-dynamic';
  * P2-13: restore a project backup zip (the raw zip as the body) as a NEW project in the
  * organization of the session. Needs project.manage there, the same right as creating a project.
  * Nothing existing is overwritten. ?name= gives the new project another name.
- * proxy.ts does not run for this path, so the body is not cut at the proxy buffer limit;
+ * The proxy buffer is raised above 100 MB (next.config.ts), so the body is not cut;
  * the 100 MB cap is enforced here while reading.
  */
 export async function POST(req: Request) {

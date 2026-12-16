@@ -105,9 +105,9 @@ export const config = {
     /*
      * Only run on non-static paths; cdn host gets full path handling.
      * Also allow main host /cdn/* without interference.
-     * P2-13: not for the backup restore upload. When the proxy runs, Next.js buffers at most
-     * 10 MB of the body (proxyClientMaxBodySize); the route caps its own body at 100 MB.
+     * The backup restore upload runs through the proxy too: next.config.ts raises
+     * experimental.proxyClientMaxBodySize above the 100 MB restore cap, so the body is not cut.
      */
-    '/((?!_next/static|_next/image|favicon.ico|api/projects/restore).*)',
+    '/((?!_next/static|_next/image|favicon.ico).*)',
   ],
 };
