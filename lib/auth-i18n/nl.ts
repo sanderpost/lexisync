@@ -36,6 +36,8 @@ export const nl: AuthCopy = {
   continueGoogle: 'Doorgaan met Google',
   continueGithub: 'Doorgaan met GitHub',
   continueMicrosoft: 'Doorgaan met Microsoft',
+  continueOidc: 'Doorgaan met {{name}}',
+  oidcDefaultName: 'SSO',
   noAuthConfigured:
     'Geen inlogproviders ingesteld. Stel OAuth-env-variabelen in of zet LOCAL_AUTH aan voor self-host.',
   footerNote:
@@ -54,6 +56,18 @@ export const nl: AuthCopy = {
     login_failed: 'Inloggen is mislukt.',
     'Invalid JSON': 'Ongeldig verzoek.',
     register_failed: 'Registreren is mislukt.',
+    oidc_not_configured: 'Eenmalig aanmelden is niet ingesteld op deze instantie.',
+    oidc_misconfigured:
+      'Eenmalig aanmelden is verkeerd ingesteld. Controleer de OIDC-omgevingsvariabelen.',
+    oidc_failed: 'Inloggen via de identiteitsprovider is mislukt. Probeer het opnieuw.',
+    invalid_state: 'Deze inlogpoging is ongeldig of verlopen. Probeer het opnieuw.',
+    missing_code: 'De identiteitsprovider stuurde geen inlogcode. Probeer het opnieuw.',
+    email_not_verified:
+      'Je identiteitsprovider heeft dit e-mailadres niet bevestigd, dus het is niet gekoppeld aan een bestaand account.',
+    oidc_email_missing:
+      'De identiteitsprovider stuurde geen e-mailadres, dus inloggen kan niet doorgaan.',
+    oidc_email_in_use: 'Er bestaat al een account met dit e-mailadres. Het is niet gekoppeld.',
+    account_disabled: 'Dit account is uitgeschakeld.',
   },
   forgot: {
     title: 'Wachtwoord vergeten',

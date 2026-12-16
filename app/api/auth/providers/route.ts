@@ -3,6 +3,7 @@ import { listConfiguredProviders } from '@/lib/oauth';
 import { getSession } from '@/lib/session';
 import { isLocalAuthEnabled, isBootstrapOpen, isPublicSignupEnabled } from '@/lib/local-auth';
 import { isSelfHosted } from '@/lib/deploy-mode';
+import { oidcLoginButton, readOidcConfig } from '@/lib/oidc/config';
 import { isSmtpConfigured } from '@/lib/smtp';
 
 export const runtime = 'nodejs';
@@ -11,6 +12,7 @@ export const dynamic = 'force-dynamic';
 export async function GET() {
   const providers = listConfiguredProviders();
   const localAuth = isLocalAuthEnabled();
+  const oidcCfg = readOidcConfig();
   let bootstrap = false;
   if (localAuth) {
     try {
@@ -51,6 +53,8 @@ export async function GET() {
       loggedIn,
       user,
       localAuth,
+      oidc: oidcLoginButton(),
+      oidcError: oidcCfg.ok || oidcCfg.error === 'oidc_not_configured' ? null : oidcCfg.error,
       bootstrap,
       publicSignup: isPublicSignupEnabled(),
       selfHosted: isSelfHosted(),
