@@ -76,8 +76,9 @@ project yourself afterwards.
   transaction. If storing screenshots or importing the glossary or translation memory fails, the
   new project is deleted again. Screenshot files already stored for it may stay behind in storage.
 - Each restore writes an audit row `project.backup.restore`.
-- `proxy.ts` does not run for `/api/projects/restore`: when the proxy runs, Next.js buffers at
-  most 10 MB of a request body.
+- The proxy buffers request bodies, 10 MB by default. `experimental.proxyClientMaxBodySize` in
+  `next.config.ts` raises that to 110 MB, above the 100 MB restore cap, so a large backup is not
+  cut. The same applies to the file, translation memory and glossary imports (20 MB).
 
 ## Nightly export (optional)
 
