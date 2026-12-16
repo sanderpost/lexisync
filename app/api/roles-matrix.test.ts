@@ -408,6 +408,29 @@ const CASES: Case[] = [
     action: 'project.manage',
     dynamic: true,
   },
+  {
+    name: 'glossary file export',
+    route: () => import('@/app/api/projects/[projectId]/glossary-file/route'),
+    method: 'GET',
+    action: 'read',
+    dynamic: true,
+  },
+  {
+    name: 'glossary file preview',
+    route: () => import('@/app/api/projects/[projectId]/glossary-file/route'),
+    method: 'POST',
+    body: { content: 'sourceTerm,targetTerm', mode: 'preview' },
+    action: 'read',
+    dynamic: true,
+  },
+  {
+    name: 'glossary file import',
+    route: () => import('@/app/api/projects/[projectId]/glossary-file/route'),
+    method: 'POST',
+    body: { content: 'sourceTerm,targetTerm', mode: 'import', conflict: 'skip' },
+    action: 'project.manage',
+    dynamic: true,
+  },
 ];
 
 async function status(c: Case): Promise<number | 'passed'> {

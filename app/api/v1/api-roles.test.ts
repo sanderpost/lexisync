@@ -278,6 +278,26 @@ const CASES: Case[] = [
     body: { content: '<tmx/>', mode: 'import', conflict: 'skip' },
     needs: [['project.manage']],
   },
+  {
+    name: 'glossary file export',
+    route: () => import('@/app/api/v1/projects/[projectId]/glossary-file/route'),
+    method: 'GET',
+    needs: [['read']],
+  },
+  {
+    name: 'glossary file preview',
+    route: () => import('@/app/api/v1/projects/[projectId]/glossary-file/route'),
+    method: 'POST',
+    body: { content: 'sourceTerm,targetTerm', mode: 'preview' },
+    needs: [['read']],
+  },
+  {
+    name: 'glossary file import',
+    route: () => import('@/app/api/v1/projects/[projectId]/glossary-file/route'),
+    method: 'POST',
+    body: { content: 'sourceTerm,targetTerm', mode: 'import', conflict: 'skip' },
+    needs: [['project.manage']],
+  },
 ];
 
 const params = { params: Promise.resolve({ projectId: 'p1', code: 'fr', jobId: 'j1', ns: 'c' }) };

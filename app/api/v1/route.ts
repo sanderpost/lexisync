@@ -170,6 +170,31 @@ export async function GET() {
           body: { content: '<tmx…>', mode: 'import', conflict: 'skip|overwrite' },
         },
       },
+      glossaryFile: {
+        export: {
+          method: 'GET',
+          path: '/api/v1/projects/{projectId}/glossary-file?format=csv|tbx',
+          auth: 'read',
+          description: 'Project glossary as CSV (default) or TBX',
+        },
+        preview: {
+          method: 'POST',
+          path: '/api/v1/projects/{projectId}/glossary-file',
+          auth: 'read',
+          body: { content: 'sourceTerm,…', format: 'csv|tbx', mode: 'preview', conflict: 'skip' },
+        },
+        import: {
+          method: 'POST',
+          path: '/api/v1/projects/{projectId}/glossary-file',
+          auth: 'source:write and project.manage',
+          body: {
+            content: 'sourceTerm,…',
+            format: 'csv|tbx',
+            mode: 'import',
+            conflict: 'skip|overwrite',
+          },
+        },
+      },
       versions: {
         list: { method: 'GET', path: '/api/v1/projects/{projectId}/versions', auth: 'any' },
         publish: {
