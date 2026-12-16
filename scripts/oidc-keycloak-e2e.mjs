@@ -234,6 +234,7 @@ function startApp(env) {
   const child = spawn('npx', ['next', 'start', '-p', '3000', '-H', '127.0.0.1'], {
     env,
     stdio: ['ignore', 'pipe', 'pipe'],
+    detached: true,
   });
   let logs = '';
   const append = (chunk) => {
@@ -288,7 +289,15 @@ async function main() {
   const userPassword = randomBytes(18).toString('hex');
   const secrets = [clientSecret, userPassword, process.env.KEYCLOAK_ADMIN_PASSWORD || 'admin'];
   const stopApp = () => {
-    if (app?.child && !app.child.killed) app.child.kill('SIGKILL');
+    const child = app?.child;
+    if (!child) return;
+    child.stdout?.destroy();
+    child.stderr?.destroy();
+    try {
+      process.kill(-child.pid, 'SIGKILL');
+    } catch {
+      child.kill('SIGKILL');
+    }
   };
   const fail = (error) => {
     const message = error instanceof Error ? error.message : 'oidc e2e failed';
@@ -369,6 +378,7 @@ async function main() {
     process.stderr.write(`oidc keycloak: verified login ok (${verifiedUrl.pathname})\n`);
     clearTimeout(deadline);
     stopApp();
+    process.exit(0);
   } catch (error) {
     if (app) process.stderr.write(`${redact(app.logs().slice(-1500), secrets)}\n`);
     fail(error);
