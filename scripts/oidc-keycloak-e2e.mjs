@@ -79,7 +79,7 @@ function timedFetch(url, options = {}) {
   return fetch(url, { ...options, signal: AbortSignal.timeout(15_000) });
 }
 
-async function waitFor(url, tries = 40) {
+async function waitFor(url, tries = 12) {
   for (let i = 0; i < tries; i++) {
     try {
       const res = await timedFetch(url, { redirect: 'manual' });
@@ -304,7 +304,7 @@ async function main() {
     process.exit(1);
   }, 180_000);
   try {
-    process.stdout.write('oidc keycloak: waiting for Keycloak\n');
+    process.stderr.write('oidc keycloak: waiting for Keycloak\n');
     await waitFor(`${keycloak}/realms/master`);
     await configureRealm(
       keycloak,
@@ -335,7 +335,7 @@ async function main() {
       OIDC_SCOPES: 'openid email profile',
       LOCAL_AUTH: 'true',
     });
-    process.stdout.write('oidc keycloak: waiting for the app\n');
+    process.stderr.write('oidc keycloak: waiting for the app\n');
     await waitFor(`${appUrl}/api/health`);
 
     const bad = await follow(`${appUrl}/api/auth/callback/oidc?code=nope&state=nope`, {
@@ -366,7 +366,7 @@ async function main() {
     if (app.logs().includes(clientSecret) || app.logs().includes(userPassword)) {
       throw new Error('the app log contains a secret');
     }
-    process.stdout.write(`oidc keycloak: verified login ok (${verifiedUrl.pathname})\n`);
+    process.stderr.write(`oidc keycloak: verified login ok (${verifiedUrl.pathname})\n`);
     clearTimeout(deadline);
     stopApp();
   } catch (error) {

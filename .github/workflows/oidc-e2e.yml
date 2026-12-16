@@ -91,4 +91,4 @@ jobs:
             start-dev --http-port=8080
 
       - name: Sign in through Keycloak
-        run: node scripts/oidc-keycloak-e2e.mjs
+        run: timeout --signal=TERM --kill-after=15s 150s node scripts/oidc-keycloak-e2e.mjs
