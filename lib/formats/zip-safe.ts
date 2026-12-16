@@ -1,4 +1,4 @@
-import { inflateRawSync } from 'node:zlib';
+import { crc32, deflateRawSync, inflateRawSync } from 'node:zlib';
 
 /**
  * Read a zip archive without writing it to disk.
@@ -195,4 +195,56 @@ export function readZip(bytes: Uint8Array, limits?: ZipReadLimits): ZipEntry[] {
     entries.push({ name, bytes: data });
   }
   return entries;
+}
+
+/** Pack files into a zip. Names must already be safe (no `..`, no absolute path). */
+export function writeZip(files: readonly { name: string; data: Uint8Array }[]): Uint8Array {
+  const locals: Buffer[] = [];
+  const centrals: Buffer[] = [];
+  let offset = 0;
+  for (const file of files) {
+    if (!isSafeZipPath(file.name) || file.name.endsWith('/')) {
+      throw new ZipReadError(
+        'zip_slip',
+        'The zip archive contains a path that leaves the archive.',
+      );
+    }
+    const name = Buffer.from(file.name, 'utf8');
+    const data = Buffer.from(file.data);
+    const payload = deflateRawSync(data);
+    const flags = 0x800;
+    const sum = crc32(data) >>> 0;
+    const local = Buffer.alloc(30);
+    local.writeUInt32LE(SIG_LOCAL, 0);
+    local.writeUInt16LE(20, 4);
+    local.writeUInt16LE(flags, 6);
+    local.writeUInt16LE(8, 8);
+    local.writeUInt32LE(sum, 14);
+    local.writeUInt32LE(payload.length, 18);
+    local.writeUInt32LE(data.length, 22);
+    local.writeUInt16LE(name.length, 26);
+    const localFull = Buffer.concat([local, name, payload]);
+    const central = Buffer.alloc(46);
+    central.writeUInt32LE(SIG_CENTRAL, 0);
+    central.writeUInt16LE(20, 4);
+    central.writeUInt16LE(20, 6);
+    central.writeUInt16LE(flags, 8);
+    central.writeUInt16LE(8, 10);
+    central.writeUInt32LE(sum, 16);
+    central.writeUInt32LE(payload.length, 20);
+    central.writeUInt32LE(data.length, 24);
+    central.writeUInt16LE(name.length, 28);
+    central.writeUInt32LE(offset, 42);
+    locals.push(localFull);
+    centrals.push(Buffer.concat([central, name]));
+    offset += localFull.length;
+  }
+  const directory = Buffer.concat(centrals);
+  const eocd = Buffer.alloc(22);
+  eocd.writeUInt32LE(SIG_EOCD, 0);
+  eocd.writeUInt16LE(files.length, 8);
+  eocd.writeUInt16LE(files.length, 10);
+  eocd.writeUInt32LE(directory.length, 12);
+  eocd.writeUInt32LE(offset, 16);
+  return new Uint8Array(Buffer.concat([...locals, directory, eocd]));
 }

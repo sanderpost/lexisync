@@ -29,6 +29,7 @@ const AUTH_FILES = [
   'components/review-queue-threshold.tsx',
   'components/language-review-required.tsx',
   'components/import-panel.tsx',
+  'components/export-panel.tsx',
   'components/notification-targets-panel.tsx',
   'app/api/account/notification-preferences/route.ts',
   'app/api/notifications/route.ts',

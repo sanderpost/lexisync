@@ -4,6 +4,8 @@ import { getSession } from '@/lib/session';
 import { loadAccess } from '@/lib/authz';
 import { DashboardShell } from '@/components/dashboard-shell';
 import { ImportPanel } from '@/components/import-panel';
+import { ExportPanel } from '@/components/export-panel';
+import { listFormats } from '@/lib/formats';
 import { twoFactorGatePath } from '@/lib/two-factor-gate';
 
 export default async function ProjectImportPage({
@@ -25,7 +27,11 @@ export default async function ProjectImportPage({
     prisma.user.findUnique({ where: { id: session.userId } }),
     prisma.project.findFirst({
       where: { id: projectId, organizationId: session.organizationId },
-      select: { id: true },
+      select: {
+        id: true,
+        languages: { select: { code: true, name: true }, orderBy: { code: 'asc' } },
+        namespaces: { select: { name: true }, orderBy: { name: 'asc' } },
+      },
     }),
     loadAccess(session.userId, session.organizationId),
   ]);
@@ -41,6 +47,15 @@ export default async function ProjectImportPage({
       isPlatformAdmin={isPlatformAdmin}
     >
       <ImportPanel projectId={project.id} canImport={access?.can('keys.write') ?? false} />
+      <ExportPanel
+        projectId={project.id}
+        formats={listFormats()}
+        languages={project.languages.map((language) => ({
+          code: language.code,
+          name: language.name || language.code,
+        }))}
+        namespaces={project.namespaces.map((namespace) => namespace.name)}
+      />
     </DashboardShell>
   );
 }

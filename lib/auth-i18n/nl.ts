@@ -527,7 +527,7 @@ export const nl: AuthCopy = {
     title: 'Bestand importeren',
     intro:
       'Upload een vertaalbestand. Het formaat, de taal en de namespace worden herkend. Er wordt niets opgeslagen tot je bevestigt.',
-    open: 'Bestand importeren',
+    open: 'Importeren en exporteren',
     file: 'Bestand',
     read: 'Bestand lezen',
     reading: 'Lezen…',
@@ -562,5 +562,19 @@ export const nl: AuthCopy = {
     stateChanged: 'Gewijzigd',
     stateEqual: 'Gelijk',
     stateConflict: 'Conflict',
+  },
+  exportFile: {
+    title: 'Exporteren',
+    intro: 'Download het project in een bestandsformaat. Maximaal 20 MB.',
+    format: 'Formaat',
+    languages: 'Talen',
+    namespaces: 'Namespaces',
+    onlyApproved: 'Alleen goedgekeurd',
+    onlyApprovedHint:
+      'Doeltalen gebruiken de laatst goedgekeurde revisie. Een vertaling die nooit is goedgekeurd, blijft weg.',
+    zip: 'Zip',
+    download: 'Downloaden',
+    downloading: 'Voorbereiden…',
+    failed: 'Het exporteren is mislukt. Probeer het opnieuw.',
   },
 };
