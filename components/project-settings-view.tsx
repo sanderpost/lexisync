@@ -9,6 +9,7 @@ import { ProjectWebhooksPanel } from '@/components/project-webhooks-panel';
 import { LanguageMultiSelect } from '@/components/language-multiselect';
 import { LanguageReviewRequired } from '@/components/language-review-required';
 import { ReviewQueueThreshold } from '@/components/review-queue-threshold';
+import { ImportFileLink } from '@/components/import-panel';
 
 /**
  * Curated BCP-47 list for project reference-language picker.
@@ -216,6 +217,8 @@ export function ProjectSettingsView({
       </section>
 
       <ReviewQueueThreshold projectId={projectId} initial={reviewQueueThreshold} />
+
+      <ImportFileLink projectId={projectId} />
 
       <p className="mt-4 text-sm text-slate-600">
         {t('projectSettings.intelligenceNote', {
