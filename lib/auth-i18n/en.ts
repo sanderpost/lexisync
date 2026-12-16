@@ -517,7 +517,7 @@ export const en = {
     title: 'Import a file',
     intro:
       'Upload a translation file. The format, language and namespace are detected. Nothing is written until you confirm.',
-    open: 'Import a file',
+    open: 'Import and export',
     file: 'File',
     read: 'Read file',
     reading: 'Reading…',
@@ -552,5 +552,19 @@ export const en = {
     stateChanged: 'Changed',
     stateEqual: 'Equal',
     stateConflict: 'Conflict',
+  },
+  exportFile: {
+    title: 'Export',
+    intro: 'Download the project in a file format. At most 20 MB.',
+    format: 'Format',
+    languages: 'Languages',
+    namespaces: 'Namespaces',
+    onlyApproved: 'Only approved',
+    onlyApprovedHint:
+      'Target languages use the last approved revision. A translation that was never approved is left out.',
+    zip: 'Zip',
+    download: 'Download',
+    downloading: 'Preparing…',
+    failed: 'The export failed. Try again.',
   },
 } as const;
