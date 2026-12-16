@@ -30,6 +30,7 @@ const AUTH_FILES = [
   'components/language-review-required.tsx',
   'components/import-panel.tsx',
   'components/export-panel.tsx',
+  'components/project-backup-panel.tsx',
   'components/notification-targets-panel.tsx',
   'app/api/account/notification-preferences/route.ts',
   'app/api/notifications/route.ts',
