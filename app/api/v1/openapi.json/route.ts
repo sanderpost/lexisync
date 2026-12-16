@@ -465,6 +465,41 @@ export async function GET() {
           responses: { '200': { description: 'Validation report' } },
         },
       },
+      '/api/v1/projects/{projectId}/tmx': {
+        get: {
+          summary: 'Export translation memory for this project as TMX 1.4',
+          parameters: [
+            { name: 'projectId', in: 'path', required: true, schema: { type: 'string' } },
+          ],
+          responses: { '200': { description: 'TMX 1.4 document' } },
+        },
+        post: {
+          summary:
+            'Preview or import TMX 1.4. Preview needs read. Import needs project.manage and source:write. One audit row per import.',
+          parameters: [
+            { name: 'projectId', in: 'path', required: true, schema: { type: 'string' } },
+          ],
+          requestBody: {
+            required: true,
+            content: {
+              'application/json': {
+                schema: {
+                  type: 'object',
+                  required: ['content'],
+                  properties: {
+                    content: { type: 'string', description: 'TMX 1.4 document, at most 20 MB' },
+                    mode: { type: 'string', enum: ['preview', 'import'] },
+                    conflict: { type: 'string', enum: ['skip', 'overwrite'] },
+                  },
+                },
+              },
+            },
+          },
+          responses: {
+            '200': { description: 'Counts of new, duplicate and conflict pairs' },
+          },
+        },
+      },
       '/api/v1/tasks': {
         get: {
           summary: 'List tasks the key may see (every task, or only those assigned to its creator)',

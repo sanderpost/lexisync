@@ -385,6 +385,29 @@ const CASES: Case[] = [
     action: 'tasks.manage',
     dynamic: true,
   },
+  {
+    name: 'tmx export',
+    route: () => import('@/app/api/projects/[projectId]/tmx/route'),
+    method: 'GET',
+    action: 'read',
+    dynamic: true,
+  },
+  {
+    name: 'tmx preview',
+    route: () => import('@/app/api/projects/[projectId]/tmx/route'),
+    method: 'POST',
+    body: { content: '<tmx/>', mode: 'preview' },
+    action: 'read',
+    dynamic: true,
+  },
+  {
+    name: 'tmx import',
+    route: () => import('@/app/api/projects/[projectId]/tmx/route'),
+    method: 'POST',
+    body: { content: '<tmx/>', mode: 'import', conflict: 'skip' },
+    action: 'project.manage',
+    dynamic: true,
+  },
 ];
 
 async function status(c: Case): Promise<number | 'passed'> {

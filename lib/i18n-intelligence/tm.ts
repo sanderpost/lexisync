@@ -12,7 +12,11 @@ export function normalizeTmSource(text: string): string {
   return text.normalize('NFKC').replace(/\s+/g, ' ').trim().toLowerCase();
 }
 
+/** sha256 hex (32 chars) of the raw text. Target hashes use this. */
+export function hashTmText(text: string): string {
+  return createHash('sha256').update(text, 'utf8').digest('hex').slice(0, 32);
+}
+
 export function hashTmSource(text: string): string {
-  const normalized = normalizeTmSource(text);
-  return createHash('sha256').update(normalized, 'utf8').digest('hex').slice(0, 32);
+  return hashTmText(normalizeTmSource(text));
 }

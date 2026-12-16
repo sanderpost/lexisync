@@ -8,9 +8,8 @@
  * Lookup preference: project-scoped entry first, then org-wide. Equality
  * is on the (orgId, projectId?, srcLang, tgtLang, sourceHash) tuple.
  */
-import { createHash } from 'node:crypto';
 import prisma from '@/lib/prisma';
-import { hashTmSource, normalizeTmSource } from './tm';
+import { hashTmSource, hashTmText, normalizeTmSource } from './tm';
 
 export type TmLookupInput = {
   organizationId: string;
@@ -113,7 +112,7 @@ export async function upsertTmFromApproved(input: {
 }): Promise<TmLookupRow> {
   const sourceNormalized = normalizeTmSource(input.sourceText);
   const sourceHash = hashTmSource(input.sourceText);
-  const targetHash = hash32(input.targetText);
+  const targetHash = hashTmText(input.targetText);
 
   // The DB unique key includes projectId (nullable), but Prisma's
   // compound-unique input requires a non-null value. We split into two
@@ -262,8 +261,4 @@ function toLookupRow(row: RowRaw): TmLookupRow {
     approvedRevisionId: row.approvedRevisionId,
     hitCount: row.hitCount,
   };
-}
-
-function hash32(value: string): string {
-  return createHash('sha256').update(value, 'utf8').digest('hex').slice(0, 32);
 }

@@ -258,6 +258,26 @@ const CASES: Case[] = [
     method: 'POST',
     needs: [['tasks.manage']],
   },
+  {
+    name: 'tmx export',
+    route: () => import('@/app/api/v1/projects/[projectId]/tmx/route'),
+    method: 'GET',
+    needs: [['read']],
+  },
+  {
+    name: 'tmx preview',
+    route: () => import('@/app/api/v1/projects/[projectId]/tmx/route'),
+    method: 'POST',
+    body: { content: '<tmx/>', mode: 'preview' },
+    needs: [['read']],
+  },
+  {
+    name: 'tmx import',
+    route: () => import('@/app/api/v1/projects/[projectId]/tmx/route'),
+    method: 'POST',
+    body: { content: '<tmx/>', mode: 'import', conflict: 'skip' },
+    needs: [['project.manage']],
+  },
 ];
 
 const params = { params: Promise.resolve({ projectId: 'p1', code: 'fr', jobId: 'j1', ns: 'c' }) };
