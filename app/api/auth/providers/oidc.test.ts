@@ -66,4 +66,20 @@ describe('auth providers and OIDC (P2-09)', () => {
     expect(bad.oidc).toBeNull();
     expect(bad.oidcError).toBe('oidc_misconfigured');
   });
+
+  it('hides password sign-in only when PASSWORD_LOGIN_DISABLED is set', async () => {
+    process.env.LOCAL_AUTH = 'true';
+    const open = await (await GET()).json();
+    expect(open.localAuth).toBe(true);
+    expect(open.breakGlass).toBe(false);
+    expect(open.passwordLoginDisabled).toBe(false);
+
+    process.env.ALLOW_PUBLIC_SIGNUP = 'true';
+    process.env.PASSWORD_LOGIN_DISABLED = 'true';
+    const closed = await (await GET()).json();
+    expect(closed.localAuth).toBe(false);
+    expect(closed.breakGlass).toBe(true);
+    expect(closed.passwordLoginDisabled).toBe(true);
+    expect(closed.publicSignup).toBe(false);
+  });
 });

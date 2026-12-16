@@ -38,6 +38,9 @@ export const en = {
   continueMicrosoft: 'Continue with Microsoft',
   continueOidc: 'Continue with {{name}}',
   oidcDefaultName: 'SSO',
+  breakGlassSignIn: 'Instance administrator sign-in',
+  breakGlassNote:
+    'Password sign-in is off for everyone else. Unset PASSWORD_LOGIN_DISABLED to turn it back on.',
   noAuthConfigured:
     'No auth providers configured. Set OAuth env vars or enable LOCAL_AUTH for self-host.',
   footerNote:

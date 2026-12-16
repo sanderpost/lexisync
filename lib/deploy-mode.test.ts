@@ -1,5 +1,5 @@
 import { describe, it, expect, beforeEach, afterEach } from 'vitest';
-import { isSelfHosted, isLocalAuthEnabled } from './deploy-mode';
+import { isSelfHosted, isLocalAuthEnabled, isPasswordLoginDisabled } from './deploy-mode';
 
 const keys = [
   'SELF_HOSTED',
@@ -8,6 +8,7 @@ const keys = [
   'CDN_STORAGE',
   'LOCAL_AUTH',
   'LOCAL_AUTH_DISABLED',
+  'PASSWORD_LOGIN_DISABLED',
   'GITHUB_CLIENT_ID',
   'GITHUB_CLIENT_SECRET',
 ];
@@ -37,6 +38,17 @@ describe('deploy-mode', () => {
     process.env.GITHUB_CLIENT_SECRET = 'y';
     expect(isLocalAuthEnabled()).toBe(false);
     process.env.LOCAL_AUTH = 'true';
+    expect(isLocalAuthEnabled()).toBe(true);
+  });
+
+  it('password login stays available unless PASSWORD_LOGIN_DISABLED is set', () => {
+    expect(isPasswordLoginDisabled()).toBe(false);
+    process.env.SELF_HOSTED = '1';
+    process.env.PASSWORD_LOGIN_DISABLED = 'false';
+    expect(isPasswordLoginDisabled()).toBe(false);
+    expect(isLocalAuthEnabled()).toBe(true);
+    process.env.PASSWORD_LOGIN_DISABLED = 'true';
+    expect(isPasswordLoginDisabled()).toBe(true);
     expect(isLocalAuthEnabled()).toBe(true);
   });
 });
