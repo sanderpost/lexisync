@@ -24,6 +24,7 @@ import {
   snippet,
   warn,
 } from './util';
+import { assertNoXmlDtd } from './xml';
 
 function readQuoted(
   text: string,
@@ -297,6 +298,7 @@ export const stringsdictFormat: FormatAdapter = {
     const text = asText(input);
     if (!text.trim())
       throw new FormatParseError('stringsdict', 'The stringsdict document is empty.');
+    assertNoXmlDtd(text, 'stringsdict');
     let tree: unknown;
     try {
       tree = plistParser.parse(text);

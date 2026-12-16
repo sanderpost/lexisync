@@ -92,6 +92,7 @@ instances.
 | `20261215180000_add_tasks` | Additive (`Task`, `TaskKey`) |
 | `20261215190000_add_language_review_required` | Additive, nullable (`ProjectLanguage.reviewRequired`), no backfill |
 | `20261215200000_add_review_reason` | Additive, nullable (`Translation.reviewReason`), no backfill |
+| `20261215210000_add_import_batch` | Additive (`ImportBatch`, `ImportBatchEntry`), no backfill |
 | `20261216010000_add_oidc_identity` | Additive (`OidcIdentity`); no tokens stored, no existing row rewritten |
 
 ### Review per language (optional)

@@ -24,6 +24,7 @@ Plans 2 and 3 can start in parallel with 1; the v1.0.0 release (plan 2, Phase 5)
 | Doc | Notes |
 |---|---|
 | [mcp.md](./mcp.md) | MCP server. Tool list outdated (11 tools in `packages/lexisync-mcp/src/server.ts`); moves to the docs site. |
+| [ci.md](./ci.md) | GitHub Action and GitLab CI template that run `lexisync sync`, `pull` and `publish`. |
 | [security-risk-acceptance.md](./security-risk-acceptance.md) | Accepted dependency risks (braces #43, `effect` override). |
 | [ux-review-rubric.md](./ux-review-rubric.md) | Per-release UX review standard; references hosted infra (Vercel preview, Neon, SSO) — update for self-host. |
 | [ux-walkthrough-translation-management.md](./ux-walkthrough-translation-management.md) | QA walkthrough; seed password comes from `SEED_ADMIN_PASSWORD`. |
