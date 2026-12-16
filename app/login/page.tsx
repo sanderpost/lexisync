@@ -54,6 +54,8 @@ function LoginInner() {
   const [resetByEmail, setResetByEmail] = useState(false);
   const [bootstrap, setBootstrap] = useState(false);
   const [publicSignup, setPublicSignup] = useState(false);
+  const [oidc, setOidc] = useState<{ displayName: string | null } | null>(null);
+  const [oidcError, setOidcError] = useState('');
   const [mode, setMode] = useState<'login' | 'register'>('login');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
@@ -81,6 +83,8 @@ function LoginInner() {
           passwordResetByEmail?: boolean;
           bootstrap?: boolean;
           publicSignup?: boolean;
+          oidc?: { displayName: string | null } | null;
+          oidcError?: string | null;
         };
         if (cancelled) return;
         if (!res.ok) {
@@ -98,6 +102,8 @@ function LoginInner() {
         setResetByEmail(Boolean(d.passwordResetByEmail));
         setBootstrap(Boolean(d.bootstrap));
         setPublicSignup(Boolean(d.publicSignup));
+        setOidc(d.oidc ?? null);
+        setOidcError(d.oidcError || '');
         if (d.bootstrap) setMode('register');
       } catch (e) {
         if (cancelled) return;
@@ -152,7 +158,7 @@ function LoginInner() {
     i18n.exists(`error.${code}`, { ns: 'auth' })
       ? t(`error.${code}`)
       : t('error.generic', { code });
-  const errorMsg = errorCode ? codeText(errorCode) : '';
+  const errorMsg = errorCode ? codeText(errorCode) : oidcError ? codeText(oidcError) : '';
   const localErrorMsg = localError ? codeText(localError) : '';
 
   const labels: Record<Provider, string> = {
@@ -213,6 +219,8 @@ function LoginInner() {
                       setLocalAuth(Boolean(d.localAuth));
                       setResetByEmail(Boolean(d.passwordResetByEmail));
                       setBootstrap(Boolean(d.bootstrap));
+                      setOidc(d.oidc ?? null);
+                      setOidcError(d.oidcError || '');
                       if (d.loggedIn) window.location.href = returnTo;
                     })
                     .catch(() => setProvidersError({ key: 'retryFailed' }))
@@ -299,7 +307,7 @@ function LoginInner() {
                 </form>
               )}
 
-              {localAuth && providers.length > 0 && (
+              {localAuth && (providers.length > 0 || oidc) && (
                 <div className="relative py-2">
                   <div className="absolute inset-0 flex items-center">
                     <div className="w-full border-t border-slate-800" />
@@ -310,8 +318,17 @@ function LoginInner() {
                 </div>
               )}
 
-              {providers.length > 0 && (
+              {(oidc || providers.length > 0) && (
                 <div className="space-y-3">
+                  {oidc && (
+                    <a
+                      href={`/api/auth/oidc?returnTo=${encodeURIComponent(returnTo)}`}
+                      data-testid="oidc-login"
+                      className="flex items-center justify-center gap-3 w-full px-4 py-3 rounded-xl text-sm font-semibold transition bg-sky-700 text-white hover:bg-sky-600"
+                    >
+                      {t('continueOidc', { name: oidc.displayName || t('oidcDefaultName') })}
+                    </a>
+                  )}
                   {providers.map((p) => {
                     const href = `/api/auth/${p}?returnTo=${encodeURIComponent(returnTo)}`;
                     return (
@@ -328,7 +345,7 @@ function LoginInner() {
                 </div>
               )}
 
-              {!localAuth && providers.length === 0 && (
+              {!localAuth && providers.length === 0 && !oidc && (
                 <p className="text-sm text-slate-400">{t('noAuthConfigured')}</p>
               )}
             </div>

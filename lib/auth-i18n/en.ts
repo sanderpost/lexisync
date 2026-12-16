@@ -36,6 +36,8 @@ export const en = {
   continueGoogle: 'Continue with Google',
   continueGithub: 'Continue with GitHub',
   continueMicrosoft: 'Continue with Microsoft',
+  continueOidc: 'Continue with {{name}}',
+  oidcDefaultName: 'SSO',
   noAuthConfigured:
     'No auth providers configured. Set OAuth env vars or enable LOCAL_AUTH for self-host.',
   footerNote:
@@ -54,6 +56,17 @@ export const en = {
     login_failed: 'Sign-in failed.',
     'Invalid JSON': 'Invalid request.',
     register_failed: 'Registration failed.',
+    oidc_not_configured: 'Single sign-on is not configured on this instance.',
+    oidc_misconfigured: 'Single sign-on is misconfigured. Check the OIDC environment variables.',
+    oidc_failed: 'Sign-in with the identity provider failed. Try again.',
+    invalid_state: 'This sign-in attempt is invalid or has expired. Try again.',
+    missing_code: 'The identity provider did not send a sign-in code. Try again.',
+    email_not_verified:
+      'Your identity provider has not confirmed this email address, so it was not linked to an existing account.',
+    oidc_email_missing:
+      'The identity provider did not send an email address, so sign-in cannot continue.',
+    oidc_email_in_use: 'An account with this email address already exists. It was not linked.',
+    account_disabled: 'This account is disabled.',
   },
   forgot: {
     title: 'Forgot password',
