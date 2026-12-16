@@ -500,6 +500,43 @@ export async function GET() {
           },
         },
       },
+      '/api/v1/projects/{projectId}/glossary-file': {
+        get: {
+          summary: 'Export the project glossary as CSV (default) or TBX (?format=tbx)',
+          parameters: [
+            { name: 'projectId', in: 'path', required: true, schema: { type: 'string' } },
+            { name: 'format', in: 'query', schema: { type: 'string', enum: ['csv', 'tbx'] } },
+          ],
+          responses: { '200': { description: 'Glossary CSV or TBX document' } },
+        },
+        post: {
+          summary:
+            'Preview or import a glossary CSV or TBX file. Preview needs read. Import needs project.manage and source:write. One audit row per import.',
+          parameters: [
+            { name: 'projectId', in: 'path', required: true, schema: { type: 'string' } },
+          ],
+          requestBody: {
+            required: true,
+            content: {
+              'application/json': {
+                schema: {
+                  type: 'object',
+                  required: ['content'],
+                  properties: {
+                    content: { type: 'string', description: 'Glossary CSV or TBX, at most 20 MB' },
+                    format: { type: 'string', enum: ['csv', 'tbx'] },
+                    mode: { type: 'string', enum: ['preview', 'import'] },
+                    conflict: { type: 'string', enum: ['skip', 'overwrite'] },
+                  },
+                },
+              },
+            },
+          },
+          responses: {
+            '200': { description: 'Counts of new, duplicate and conflict terms' },
+          },
+        },
+      },
       '/api/v1/tasks': {
         get: {
           summary: 'List tasks the key may see (every task, or only those assigned to its creator)',
