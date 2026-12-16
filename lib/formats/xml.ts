@@ -13,9 +13,38 @@ const parser = new XMLParser({
   processEntities: true,
 });
 
+/**
+ * Refuse a DTD that could expand entities. fast-xml-parser does not fetch
+ * external entities. The one exception is the Apple property-list DOCTYPE,
+ * which `.stringsdict` files carry and which has no internal subset.
+ * Any other document type, or an entity declaration, is refused.
+ */
+const APPLE_PLIST_DOCTYPE =
+  /^<!DOCTYPE\s+plist\s+PUBLIC\s+"-\/\/Apple\/\/DTD PLIST 1\.0\/\/EN"\s+"http:\/\/www\.apple\.com\/DTDs\/PropertyList-1\.0\.dtd"\s*>$/i;
+
+export function assertNoXmlDtd(text: string, format: string): void {
+  if (/<!ENTITY/i.test(text) || /<!DOCTYPE\b[^>]*\[/i.test(text)) {
+    throw new FormatParseError(
+      format,
+      'XML with a document type or an entity declaration is not accepted.',
+    );
+  }
+  const docs = text.match(/<!DOCTYPE\b[^>]*>/gi) ?? [];
+  for (const doc of docs) {
+    const applePlist = format === 'stringsdict' && APPLE_PLIST_DOCTYPE.test(doc.trim());
+    if (!applePlist) {
+      throw new FormatParseError(
+        format,
+        'XML with a document type or an entity declaration is not accepted.',
+      );
+    }
+  }
+}
+
 export function parseXml(input: string, format: string): Record<string, unknown> {
   const text = input.trim();
   if (!text) throw new FormatParseError(format, 'The XML document is empty.');
+  assertNoXmlDtd(text, format);
   let value: unknown;
   try {
     value = parser.parse(text);
