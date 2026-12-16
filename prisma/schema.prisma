@@ -44,6 +44,8 @@ model User {
   /// P2-12: tasks assigned to this user.
   assignedTasks Task[]
   totpRecoveryCodes TotpRecoveryCode[]
+  /// P2-09: OIDC subjects linked to this user (one row per issuer + subject).
+  oidcIdentities OidcIdentity[]
 
   @@map("User")
 }
@@ -146,6 +148,23 @@ model Account {
   @@unique([provider, providerAccountId])
   @@index([userId])
   @@map("Account")
+}
+
+/// P2-09: an OIDC subject (issuer + sub) linked to a user. Tokens are not stored.
+model OidcIdentity {
+  id        String   @id @default(cuid())
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  /// Normalized issuer (no trailing slash), the same value as OIDC_ISSUER.
+  issuer    String
+  /// `sub` from the validated id_token.
+  subject   String
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@unique([issuer, subject])
+  @@index([userId])
+  @@map("OidcIdentity")
 }
 
 model Membership {

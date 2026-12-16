@@ -42,6 +42,10 @@ essentials:
 | `NEXT_PUBLIC_APP_URL` | Public base URL of this instance |
 | `NEXT_PUBLIC_CDN_URL` | Optional dedicated CDN host; default `{NEXT_PUBLIC_APP_URL}/cdn` |
 | `LOCAL_AUTH` / `ALLOW_PUBLIC_SIGNUP` | Email/password login (on) / open registration (off) |
+| `PASSWORD_LOGIN_DISABLED` | Optional. `true` turns password sign-in off. Unset changes nothing. An instance administrator can still sign in, and an empty database can still create the first administrator. Unset it to turn password sign-in back on |
+| `OIDC_ISSUER`, `OIDC_CLIENT_ID`, `OIDC_CLIENT_SECRET` | Optional generic OIDC. Callback `{NEXT_PUBLIC_APP_URL}/api/auth/callback/oidc`. The client secret is never logged |
+| `OIDC_DISPLAY_NAME`, `OIDC_SCOPES` | Optional button label, and scopes (default `openid email profile`) |
+| `OIDC_DOMAIN_MAP` | Optional. `domain:org-slug:role`, comma-separated. Verified emails only. Never `owner` or `admin` |
 | `GITHUB_*`, `GOOGLE_*`, `MICROSOFT_*` | Optional OAuth providers |
 | `OPENAI_*`, `AI_TRANSLATE_MODEL` | Bring-your-own-key AI translation (also editable in admin UI) |
 | `LIMIT_*` | Optional caps; unlimited when unset |
@@ -50,6 +54,29 @@ essentials:
 
 `NEXT_PUBLIC_*` values are read at **runtime** by the server; the image is not baked to a
 specific domain.
+
+## Single sign-on (optional)
+
+Leave the `OIDC_*` variables unset and nothing changes. To use your own identity provider, set
+`OIDC_ISSUER`, `OIDC_CLIENT_ID` and `OIDC_CLIENT_SECRET`, and register this callback on the
+provider:
+
+```text
+{NEXT_PUBLIC_APP_URL}/api/auth/callback/oidc
+```
+
+LexiSync loads `{OIDC_ISSUER}/.well-known/openid-configuration` and uses the authorization code
+flow with PKCE. The client secret stays in the environment and is never logged. An email the
+provider has not confirmed is not linked to an existing account.
+
+`OIDC_DOMAIN_MAP=acme.com:acme:translator` adds a verified `@acme.com` address to the
+organization `acme` as a translator, when that person is not a member yet. Owner and admin are
+not allowed in the map; with either role, single sign-on does not start.
+
+`PASSWORD_LOGIN_DISABLED=true` turns the password form off. An instance administrator can still
+sign in with a password (break-glass: "Instance administrator sign-in" on `/login`), and the
+first account on an empty database can still be created. Unset the variable to turn password
+sign-in back on for everyone. API keys are not affected.
 
 ## Domains & TLS
 

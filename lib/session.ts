@@ -26,6 +26,12 @@ export interface SessionData {
   oauthProvider?: string;
   oauthReturnTo?: string;
   /**
+   * P2-09: one-time OIDC values for the authorization-code round-trip.
+   * The code verifier and nonce never leave this sealed cookie.
+   */
+  oidcNonce?: string;
+  oidcCodeVerifier?: string;
+  /**
    * P2-08: password or OAuth succeeded, but the user still has to enter a TOTP
    * or recovery code. This is not a logged-in session (isLoggedIn stays false).
    */

@@ -93,6 +93,7 @@ instances.
 | `20261215190000_add_language_review_required` | Additive, nullable (`ProjectLanguage.reviewRequired`), no backfill |
 | `20261215200000_add_review_reason` | Additive, nullable (`Translation.reviewReason`), no backfill |
 | `20261215210000_add_import_batch` | Additive (`ImportBatch`, `ImportBatchEntry`), no backfill |
+| `20261216010000_add_oidc_identity` | Additive (`OidcIdentity`); no tokens stored, no existing row rewritten |
 
 ### Review per language (optional)
 
@@ -133,6 +134,34 @@ service in `docker-compose.ghcr.yml`) are not affected.
   **Platform admin → Accounts → Resetlink**.
 - A completed reset signs out all sessions of that user.
 
+### Generic OIDC single sign-on (optional)
+
+A company can sign in with its own identity provider. Nothing changes until the variables are set.
+API keys are not affected: a key never goes through this login or through two-factor authentication.
+
+- Set `OIDC_ISSUER`, `OIDC_CLIENT_ID` and `OIDC_CLIENT_SECRET`. Optional: `OIDC_DISPLAY_NAME`
+  (the button label) and `OIDC_SCOPES` (default `openid email profile`). The client secret is read
+  from the environment only and is never logged. Tokens are not stored.
+- Register the callback `{NEXT_PUBLIC_APP_URL}/api/auth/callback/oidc` on the provider. LexiSync
+  uses the authorization code flow with PKCE (S256), `state` and `nonce`, and checks the
+  id_token (issuer, audience, expiry, nonce, and the signature from the provider's JWKS).
+- An email the provider has not confirmed (`email_verified` is not true) is refused and is not
+  linked to an existing account. A confirmed email is linked to the account that already has
+  that address. Two-factor authentication still applies after the callback when that user has
+  turned it on. The page you were heading to is kept with the existing returnTo check.
+- Optional domain map: `OIDC_DOMAIN_MAP=acme.com:acme:translator` (comma-separated
+  `domain:organization-slug:role`). Only a verified email is added, and only when that person is
+  not a member yet. An existing membership is left as it is. **Owner and admin are rejected.**
+  If the map contains either role, single sign-on does not start. Allowed roles: manager,
+  developer, translator, reviewer, viewer.
+- Password sign-in stays as it is unless you set `PASSWORD_LOGIN_DISABLED=true`. That hides the
+  password form and refuses password sign-in. **Break-glass:** an instance administrator can
+  still sign in with a password (the sign-in page offers "Instance administrator sign-in"), and
+  an empty database can still create the first administrator. Unset `PASSWORD_LOGIN_DISABLED`
+  to turn password sign-in back on for everyone.
+- Migration `20261216010000_add_oidc_identity` is additive (table `OidcIdentity`). No existing
+  row is rewritten.
+
 ### Deprecated: `AI_GATEWAY_API_KEY` / `AI_GATEWAY_BASE_URL`
 
 `AI_GATEWAY_API_KEY` and `AI_GATEWAY_BASE_URL` still work as aliases of `OPENAI_API_KEY` and
@@ -162,6 +191,9 @@ Teams targets always refuse internal addresses; `WEBHOOK_ALLOW_PRIVATE_HOSTS` do
 ### Security changes
 
 - Project webhooks are SSRF-guarded (see **Breaking changes**).
+- Generic OIDC (optional) uses the authorization code flow with PKCE, state and nonce, and
+  checks the id_token. An unverified email is not linked. A domain map cannot grant owner or
+  admin. See **Generic OIDC single sign-on** above.
 - The login "returnTo" parameter only accepts same-origin relative paths (no open redirect).
 - Login and registration are limited to 10 attempts per 15 minutes per client IP and email
   address (`429` with `Retry-After`).
