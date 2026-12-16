@@ -1,10 +1,14 @@
 import prisma from '@/lib/prisma';
 import { createOrganization } from '@/lib/auth';
 import { hashPassword, validatePasswordStrength, verifyPassword } from '@/lib/password';
-import { isLocalAuthEnabled, isPublicSignupEnabled } from '@/lib/deploy-mode';
+import {
+  isLocalAuthEnabled,
+  isPasswordLoginDisabled,
+  isPublicSignupEnabled,
+} from '@/lib/deploy-mode';
 import { isPlatformAdminEmail } from '@/lib/platform-admin';
 
-export { isLocalAuthEnabled, isPublicSignupEnabled };
+export { isLocalAuthEnabled, isPasswordLoginDisabled, isPublicSignupEnabled };
 
 export async function countUsers(): Promise<number> {
   return prisma.user.count();
@@ -66,6 +70,11 @@ export async function registerLocalUser(opts: {
 
   const userCount = await countUsers();
   const bootstrap = userCount === 0;
+  // Password sign-in can be turned off. The empty database can still create the
+  // first administrator, and a platform admin can still create accounts.
+  if (isPasswordLoginDisabled() && !bootstrap && !opts.fromAdmin) {
+    throw new Error('local_auth_disabled');
+  }
   const makeAdmin = Boolean(opts.makePlatformAdmin) || bootstrap || isPlatformAdminEmail(email);
 
   // Gate: bootstrap always OK; public signup OK; admin path sets `fromAdmin`.
@@ -116,6 +125,18 @@ export async function loginLocalUser(opts: {
       totpEnabledAt: true,
     },
   });
+  if (isPasswordLoginDisabled()) {
+    const breakGlass = Boolean(
+      user && !user.disabledAt && (user.isPlatformAdmin || isPlatformAdminEmail(user.email)),
+    );
+    if (!breakGlass) {
+      // Spend the same password check a normal login would, then refuse.
+      // A correct password still does not sign a non-administrator in.
+      if (user?.passwordHash) verifyPassword(opts.password, user.passwordHash);
+      throw new Error('local_auth_disabled');
+    }
+  }
+
   if (!user || user.disabledAt) throw new Error('invalid_credentials');
   if (!user.passwordHash) throw new Error('oauth_only_account');
   if (!verifyPassword(opts.password, user.passwordHash)) {

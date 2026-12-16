@@ -1,5 +1,10 @@
 import { NextResponse } from 'next/server';
-import { registerLocalUser, isBootstrapOpen, isPublicSignupEnabled } from '@/lib/local-auth';
+import {
+  registerLocalUser,
+  isBootstrapOpen,
+  isPasswordLoginDisabled,
+  isPublicSignupEnabled,
+} from '@/lib/local-auth';
 import { recordLoginEvent } from '@/lib/audit-log';
 import { clientIp } from '@/lib/rate-limit';
 import { checkAuthRateLimit } from '@/lib/auth-rate-limit';
@@ -26,6 +31,9 @@ export async function POST(req: Request) {
 
   try {
     const bootstrap = await isBootstrapOpen();
+    if (!bootstrap && isPasswordLoginDisabled()) {
+      return NextResponse.json({ error: 'local_auth_disabled' }, { status: 403 });
+    }
     if (!bootstrap && !isPublicSignupEnabled()) {
       return NextResponse.json(
         {

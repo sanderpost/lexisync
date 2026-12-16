@@ -44,6 +44,8 @@ model User {
   /// P2-12: tasks assigned to this user.
   assignedTasks Task[]
   totpRecoveryCodes TotpRecoveryCode[]
+  /// P2-09: OIDC subjects linked to this user (one row per issuer + subject).
+  oidcIdentities OidcIdentity[]
 
   @@map("User")
 }
@@ -146,6 +148,23 @@ model Account {
   @@unique([provider, providerAccountId])
   @@index([userId])
   @@map("Account")
+}
+
+/// P2-09: an OIDC subject (issuer + sub) linked to a user. Tokens are not stored.
+model OidcIdentity {
+  id        String   @id @default(cuid())
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  /// Normalized issuer (no trailing slash), the same value as OIDC_ISSUER.
+  issuer    String
+  /// `sub` from the validated id_token.
+  subject   String
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@unique([issuer, subject])
+  @@index([userId])
+  @@map("OidcIdentity")
 }
 
 model Membership {
@@ -265,6 +284,8 @@ model Project {
   apiCredentials       ApiCredential[]
   /// P2-12: work assigned in this project.
   tasks                Task[]
+  /// P2-04: file imports, one batch each, so they can be undone.
+  importBatches        ImportBatch[]
 
   @@index([organizationId])
 }
@@ -950,4 +971,54 @@ model TaskKey {
 
   @@id([taskId, keyId])
   @@index([keyId])
+}
+
+/// P2-04: one uploaded file applied as a single batch. Undo points each value
+/// back at the revision it had before this batch (or removes a row this batch created).
+model ImportBatch {
+  id                 String             @id @default(cuid())
+  projectId          String
+  project            Project            @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  actorUserId        String?
+  actorEmail         String?
+  /// overwrite | fill_empty | skip
+  strategy           String
+  /// draft | active — content status written for rows this batch changed
+  contentStatus      String
+  filename           String?
+  format             String?
+  /// Namespaces this batch created. Removed on undo when they have no keys left.
+  createdNamespaces  String[]           @default([])
+  /// Languages this batch added to the project. Removed on undo when they have no values left.
+  createdLanguages   String[]           @default([])
+  undoneAt           DateTime?
+  createdAt          DateTime           @default(now())
+  entries            ImportBatchEntry[]
+
+  @@index([projectId, createdAt])
+}
+
+/// One value this batch changed. Previous fields are the head before the write.
+model ImportBatchEntry {
+  id                              String      @id @default(cuid())
+  batchId                         String
+  batch                           ImportBatch @relation(fields: [batchId], references: [id], onDelete: Cascade)
+  keyId                           String
+  languageCode                    String
+  translationId                   String?
+  previousRevisionId              String?
+  appliedRevisionId               String?
+  previousContentStatus           String?
+  previousReviewStatus            String?
+  previousOrigin                  String?
+  previousStale                   Boolean?
+  previousBasedOnSourceRevisionId String?
+  createdTranslation              Boolean     @default(false)
+  createdKey                      Boolean     @default(false)
+  /// SourceRevision created when this row was the reference language. Removed on undo if it is still the latest.
+  createdSourceRevisionId         String?
+  /// Other languages this source write marked stale, and that were not stale before.
+  staleBefore                     String[]    @default([])
+
+  @@index([batchId])
 }
