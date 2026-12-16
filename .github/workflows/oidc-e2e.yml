@@ -59,9 +59,6 @@ jobs:
       SESSION_SECRET: oidc-e2e-session-secret-0123456789abcd
       KEYCLOAK_URL: http://127.0.0.1:8080
       APP_URL: http://127.0.0.1:3000
-      # Throwaway Keycloak admin for this job only. The script does not print it.
-      KEYCLOAK_ADMIN_USER: admin
-      KEYCLOAK_ADMIN_PASSWORD: admin
     steps:
       - name: Checkout
         uses: actions/checkout@v7

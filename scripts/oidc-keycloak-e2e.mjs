@@ -156,10 +156,22 @@ async function adminCall(keycloak, token, method, pathname, json) {
     },
     body: json ? JSON.stringify(json) : undefined,
   });
+  const location = res.headers.get('location') || '';
   if (!res.ok && res.status !== 409) {
     throw new Error(`keycloak admin ${method} ${pathname} failed (${res.status})`);
   }
   await res.arrayBuffer().catch(() => {});
+  return location;
+}
+
+async function createUser(keycloak, token, user) {
+  const location = await adminCall(keycloak, token, 'POST', '/admin/realms/lexisync/users', user);
+  const id = location.split('/').filter(Boolean).pop();
+  if (!id) throw new Error('keycloak did not return a user id');
+  await adminCall(keycloak, token, 'PUT', `/admin/realms/lexisync/users/${id}`, {
+    ...user,
+    requiredActions: [],
+  });
 }
 
 async function configureRealm(keycloak, adminUser, adminPassword, clientSecret, userPassword) {
@@ -168,7 +180,21 @@ async function configureRealm(keycloak, adminUser, adminPassword, clientSecret, 
     realm: 'lexisync',
     enabled: true,
     sslRequired: 'none',
+    verifyEmail: false,
   });
+  await adminCall(
+    keycloak,
+    token,
+    'PUT',
+    '/admin/realms/lexisync/authentication/required-actions/VERIFY_EMAIL',
+    {
+      alias: 'VERIFY_EMAIL',
+      name: 'Verify Email',
+      providerId: 'VERIFY_EMAIL',
+      enabled: false,
+      defaultAction: false,
+    },
+  );
   await adminCall(keycloak, token, 'POST', '/admin/realms/lexisync/clients', {
     clientId: 'lexisync',
     enabled: true,
@@ -181,7 +207,8 @@ async function configureRealm(keycloak, adminUser, adminPassword, clientSecret, 
     webOrigins: ['http://127.0.0.1:3000'],
     attributes: { 'pkce.code.challenge.method': 'S256' },
   });
-  await adminCall(keycloak, token, 'POST', '/admin/realms/lexisync/users', {
+  const credential = [{ type: 'password', value: userPassword, temporary: false }];
+  await createUser(keycloak, token, {
     username: 'ada',
     email: 'ada@oidc.example.test',
     enabled: true,
@@ -189,16 +216,17 @@ async function configureRealm(keycloak, adminUser, adminPassword, clientSecret, 
     firstName: 'Ada',
     lastName: 'Lovelace',
     requiredActions: [],
-    credentials: [{ type: 'password', value: userPassword, temporary: false }],
+    credentials: credential,
   });
-  await adminCall(keycloak, token, 'POST', '/admin/realms/lexisync/users', {
+  await createUser(keycloak, token, {
     username: 'unverified',
     email: 'unverified@oidc.example.test',
     enabled: true,
     emailVerified: false,
     firstName: 'Una',
+    lastName: 'Example',
     requiredActions: [],
-    credentials: [{ type: 'password', value: userPassword, temporary: false }],
+    credentials: credential,
   });
 }
 
@@ -259,10 +287,14 @@ async function main() {
   const clientSecret = randomBytes(24).toString('hex');
   const userPassword = randomBytes(18).toString('hex');
   const secrets = [clientSecret, userPassword, process.env.KEYCLOAK_ADMIN_PASSWORD || 'admin'];
+  const stopApp = () => {
+    if (app?.child && !app.child.killed) app.child.kill('SIGKILL');
+  };
   const fail = (error) => {
     const message = error instanceof Error ? error.message : 'oidc e2e failed';
     process.stderr.write(`${redact(message, secrets)}\n`);
-    process.exitCode = 1;
+    stopApp();
+    process.exit(1);
   };
 
   let app;
@@ -330,11 +362,10 @@ async function main() {
       throw new Error('the app log contains a secret');
     }
     process.stdout.write(`oidc keycloak: verified login ok (${verifiedUrl.pathname})\n`);
+    stopApp();
   } catch (error) {
     if (app) process.stderr.write(`${redact(app.logs().slice(-1500), secrets)}\n`);
     fail(error);
-  } finally {
-    if (app) app.child.kill('SIGTERM');
   }
 }
 
