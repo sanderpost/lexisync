@@ -75,10 +75,14 @@ function invokedDirectly() {
   return import.meta.url === pathToFileURL(path.resolve(entry)).href;
 }
 
-async function waitFor(url, tries = 90) {
+function timedFetch(url, options = {}) {
+  return fetch(url, { ...options, signal: AbortSignal.timeout(15_000) });
+}
+
+async function waitFor(url, tries = 40) {
   for (let i = 0; i < tries; i++) {
     try {
-      const res = await fetch(url, { redirect: 'manual' });
+      const res = await timedFetch(url, { redirect: 'manual' });
       await res.arrayBuffer().catch(() => {});
       if (res.status < 500) return;
     } catch {
@@ -90,7 +94,7 @@ async function waitFor(url, tries = 90) {
 }
 
 async function request(url, { method, headers, body, jar }) {
-  const res = await fetch(url, {
+  const res = await timedFetch(url, {
     method,
     headers: { ...(headers || {}), cookie: jar.header() },
     body,
@@ -129,7 +133,7 @@ async function adminToken(keycloak, username, password) {
     username,
     password,
   });
-  const res = await fetch(`${keycloak}/realms/master/protocol/openid-connect/token`, {
+  const res = await timedFetch(`${keycloak}/realms/master/protocol/openid-connect/token`, {
     method: 'POST',
     headers: { 'content-type': 'application/x-www-form-urlencoded', accept: 'application/json' },
     body,
@@ -143,7 +147,7 @@ async function adminToken(keycloak, username, password) {
 }
 
 async function adminCall(keycloak, token, method, pathname, json) {
-  const res = await fetch(`${keycloak}${pathname}`, {
+  const res = await timedFetch(`${keycloak}${pathname}`, {
     method,
     headers: {
       authorization: `Bearer ${token}`,
@@ -273,7 +277,9 @@ async function main() {
       userPassword,
     );
 
-    const discovery = await fetch(`${keycloak}/realms/lexisync/.well-known/openid-configuration`);
+    const discovery = await timedFetch(
+      `${keycloak}/realms/lexisync/.well-known/openid-configuration`,
+    );
     if (!discovery.ok) throw new Error(`discovery failed (${discovery.status})`);
     const doc = await discovery.json();
     const issuer = typeof doc.issuer === 'string' ? doc.issuer.replace(/\/+$/, '') : '';
