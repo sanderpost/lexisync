@@ -1,0 +1,94 @@
+# Optional check: generic OIDC against a Keycloak container.
+# Not a required status check. It does not replace CI or E2E, and it does not
+# change their job names.
+
+name: OIDC e2e
+
+on:
+  pull_request:
+    paths:
+      - lib/oidc/**
+      - app/api/auth/oidc/**
+      - app/api/auth/callback/oidc/**
+      - app/login/page.tsx
+      - scripts/oidc-keycloak-e2e.mjs
+      - scripts/oidc-keycloak-e2e.test.mjs
+      - .github/workflows/oidc-e2e.yml
+      - prisma/schema.prisma
+  push:
+    branches: [main]
+    paths:
+      - lib/oidc/**
+      - app/api/auth/oidc/**
+      - app/api/auth/callback/oidc/**
+      - app/login/page.tsx
+      - scripts/oidc-keycloak-e2e.mjs
+      - scripts/oidc-keycloak-e2e.test.mjs
+      - .github/workflows/oidc-e2e.yml
+      - prisma/schema.prisma
+  workflow_dispatch:
+
+concurrency:
+  group: oidc-e2e-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+permissions:
+  contents: read
+
+jobs:
+  oidc-keycloak:
+    name: OIDC e2e (Keycloak)
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: lexisync
+          POSTGRES_PASSWORD: lexisync
+          POSTGRES_DB: lexisync
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U lexisync"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      DATABASE_URL: postgresql://lexisync:lexisync@127.0.0.1:5432/lexisync
+      SESSION_SECRET: oidc-e2e-session-secret-0123456789abcd
+      KEYCLOAK_URL: http://127.0.0.1:8080
+      APP_URL: http://127.0.0.1:3000
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Setup Node
+        uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+
+      - name: Install
+        run: npm ci
+
+      - name: Apply migrations
+        run: npx prisma migrate deploy
+
+      - name: Production build
+        run: npm run build
+
+      - name: Start Keycloak
+        run: |
+          docker run -d --name keycloak -p 8080:8080 \
+            -e KC_BOOTSTRAP_ADMIN_USERNAME=admin \
+            -e KC_BOOTSTRAP_ADMIN_PASSWORD=admin \
+            -e KC_HOSTNAME=127.0.0.1 \
+            -e KC_HOSTNAME_PORT=8080 \
+            -e KC_HOSTNAME_STRICT=false \
+            -e KC_HTTP_ENABLED=true \
+            quay.io/keycloak/keycloak:26.2.5 \
+            start-dev --http-port=8080
+
+      - name: Sign in through Keycloak
+        run: timeout --signal=TERM --kill-after=15s 150s node scripts/oidc-keycloak-e2e.mjs

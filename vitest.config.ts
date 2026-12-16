@@ -30,6 +30,7 @@ export default defineConfig({
       'packages/github-action/**/*.test.js',
       'ci/gitlab/**/*.test.js',
       'scripts/action-e2e-seed.test.mjs',
+      'scripts/oidc-keycloak-e2e.test.mjs',
       'packages/lexisync-react/src/**/*.test.ts',
     ],
     exclude: ['node_modules', '.next', 'dist', 'examples'],
