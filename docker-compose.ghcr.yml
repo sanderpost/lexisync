@@ -34,6 +34,10 @@ services:
       INTERNAL_APP_URL: ${INTERNAL_APP_URL:-http://127.0.0.1:3000}
       CDN_STORAGE: fs
       CDN_DATA_DIR: /data/cdn
+      # --- Optional nightly project backups (P2-13); off when empty ---
+      BACKUP_EXPORT_DIR: ${BACKUP_EXPORT_DIR:-}
+      BACKUP_EXPORT_RETENTION: ${BACKUP_EXPORT_RETENTION:-7}
+      BACKUP_EXPORT_HOUR: ${BACKUP_EXPORT_HOUR:-2}
       OPENAI_API_KEY: ${OPENAI_API_KEY:-}
       OPENAI_BASE_URL: ${OPENAI_BASE_URL:-https://api.openai.com/v1}
       AI_TRANSLATE_MODEL: ${AI_TRANSLATE_MODEL:-gpt-4.1-nano}
