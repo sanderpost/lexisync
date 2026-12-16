@@ -298,6 +298,11 @@ async function main() {
   };
 
   let app;
+  const deadline = setTimeout(() => {
+    process.stderr.write('oidc keycloak: stopped after 3 minutes\n');
+    if (app?.child && !app.child.killed) app.child.kill('SIGKILL');
+    process.exit(1);
+  }, 180_000);
   try {
     process.stdout.write('oidc keycloak: waiting for Keycloak\n');
     await waitFor(`${keycloak}/realms/master`);
@@ -362,6 +367,7 @@ async function main() {
       throw new Error('the app log contains a secret');
     }
     process.stdout.write(`oidc keycloak: verified login ok (${verifiedUrl.pathname})\n`);
+    clearTimeout(deadline);
     stopApp();
   } catch (error) {
     if (app) process.stderr.write(`${redact(app.logs().slice(-1500), secrets)}\n`);
