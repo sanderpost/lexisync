@@ -89,6 +89,60 @@ Behaviour changes to know about:
 - **The new translation editor is the only editor.** `NEXT_PUBLIC_EDITOR_V2` is
   no longer read.
 
+## Upgrading to 2.0
+
+<Aside type="caution" title="Snapshot first">
+2.0 contains two migrations that change existing data and cannot be undone by
+rolling back the image: `20261214000000_hash_api_keys` rewrites stored API keys
+to hashes, and `20261215120000_member_role_to_manager` rewrites the role
+`member` to `manager`. Take the Postgres dump described in
+[Backup first](#backup-first) **before** you start 2.0, and back up the `/data`
+volume.
+</Aside>
+
+LexiSync 2.0 is not released yet; this section is a preview of the upgrade.
+The full notes are in
+[`docs/release-2.0-notes.md`](https://github.com/sanderpost/lexisync/blob/main/docs/release-2.0-notes.md).
+
+1. **Snapshot the database** (`pg_dump`) and back up the `/data` volume (published
+   CDN files and editor screenshots with `CDN_STORAGE=fs`).
+2. **Record the role counts before the upgrade**, and keep the result:
+
+   ```sql
+   SELECT role, count(*) FROM "Membership" GROUP BY role;
+   ```
+
+3. Pull the 2.0 image and start it. The container runs `prisma migrate deploy`
+   on start.
+4. Check `GET /api/health`, sign in, and **record the role counts again** with
+   the same query. Every `member` should now be counted as `manager`; owners and
+   admins are unchanged. The migration cannot be told apart from managers
+   created later, so the before and after counts are your rollback record.
+
+Behaviour changes to know about:
+
+- **API keys are stored hashed (irreversible).** Existing keys keep working:
+  lookups hash the key you present. A key is shown in full only once, when it is
+  created or rotated; key lists show a preview (`sk_abc…wxyz`).
+- **Existing members become managers.** The role `member` had the rights that
+  `manager` has now. An API key can never do more than the member who created
+  it; keys with no creator stay limited by their scopes only.
+- **Project webhooks no longer reach internal addresses.** When a webhook is
+  sent, its host is resolved and every address must be public; redirects are not
+  followed. A webhook to a service on your own network fails with
+  `blocked_address`. To keep it working, add its host name or network to
+  `WEBHOOK_ALLOW_PRIVATE_HOSTS` (comma-separated host names and/or CIDRs).
+  Creating a webhook also rejects an invalid URL or a blocked IP literal.
+- **`sslmode=require` verifies the certificate.** node-pg (Prisma 7) treats
+  `sslmode=require` like `verify-full`. A database URL with `sslmode=require`
+  against a server with a self-signed or otherwise untrusted certificate now
+  fails. Connections without TLS, such as the bundled Postgres service, are not
+  affected.
+- **i18next 27.** A missing CLDR plural form uses that language's `_other` key
+  before the fallback language. Empty translations fall back like missing keys.
+  Language codes that look like markup or paths are rejected unless that exact
+  code is configured.
+
 ## Rollback
 
 1. Stop the new container.

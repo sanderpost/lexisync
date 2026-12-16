@@ -62,8 +62,12 @@ instances.
 
 ## Upgrade from 1.1.0
 
-1. **Snapshot the database** (for example `pg_dump`) and keep the `/data` volume backup.
-   The API-key hashing migration cannot be undone.
+1. **Snapshot the database** (for example `pg_dump`) and back up the `/data` volume.
+   With `CDN_STORAGE=fs` (the GHCR compose default), `/data` holds the published CDN files
+   (`/data/cdn`) and the editor screenshots (`/data/cdn/_private/`), and the nightly project
+   backups when `BACKUP_EXPORT_DIR` points inside `/data` (for example `/data/backups`).
+   The API-key hashing migration cannot be undone. Record the role counts before the upgrade
+   (see **Roles** above): `SELECT role, count(*) FROM "Membership" GROUP BY role;`
 2. Pull the 2.0 image and start it. The container runs `prisma migrate deploy` on start:
 
    ```bash
@@ -94,6 +98,35 @@ instances.
 | `20261215200000_add_review_reason` | Additive, nullable (`Translation.reviewReason`), no backfill |
 | `20261215210000_add_import_batch` | Additive (`ImportBatch`, `ImportBatchEntry`), no backfill |
 | `20261216010000_add_oidc_identity` | Additive (`OidcIdentity`); no tokens stored, no existing row rewritten |
+
+### Uploads above 10 MB (#203)
+
+Before this fix, `proxy.ts` buffered at most 10 MB of a request body (the Next.js default) and
+silently dropped the rest. Uploads between 10 MB and their documented limit were cut off: the
+file import (20 MB) and the translation memory import (20 MB) failed with a parse error, and a
+glossary CSV import (20 MB) was **accepted with only the first 10 MB read**, so rows were lost
+without an error. `experimental.proxyClientMaxBodySize` is now `110mb`, above the largest
+documented upload (project backup restore, 100 MB). Each route still enforces its own limit.
+Because of this, `proxy.ts` runs for `/api/projects/restore` again, so restore responses sent
+over https carry HSTS like other API responses. If you imported a glossary CSV larger than
+10 MB on a build before this fix, import it again.
+
+### Project backup, restore and nightly export (#200–#202)
+
+- **Export:** **Import and export** → **Project backup** → **Download backup**, or
+  `GET /api/projects/:id/backup` (project managers, owners and admins). The zip holds the project
+  settings, keys and translations, the glossary (CSV), the project's translation memory (TMX 1.4)
+  and the screenshots, with a `manifest.json` that carries a `schemaVersion`. It never holds
+  secrets (API keys, provider keys, webhooks, notification targets, two-factor data, sessions)
+  or members, and revision history is not included.
+- **Restore:** **New project** → **Restore a project backup**, or `POST /api/projects/restore`
+  with the zip as the body. A restore always creates a **new** project in your organization;
+  existing projects are not touched. The limit is 100 MB.
+- **Nightly export (optional, off by default):** set `BACKUP_EXPORT_DIR` to export every project
+  once a day as a backup zip, keeping the newest `BACKUP_EXPORT_RETENTION` (default 7) per
+  project. `BACKUP_EXPORT_HOUR` (UTC, default 2) sets when it runs. This does not replace the
+  database snapshot: it holds project content only, not the whole database.
+- Details: [`docs/project-backup.md`](project-backup.md).
 
 ### Review per language (optional)
 
@@ -205,3 +238,20 @@ Teams targets always refuse internal addresses; `WEBHOOK_ALLOW_PRIVATE_HOSTS` do
   from the server only. If you run a customised front end that fetches from other hosts in the
   browser, see `docs/security-headers.md`. HSTS is sent only on https requests, and pages are
   rendered per request.
+
+## Other changes in 2.0
+
+These notes describe the upgrade and the behaviour changes. The user-facing changes below are
+listed in [`CHANGELOG.md`](../CHANGELOG.md) under **Unreleased** and are not repeated here:
+
+- Team invitations and member management, the seven roles and per-language assignments (P2-01, P2-02).
+- Two-factor authentication, including requiring it per organization (P2-08).
+- Notifications: the bell, preferences, review-queue events, Slack and Microsoft Teams targets (P2-07).
+- Tasks and My tasks (P2-12).
+- File formats in the CLI and downloads (P2-03), file import with preview, apply, undo and export (P2-04),
+  and translation memory and glossary import and export (P2-11).
+- DeepL and Google Translate providers (P2-06).
+- GitHub Action and GitLab CI template (P2-10).
+- Colour contrast and accessibility fixes, stored user language, and the auth pages in Dutch and English.
+
+CI, test and build changes are internal and are listed only in `CHANGELOG.md`.
