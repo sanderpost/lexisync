@@ -5,6 +5,7 @@ import { loadAccess } from '@/lib/authz';
 import { DashboardShell } from '@/components/dashboard-shell';
 import { ImportPanel } from '@/components/import-panel';
 import { ExportPanel } from '@/components/export-panel';
+import { ProjectBackupPanel } from '@/components/project-backup-panel';
 import { listFormats } from '@/lib/formats';
 import { twoFactorGatePath } from '@/lib/two-factor-gate';
 
@@ -56,6 +57,7 @@ export default async function ProjectImportPage({
         }))}
         namespaces={project.namespaces.map((namespace) => namespace.name)}
       />
+      {access?.can('project.manage') && <ProjectBackupPanel projectId={project.id} />}
     </DashboardShell>
   );
 }

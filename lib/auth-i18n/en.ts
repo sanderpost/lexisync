@@ -611,4 +611,12 @@ export const en = {
     failed: 'That did not work. Try again.',
     exportFailed: 'The export failed. Try again.',
   },
+  projectBackup: {
+    title: 'Project backup',
+    intro:
+      'Download the whole project as one zip: keys, translations with their status, glossary, translation memory, screenshots and settings. API keys, provider keys, webhooks, members, two-factor data and sessions are never included. At most 100 MB.',
+    download: 'Download backup',
+    downloading: 'Preparing…',
+    failed: 'The backup failed. Try again.',
+  },
 } as const;

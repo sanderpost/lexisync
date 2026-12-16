@@ -621,4 +621,12 @@ export const nl: AuthCopy = {
     failed: 'Dat is niet gelukt. Probeer het opnieuw.',
     exportFailed: 'De export is mislukt. Probeer het opnieuw.',
   },
+  projectBackup: {
+    title: 'Projectbackup',
+    intro:
+      'Download het hele project als één zip: keys, vertalingen met hun status, glossary, vertaalgeheugen, screenshots en instellingen. API-sleutels, providersleutels, webhooks, leden, gegevens voor tweestapsverificatie en sessies zitten er nooit in. Maximaal 100 MB.',
+    download: 'Backup downloaden',
+    downloading: 'Voorbereiden…',
+    failed: 'De backup is mislukt. Probeer het opnieuw.',
+  },
 };
