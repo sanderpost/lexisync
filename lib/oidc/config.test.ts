@@ -7,6 +7,7 @@ const KEYS = [
   'OIDC_CLIENT_SECRET',
   'OIDC_DISPLAY_NAME',
   'OIDC_SCOPES',
+  'OIDC_DOMAIN_MAP',
   'NEXT_PUBLIC_APP_URL',
   'APP_URL',
   'VERCEL_URL',
@@ -96,5 +97,21 @@ describe('OIDC config (P2-09)', () => {
     expect(cfg.config.displayName).toBeNull();
     expect(cfg.config.redirectUri).toBe('https://preview.example/api/auth/callback/oidc');
     expect(oidcLoginButton()).toEqual({ displayName: null });
+  });
+
+  it('rejects a domain map that would grant owner or admin, and accepts a non-admin role', () => {
+    saveEnv();
+    process.env.OIDC_ISSUER = 'https://id.example.com';
+    process.env.OIDC_CLIENT_ID = 'lexisync';
+    process.env.OIDC_CLIENT_SECRET = 'client-secret-value';
+    process.env.OIDC_DOMAIN_MAP = 'acme.com:acme:admin';
+    expect(readOidcConfig()).toEqual({ ok: false, error: 'oidc_domain_role' });
+    process.env.OIDC_DOMAIN_MAP = 'acme.com:acme:Owner';
+    expect(readOidcConfig()).toEqual({ ok: false, error: 'oidc_domain_role' });
+    expect(oidcLoginButton()).toBeNull();
+    process.env.OIDC_DOMAIN_MAP = 'not a domain:acme:translator';
+    expect(readOidcConfig()).toEqual({ ok: false, error: 'oidc_misconfigured' });
+    process.env.OIDC_DOMAIN_MAP = 'acme.com:acme:translator';
+    expect(readOidcConfig().ok).toBe(true);
   });
 });

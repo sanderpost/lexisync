@@ -2,12 +2,13 @@
  * P2-09: turn a validated OIDC identity into a user.
  *
  * An issuer+subject that is already linked signs in as that user.
- * A new verified email creates a user. Linking to an account that already
- * exists for that email is refused here (the linking rules are a follow-up):
- * an unverified email is never attached to an existing account.
- * Tokens are not stored.
+ * A verified email is linked to an existing account with that address.
+ * An unverified email is never attached to an account, new or existing.
+ * A verified domain in OIDC_DOMAIN_MAP joins that organization with the
+ * configured role (never owner or admin). Tokens are not stored.
  */
 import { createOrganization } from '@/lib/auth';
+import { emailDomain, parseOidcDomainMap } from '@/lib/oidc/domain-map';
 import { isPlatformAdminEmail } from '@/lib/platform-admin';
 import prisma from '@/lib/prisma';
 
@@ -52,6 +53,57 @@ async function ensurePersonalOrg(userId: string, email: string, name?: string | 
   return org.id;
 }
 
+/**
+ * When the email is verified and its domain is mapped, return that organization.
+ * An existing membership is left as it is (the role is not raised or lowered).
+ * A missing organization does not fail the login.
+ */
+async function mappedOrganization(
+  userId: string,
+  email: string,
+  emailVerified: boolean,
+): Promise<string | null> {
+  if (!emailVerified) return null;
+  const parsed = parseOidcDomainMap(process.env.OIDC_DOMAIN_MAP);
+  if (!parsed.ok) throw new Error(parsed.error);
+  const domain = emailDomain(email);
+  const entry = domain ? parsed.entries.find((item) => item.domain === domain) : undefined;
+  if (!entry) return null;
+  const org = await prisma.organization.findUnique({
+    where: { slug: entry.slug },
+    select: { id: true },
+  });
+  if (!org) {
+    console.error('[oidc] domain organization was not found');
+    return null;
+  }
+  const existing = await prisma.membership.findUnique({
+    where: { userId_organizationId: { userId, organizationId: org.id } },
+    select: { id: true },
+  });
+  if (!existing) {
+    try {
+      await prisma.membership.create({
+        data: { userId, organizationId: org.id, role: entry.role },
+      });
+    } catch (e) {
+      if ((e as { code?: string } | null)?.code !== 'P2002') throw e;
+    }
+  }
+  return org.id;
+}
+
+async function organizationFor(
+  userId: string,
+  email: string,
+  name: string | null | undefined,
+  emailVerified: boolean,
+) {
+  const mapped = await mappedOrganization(userId, email, emailVerified);
+  if (mapped) return mapped;
+  return ensurePersonalOrg(userId, email, name);
+}
+
 function toUser(row: {
   id: string;
   email: string;
@@ -94,10 +146,12 @@ export async function completeOidcLogin(profile: OidcProfile): Promise<{
         },
       });
     }
-    const organizationId = await ensurePersonalOrg(
+    const verifiedEmail = profile.emailVerified ? (profile.email || '').trim().toLowerCase() : '';
+    const organizationId = await organizationFor(
       linked.user.id,
-      linked.user.email,
+      verifiedEmail.includes('@') ? verifiedEmail : linked.user.email,
       profile.name || linked.user.name,
+      verifiedEmail.includes('@'),
     );
     return { user: toUser(linked.user), organizationId };
   }
@@ -107,8 +161,36 @@ export async function completeOidcLogin(profile: OidcProfile): Promise<{
   // Unverified emails are never attached to an account, new or existing.
   if (!profile.emailVerified) throw new Error('email_not_verified');
 
-  const byEmail = await prisma.user.findUnique({ where: { email }, select: { id: true } });
-  if (byEmail) throw new Error('oidc_email_in_use');
+  const byEmail = await prisma.user.findUnique({ where: { email }, select: USER_SELECT });
+  if (byEmail?.disabledAt) throw new Error('account_disabled');
+  if (byEmail) {
+    try {
+      await prisma.oidcIdentity.create({
+        data: { userId: byEmail.id, issuer: profile.issuer, subject: profile.sub },
+      });
+    } catch (e) {
+      if ((e as { code?: string } | null)?.code === 'P2002') throw new Error('oidc_failed');
+      throw e;
+    }
+    const promote = isPlatformAdminEmail(byEmail.email);
+    if (!byEmail.totpEnabledAt || profile.name || (promote && !byEmail.isPlatformAdmin)) {
+      await prisma.user.update({
+        where: { id: byEmail.id },
+        data: {
+          lastLoginAt: byEmail.totpEnabledAt ? undefined : new Date(),
+          name: profile.name || undefined,
+          isPlatformAdmin: promote ? true : undefined,
+        },
+      });
+    }
+    const organizationId = await organizationFor(
+      byEmail.id,
+      email,
+      profile.name || byEmail.name,
+      true,
+    );
+    return { user: toUser(byEmail), organizationId };
+  }
 
   let created: OidcLoginUser;
   try {
@@ -139,6 +221,6 @@ export async function completeOidcLogin(profile: OidcProfile): Promise<{
     throw e;
   }
 
-  const organizationId = await ensurePersonalOrg(created.id, created.email, created.name);
+  const organizationId = await organizationFor(created.id, created.email, created.name, true);
   return { user: created, organizationId };
 }

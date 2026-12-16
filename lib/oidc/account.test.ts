@@ -3,7 +3,8 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 const db = vi.hoisted(() => ({
   oidcIdentity: { findUnique: vi.fn(), create: vi.fn() },
   user: { findUnique: vi.fn(), create: vi.fn(), update: vi.fn() },
-  membership: { findFirst: vi.fn(), create: vi.fn() },
+  membership: { findFirst: vi.fn(), findUnique: vi.fn(), create: vi.fn() },
+  organization: { findUnique: vi.fn() },
   $transaction: vi.fn(),
 }));
 vi.mock('@/lib/prisma', () => ({ default: db }));
@@ -27,6 +28,7 @@ const linkedUser = {
 beforeEach(() => {
   vi.clearAllMocks();
   delete process.env.PLATFORM_ADMIN_EMAILS;
+  delete process.env.OIDC_DOMAIN_MAP;
   db.membership.findFirst.mockResolvedValue({ organizationId: 'o1' });
   db.user.update.mockResolvedValue({});
   db.$transaction.mockImplementation(async (fn: (tx: typeof db) => Promise<unknown>) => fn(db));
@@ -113,19 +115,116 @@ describe('OIDC account sign-in (P2-09)', () => {
     ).rejects.toThrow('email_not_verified');
   });
 
-  it('does not link a verified email to an existing account yet', async () => {
+  it('links a verified email to the existing account and refuses an unverified one', async () => {
     db.oidcIdentity.findUnique.mockResolvedValue(null);
-    db.user.findUnique.mockResolvedValue({ id: 'existing' });
+    db.user.findUnique.mockResolvedValue(linkedUser);
+    const result = await completeOidcLogin({
+      issuer: 'https://id.example.com',
+      sub: 'sub-new',
+      email: 'Ada@Example.com',
+      emailVerified: true,
+      name: 'Ada',
+    });
+    expect(result.user.id).toBe('u1');
+    expect(result.organizationId).toBe('o1');
+    expect(db.oidcIdentity.create).toHaveBeenCalledWith({
+      data: { userId: 'u1', issuer: 'https://id.example.com', subject: 'sub-new' },
+    });
+    expect(db.user.create).not.toHaveBeenCalled();
+
+    db.user.findUnique.mockResolvedValueOnce({ ...linkedUser, disabledAt: new Date() });
+    await expect(
+      completeOidcLogin({
+        issuer: 'https://id.example.com',
+        sub: 'sub-disabled',
+        email: 'ada@example.com',
+        emailVerified: true,
+        name: null,
+      }),
+    ).rejects.toThrow('account_disabled');
+
+    db.oidcIdentity.create.mockRejectedValueOnce(
+      Object.assign(new Error('dup'), { code: 'P2002' }),
+    );
     await expect(
       completeOidcLogin({
         issuer: 'https://id.example.com',
         sub: 'sub-new',
-        email: 'Ada@Example.com',
+        email: 'ada@example.com',
         emailVerified: true,
-        name: 'Ada',
+        name: null,
       }),
-    ).rejects.toThrow('oidc_email_in_use');
-    expect(db.oidcIdentity.create).not.toHaveBeenCalled();
+    ).rejects.toThrow('oidc_failed');
+  });
+
+  it('adds a verified domain to the mapped organization and does not grant owner or admin', async () => {
+    process.env.OIDC_DOMAIN_MAP = 'example.com:acme:translator';
+    db.oidcIdentity.findUnique.mockResolvedValue(null);
+    db.user.findUnique.mockResolvedValue(null);
+    db.user.create.mockResolvedValue({
+      id: 'u2',
+      email: 'ada@example.com',
+      name: 'Ada',
+      image: null,
+      totpEnabledAt: null,
+    });
+    db.organization.findUnique.mockResolvedValue({ id: 'org-acme' });
+    db.membership.findUnique.mockResolvedValue(null);
+    const created = await completeOidcLogin({
+      issuer: 'https://id.example.com',
+      sub: 'sub-new',
+      email: 'ada@example.com',
+      emailVerified: true,
+      name: 'Ada',
+    });
+    expect(created.organizationId).toBe('org-acme');
+    expect(db.membership.create).toHaveBeenCalledWith({
+      data: { userId: 'u2', organizationId: 'org-acme', role: 'translator' },
+    });
+    expect(createOrganization).not.toHaveBeenCalled();
+
+    db.oidcIdentity.findUnique.mockResolvedValue({ user: linkedUser });
+    db.membership.findUnique.mockResolvedValue({ id: 'm-existing' });
+    db.membership.create.mockClear();
+    const again = await completeOidcLogin({
+      issuer: 'https://id.example.com',
+      sub: 'sub-1',
+      email: 'ada@example.com',
+      emailVerified: true,
+      name: null,
+    });
+    expect(again.organizationId).toBe('org-acme');
+    expect(db.membership.create).not.toHaveBeenCalled();
+  });
+
+  it('does not map an unverified email, and falls back when the organization is missing', async () => {
+    process.env.OIDC_DOMAIN_MAP = 'example.com:acme:viewer';
+    db.oidcIdentity.findUnique.mockResolvedValue({
+      user: { ...linkedUser, totpEnabledAt: new Date() },
+    });
+    await completeOidcLogin({
+      issuer: 'https://id.example.com',
+      sub: 'sub-1',
+      email: 'ada@example.com',
+      emailVerified: false,
+      name: null,
+    });
+    expect(db.organization.findUnique).not.toHaveBeenCalled();
+
+    db.oidcIdentity.findUnique.mockResolvedValue({ user: linkedUser });
+    db.organization.findUnique.mockResolvedValue(null);
+    const error = vi.spyOn(console, 'error').mockImplementation(() => {});
+    const result = await completeOidcLogin({
+      issuer: 'https://id.example.com',
+      sub: 'sub-1',
+      email: 'ada@example.com',
+      emailVerified: true,
+      name: null,
+    });
+    expect(result.organizationId).toBe('o1');
+    expect(db.membership.create).not.toHaveBeenCalled();
+    expect(error.mock.calls.join(' ')).not.toContain('ada@example.com');
+    error.mockRestore();
   });
 
   it('creates a user for a new verified email and stores no token', async () => {

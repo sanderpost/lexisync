@@ -58,6 +58,8 @@ export const en = {
     register_failed: 'Registration failed.',
     oidc_not_configured: 'Single sign-on is not configured on this instance.',
     oidc_misconfigured: 'Single sign-on is misconfigured. Check the OIDC environment variables.',
+    oidc_domain_role:
+      'The OIDC domain map uses a role that is not allowed. Owner and admin cannot be granted from a domain.',
     oidc_failed: 'Sign-in with the identity provider failed. Try again.',
     invalid_state: 'This sign-in attempt is invalid or has expired. Try again.',
     missing_code: 'The identity provider did not send a sign-in code. Try again.',

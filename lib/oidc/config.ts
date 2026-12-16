@@ -2,6 +2,7 @@
  * P2-09: generic OIDC, configured only from the environment.
  * The client secret is read here and is never logged or returned to the browser.
  */
+import { parseOidcDomainMap } from '@/lib/oidc/domain-map';
 
 export type OidcConfig = {
   /** Issuer with no trailing slash. */
@@ -16,7 +17,7 @@ export type OidcConfig = {
 
 export type OidcConfigResult =
   | { ok: true; config: OidcConfig }
-  | { ok: false; error: 'oidc_not_configured' | 'oidc_misconfigured' };
+  | { ok: false; error: 'oidc_not_configured' | 'oidc_misconfigured' | 'oidc_domain_role' };
 
 const DEFAULT_SCOPES = ['openid', 'email', 'profile'];
 
@@ -79,6 +80,8 @@ export function readOidcConfig(): OidcConfigResult {
   if (!issuer || !clientId || !clientSecret || !scopes || clientId.length > 200) {
     return { ok: false, error: 'oidc_misconfigured' };
   }
+  const domainMap = parseOidcDomainMap(process.env.OIDC_DOMAIN_MAP);
+  if (!domainMap.ok) return { ok: false, error: domainMap.error };
   return {
     ok: true,
     config: {
