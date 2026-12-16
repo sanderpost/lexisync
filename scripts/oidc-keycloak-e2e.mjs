@@ -26,12 +26,13 @@ export function createJar() {
 }
 
 export function decodeHtml(value) {
+  // Decode &amp; last so "&amp;lt;" stays "&lt;" and is not turned into "<".
   return String(value)
-    .replace(/&amp;/g, '&')
     .replace(/&quot;/g, '"')
     .replace(/&#39;/g, "'")
     .replace(/&lt;/g, '<')
-    .replace(/&gt;/g, '>');
+    .replace(/&gt;/g, '>')
+    .replace(/&amp;/g, '&');
 }
 
 export function pageTitle(html) {

@@ -30,6 +30,7 @@ describe('Keycloak e2e helpers (P2-09)', () => {
     expect(redact(`secret=${'client-secret-value'} token`, ['client-secret-value'])).toBe(
       'secret=[redacted] token',
     );
+    expect(decodeHtml('&amp;lt;')).toBe('&lt;');
   });
 
   it('is a new optional workflow and does not rename required jobs', () => {
