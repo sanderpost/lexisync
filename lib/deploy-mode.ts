@@ -37,6 +37,18 @@ export function isLocalAuthEnabled(): boolean {
 }
 
 /**
+ * P2-09: turn password sign-in off. Unset (or any value other than 1/true/on/yes)
+ * leaves the current local-auth behaviour unchanged. Instance administrators can
+ * still use a password, and the first account on an empty database can still be
+ * created, so the instance cannot lock itself out. Unset the variable to turn
+ * password sign-in back on for everyone.
+ */
+export function isPasswordLoginDisabled(): boolean {
+  const value = (process.env.PASSWORD_LOGIN_DISABLED || '').trim().toLowerCase();
+  return value === '1' || value === 'true' || value === 'on' || value === 'yes';
+}
+
+/**
  * Public self-signup (after first admin exists).
  * Default OFF — platform admin creates accounts.
  */

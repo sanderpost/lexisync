@@ -38,6 +38,9 @@ export const nl: AuthCopy = {
   continueMicrosoft: 'Doorgaan met Microsoft',
   continueOidc: 'Doorgaan met {{name}}',
   oidcDefaultName: 'SSO',
+  breakGlassSignIn: 'Inloggen als instantiebeheerder',
+  breakGlassNote:
+    'Inloggen met wachtwoord staat uit voor alle andere accounts. Zet PASSWORD_LOGIN_DISABLED uit om het weer aan te zetten.',
   noAuthConfigured:
     'Geen inlogproviders ingesteld. Stel OAuth-env-variabelen in of zet LOCAL_AUTH aan voor self-host.',
   footerNote:

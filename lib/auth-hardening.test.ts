@@ -71,7 +71,13 @@ function post(path: string, body: unknown, ip = '203.0.113.7') {
 }
 
 const envBak: Record<string, string | undefined> = {};
-const ENV = ['ALLOW_PUBLIC_SIGNUP', 'PUBLIC_SIGNUP', 'LOCAL_AUTH', 'LOCAL_AUTH_DISABLED'];
+const ENV = [
+  'ALLOW_PUBLIC_SIGNUP',
+  'PUBLIC_SIGNUP',
+  'LOCAL_AUTH',
+  'LOCAL_AUTH_DISABLED',
+  'PASSWORD_LOGIN_DISABLED',
+];
 
 beforeEach(() => {
   vi.clearAllMocks();

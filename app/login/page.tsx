@@ -56,6 +56,8 @@ function LoginInner() {
   const [publicSignup, setPublicSignup] = useState(false);
   const [oidc, setOidc] = useState<{ displayName: string | null } | null>(null);
   const [oidcError, setOidcError] = useState('');
+  const [breakGlass, setBreakGlass] = useState(false);
+  const [showPassword, setShowPassword] = useState(false);
   const [mode, setMode] = useState<'login' | 'register'>('login');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
@@ -85,6 +87,7 @@ function LoginInner() {
           publicSignup?: boolean;
           oidc?: { displayName: string | null } | null;
           oidcError?: string | null;
+          breakGlass?: boolean;
         };
         if (cancelled) return;
         if (!res.ok) {
@@ -104,6 +107,7 @@ function LoginInner() {
         setPublicSignup(Boolean(d.publicSignup));
         setOidc(d.oidc ?? null);
         setOidcError(d.oidcError || '');
+        setBreakGlass(Boolean(d.breakGlass));
         if (d.bootstrap) setMode('register');
       } catch (e) {
         if (cancelled) return;
@@ -221,6 +225,7 @@ function LoginInner() {
                       setBootstrap(Boolean(d.bootstrap));
                       setOidc(d.oidc ?? null);
                       setOidcError(d.oidcError || '');
+                      setBreakGlass(Boolean(d.breakGlass));
                       if (d.loggedIn) window.location.href = returnTo;
                     })
                     .catch(() => setProvidersError({ key: 'retryFailed' }))
@@ -232,7 +237,21 @@ function LoginInner() {
             </div>
           ) : (
             <div className="space-y-6">
-              {localAuth && (
+              {breakGlass && !showPassword && (
+                <button
+                  type="button"
+                  data-testid="break-glass-login"
+                  className="w-full text-center text-sm text-slate-300 underline hover:text-white"
+                  onClick={() => setShowPassword(true)}
+                >
+                  {t('breakGlassSignIn')}
+                </button>
+              )}
+              {breakGlass && showPassword && (
+                <p className="text-xs text-slate-400">{t('breakGlassNote')}</p>
+              )}
+
+              {(localAuth || (breakGlass && showPassword)) && (
                 <form onSubmit={(e) => void submitLocal(e)} className="space-y-3">
                   {(mode === 'register' || bootstrap) && (
                     <label className="block text-sm">
@@ -283,7 +302,7 @@ function LoginInner() {
                           ? t('createAccount')
                           : t('signIn')}
                   </button>
-                  {!bootstrap && mode === 'login' && resetByEmail && (
+                  {!bootstrap && mode === 'login' && resetByEmail && !breakGlass && (
                     <Link
                       href="/forgot-password"
                       data-testid="forgot-password-link"
@@ -307,7 +326,7 @@ function LoginInner() {
                 </form>
               )}
 
-              {localAuth && (providers.length > 0 || oidc) && (
+              {(localAuth || (breakGlass && showPassword)) && (providers.length > 0 || oidc) && (
                 <div className="relative py-2">
                   <div className="absolute inset-0 flex items-center">
                     <div className="w-full border-t border-slate-800" />
@@ -345,7 +364,7 @@ function LoginInner() {
                 </div>
               )}
 
-              {!localAuth && providers.length === 0 && !oidc && (
+              {!localAuth && providers.length === 0 && !oidc && !breakGlass && (
                 <p className="text-sm text-slate-400">{t('noAuthConfigured')}</p>
               )}
             </div>
