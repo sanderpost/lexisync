@@ -619,4 +619,18 @@ export const en = {
     downloading: 'Preparing…',
     failed: 'The backup failed. Try again.',
   },
+  projectRestore: {
+    title: 'Restore a project backup',
+    intro:
+      'Upload a project backup zip from this or another LexiSync instance. It becomes a new project in this organization; existing projects are not changed. Revision history starts again. At most 100 MB.',
+    file: 'Backup zip',
+    name: 'Name of the new project',
+    nameHint: 'Leave empty to use the name in the backup.',
+    restore: 'Restore as new project',
+    restoring: 'Restoring…',
+    done: 'Restored “{{name}}”: {{keys}} keys, {{translations}} translations, {{screenshots}} screenshots.',
+    open: 'Open the project',
+    forbidden: 'Only a manager, admin or owner can restore a backup.',
+    failed: 'The restore failed. Nothing was kept. Try again.',
+  },
 } as const;

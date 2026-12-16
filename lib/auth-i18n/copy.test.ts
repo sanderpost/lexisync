@@ -31,6 +31,7 @@ const AUTH_FILES = [
   'components/import-panel.tsx',
   'components/export-panel.tsx',
   'components/project-backup-panel.tsx',
+  'components/project-restore-panel.tsx',
   'components/notification-targets-panel.tsx',
   'app/api/account/notification-preferences/route.ts',
   'app/api/notifications/route.ts',
