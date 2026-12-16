@@ -19,6 +19,8 @@ const USER_ERRORS = new Set([
   'oidc_email_missing',
   'oidc_email_in_use',
   'account_disabled',
+  'oidc_domain_role',
+  'oidc_misconfigured',
 ]);
 
 function redirectError(req: Request, code: string) {

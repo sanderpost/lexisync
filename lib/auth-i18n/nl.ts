@@ -59,6 +59,8 @@ export const nl: AuthCopy = {
     oidc_not_configured: 'Eenmalig aanmelden is niet ingesteld op deze instantie.',
     oidc_misconfigured:
       'Eenmalig aanmelden is verkeerd ingesteld. Controleer de OIDC-omgevingsvariabelen.',
+    oidc_domain_role:
+      'De OIDC-domeinkoppeling gebruikt een rol die niet mag. Eigenaar en beheerder kunnen niet via een domein worden gegeven.',
     oidc_failed: 'Inloggen via de identiteitsprovider is mislukt. Probeer het opnieuw.',
     invalid_state: 'Deze inlogpoging is ongeldig of verlopen. Probeer het opnieuw.',
     missing_code: 'De identiteitsprovider stuurde geen inlogcode. Probeer het opnieuw.',
