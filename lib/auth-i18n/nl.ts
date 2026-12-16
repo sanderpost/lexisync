@@ -629,4 +629,18 @@ export const nl: AuthCopy = {
     downloading: 'Voorbereiden…',
     failed: 'De backup is mislukt. Probeer het opnieuw.',
   },
+  projectRestore: {
+    title: 'Projectbackup terugzetten',
+    intro:
+      'Upload een projectbackup (zip) van deze of een andere LexiSync-installatie. Die wordt een nieuw project in deze organisatie; bestaande projecten veranderen niet. De revisiegeschiedenis begint opnieuw. Maximaal 100 MB.',
+    file: 'Backup (zip)',
+    name: 'Naam van het nieuwe project',
+    nameHint: 'Laat leeg om de naam uit de backup te gebruiken.',
+    restore: 'Terugzetten als nieuw project',
+    restoring: 'Terugzetten…',
+    done: '“{{name}}” is teruggezet: {{keys}} keys, {{translations}} vertalingen, {{screenshots}} screenshots.',
+    open: 'Project openen',
+    forbidden: 'Alleen een manager, beheerder of eigenaar kan een backup terugzetten.',
+    failed: 'Het terugzetten is mislukt. Er is niets bewaard. Probeer het opnieuw.',
+  },
 };

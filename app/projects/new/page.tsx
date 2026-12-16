@@ -5,6 +5,7 @@ import { useRouter } from 'next/navigation';
 import { DashboardShell } from '@/components/dashboard-shell';
 import { LANGUAGES_SORTED } from '@/lib/languages';
 import { LanguageMultiSelect } from '@/components/language-multiselect';
+import { ProjectRestorePanel } from '@/components/project-restore-panel';
 
 export default function NewProjectPage() {
   const router = useRouter();
@@ -175,6 +176,7 @@ export default function NewProjectPage() {
           </button>
         </div>
       </div>
+      <ProjectRestorePanel />
     </DashboardShell>
   );
 }

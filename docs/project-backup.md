@@ -43,6 +43,42 @@ are not in the zip; screenshots get archive ids.
 
 The server refuses a backup above 100 MB, 5000 files or 100 000 keys (HTTP 413).
 
+## Restore
+
+- Dashboard: **New project** → **Restore a project backup**. Choose the zip, optionally give the new
+  project another name, and press **Restore as new project**.
+- HTTP: `POST /api/projects/restore` with the zip as the request body
+  (`Content-Type: application/zip`) and an optional `?name=`. Answer: `201` with
+  `{ projectId, name, schemaVersion, counts, warnings }`.
+
+### Restore always creates a new project
+
+A restore never overwrites. It creates a new project in the organization you are signed in to;
+existing projects are not touched. To replace a project, restore the backup and delete the old
+project yourself afterwards.
+
+- **Rights:** `project.manage` in the organization of your session (owner, admin, manager), the
+  same right that creates a project. The organization cannot be chosen in the request, so nobody
+  can restore into an organization where they do not have that right.
+- **Limits:** the instance limits apply as for any other write (`LIMIT_MAX_PROJECTS`,
+  `LIMIT_MAX_KEYS`, `LIMIT_MAX_LANGUAGES`, `LIMIT_MAX_NAMESPACES`, `LIMIT_MAX_VALUE_BYTES`).
+- **Checks before writing:** zip paths with `..`, an absolute path or a backslash are refused (zip
+  slip); the body, the unpacked size and the file count are capped at 100 MB and 5000 files; a
+  newer `schemaVersion` is refused (422); duplicate keys or languages, invalid language codes,
+  links to screenshots that are not in the zip and images that are not PNG, JPEG or WebP up to 5 MB
+  are refused (400).
+- **History:** revision history is not in the backup, so every restored value starts at revision 1
+  with origin `restore`. Review status, reject reason, draft/active, stale and origin are kept; an
+  approved value is approved at its new revision 1.
+- **Glossary and translation memory** go through the P2-11 importers, so each is limited to
+  20 000 rows. Rows in a language the new project does not have are reported as warnings.
+- **All or nothing:** settings, languages, namespaces, keys and translations are written in one
+  transaction. If storing screenshots or importing the glossary or translation memory fails, the
+  new project is deleted again. Screenshot files already stored for it may stay behind in storage.
+- Each restore writes an audit row `project.backup.restore`.
+- `proxy.ts` does not run for `/api/projects/restore`: when the proxy runs, Next.js buffers at
+  most 10 MB of a request body.
+
 ## Schema version
 
 `manifest.json` carries `schemaVersion` (now 1). A restore reads every version up to its own
