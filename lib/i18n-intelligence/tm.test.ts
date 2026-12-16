@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { normalizeTmSource, hashTmSource } from './tm';
+import { normalizeTmSource, hashTmSource, hashTmText } from './tm';
 
 describe('normalizeTmSource', () => {
   it('NFKC-normalises characters', () => {
@@ -33,5 +33,10 @@ describe('hashTmSource', () => {
 
   it('changes when content changes', () => {
     expect(hashTmSource('a')).not.toBe(hashTmSource('b'));
+  });
+
+  it('hashes the normalized source, and hashTmText hashes the raw text', () => {
+    expect(hashTmSource('Hello')).toBe(hashTmText('hello'));
+    expect(hashTmText('Hello')).not.toBe(hashTmSource('Hello'));
   });
 });

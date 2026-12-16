@@ -150,6 +150,26 @@ export async function GET() {
           auth: 'secret',
         },
       },
+      tmx: {
+        export: {
+          method: 'GET',
+          path: '/api/v1/projects/{projectId}/tmx',
+          auth: 'read',
+          description: 'TMX 1.4 for this project',
+        },
+        preview: {
+          method: 'POST',
+          path: '/api/v1/projects/{projectId}/tmx',
+          auth: 'read',
+          body: { content: '<tmx…>', mode: 'preview', conflict: 'skip' },
+        },
+        import: {
+          method: 'POST',
+          path: '/api/v1/projects/{projectId}/tmx',
+          auth: 'source:write and project.manage',
+          body: { content: '<tmx…>', mode: 'import', conflict: 'skip|overwrite' },
+        },
+      },
       versions: {
         list: { method: 'GET', path: '/api/v1/projects/{projectId}/versions', auth: 'any' },
         publish: {
