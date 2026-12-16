@@ -110,6 +110,16 @@ A host name entry opens every internal address that name resolves to, except clo
 addresses, which only an explicit CIDR (for example `169.254.169.254/32`) can open. Prefer the
 narrowest entry that works.
 
+## Project backups (optional)
+
+| Variable | Default | Purpose |
+| -------- | ------- | ------- |
+| `BACKUP_EXPORT_DIR` | empty (off) | Directory for the nightly export of every project as a backup zip, e.g. `/data/backups` on the persisted volume. When empty, no nightly export runs. |
+| `BACKUP_EXPORT_RETENTION` | `7` | How many backups to keep per project (1–365). Older backup files in the project's folder are deleted. |
+| `BACKUP_EXPORT_HOUR` | `2` | Hour of the day (UTC, 0–23) from which the export runs, once a day. |
+
+Files are written as `<BACKUP_EXPORT_DIR>/<organization slug>/<project id>/lexisync-backup-<name>-<yyyy-mm-dd>.zip`. A backup holds every key, translation, glossary term, translation memory entry, screenshot and setting of the project, but no secrets (no API keys, provider keys, webhooks, notification targets, members, two-factor data or sessions). Keep the directory readable only by the operator. With several replicas on a shared volume, a lock file makes sure only one of them exports. Restore a backup on any instance under **New project** → **Restore a project backup** (it becomes a new project). Manual backups: **Import and export** → **Project backup**. Details: `docs/project-backup.md` in the repository.
+
 ## Rotating the encryption key
 
 `ENCRYPTION_KEY` (or, when it is unset, `SESSION_SECRET`) encrypts the secrets LexiSync has to

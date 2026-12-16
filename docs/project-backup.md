@@ -79,6 +79,32 @@ project yourself afterwards.
 - `proxy.ts` does not run for `/api/projects/restore`: when the proxy runs, Next.js buffers at
   most 10 MB of a request body.
 
+## Nightly export (optional)
+
+Off by default. Set `BACKUP_EXPORT_DIR` to turn it on:
+
+| Variable | Default | Meaning |
+| --- | --- | --- |
+| `BACKUP_EXPORT_DIR` | empty (off) | Directory for the backups, e.g. `/data/backups` on the `/data` volume |
+| `BACKUP_EXPORT_RETENTION` | `7` | Backups kept per project (1–365) |
+| `BACKUP_EXPORT_HOUR` | `2` | Hour (UTC, 0–23) from which the daily run starts |
+
+- The server checks every 15 minutes; once the hour has passed it exports every project of every
+  organization once that day, to
+  `<BACKUP_EXPORT_DIR>/<organization slug>/<project id>/lexisync-backup-<name>-<yyyy-mm-dd>.zip`.
+  A project that already has a file for today is skipped, so a restart does not export twice.
+- A file is written as `.partial` and renamed when complete.
+- **Retention:** after writing, only the newest `BACKUP_EXPORT_RETENTION` files named
+  `lexisync-backup-…-<date>.zip` are kept in each project folder. Other files are never deleted.
+- **Replicas:** a lock file `.lexisync-backup.lock` in the directory makes sure only one replica on
+  a shared volume runs at a time (a lock older than 6 hours is taken over).
+- A project that fails (for example above the 100 MB cap) is logged with its id and skipped; the
+  others go on. The log never contains file contents.
+- The files contain all project content (but no secrets, see above). Keep the directory readable only
+  by the operator, and copy it off the machine if it is your only backup.
+- The job starts from `instrumentation.ts` when the Node.js server starts. There is no new
+  workflow or cron.
+
 ## Schema version
 
 `manifest.json` carries `schemaVersion` (now 1). A restore reads every version up to its own
