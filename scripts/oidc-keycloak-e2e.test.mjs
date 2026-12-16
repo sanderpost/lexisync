@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
-import { createJar, pageTitle, parseForm, redact } from './oidc-keycloak-e2e.mjs';
+import { createJar, decodeHtml, pageTitle, parseForm, redact } from './oidc-keycloak-e2e.mjs';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 
