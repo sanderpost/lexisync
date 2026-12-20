@@ -39,6 +39,7 @@ model User {
   memberships     Membership[]
   keyComments     KeyComment[]
   passwordResetTokens PasswordResetToken[]
+  magicLinkTokens MagicLinkToken[]
   notifications Notification[]
   notificationPreferences NotificationPreference[]
   /// P2-12: tasks assigned to this user.
@@ -103,6 +104,24 @@ model PasswordResetToken {
   @@map("PasswordResetToken")
 }
 
+
+/// AUTH-01: single-use magic-link sign-in token. Only the SHA-256 hash is stored.
+model MagicLinkToken {
+  id         String    @id @default(cuid())
+  userId     String
+  user       User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  email      String
+  tokenHash  String    @unique
+  expiresAt  DateTime
+  consumedAt DateTime?
+  createdIp  String?
+  createdAt  DateTime  @default(now())
+
+  @@index([userId])
+  @@index([email])
+  @@index([expiresAt])
+  @@map("MagicLinkToken")
+}
 /// P1-06: password reset requests, for the limit of 5 per hour per email and per IP.
 /// Recorded for unknown emails too, so the limit does not reveal accounts.
 model PasswordResetAttempt {

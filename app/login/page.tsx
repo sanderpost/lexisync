@@ -52,6 +52,9 @@ function LoginInner() {
   const [alreadyIn, setAlreadyIn] = useState(false);
   const [localAuth, setLocalAuth] = useState(false);
   const [resetByEmail, setResetByEmail] = useState(false);
+  const [magicLinkEnabled, setMagicLinkEnabled] = useState(false);
+  const [magicMode, setMagicMode] = useState(false);
+  const [magicSentMsg, setMagicSentMsg] = useState('');
   const [bootstrap, setBootstrap] = useState(false);
   const [publicSignup, setPublicSignup] = useState(false);
   const [oidc, setOidc] = useState<{ displayName: string | null } | null>(null);
@@ -83,6 +86,7 @@ function LoginInner() {
           error?: string;
           localAuth?: boolean;
           passwordResetByEmail?: boolean;
+          magicLinkEnabled?: boolean;
           bootstrap?: boolean;
           publicSignup?: boolean;
           oidc?: { displayName: string | null } | null;
@@ -103,6 +107,7 @@ function LoginInner() {
         setProviders((d.providers || []) as Provider[]);
         setLocalAuth(Boolean(d.localAuth));
         setResetByEmail(Boolean(d.passwordResetByEmail));
+        setMagicLinkEnabled(Boolean(d.magicLinkEnabled));
         setBootstrap(Boolean(d.bootstrap));
         setPublicSignup(Boolean(d.publicSignup));
         setOidc(d.oidc ?? null);
@@ -151,6 +156,36 @@ function LoginInner() {
         );
       }
       window.location.href = body.totpRequired ? '/login/two-factor' : returnTo;
+    } catch (err) {
+      setLocalError(err instanceof Error ? err.message : 'loginFailed');
+    } finally {
+      setLocalBusy(false);
+    }
+  }
+
+  async function submitMagicLink(e: React.FormEvent) {
+    e.preventDefault();
+    setLocalError('');
+    setMagicSentMsg('');
+    setLocalBusy(true);
+    try {
+      const res = await fetch('/api/auth/magic-link/request', {
+        method: 'POST',
+        credentials: 'same-origin',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ email, returnTo }),
+      });
+      const body = (await res.json().catch(() => ({}))) as { message?: string; error?: string };
+      if (!res.ok) {
+        throw new Error(
+          typeof body.error === 'string'
+            ? body.error
+            : res.status === 429
+              ? 'rate_limited'
+              : 'loginFailed',
+        );
+      }
+      setMagicSentMsg(body.message || t('magicLink.sent'));
     } catch (err) {
       setLocalError(err instanceof Error ? err.message : 'loginFailed');
     } finally {
@@ -222,6 +257,7 @@ function LoginInner() {
                       setProviders((d.providers || []) as Provider[]);
                       setLocalAuth(Boolean(d.localAuth));
                       setResetByEmail(Boolean(d.passwordResetByEmail));
+                      setMagicLinkEnabled(Boolean(d.magicLinkEnabled));
                       setBootstrap(Boolean(d.bootstrap));
                       setOidc(d.oidc ?? null);
                       setOidcError(d.oidcError || '');
@@ -251,18 +287,19 @@ function LoginInner() {
                 <p className="text-xs text-slate-400">{t('breakGlassNote')}</p>
               )}
 
-              {(localAuth || (breakGlass && showPassword)) && (
-                <form onSubmit={(e) => void submitLocal(e)} className="space-y-3">
-                  {(mode === 'register' || bootstrap) && (
-                    <label className="block text-sm">
-                      <span className="text-slate-400">{t('name')}</span>
-                      <input
-                        className="mt-1 w-full rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-sm"
-                        value={name}
-                        onChange={(e) => setName(e.target.value)}
-                        autoComplete="name"
-                      />
-                    </label>
+              {(localAuth || (breakGlass && showPassword)) &&
+              magicMode &&
+              !bootstrap &&
+              !breakGlass ? (
+                <form onSubmit={(e) => void submitMagicLink(e)} className="space-y-3">
+                  <p className="text-xs text-slate-400">{t('magicLink.hint')}</p>
+                  {magicSentMsg && (
+                    <div
+                      data-testid="magic-link-sent"
+                      className="text-sm text-emerald-200 bg-emerald-950/50 border border-emerald-800 rounded-lg px-3 py-2"
+                    >
+                      {magicSentMsg}
+                    </div>
                   )}
                   <label className="block text-sm">
                     <span className="text-slate-400">{t('email')}</span>
@@ -275,55 +312,115 @@ function LoginInner() {
                       autoComplete="username"
                     />
                   </label>
-                  <label className="block text-sm">
-                    <span className="text-slate-400">{t('password')}</span>
-                    <input
-                      type="password"
-                      required
-                      minLength={8}
-                      className="mt-1 w-full rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-sm"
-                      value={password}
-                      onChange={(e) => setPassword(e.target.value)}
-                      autoComplete={
-                        mode === 'register' || bootstrap ? 'new-password' : 'current-password'
-                      }
-                    />
-                  </label>
                   <button
                     type="submit"
                     disabled={localBusy}
+                    data-testid="magic-link-submit"
                     className="w-full rounded-xl bg-sky-700 px-4 py-3 text-sm font-semibold text-white hover:bg-sky-600 disabled:opacity-50"
                   >
-                    {localBusy
-                      ? t('working')
-                      : bootstrap
-                        ? t('createAdmin')
-                        : mode === 'register'
-                          ? t('createAccount')
-                          : t('signIn')}
+                    {localBusy ? t('magicLink.sending') : t('magicLink.submit')}
                   </button>
-                  {!bootstrap && mode === 'login' && resetByEmail && !breakGlass && (
-                    <Link
-                      href="/forgot-password"
-                      data-testid="forgot-password-link"
-                      className="block w-full text-center text-xs text-slate-400 hover:text-sky-400"
-                    >
-                      {t('forgotPassword')}
-                    </Link>
-                  )}
-                  {!bootstrap && publicSignup && (
-                    <button
-                      type="button"
-                      className="w-full text-center text-xs text-slate-400 hover:text-sky-400"
-                      onClick={() => setMode(mode === 'login' ? 'register' : 'login')}
-                    >
-                      {mode === 'login' ? t('needAccount') : t('haveAccount')}
-                    </button>
-                  )}
-                  {!bootstrap && !publicSignup && (
-                    <p className="text-xs text-slate-400">{t('adminCreatesAccounts')}</p>
-                  )}
+                  <button
+                    type="button"
+                    className="w-full text-center text-xs text-slate-400 hover:text-sky-400"
+                    onClick={() => {
+                      setMagicMode(false);
+                      setLocalError('');
+                      setMagicSentMsg('');
+                    }}
+                  >
+                    {t('magicLink.backToPassword')}
+                  </button>
                 </form>
+              ) : (
+                (localAuth || (breakGlass && showPassword)) && (
+                  <form onSubmit={(e) => void submitLocal(e)} className="space-y-3">
+                    {(mode === 'register' || bootstrap) && (
+                      <label className="block text-sm">
+                        <span className="text-slate-400">{t('name')}</span>
+                        <input
+                          className="mt-1 w-full rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-sm"
+                          value={name}
+                          onChange={(e) => setName(e.target.value)}
+                          autoComplete="name"
+                        />
+                      </label>
+                    )}
+                    <label className="block text-sm">
+                      <span className="text-slate-400">{t('email')}</span>
+                      <input
+                        type="email"
+                        required
+                        className="mt-1 w-full rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-sm"
+                        value={email}
+                        onChange={(e) => setEmail(e.target.value)}
+                        autoComplete="username"
+                      />
+                    </label>
+                    <label className="block text-sm">
+                      <span className="text-slate-400">{t('password')}</span>
+                      <input
+                        type="password"
+                        required
+                        minLength={8}
+                        className="mt-1 w-full rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-sm"
+                        value={password}
+                        onChange={(e) => setPassword(e.target.value)}
+                        autoComplete={
+                          mode === 'register' || bootstrap ? 'new-password' : 'current-password'
+                        }
+                      />
+                    </label>
+                    <button
+                      type="submit"
+                      disabled={localBusy}
+                      className="w-full rounded-xl bg-sky-700 px-4 py-3 text-sm font-semibold text-white hover:bg-sky-600 disabled:opacity-50"
+                    >
+                      {localBusy
+                        ? t('working')
+                        : bootstrap
+                          ? t('createAdmin')
+                          : mode === 'register'
+                            ? t('createAccount')
+                            : t('signIn')}
+                    </button>
+                    {!bootstrap && mode === 'login' && magicLinkEnabled && !breakGlass && (
+                      <button
+                        type="button"
+                        data-testid="magic-link-toggle"
+                        className="w-full rounded-xl border border-slate-700 bg-slate-950/60 px-4 py-2.5 text-sm font-medium text-slate-200 hover:border-slate-500 hover:text-white"
+                        onClick={() => {
+                          setMagicMode(true);
+                          setLocalError('');
+                          setMagicSentMsg('');
+                        }}
+                      >
+                        {t('magicLink.toggle')}
+                      </button>
+                    )}
+                    {!bootstrap && mode === 'login' && resetByEmail && !breakGlass && (
+                      <Link
+                        href="/forgot-password"
+                        data-testid="forgot-password-link"
+                        className="block w-full text-center text-xs text-slate-400 hover:text-sky-400"
+                      >
+                        {t('forgotPassword')}
+                      </Link>
+                    )}
+                    {!bootstrap && publicSignup && (
+                      <button
+                        type="button"
+                        className="w-full text-center text-xs text-slate-400 hover:text-sky-400"
+                        onClick={() => setMode(mode === 'login' ? 'register' : 'login')}
+                      >
+                        {mode === 'login' ? t('needAccount') : t('haveAccount')}
+                      </button>
+                    )}
+                    {!bootstrap && !publicSignup && (
+                      <p className="text-xs text-slate-400">{t('adminCreatesAccounts')}</p>
+                    )}
+                  </form>
+                )
               )}
 
               {(localAuth || (breakGlass && showPassword)) && (providers.length > 0 || oidc) && (

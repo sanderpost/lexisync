@@ -56,17 +56,28 @@ describe('rateLimit', () => {
   });
 });
 
-describe('clientIp', () => {
-  it('prefers x-forwarded-for first hop', () => {
+describe('clientIp (safe reverse-proxy extraction)', () => {
+  it('prefers x-real-ip set by nginx over spoofable x-forwarded-for', () => {
     const req = new Request('https://x', {
-      headers: { 'x-forwarded-for': ' 1.2.3.4, 5.6.7.8 ', 'x-real-ip': '9.9.9.9' },
+      headers: { 'x-forwarded-for': '1.2.3.4, 5.6.7.8', 'x-real-ip': '9.9.9.9' },
     });
-    expect(clientIp(req)).toBe('1.2.3.4');
+    expect(clientIp(req)).toBe('9.9.9.9');
   });
 
-  it('falls back to x-real-ip then unknown', () => {
-    const req = new Request('https://x', { headers: { 'x-real-ip': '9.9.9.9' } });
-    expect(clientIp(req)).toBe('9.9.9.9');
+  it('uses rightmost x-forwarded-for hop by default to defeat client spoofing', () => {
+    const req = new Request('https://x', {
+      headers: { 'x-forwarded-for': '1.2.3.4, 198.51.100.42' },
+    });
+    expect(clientIp(req)).toBe('198.51.100.42');
+  });
+
+  it('normalizes IPv4-mapped IPv6 and rejects malformed headers', () => {
+    const mapped = new Request('https://x', { headers: { 'x-real-ip': '::ffff:203.0.113.5' } });
+    expect(clientIp(mapped)).toBe('203.0.113.5');
+    const garbage = new Request('https://x', {
+      headers: { 'x-real-ip': 'not-an-ip', 'x-forwarded-for': 'bad, 999.999.999.999' },
+    });
+    expect(clientIp(garbage)).toBe('unknown');
     expect(clientIp(new Request('https://x'))).toBe('unknown');
   });
 });

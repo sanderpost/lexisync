@@ -97,18 +97,18 @@ afterEach(() => {
   }
 });
 
-describe('P1-09 login/registration rate limit: 10 per 15 min per IP + email', () => {
-  it('login: the 11th attempt for the same IP + email gets 429, other emails/IPs are unaffected', async () => {
+describe('P1-09 / AUTH-01 login & registration rate limits', () => {
+  it('login: 5 failures per 15 min per email+IP triggers 429 with Retry-After, other emails/IPs unaffected', async () => {
     db.user.findUnique.mockResolvedValue(null);
     const body = { email: 'a@example.test', password: 'wrong-password' };
-    for (let i = 0; i < 10; i++) {
+    for (let i = 0; i < 5; i++) {
       expect((await login(post('/api/auth/local/login', body))).status).toBe(401);
     }
     const blocked = await login(post('/api/auth/local/login', body));
     expect(blocked.status).toBe(429);
     expect(await blocked.json()).toEqual({ error: 'rate_limited' });
     expect(Number(blocked.headers.get('Retry-After'))).toBeGreaterThan(0);
-    // Same IP, different email (case-insensitive match counts as same email).
+    // Case-insensitive match counts as same email.
     expect(
       (await login(post('/api/auth/local/login', { ...body, email: ' A@example.test ' }))).status,
     ).toBe(429);
@@ -118,12 +118,58 @@ describe('P1-09 login/registration rate limit: 10 per 15 min per IP + email', ()
     expect((await login(post('/api/auth/local/login', body, '198.51.100.9'))).status).toBe(401);
   });
 
+  it('login: broader per-IP cap blocks after 25 failures across distinct emails', async () => {
+    db.user.findUnique.mockResolvedValue(null);
+    const ip = '198.51.100.77';
+    for (let i = 0; i < 25; i++) {
+      expect(
+        (
+          await login(
+            post('/api/auth/local/login', { email: `u${i}@example.test`, password: 'wrong' }, ip),
+          )
+        ).status,
+      ).toBe(401);
+    }
+    const blocked = await login(
+      post('/api/auth/local/login', { email: 'fresh@example.test', password: 'wrong' }, ip),
+    );
+    expect(blocked.status).toBe(429);
+    expect(Number(blocked.headers.get('Retry-After'))).toBeGreaterThan(0);
+  });
+
+  it('login: successful logins do not consume failure quota (E2E safety)', async () => {
+    const hash = hashPassword('correct-password-123');
+    db.user.findUnique.mockResolvedValue({
+      id: 'u-ok',
+      email: 'e2e@example.test',
+      name: 'E2E',
+      image: null,
+      isPlatformAdmin: false,
+      passwordHash: hash,
+      disabledAt: null,
+      totpEnabledAt: null,
+      memberships: [{ organizationId: 'org-1' }],
+    });
+    db.membership.findFirst.mockResolvedValue({ organizationId: 'org-1' });
+    db.user.update.mockResolvedValue({});
+    for (let i = 0; i < 30; i++) {
+      const r = await login(
+        post(
+          '/api/auth/local/login',
+          { email: 'e2e@example.test', password: 'correct-password-123' },
+          '127.0.0.1',
+        ),
+      );
+      expect(r.status).toBe(200);
+    }
+  });
+
   it('login: the window resets after 15 minutes', async () => {
     vi.useFakeTimers();
     try {
       db.user.findUnique.mockResolvedValue(null);
       const body = { email: 'a@example.test', password: 'wrong-password' };
-      for (let i = 0; i < 11; i++) await login(post('/api/auth/local/login', body));
+      for (let i = 0; i < 6; i++) await login(post('/api/auth/local/login', body));
       expect((await login(post('/api/auth/local/login', body))).status).toBe(429);
       vi.advanceTimersByTime(15 * 60_000 + 1);
       expect((await login(post('/api/auth/local/login', body))).status).toBe(401);

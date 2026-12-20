@@ -98,6 +98,7 @@ instances.
 | `20261215200000_add_review_reason` | Additive, nullable (`Translation.reviewReason`), no backfill |
 | `20261215210000_add_import_batch` | Additive (`ImportBatch`, `ImportBatchEntry`), no backfill |
 | `20261216010000_add_oidc_identity` | Additive (`OidcIdentity`); no tokens stored, no existing row rewritten |
+| `20261221000000_add_magic_link_tokens` | Additive (`MagicLinkToken`); only SHA-256 token hashes stored, no existing row rewritten |
 
 ### Uploads above 10 MB (#203)
 

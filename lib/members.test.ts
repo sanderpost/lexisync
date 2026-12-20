@@ -35,6 +35,7 @@ vi.mock('@/lib/notification-events', () => ({
 }));
 vi.mock('@/lib/smtp', () => ({
   isSmtpConfigured: () => smtp,
+  isSmtpConfiguredAsync: async () => smtp,
   sendMail: (...a: unknown[]) => sendMail(...a),
 }));
 vi.mock('@/lib/deploy-mode', () => ({

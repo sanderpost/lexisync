@@ -76,7 +76,25 @@ export function AdminPanel({
   const [data, setData] = useState<Overview | null>(initialData);
   const [error, setError] = useState(initialError || '');
   const [busy, setBusy] = useState<string | null>(null);
-  const [tab, setTab] = useState<'stats' | 'users' | 'orgs' | 'audit' | 'ai'>('stats');
+  const [tab, setTab] = useState<'stats' | 'users' | 'orgs' | 'audit' | 'ai' | 'smtp'>('stats');
+  const [smtpSettings, setSmtpSettings] = useState<{
+    enabled: boolean;
+    host: string;
+    port: number;
+    username: string;
+    hasPassword: boolean;
+    from: string;
+    tlsMode: 'none' | 'starttls' | 'tls';
+    source: 'db' | 'env' | 'none';
+    envConfigured: boolean;
+  } | null>(null);
+  const [smtpPasswordDraft, setSmtpPasswordDraft] = useState('');
+  const [smtpClearPassword, setSmtpClearPassword] = useState(false);
+  const [smtpMsg, setSmtpMsg] = useState('');
+  const [smtpBusy, setSmtpBusy] = useState(false);
+  const [smtpTestTo, setSmtpTestTo] = useState('');
+  const [smtpTestBusy, setSmtpTestBusy] = useState(false);
+  const [smtpTestMsg, setSmtpTestMsg] = useState('');
   const [aiSettings, setAiSettings] = useState<{
     model: string;
     baseUrl: string;
@@ -354,6 +372,80 @@ export function AdminPanel({
     }
   }
 
+  async function loadSmtpSettings() {
+    try {
+      const res = await fetch('/api/admin/smtp', { credentials: 'same-origin' });
+      if (res.ok) {
+        const d = await res.json();
+        setSmtpSettings(d.settings);
+        setSmtpPasswordDraft('');
+        setSmtpClearPassword(false);
+      }
+    } catch {
+      /* ignore */
+    }
+  }
+
+  async function saveSmtpSettings() {
+    if (!smtpSettings) return;
+    setSmtpBusy(true);
+    setSmtpMsg('');
+    try {
+      const res = await fetch('/api/admin/smtp', {
+        method: 'PUT',
+        credentials: 'same-origin',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          enabled: smtpSettings.enabled,
+          host: smtpSettings.host,
+          port: smtpSettings.port,
+          username: smtpSettings.username,
+          from: smtpSettings.from,
+          tlsMode: smtpSettings.tlsMode,
+          ...(smtpClearPassword
+            ? { clearPassword: true }
+            : smtpPasswordDraft
+              ? { password: smtpPasswordDraft }
+              : {}),
+        }),
+      });
+      const d = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(d.error || ta('adminSmtp.saveFailed'));
+      setSmtpSettings(d.settings);
+      setSmtpPasswordDraft('');
+      setSmtpClearPassword(false);
+      setSmtpMsg(ta('adminSmtp.saved'));
+    } catch (e) {
+      setSmtpMsg(e instanceof Error ? e.message : ta('adminSmtp.saveFailed'));
+    } finally {
+      setSmtpBusy(false);
+    }
+  }
+
+  async function sendSmtpTestEmail() {
+    setSmtpTestBusy(true);
+    setSmtpTestMsg('');
+    try {
+      const res = await fetch('/api/admin/smtp/test', {
+        method: 'POST',
+        credentials: 'same-origin',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ to: smtpTestTo.trim() || undefined }),
+      });
+      const d = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        throw new Error(d.detail || d.error || 'send_failed');
+      }
+      setSmtpTestMsg(ta('adminSmtp.testSent', { to: d.to }));
+    } catch (e) {
+      setSmtpTestMsg(
+        ta('adminSmtp.testFailed', { detail: e instanceof Error ? e.message : 'error' }),
+      );
+    } finally {
+      setSmtpTestBusy(false);
+    }
+  }
+
   async function createLocalUser() {
     setCreateUserBusy(true);
     setCreateUserMsg('');
@@ -416,6 +508,7 @@ export function AdminPanel({
             ['orgs', t('admin.tabs.organizations', { defaultValue: 'Organizations' })],
             ['audit', t('admin.tabs.audit', { defaultValue: 'Audit log' })],
             ['ai', t('admin.tabs.ai', { defaultValue: 'AI settings' })],
+            ['smtp', ta('adminSmtp.tab')],
           ] as const
         ).map(([id, label]) => (
           <button
@@ -426,6 +519,9 @@ export function AdminPanel({
               if (id === 'ai') {
                 void loadAiSettings();
                 void loadMtProviders();
+              }
+              if (id === 'smtp') {
+                void loadSmtpSettings();
               }
             }}
             className={`-mb-px shrink-0 px-3 py-2 text-sm font-medium border-b-2 sm:px-4 ${
@@ -1003,6 +1099,165 @@ export function AdminPanel({
             </button>
           )}
           {mtMsg && <p className="text-sm text-slate-600">{mtMsg}</p>}
+        </div>
+      )}
+
+      {tab === 'smtp' && (
+        <div className="space-y-6">
+          <div className="max-w-xl space-y-4 rounded-xl border border-slate-200 bg-white p-4 sm:p-6">
+            <div>
+              <h2 className="font-semibold text-slate-900">{ta('adminSmtp.title')}</h2>
+              <p className="mt-1 text-xs text-slate-600">{ta('adminSmtp.subtitle')}</p>
+            </div>
+            {!smtpSettings ? (
+              <p className="text-sm text-slate-500">{ta('working')}</p>
+            ) : (
+              <div className="space-y-4">
+                <div className="rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 text-xs text-slate-700">
+                  <span className="font-medium">{ta('adminSmtp.activeSource')}: </span>
+                  {smtpSettings.source === 'db'
+                    ? ta('adminSmtp.sourceDb')
+                    : smtpSettings.source === 'env'
+                      ? ta('adminSmtp.sourceEnv')
+                      : ta('adminSmtp.sourceNone')}
+                </div>
+                <label className="flex items-center gap-2 text-sm text-slate-800">
+                  <input
+                    type="checkbox"
+                    checked={smtpSettings.enabled}
+                    onChange={(e) =>
+                      setSmtpSettings({ ...smtpSettings, enabled: e.target.checked })
+                    }
+                  />
+                  {ta('adminSmtp.enabled')}
+                </label>
+                <p className="text-xs text-slate-500">{ta('adminSmtp.envFallbackNote')}</p>
+                <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
+                  <label className="block text-sm sm:col-span-2">
+                    <span className="font-medium text-slate-700">{ta('adminSmtp.host')}</span>
+                    <input
+                      type="text"
+                      className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
+                      value={smtpSettings.host}
+                      onChange={(e) => setSmtpSettings({ ...smtpSettings, host: e.target.value })}
+                      placeholder="smtp.example.com"
+                    />
+                  </label>
+                  <label className="block text-sm">
+                    <span className="font-medium text-slate-700">{ta('adminSmtp.port')}</span>
+                    <input
+                      type="number"
+                      min={1}
+                      max={65535}
+                      className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
+                      value={smtpSettings.port}
+                      onChange={(e) =>
+                        setSmtpSettings({
+                          ...smtpSettings,
+                          port: Number.parseInt(e.target.value, 10) || 587,
+                        })
+                      }
+                    />
+                  </label>
+                </div>
+                <label className="block text-sm">
+                  <span className="font-medium text-slate-700">{ta('adminSmtp.tlsMode')}</span>
+                  <select
+                    className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm"
+                    value={smtpSettings.tlsMode}
+                    onChange={(e) =>
+                      setSmtpSettings({
+                        ...smtpSettings,
+                        tlsMode: e.target.value as 'none' | 'starttls' | 'tls',
+                      })
+                    }
+                  >
+                    <option value="starttls">{ta('adminSmtp.tlsStarttls')}</option>
+                    <option value="tls">{ta('adminSmtp.tlsTls')}</option>
+                    <option value="none">{ta('adminSmtp.tlsNone')}</option>
+                  </select>
+                </label>
+                <label className="block text-sm">
+                  <span className="font-medium text-slate-700">{ta('adminSmtp.from')}</span>
+                  <input
+                    type="text"
+                    className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
+                    value={smtpSettings.from}
+                    onChange={(e) => setSmtpSettings({ ...smtpSettings, from: e.target.value })}
+                    placeholder="LexiSync <noreply@example.com>"
+                  />
+                </label>
+                <label className="block text-sm">
+                  <span className="font-medium text-slate-700">{ta('adminSmtp.username')}</span>
+                  <input
+                    type="text"
+                    autoComplete="off"
+                    className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
+                    value={smtpSettings.username}
+                    onChange={(e) => setSmtpSettings({ ...smtpSettings, username: e.target.value })}
+                  />
+                </label>
+                <label className="block text-sm">
+                  <span className="font-medium text-slate-700">{ta('adminSmtp.password')}</span>
+                  <input
+                    type="password"
+                    autoComplete="new-password"
+                    className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 font-mono text-sm"
+                    value={smtpPasswordDraft}
+                    onChange={(e) => setSmtpPasswordDraft(e.target.value)}
+                    placeholder={smtpSettings.hasPassword ? '••••••••' : ''}
+                  />
+                  <span className="mt-1 block text-xs text-slate-600">
+                    {smtpSettings.hasPassword
+                      ? ta('adminSmtp.passwordSavedHint')
+                      : ta('adminSmtp.passwordBlankHint')}
+                  </span>
+                  {smtpSettings.hasPassword && (
+                    <label className="mt-2 flex items-center gap-2 text-xs text-slate-700">
+                      <input
+                        type="checkbox"
+                        checked={smtpClearPassword}
+                        onChange={(e) => setSmtpClearPassword(e.target.checked)}
+                      />
+                      {ta('adminSmtp.clearPassword')}
+                    </label>
+                  )}
+                </label>
+                <button
+                  type="button"
+                  disabled={smtpBusy}
+                  onClick={() => void saveSmtpSettings()}
+                  className="rounded-lg bg-sky-700 px-4 py-2 text-sm font-semibold text-white hover:bg-sky-600 disabled:opacity-50"
+                >
+                  {smtpBusy ? ta('adminSmtp.saving') : ta('adminSmtp.save')}
+                </button>
+                {smtpMsg && <p className="text-sm text-slate-600">{smtpMsg}</p>}
+              </div>
+            )}
+          </div>
+
+          <div className="max-w-xl space-y-3 rounded-xl border border-slate-200 bg-white p-4 sm:p-6">
+            <h3 className="font-semibold text-slate-900">{ta('adminSmtp.testHeading')}</h3>
+            <label className="block text-sm">
+              <span className="font-medium text-slate-700">{ta('adminSmtp.testTo')}</span>
+              <input
+                type="email"
+                className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
+                value={smtpTestTo}
+                onChange={(e) => setSmtpTestTo(e.target.value)}
+                placeholder="admin@example.com"
+              />
+            </label>
+            <button
+              type="button"
+              disabled={smtpTestBusy}
+              onClick={() => void sendSmtpTestEmail()}
+              className="rounded-lg border border-slate-300 bg-white px-4 py-2 text-sm font-semibold text-slate-800 hover:bg-slate-50 disabled:opacity-50"
+            >
+              {smtpTestBusy ? ta('adminSmtp.sendingTest') : ta('adminSmtp.sendTest')}
+            </button>
+            {smtpTestMsg && <p className="text-sm text-slate-600">{smtpTestMsg}</p>}
+          </div>
         </div>
       )}
 

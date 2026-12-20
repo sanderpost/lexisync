@@ -4,6 +4,11 @@ import type { Prisma } from '@/generated/prisma/client';
 export type AuditAction =
   | 'auth.login.success'
   | 'auth.login.failure'
+  | 'auth.magic_link.requested'
+  | 'auth.magic_link.success'
+  | 'auth.magic_link.failure'
+  | 'admin.smtp.update'
+  | 'admin.smtp.test'
   | 'account.delete.self'
   | 'account.delete.admin'
   | 'user.disable'

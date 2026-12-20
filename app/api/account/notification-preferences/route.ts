@@ -1,6 +1,6 @@
 import { NextResponse } from 'next/server';
 import { getSession } from '@/lib/session';
-import { isSmtpConfigured } from '@/lib/smtp';
+import { isSmtpConfiguredAsync } from '@/lib/smtp';
 import {
   isNotificationChannel,
   isNotificationType,
@@ -23,7 +23,7 @@ export async function GET() {
   const userId = await me();
   if (!userId) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
   return NextResponse.json(
-    { preferences: await loadPreferences(userId), smtp: isSmtpConfigured() },
+    { preferences: await loadPreferences(userId), smtp: await isSmtpConfiguredAsync() },
     { headers: { 'Cache-Control': 'no-store' } },
   );
 }

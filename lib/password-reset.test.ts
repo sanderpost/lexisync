@@ -13,6 +13,7 @@ vi.mock('@/lib/prisma', () => ({ default: db }));
 vi.mock('@/lib/audit-log', () => ({ writeAuditLog: (...a: unknown[]) => audit(...a) }));
 vi.mock('@/lib/smtp', () => ({
   isSmtpConfigured: () => smtp,
+  isSmtpConfiguredAsync: async () => smtp,
   sendMail: (...a: unknown[]) => sendMail(...a),
 }));
 
