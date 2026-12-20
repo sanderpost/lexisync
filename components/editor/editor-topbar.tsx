@@ -19,9 +19,7 @@ export function EditorTopBar({
   onPublish,
   publishing,
   publishCounts,
-  sidebarCollapsed,
   panelCollapsed,
-  onToggleSidebar,
   onTogglePanel,
 }: {
   projectId: string;
@@ -34,9 +32,7 @@ export function EditorTopBar({
   publishing: boolean;
   /** ED-P1: published vs draft values (drafts are not published). */
   publishCounts?: { published: number; draft: number } | null;
-  sidebarCollapsed: boolean;
   panelCollapsed: boolean;
-  onToggleSidebar: () => void;
   onTogglePanel: () => void;
 }) {
   const t = useEditorT();
@@ -45,17 +41,6 @@ export function EditorTopBar({
       data-testid="editor-topbar"
       className="flex h-10 shrink-0 items-center gap-2 border-b border-lx-line bg-white px-2 text-sm"
     >
-      <button
-        type="button"
-        onClick={onToggleSidebar}
-        aria-pressed={!sidebarCollapsed}
-        aria-label={t('toggleSidebar')}
-        title={withChord(t('toggleSidebar'), 'Ctrl/Cmd+B')}
-        data-testid="toggle-sidebar"
-        className="h-7 rounded px-1.5 text-slate-500 hover:bg-slate-100"
-      >
-        ▤
-      </button>
       <ProjectBreadcrumbTabs
         projectId={projectId}
         projectName={projectName}

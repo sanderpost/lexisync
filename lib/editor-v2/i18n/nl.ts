@@ -139,7 +139,6 @@ export const nl: EditorCopyShape<typeof en> = {
   rowComments_other: '{{count}} open reacties',
   resizeSidebar: 'Breedte filterzijbalk',
   resizePanel: 'Breedte rechterpaneel',
-  toggleSidebar: 'Zijbalk tonen of verbergen',
   togglePanel: 'Rechterpaneel tonen of verbergen',
   saveIdle: 'Alles opgeslagen',
   saving: 'Opslaan…',

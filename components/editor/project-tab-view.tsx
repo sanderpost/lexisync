@@ -25,19 +25,17 @@ export function ProjectTabView({
   return (
     <div data-testid={`project-section-${tab}`} className="flex min-h-0 flex-col">
       <ProjectTabHeader projectId={projectId} projectName={projectName} active={tab} />
-      {tab === 'quality' || tab === 'intelligence' ? (
-        <div className="p-4 sm:p-6">
-          {tab === 'quality' ? (
-            <ProjectQualityPanel projectId={projectId} languages={languages} />
-          ) : (
-            <ProjectIntelligencePanel projectId={projectId} languages={languages} />
-          )}
-        </div>
-      ) : tab === 'releases' ? (
-        <ProjectReleasesPanel projectId={projectId} />
-      ) : (
-        <ProjectCdnPanel projectId={projectId} />
-      )}
+      <div className="p-4 sm:p-6">
+        {tab === 'quality' ? (
+          <ProjectQualityPanel projectId={projectId} languages={languages} />
+        ) : tab === 'intelligence' ? (
+          <ProjectIntelligencePanel projectId={projectId} languages={languages} />
+        ) : tab === 'releases' ? (
+          <ProjectReleasesPanel projectId={projectId} />
+        ) : (
+          <ProjectCdnPanel projectId={projectId} />
+        )}
+      </div>
     </div>
   );
 }

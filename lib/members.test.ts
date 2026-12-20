@@ -55,7 +55,7 @@ const INV = {
   email: 'new@x.nl',
   role: 'translator',
   languages: ['nl', 'de'],
-  expiresAt: new Date('2026-12-20T00:00:00Z'),
+  expiresAt: new Date('2099-12-20T00:00:00Z'),
   acceptedAt: null,
   revokedAt: null,
   organization: { name: 'Acme' },
@@ -522,7 +522,7 @@ describe('previewInvitation', () => {
       email: 'new@x.nl',
       role: 'translator',
       languages: ['nl', 'de'],
-      expiresAt: '2026-12-20T00:00:00.000Z',
+      expiresAt: '2099-12-20T00:00:00.000Z',
       accountExists: false,
       localAuth: true,
     });

@@ -150,7 +150,7 @@ export function ProjectCdnPanel({ projectId }: { projectId: string }) {
     void loadInsights();
   }, [loadInsights]);
   return (
-    <div data-testid="cdn-panel" className="p-4 sm:p-6 lg:p-8 max-w-7xl mx-auto w-full">
+    <div data-testid="cdn-panel" className="w-full">
       <PublishHint />
       <CdnStatsSection insights={insights} />
     </div>

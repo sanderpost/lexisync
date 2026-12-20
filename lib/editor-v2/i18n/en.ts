@@ -136,7 +136,6 @@ export const en = {
   rowComments_other: '{{count}} open comments',
   resizeSidebar: 'Filter sidebar width',
   resizePanel: 'Right panel width',
-  toggleSidebar: 'Show or hide the sidebar',
   togglePanel: 'Show or hide the right panel',
   saveIdle: 'All saved',
   saving: 'Saving…',
