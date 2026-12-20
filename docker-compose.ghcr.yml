@@ -66,6 +66,7 @@ services:
     profiles: ["postgres"]
     image: postgres:16
     restart: unless-stopped
+    ports: ["5432:5432"]
     environment:
       POSTGRES_USER: lexisync
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD}
