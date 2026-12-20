@@ -2,6 +2,7 @@ import { redirect } from 'next/navigation';
 import Link from 'next/link';
 import prisma from '@/lib/prisma';
 import { getSession } from '@/lib/session';
+import { loadAccess } from '@/lib/authz';
 import { DashboardShell } from '@/components/dashboard-shell';
 import { ProjectSettingsView } from '@/components/project-settings-view';
 import { twoFactorGatePath } from '@/lib/two-factor-gate';
@@ -20,7 +21,7 @@ export default async function ProjectSettingsPage({
   const gate = await twoFactorGatePath(session.userId, session.organizationId);
   if (gate) redirect(gate);
 
-  const [org, user, project] = await Promise.all([
+  const [org, user, project, access] = await Promise.all([
     prisma.organization.findUnique({
       where: { id: session.organizationId },
     }),
@@ -29,6 +30,7 @@ export default async function ProjectSettingsPage({
       where: { id: projectId, organizationId: session.organizationId },
       include: { _count: { select: { languages: true } }, languages: true },
     }),
+    loadAccess(session.userId, session.organizationId),
   ]);
   if (!org || !project) redirect('/dashboard');
 
@@ -47,6 +49,7 @@ export default async function ProjectSettingsPage({
         referenceLng={project.referenceLng}
         languageCount={project._count.languages}
         reviewQueueThreshold={project.reviewQueueThreshold}
+        canManageProject={access?.can('project.manage') ?? false}
         languages={project.languages.map((l) => ({
           code: l.code,
           name: l.name || l.code,

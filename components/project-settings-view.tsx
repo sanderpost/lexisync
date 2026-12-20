@@ -6,6 +6,7 @@ import { useTranslation } from 'react-i18next';
 import Link from 'next/link';
 import { ApiKeysManager } from '@/components/api-keys-manager';
 import { ProjectWebhooksPanel } from '@/components/project-webhooks-panel';
+import { ProjectBackupPanel } from '@/components/project-backup-panel';
 import { LanguageMultiSelect } from '@/components/language-multiselect';
 import { LanguageReviewRequired } from '@/components/language-review-required';
 import { ReviewQueueThreshold } from '@/components/review-queue-threshold';
@@ -60,6 +61,7 @@ export function ProjectSettingsView({
   languageCount,
   languages = [],
   reviewQueueThreshold = null,
+  canManageProject = false,
 }: {
   projectId: string;
   projectName: string;
@@ -67,6 +69,8 @@ export function ProjectSettingsView({
   languageCount: number;
   languages?: { code: string; name: string; isSource: boolean; reviewRequired?: boolean }[];
   reviewQueueThreshold?: number | null;
+  /** project.manage: same gate as the backup panel on the import page and GET /backup. */
+  canManageProject?: boolean;
 }) {
   const { t } = useTranslation();
   const router = useRouter();
@@ -372,6 +376,7 @@ export function ProjectSettingsView({
 
       <ApiKeysManager projectId={projectId} />
       <ProjectWebhooksPanel projectId={projectId} />
+      {canManageProject && <ProjectBackupPanel projectId={projectId} />}
       <div data-testid="danger-zone" className="mt-8 border-t border-rose-200 pt-6">
         <h2 className="text-base font-semibold text-rose-700">Danger zone</h2>
         <p className="mt-1 text-sm text-slate-600">

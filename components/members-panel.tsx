@@ -177,6 +177,7 @@ export function MembersPanel() {
   const grantable = (actor: Role) => ROLES.filter((r) => actor === 'owner' || r !== 'owner');
   const mayTouch = (actor: Role, target: Role) =>
     actor === 'owner' || (actor === 'admin' && target !== 'owner');
+  const ownerCount = data ? data.members.filter((m) => m.role === 'owner').length : 0;
 
   return (
     <section
@@ -230,6 +231,8 @@ export function MembersPanel() {
                 {data.members.map((m) => {
                   const label = m.name || m.email;
                   const editable = data.canManage && mayTouch(data.me.role, m.role);
+                  // lib/members.ts refuses to remove or demote the last owner; mirror that here.
+                  const soleOwner = m.role === 'owner' && ownerCount === 1;
                   return (
                     <tr key={m.userId} data-testid="member-row" className="border-b border-lx-line">
                       <td className="py-2 pr-3 font-medium text-lx-ink">
@@ -238,12 +241,16 @@ export function MembersPanel() {
                           <span className="font-normal text-slate-600">{t('members.you')}</span>
                         )}
                       </td>
-                      <td className="py-2 pr-3 break-all text-slate-700">{m.email}</td>
+                      <td className="whitespace-nowrap py-2 pr-3 text-slate-700">{m.email}</td>
                       <td className="py-2 pr-3">
                         {editable ? (
                           <select
                             value={m.role}
-                            disabled={busy}
+                            disabled={busy || soleOwner}
+                            title={soleOwner ? t('members.lastOwnerHint') : undefined}
+                            aria-describedby={
+                              soleOwner ? 'member-last-owner-' + m.userId : undefined
+                            }
                             aria-label={t('members.roleOf', { name: label })}
                             data-testid="member-role"
                             onChange={(e) => void changeRole(m.userId, e.target.value)}
@@ -338,7 +345,17 @@ export function MembersPanel() {
                               <span className="sr-only"> {label}</span>
                             </button>
                           ))}
+                        {editable && soleOwner && (
+                          <span
+                            id={'member-last-owner-' + m.userId}
+                            data-testid="member-last-owner-hint"
+                            className="block text-xs text-slate-600"
+                          >
+                            {t('members.lastOwnerHint')}
+                          </span>
+                        )}
                         {editable &&
+                          !soleOwner &&
                           (confirming === m.userId ? (
                             <span
                               role="group"

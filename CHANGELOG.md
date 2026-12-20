@@ -11,8 +11,11 @@ from git tags `vX.Y.Z`. `lexisync-mcp` is versioned and published separately.
 
 ### Added
 - Profile page (`/profile`) showing signed-in user info (name, email, workspace, role), a persisted Theme selector (System / Light / Dark) with no-flash initialization, and the Sign out button moved from the sidebar. The sidebar footer now links the signed-in user block to `/profile` and displays the app build version (release tag or 7-char commit hash).
+- Project Settings shows the Project backup card (Download backup) for users with `project.manage`, the same gate as the import page and `GET /api/projects/:id/backup`.
 
 ### Fixed
+- Settings > Members: the Role select is disabled and Remove is hidden for the sole remaining owner, with a hint (EN/NL) that another member must be made owner first. The server already refused these changes. Email addresses no longer wrap mid-address.
+- `/projects/new` is left-aligned with the app's `p-4 sm:p-6` padding; Create a project and Restore a project backup are matching cards with styled inputs and file picker.
 - Uploads between 10 MB and their documented limit are no longer cut off. When `proxy.ts` runs, Next.js buffers at most 10 MB of a request body by default and silently drops the rest. Above 10 MB the file import (P2-04, 20 MB) and the translation memory import (P2-11, 20 MB) failed with a parse error, and a glossary CSV import (P2-11, 20 MB) was accepted with only the first 10 MB read. `experimental.proxyClientMaxBodySize` is now `110mb`, above the largest documented upload (backup restore, 100 MB). Because of that, `proxy.ts` runs for `/api/projects/restore` again, so restore responses sent over https carry HSTS like other API responses. The routes still enforce their own limits. No migration.
 
 ### Changed
