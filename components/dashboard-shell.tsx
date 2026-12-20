@@ -1,7 +1,7 @@
 'use client';
 
 import Link from 'next/link';
-import { usePathname, useRouter } from 'next/navigation';
+import { usePathname } from 'next/navigation';
 import { useEffect, useState } from 'react';
 import { docsSiteUrl } from '@/lib/docs-redirects';
 import { isProjectsSection } from '@/lib/editor-v2/project-nav';
@@ -13,12 +13,12 @@ import {
   CreditCard,
   KeyRound,
   LayoutGrid,
-  LogOut,
   Menu,
   MoreHorizontal,
   Pin,
   PinOff,
   Shield,
+  User,
   X,
 } from 'lucide-react';
 import { CommandPalette } from '@/components/command-palette';
@@ -35,6 +35,7 @@ export function DashboardShell({
   isPlatformAdmin = false,
   commandPaletteSlot = null,
   readinessBadgeSlot = null,
+  appVersion,
 }: {
   children: React.ReactNode;
   orgName: string;
@@ -42,9 +43,10 @@ export function DashboardShell({
   isPlatformAdmin?: boolean;
   commandPaletteSlot?: React.ReactNode;
   readinessBadgeSlot?: React.ReactNode;
+  appVersion?: string;
 }) {
   const pathname = usePathname();
-  const router = useRouter();
+  const buildVersion = appVersion ?? process.env.NEXT_PUBLIC_APP_VERSION ?? 'dev';
   const { t } = useTranslation('dashboard');
   const et = useEditorT();
   const [mobileOpen, setMobileOpen] = useState(false);
@@ -134,12 +136,6 @@ export function DashboardShell({
   // Mobile bottom nav: first 4 + "more"
   const bottomItems = nav.slice(0, 4);
 
-  async function logout() {
-    await fetch('/api/auth/logout', { method: 'POST' });
-    router.push('/login');
-    router.refresh();
-  }
-
   // Rendered for the desktop rail and the mobile drawer (ids stay unique).
   const renderRail = (variant: 'desktop' | 'mobile') => (
     <div className="flex h-full max-h-svh flex-col overflow-hidden bg-lx-ink text-white">
@@ -226,40 +222,61 @@ export function DashboardShell({
       <div className="shrink-0 space-y-2 border-t border-slate-800 px-2 py-3 text-sm">
         {expanded ? (
           <>
-            <div>
+            <div className="px-2">
               <p className="text-xs text-slate-300">
                 {t('nav.organization', { defaultValue: 'Organization' })}
               </p>
               <p className="truncate font-medium">{orgName}</p>
             </div>
-            {userName && (
-              <div>
-                <p className="text-xs text-slate-300">
-                  {t('nav.signedIn', { defaultValue: 'Signed in' })}
-                </p>
-                <p className="truncate font-medium text-lx-line">{userName}</p>
-              </div>
-            )}
+            <Link
+              href="/profile"
+              onClick={() => setMobileOpen(false)}
+              aria-current={isActive('/profile') ? 'page' : undefined}
+              data-testid="nav-profile"
+              className={`block rounded-lg px-2 py-1.5 transition-colors ${
+                isActive('/profile')
+                  ? 'bg-lx-accent text-white'
+                  : 'text-slate-300 hover:bg-slate-800 hover:text-white'
+              }`}
+            >
+              <p className={`text-xs ${isActive('/profile') ? 'text-white/80' : 'text-slate-300'}`}>
+                {t('nav.signedIn', { defaultValue: 'Signed in' })}
+              </p>
+              <p
+                className={`truncate font-medium ${isActive('/profile') ? 'text-white' : 'text-lx-line'}`}
+              >
+                {userName || t('nav.profile', { defaultValue: 'Profile' })}
+              </p>
+            </Link>
           </>
         ) : (
           <div className="flex justify-center">
-            <span
-              className="flex h-8 w-8 items-center justify-center rounded-full bg-slate-700 text-xs font-semibold"
+            <Link
+              href="/profile"
+              onClick={() => setMobileOpen(false)}
+              aria-label={t('nav.profile', { defaultValue: 'Profile' })}
+              aria-current={isActive('/profile') ? 'page' : undefined}
+              data-testid="nav-profile"
               title={userName || orgName}
+              className={`flex h-8 w-8 items-center justify-center rounded-full text-xs font-semibold transition-colors ${
+                isActive('/profile')
+                  ? 'bg-lx-accent text-white'
+                  : 'bg-slate-700 text-white hover:bg-slate-600'
+              }`}
             >
               {(userName || orgName || '?').charAt(0).toUpperCase()}
-            </span>
+            </Link>
           </div>
         )}
-        <button
-          type="button"
-          onClick={logout}
-          className="flex w-full items-center gap-2 rounded-lg px-2 py-1.5 text-xs font-medium text-slate-400 hover:bg-slate-800 hover:text-white"
-          title={t('nav.signOut', { defaultValue: 'Sign out' })}
+        <p
+          data-testid="app-build-version"
+          title={buildVersion}
+          className={`truncate font-mono text-slate-400 ${
+            expanded ? 'px-2 py-0.5 text-[11px]' : 'px-0.5 text-center text-[10px]'
+          }`}
         >
-          <LogOut size={14} className="shrink-0" />
-          {expanded && <span>{t('nav.signOut', { defaultValue: 'Sign out' })}</span>}
-        </button>
+          {buildVersion}
+        </p>
       </div>
     </div>
   );
@@ -412,14 +429,14 @@ export function DashboardShell({
                     </Link>
                   );
                 })}
-                <button
-                  type="button"
-                  onClick={logout}
-                  className="flex w-full items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-medium text-slate-700 hover:bg-slate-100"
+                <Link
+                  href="/profile"
+                  onClick={() => setMoreOpen(false)}
+                  className="flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-medium text-slate-700 hover:bg-slate-100"
                 >
-                  <LogOut size={18} />
-                  <span>{t('nav.signOut', { defaultValue: 'Sign out' })}</span>
-                </button>
+                  <User size={18} />
+                  <span>{t('nav.profile', { defaultValue: 'Profile' })}</span>
+                </Link>
               </nav>
             </div>
           </div>

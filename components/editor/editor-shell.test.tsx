@@ -178,8 +178,9 @@ describe('EditorShell (ED-1)', () => {
     fireEvent.keyDown(window, { key: 'b', ctrlKey: true, altKey: true });
     fireEvent.keyDown(window, { key: 'k', ctrlKey: true });
     expect(screen.getByTestId('editor-v2-sidebar')).toBeTruthy();
-    // Toolbar buttons do the same.
-    fireEvent.click(screen.getByTestId('toggle-sidebar'));
+    // Sidebar toggle button is removed from the topbar (Ctrl/Cmd+B still toggles it); panel button remains.
+    expect(screen.queryByTestId('toggle-sidebar')).toBeNull();
+    fireEvent.keyDown(window, { key: 'b', ctrlKey: true });
     fireEvent.click(screen.getByTestId('toggle-panel'));
     expect(screen.queryByTestId('editor-v2-sidebar')).toBeNull();
     expect(screen.queryByTestId('editor-v2-panel')).toBeNull();
@@ -322,7 +323,7 @@ describe('EditorShell (ED-1)', () => {
     const heading = within(sidebar).getByText('Namespaces');
     expect(search.compareDocumentPosition(heading) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     expect(within(screen.getByTestId('editor-topbar')).queryByRole('searchbox')).toBeNull();
-    fireEvent.click(screen.getByTestId('toggle-sidebar'));
+    fireEvent.keyDown(window, { key: 'b', ctrlKey: true });
     expect(screen.queryByTestId('editor-v2-search')).toBeNull();
     act(() => {
       fireEvent.keyDown(document.body, { key: '/' });

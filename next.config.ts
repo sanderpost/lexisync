@@ -1,5 +1,6 @@
 import type { NextConfig } from 'next';
 import { docsSiteRedirects } from './lib/docs-redirects';
+import { resolveBuildVersion } from './lib/build-version';
 
 const securityHeaders = [
   // Static headers; CDN host stays untouched (see matcher below).
@@ -20,6 +21,10 @@ const securityHeaders = [
 const nextConfig: NextConfig = {
   // Enables `node server.js` in Docker (Vercel ignores this).
   output: 'standalone',
+
+  env: {
+    NEXT_PUBLIC_APP_VERSION: resolveBuildVersion(),
+  },
 
   poweredByHeader: false,
   transpilePackages: ['lexisync', 'lexisync-react'],

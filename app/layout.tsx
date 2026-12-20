@@ -1,7 +1,10 @@
 import type { Metadata } from 'next';
+import { headers } from 'next/headers';
 import { connection } from 'next/server';
 import './globals.css';
 import { I18nInit } from '@/components/i18n-provider';
+import { ThemeSync } from '@/components/theme-sync';
+import { THEME_INIT_SCRIPT } from '@/lib/theme';
 
 const SITE = (process.env.NEXT_PUBLIC_APP_URL || 'http://localhost:3000').replace(/\/$/, '');
 
@@ -58,9 +61,14 @@ export default async function RootLayout({ children }: { children: React.ReactNo
   // Render per request: the Content-Security-Policy nonce (proxy.ts) is only known at request time,
   // and a statically prerendered page would ship scripts without it.
   await connection();
+  const nonce = (await headers()).get('x-nonce') ?? undefined;
   return (
     <html lang="en" suppressHydrationWarning>
+      <head>
+        <script nonce={nonce} dangerouslySetInnerHTML={{ __html: THEME_INIT_SCRIPT }} />
+      </head>
       <body className="antialiased min-h-screen">
+        <ThemeSync />
         <I18nInit
           projectId={process.env.NEXT_PUBLIC_LEXISYNC_PROJECT_ID}
           version={process.env.NEXT_PUBLIC_LEXISYNC_VERSION}

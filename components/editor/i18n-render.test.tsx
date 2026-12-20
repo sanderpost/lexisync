@@ -98,14 +98,14 @@ describe('Editor v2 follows the language switcher (ED-28)', () => {
     expect(document.documentElement.lang).toBe('en');
     expect(screen.getByTestId('save-state').textContent).toBe('All saved');
     expect(tabs()).toEqual(['Context', 'Assist', 'History', 'Comments']);
-    expect(screen.getByTestId('toggle-sidebar').getAttribute('aria-label')).toBe(en.toggleSidebar);
+    expect(screen.getByTestId('toggle-panel').getAttribute('aria-label')).toBe(en.togglePanel);
   });
 
   it('renders in Dutch when the app language is Dutch', async () => {
     await mount('nl');
     expect(screen.getByTestId('save-state').textContent).toBe('Alles opgeslagen');
     expect(tabs()).toEqual(['Context', 'Assist', 'Historie', 'Reacties']);
-    expect(screen.getByTestId('toggle-sidebar').getAttribute('aria-label')).toBe(nl.toggleSidebar);
+    expect(screen.getByTestId('toggle-panel').getAttribute('aria-label')).toBe(nl.togglePanel);
   });
 
   it('switches client-side, without a reload, in both directions', async () => {

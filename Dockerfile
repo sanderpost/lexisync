@@ -34,6 +34,10 @@ ENV NEXT_TELEMETRY_DISABLED=1 \
     POSTGRES_URL_NON_POOLING=postgresql://build:build@localhost:5432/build \
     DATABASE_URL=postgresql://build:build@localhost:5432/build \
     CDN_STORAGE=fs
+ARG VERSION=dev
+ARG REVISION=unknown
+ENV LEXISYNC_VERSION=${VERSION} \
+    LEXISYNC_REVISION=${REVISION}
 RUN mkdir -p public && npm run build:packages && npx prisma generate && npm run build
 
 # Self-contained Prisma CLI for `prisma migrate deploy` at container start. Installed on its
@@ -81,6 +85,7 @@ ENV NODE_ENV=production \
     CDN_STORAGE=fs \
     CDN_DATA_DIR=/data/cdn \
     LEXISYNC_VERSION=${VERSION} \
+    LEXISYNC_REVISION=${REVISION} \
     PRISMA_CLI=/opt/prisma-cli/node_modules/.bin/prisma
 
 # App files are root-owned and read-only for the runtime user; only /data and .next

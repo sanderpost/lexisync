@@ -127,3 +127,24 @@ describe('DashboardShell pin persistence', () => {
     expect(screen.getByTestId('desktop-rail').getAttribute('data-expanded')).toBe('true');
   });
 });
+
+describe('DashboardShell profile link and build version', () => {
+  it('links the signed-in user block to /profile and shows build version instead of Sign out', () => {
+    render(
+      <DashboardShell orgName="Acme" userName="Ada Lovelace" appVersion="v2.0.0">
+        {null}
+      </DashboardShell>,
+    );
+    const rail = screen.getByTestId('desktop-rail');
+    const collapsedProfile = within(rail).getByTestId('nav-profile');
+    expect(collapsedProfile.getAttribute('href')).toBe('/profile');
+    expect(within(rail).getByTestId('app-build-version').textContent).toBe('v2.0.0');
+    expect(within(rail).queryByText(/sign out/i)).toBeNull();
+
+    fireEvent.mouseEnter(rail);
+    const expandedProfile = within(rail).getByTestId('nav-profile');
+    expect(expandedProfile.getAttribute('href')).toBe('/profile');
+    expect(expandedProfile.textContent).toContain('Ada Lovelace');
+    expect(within(rail).getByTestId('app-build-version').textContent).toBe('v2.0.0');
+  });
+});

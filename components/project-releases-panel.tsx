@@ -446,7 +446,7 @@ export function ProjectReleasesPanel({ projectId }: { projectId: string }) {
     void loadManifests();
   }, [loadManifests]);
   return (
-    <div data-testid="releases-panel" className="p-4 sm:p-6 lg:p-8 max-w-7xl mx-auto w-full">
+    <div data-testid="releases-panel" className="w-full">
       <PublishHint />
       <PublishResultBanner projectId={projectId} lastPublish={lastPublish} />
       <StatusMessage msg={msg} error={error} />

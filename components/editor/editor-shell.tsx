@@ -1410,9 +1410,7 @@ function EditorWorkspace({ projectId, userId, access }: ShellProps) {
         onPublish={(onlyApproved) => void publish(onlyApproved === true)}
         publishing={publishing}
         publishCounts={counts?.publish ?? null}
-        sidebarCollapsed={layout.sidebarCollapsed}
         panelCollapsed={layout.panelCollapsed}
-        onToggleSidebar={toggleSidebar}
         onTogglePanel={togglePanel}
       />
       <div className="flex min-h-0 flex-1">
