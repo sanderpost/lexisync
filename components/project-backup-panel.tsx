@@ -37,10 +37,10 @@ export function ProjectBackupPanel({ projectId }: { projectId: string }) {
 
   return (
     <section
-      className="mx-auto mt-10 max-w-3xl border-t border-slate-200 pt-6"
+      className="mt-6 rounded-xl border border-lx-line bg-white p-4 shadow-sm sm:p-6"
       aria-labelledby="project-backup-title"
     >
-      <h2 id="project-backup-title" className="text-xl font-semibold text-slate-900">
+      <h2 id="project-backup-title" className="text-lg font-semibold text-lx-ink">
         {t('projectBackup.title')}
       </h2>
       <p className="mt-1 text-sm text-slate-600">{t('projectBackup.intro')}</p>

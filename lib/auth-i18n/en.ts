@@ -115,6 +115,8 @@ export const en = {
     remove: 'Remove',
     removeConfirm: 'Remove {{name}}? Their API keys for this organization are revoked.',
     removeYes: 'Yes, remove',
+    lastOwnerHint:
+      'This is the only owner. Make another member owner first before changing this role or removing them.',
     resetTotp: 'Reset two-factor authentication',
     resetTotpConfirm:
       'Reset two-factor authentication for {{name}}? They sign in with a password only until they set it up again.',

@@ -118,6 +118,8 @@ export const nl: AuthCopy = {
     removeConfirm:
       '{{name}} verwijderen? De API-sleutels van dit lid voor deze organisatie worden ingetrokken.',
     removeYes: 'Ja, verwijderen',
+    lastOwnerHint:
+      'Dit is de enige eigenaar. Maak eerst een ander lid eigenaar voordat je deze rol wijzigt of dit lid verwijdert.',
     resetTotp: 'Tweestapsverificatie resetten',
     resetTotpConfirm:
       'Tweestapsverificatie van {{name}} resetten? Die persoon logt daarna alleen met een wachtwoord in tot die het opnieuw instelt.',
