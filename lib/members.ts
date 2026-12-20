@@ -16,7 +16,7 @@ import { createHash, randomBytes } from 'crypto';
 import prisma from '@/lib/prisma';
 import { hashPassword, validatePasswordStrength } from '@/lib/password';
 import { writeAuditLog } from '@/lib/audit-log';
-import { isSmtpConfigured, sendMail } from '@/lib/smtp';
+import { isSmtpConfiguredAsync, sendMail } from '@/lib/smtp';
 import { notifyInvited } from '@/lib/notification-events';
 import { authText, type AuthLang } from '@/lib/auth-i18n';
 import { getLimits, isUnlimited, limitMessage } from '@/lib/limits';
@@ -299,7 +299,7 @@ export async function inviteMember(opts: {
     });
   }
   let emailed = false;
-  if (isSmtpConfigured()) {
+  if (await isSmtpConfiguredAsync()) {
     const lng = ((existing?.locale as AuthLang | null) || opts.lng || 'en') as AuthLang;
     try {
       await sendMail({

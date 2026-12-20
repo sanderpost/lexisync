@@ -4,7 +4,7 @@ import { getSession } from '@/lib/session';
 import { isLocalAuthEnabled, isBootstrapOpen, isPublicSignupEnabled } from '@/lib/local-auth';
 import { isPasswordLoginDisabled, isSelfHosted } from '@/lib/deploy-mode';
 import { oidcLoginButton, readOidcConfig } from '@/lib/oidc/config';
-import { isSmtpConfigured } from '@/lib/smtp';
+import { isSmtpConfiguredAsync } from '@/lib/smtp';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -60,8 +60,9 @@ export async function GET() {
       bootstrap,
       publicSignup: isPublicSignupEnabled() && !isPasswordLoginDisabled(),
       selfHosted: isSelfHosted(),
-      // P1-06: "Wachtwoord vergeten" only when mail can be sent.
-      passwordResetByEmail: isSmtpConfigured(),
+      // P1-06 / AUTH-01: password reset and magic-link login require outbound mail.
+      passwordResetByEmail: await isSmtpConfiguredAsync(),
+      magicLinkEnabled: localAuth && (await isSmtpConfiguredAsync()),
     },
     {
       headers: {

@@ -1,6 +1,6 @@
 import { NextResponse } from 'next/server';
 import { checkTotpRateLimit } from '@/lib/auth-rate-limit';
-import { recordLoginEvent } from '@/lib/audit-log';
+import { recordLoginEvent, writeAuditLog } from '@/lib/audit-log';
 import { clientIp } from '@/lib/rate-limit';
 import prisma from '@/lib/prisma';
 import { readTotpChallenge, startLoginSession } from '@/lib/session';
@@ -18,7 +18,7 @@ function json(body: unknown, status = 200, extra?: Record<string, string>) {
 
 /**
  * POST /api/auth/totp { code }
- * Second step after a password or OAuth login. A TOTP or recovery code
+ * Second step after a password, magic-link, or OAuth login. A TOTP or recovery code
  * completes the session. The code is never logged. returnTo was stored with
  * safeReturnTo when the challenge started.
  */
@@ -46,6 +46,18 @@ export async function POST(req: Request) {
       userAgent,
       success: false,
     });
+    if (challenge.provider === 'magic_link') {
+      await writeAuditLog({
+        action: 'auth.magic_link.failure',
+        actorUserId: challenge.userId,
+        actorEmail: challenge.email,
+        targetUserId: challenge.userId,
+        targetEmail: challenge.email,
+        ip,
+        userAgent,
+        meta: { reason: 'totp_failed' },
+      });
+    }
     return json({ error: 'invalid_code' }, 401);
   }
 
@@ -68,5 +80,17 @@ export async function POST(req: Request) {
     userAgent,
     success: true,
   });
+  if (challenge.provider === 'magic_link') {
+    await writeAuditLog({
+      action: 'auth.magic_link.success',
+      actorUserId: challenge.userId,
+      actorEmail: challenge.email,
+      targetUserId: challenge.userId,
+      targetEmail: challenge.email,
+      ip,
+      userAgent,
+      meta: { via: 'totp' },
+    });
+  }
   return json({ ok: true, returnTo: challenge.returnTo });
 }

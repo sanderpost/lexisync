@@ -15,6 +15,7 @@ const mail = vi.hoisted(() => ({ sendMail: vi.fn(), configured: true }));
 vi.mock('@/lib/smtp', () => ({
   sendMail: mail.sendMail,
   isSmtpConfigured: () => mail.configured,
+  isSmtpConfiguredAsync: async () => mail.configured,
 }));
 
 import {

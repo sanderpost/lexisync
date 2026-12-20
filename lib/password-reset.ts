@@ -13,7 +13,7 @@ import { createHash, randomBytes } from 'crypto';
 import prisma from '@/lib/prisma';
 import { hashPassword, validatePasswordStrength } from '@/lib/password';
 import { writeAuditLog } from '@/lib/audit-log';
-import { isSmtpConfigured, sendMail } from '@/lib/smtp';
+import { isSmtpConfiguredAsync, sendMail } from '@/lib/smtp';
 import { authText, resolveAuthLang, type AuthLang } from '@/lib/auth-i18n';
 
 export const RESET_TTL_MS = 60 * 60 * 1000;
@@ -146,7 +146,7 @@ export async function requestPasswordReset(opts: {
   const email = normalizeEmail(opts.email);
   if (!isValidEmail(email)) return;
   const allowed = await recordAttemptAndCheckLimit(email, opts.ip);
-  if (!allowed || !isSmtpConfigured()) return;
+  if (!allowed || !(await isSmtpConfiguredAsync())) return;
   const user = await prisma.user.findUnique({
     where: { email },
     select: { id: true, email: true, passwordHash: true, disabledAt: true, locale: true },

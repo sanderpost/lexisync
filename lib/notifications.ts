@@ -4,7 +4,7 @@
  * It never throws: a failing notification must not break the action that triggered it.
  */
 import prisma from '@/lib/prisma';
-import { isSmtpConfigured, sendMail } from '@/lib/smtp';
+import { isSmtpConfiguredAsync, sendMail } from '@/lib/smtp';
 import { authText, isAuthLang, type AuthLang } from '@/lib/auth-i18n';
 import {
   NOTIFICATION_CHANNELS,
@@ -131,7 +131,7 @@ export async function notify(input: NotifyInput): Promise<{ inApp: number; email
     const channels = input.channels ?? NOTIFICATION_CHANNELS;
     const base = (process.env.NEXT_PUBLIC_APP_URL || input.baseUrl || '').trim().replace(/\/$/, '');
     const link = input.url && base ? base + input.url : null;
-    const mail = isSmtpConfigured();
+    const mail = await isSmtpConfiguredAsync();
     const rows: {
       userId: string;
       organizationId: string;

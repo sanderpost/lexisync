@@ -9,6 +9,7 @@ from git tags `vX.Y.Z`. `lexisync-mcp` is versioned and published separately.
 
 ## [Unreleased]
 
+- Platform Admin SMTP settings, hardened magic-link login, and strict login rate limiting (AUTH-01): DB-backed SMTP configuration in Platform Admin (host, port, username, encrypted password at rest via ENCRYPTION_KEY, from address, TLS mode, and test email action) with automatic fallback to SMTP_* env vars; single-use 5-minute SHA-256-hashed magic-link login (POST /api/auth/magic-link/request and scanner-safe POST /api/auth/magic-link/verify via /login/magic) that is 2FA-aware, prevents user enumeration, invalidates prior unused tokens, and writes auth.magic_link.* audit events; strict login rate limiting (5 failed password attempts per 15 min per email+IP + 25 per IP; 60s cooldown + 3/15m per email + 15/15m per IP for magic-link requests; 20/15m per IP for magic-link verify) with 429 Retry-After and safe reverse-proxy client IP extraction. Additive migration 20261221000000_add_magic_link_tokens.
 ### Added
 - Profile page (`/profile`) showing signed-in user info (name, email, workspace, role), a persisted Theme selector (System / Light / Dark) with no-flash initialization, and the Sign out button moved from the sidebar. The sidebar footer now links the signed-in user block to `/profile` and displays the app build version (release tag or 7-char commit hash).
 - Project Settings shows the Project backup card (Download backup) for users with `project.manage`, the same gate as the import page and `GET /api/projects/:id/backup`.

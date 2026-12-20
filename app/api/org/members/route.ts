@@ -2,7 +2,7 @@ import { NextResponse } from 'next/server';
 import { canManageMembers, listMembers } from '@/lib/members';
 import { requireMemberContext } from '@/lib/members-session';
 import { getLimits, isUnlimited } from '@/lib/limits';
-import { isSmtpConfigured } from '@/lib/smtp';
+import { isSmtpConfiguredAsync } from '@/lib/smtp';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -17,7 +17,7 @@ export async function GET(req: Request) {
   return NextResponse.json({
     me: { userId: ctx.userId, role: ctx.role, languages: ctx.languages },
     canManage,
-    smtp: isSmtpConfigured(),
+    smtp: await isSmtpConfiguredAsync(),
     limit: isUnlimited(maxMembers) ? null : maxMembers,
     members,
     invitations: canManage ? invitations : [],

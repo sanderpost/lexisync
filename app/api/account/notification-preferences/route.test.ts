@@ -5,7 +5,10 @@ const svc = vi.hoisted(() => ({ loadPreferences: vi.fn(), setPreference: vi.fn()
 const mail = vi.hoisted(() => ({ configured: true }));
 vi.mock('@/lib/prisma', () => ({ default: {} }));
 vi.mock('@/lib/session', () => ({ getSession: async () => session }));
-vi.mock('@/lib/smtp', () => ({ isSmtpConfigured: () => mail.configured }));
+vi.mock('@/lib/smtp', () => ({
+  isSmtpConfigured: () => mail.configured,
+  isSmtpConfiguredAsync: async () => mail.configured,
+}));
 vi.mock('@/lib/notifications', async () => {
   const real = await vi.importActual<typeof import('@/lib/notifications')>('@/lib/notifications');
   return { ...real, loadPreferences: svc.loadPreferences, setPreference: svc.setPreference };

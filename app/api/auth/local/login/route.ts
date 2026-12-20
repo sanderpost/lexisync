@@ -2,7 +2,7 @@ import { NextResponse } from 'next/server';
 import { loginLocalUser } from '@/lib/local-auth';
 import { recordLoginEvent } from '@/lib/audit-log';
 import { clientIp } from '@/lib/rate-limit';
-import { checkAuthRateLimit } from '@/lib/auth-rate-limit';
+import { checkPasswordLoginRateLimit, recordPasswordLoginFailure } from '@/lib/auth-rate-limit';
 import { safeReturnTo } from '@/lib/safe-return-to';
 import { startLoginSession, startTotpChallenge } from '@/lib/session';
 
@@ -15,7 +15,7 @@ export async function POST(req: Request) {
   } catch {
     return NextResponse.json({ error: 'Invalid JSON' }, { status: 400 });
   }
-  const limit = await checkAuthRateLimit('login', req, body.email);
+  const limit = await checkPasswordLoginRateLimit(req, body.email);
   if (!limit.ok) {
     return NextResponse.json(
       { error: 'rate_limited' },
@@ -64,6 +64,7 @@ export async function POST(req: Request) {
     });
   } catch (e) {
     const code = e instanceof Error ? e.message : 'login_failed';
+    await recordPasswordLoginFailure(req, body.email);
     await recordLoginEvent({
       email: body.email,
       provider: 'local',
