@@ -173,6 +173,27 @@ describe('AUTH-01 DB-backed SMTP settings', () => {
       text: 'db body',
     });
 
+    // DB config with username/password passes auth credentials to nodemailer
+    await saveSmtpSettings({
+      enabled: true,
+      host: 'smtp.example.com',
+      port: 587,
+      username: 'mailer',
+      password: 'secret',
+      from: 'db@example.com',
+      tlsMode: 'starttls',
+    });
+    resetSmtpTransportCache();
+    await sendMail({ to: 'u@example.com', subject: 'auth', text: 'body' });
+    expect(createTransportMock).toHaveBeenLastCalledWith({
+      host: 'smtp.example.com',
+      port: 587,
+      secure: false,
+      requireTLS: true,
+      ignoreTLS: false,
+      auth: { user: 'mailer', pass: 'secret' },
+    });
+
     // Disable DB config -> falls back to env again
     await saveSmtpSettings({ enabled: false });
     expect((await getSmtpSettingsForAdmin()).source).toBe('env');

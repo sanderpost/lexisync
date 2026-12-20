@@ -87,7 +87,7 @@ first=$(echo "$codes" | awk '{print $1}')
 last=$(echo "$codes" | awk '{print $NF}')
 [ "$first" = "401" ] || fail "first login attempt should be 401, got $first"
 [ "$last" = "429" ] || fail "login limit not enforced across replicas"
-[ "$n429" -eq 2 ] || fail "expected 2 limited login responses, got $n429"
+[ "$n429" -eq 7 ] || fail "expected 7 limited login responses, got $n429"
 # Same IP, other email is counted separately.
 code=$(curl -s -o /dev/null -w '%{http_code}' -H "$json" -H 'x-forwarded-for: 203.0.113.8' \
   -d '{"email":"other@replica.test","password":"wrong-password"}' "$A/api/auth/local/login")

@@ -1,5 +1,12 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
-import { rateLimit, clientIp, __resetRateLimitForTests, __setMaxKeysForTests } from './rate-limit';
+import {
+  rateLimit,
+  peekRateLimit,
+  clientIp,
+  normalizeClientIp,
+  __resetRateLimitForTests,
+  __setMaxKeysForTests,
+} from './rate-limit';
 
 describe('rateLimit', () => {
   beforeEach(() => {
@@ -79,5 +86,40 @@ describe('clientIp (safe reverse-proxy extraction)', () => {
     });
     expect(clientIp(garbage)).toBe('unknown');
     expect(clientIp(new Request('https://x'))).toBe('unknown');
+  });
+});
+
+describe('peekRateLimit & normalizeClientIp edge cases', () => {
+  beforeEach(() => {
+    __resetRateLimitForTests();
+  });
+  afterEach(() => {
+    delete process.env.TRUSTED_PROXY_HOPS;
+  });
+
+  it('peeks memory bucket without incrementing', async () => {
+    expect((await peekRateLimit({ key: 'p1', limit: 1, windowMs: 60_000 })).ok).toBe(true);
+    await rateLimit({ key: 'p1', limit: 1, windowMs: 60_000 });
+    expect((await peekRateLimit({ key: 'p1', limit: 1, windowMs: 60_000 })).ok).toBe(false);
+  });
+
+  it('normalizes bracketed IPv6, IPv4:port, plain IPv6, and rejects invalid/long values', () => {
+    expect(normalizeClientIp(null)).toBeNull();
+    expect(normalizeClientIp('')).toBeNull();
+    expect(normalizeClientIp('a'.repeat(70))).toBeNull();
+    expect(normalizeClientIp('[::1]:8443')).toBe('::1');
+    expect(normalizeClientIp('[::1')).toBeNull();
+    expect(normalizeClientIp('1.2.3.4:5678')).toBe('1.2.3.4');
+    expect(normalizeClientIp('2001:DB8::1')).toBe('2001:db8::1');
+  });
+
+  it('respects TRUSTED_PROXY_HOPS and ignores invalid values', () => {
+    process.env.TRUSTED_PROXY_HOPS = '2';
+    const req = new Request('https://x', {
+      headers: { 'x-forwarded-for': '1.1.1.1, 2.2.2.2, 3.3.3.3' },
+    });
+    expect(clientIp(req)).toBe('2.2.2.2');
+    process.env.TRUSTED_PROXY_HOPS = 'bad';
+    expect(clientIp(req)).toBe('3.3.3.3');
   });
 });

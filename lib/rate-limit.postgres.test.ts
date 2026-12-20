@@ -2,14 +2,19 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 const queryRaw = vi.fn();
 const deleteMany = vi.fn();
+const findUnique = vi.fn();
 vi.mock('@/lib/prisma', () => ({
   default: {
     $queryRaw: (...a: unknown[]) => queryRaw(...a),
-    rateLimitBucket: { deleteMany: (...a: unknown[]) => deleteMany(...a) },
+    rateLimitBucket: {
+      deleteMany: (...a: unknown[]) => deleteMany(...a),
+      findUnique: (...a: unknown[]) => findUnique(...a),
+    },
   },
 }));
 
-const { rateLimit, rateLimitPostgres, __resetRateLimitForTests } = await import('./rate-limit');
+const { rateLimit, rateLimitPostgres, peekRateLimit, __resetRateLimitForTests } =
+  await import('./rate-limit');
 
 beforeEach(() => {
   vi.clearAllMocks();
@@ -55,6 +60,25 @@ describe('postgres rate limit store (P1-07)', () => {
     expect((await rateLimit({ key: 'fb', limit: 1, windowMs: 60_000 })).ok).toBe(false);
     queryRaw.mockRejectedValue('weird');
     await rateLimit({ key: 'fb2', limit: 1, windowMs: 60_000 });
+    expect(spy).toHaveBeenCalled();
+    spy.mockRestore();
+  });
+
+  it('peeks in the database and falls back to memory on failure', async () => {
+    findUnique.mockResolvedValueOnce(null);
+    expect((await peekRateLimit({ key: 'pk', limit: 2, windowMs: 60_000 })).ok).toBe(true);
+
+    findUnique.mockResolvedValueOnce({ count: 5, resetAt: new Date(Date.now() - 1000) });
+    expect((await peekRateLimit({ key: 'pk', limit: 2, windowMs: 60_000 })).ok).toBe(true);
+
+    findUnique.mockResolvedValueOnce({ count: 2, resetAt: new Date(Date.now() + 60_000) });
+    expect((await peekRateLimit({ key: 'pk', limit: 2, windowMs: 60_000 })).ok).toBe(false);
+
+    const spy = vi.spyOn(console, 'error').mockImplementation(() => {});
+    findUnique.mockRejectedValueOnce(new Error('db down'));
+    expect((await peekRateLimit({ key: 'pk-err', limit: 2, windowMs: 60_000 })).ok).toBe(true);
+    findUnique.mockRejectedValueOnce('non-error');
+    expect((await peekRateLimit({ key: 'pk-err2', limit: 2, windowMs: 60_000 })).ok).toBe(true);
     expect(spy).toHaveBeenCalled();
     spy.mockRestore();
   });
