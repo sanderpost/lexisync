@@ -39,17 +39,22 @@ export function EditorTopBar({
   return (
     <div
       data-testid="editor-topbar"
-      className="flex h-10 shrink-0 items-center gap-2 border-b border-lx-line bg-white px-2 text-sm dark:bg-lx-surface"
+      className="flex h-10 min-w-0 shrink-0 items-center gap-2 overflow-hidden border-b border-lx-line bg-white px-2 text-sm dark:bg-lx-surface"
     >
-      <ProjectBreadcrumbTabs
-        projectId={projectId}
-        projectName={projectName}
-        active="translations"
-      />
+      <div data-testid="editor-topbar-nav" className="min-w-0 shrink overflow-hidden">
+        <ProjectBreadcrumbTabs
+          projectId={projectId}
+          projectName={projectName}
+          active="translations"
+        />
+      </div>
       <div className="flex min-w-0 items-center gap-1 overflow-hidden" data-testid="progress-chips">
         {chips}
       </div>
-      <div className="ml-auto flex shrink-0 items-center gap-1">
+      <div
+        data-testid="editor-topbar-actions"
+        className="ml-auto flex shrink-0 items-center gap-1 whitespace-nowrap"
+      >
         {onAddKey && (
           <button
             type="button"
@@ -58,7 +63,7 @@ export function EditorTopBar({
             title={withChord(t('addKey'), 'Alt+N')}
             aria-keyshortcuts="Alt+N"
             data-testid="editor-add-key"
-            className="h-7 rounded border border-lx-line px-2 text-slate-700 hover:bg-slate-50 dark:text-slate-200 dark:hover:bg-lx-surface-hover"
+            className="h-7 shrink-0 whitespace-nowrap rounded border border-lx-line px-2 text-slate-700 hover:bg-slate-50 dark:text-slate-200 dark:hover:bg-lx-surface-hover"
           >
             + {t('addKey')}
           </button>
@@ -68,7 +73,7 @@ export function EditorTopBar({
           <span
             data-testid="publish-counts"
             title={t('publishCountsHint')}
-            className="whitespace-nowrap text-[11px] text-lx-ink-muted"
+            className="hidden whitespace-nowrap 2xl:inline text-[11px] text-lx-ink-muted"
           >
             {publishCountsText(t, publishCounts.published, publishCounts.draft)}
           </span>
@@ -79,7 +84,12 @@ export function EditorTopBar({
           disabled={publishing}
           aria-busy={publishing}
           data-testid="editor-v2-publish"
-          className="h-7 rounded bg-lx-accent px-3 font-medium text-white disabled:opacity-50"
+          title={
+            publishCounts
+              ? publishCountsText(t, publishCounts.published, publishCounts.draft)
+              : undefined
+          }
+          className="h-7 shrink-0 whitespace-nowrap rounded bg-lx-accent px-3 font-medium text-white disabled:opacity-50"
         >
           {publishing ? t('publishing') : t('publish')}
         </button>
@@ -89,7 +99,7 @@ export function EditorTopBar({
           disabled={publishing}
           title={t('publishOnlyApprovedHint')}
           data-testid="editor-v2-publish-approved"
-          className="h-7 rounded border border-lx-line px-2 text-slate-700 hover:bg-slate-50 dark:text-slate-200 dark:hover:bg-lx-surface-hover disabled:opacity-50"
+          className="h-7 shrink-0 whitespace-nowrap rounded border border-lx-line px-2 text-slate-700 hover:bg-slate-50 dark:text-slate-200 dark:hover:bg-lx-surface-hover disabled:opacity-50"
         >
           {t('publishOnlyApproved')}
         </button>
@@ -100,7 +110,7 @@ export function EditorTopBar({
           aria-label={t('togglePanel')}
           title={withChord(t('togglePanel'), 'Ctrl/Cmd+.')}
           data-testid="toggle-panel"
-          className="h-7 rounded px-1.5 text-slate-500 hover:bg-slate-100 dark:text-slate-400 dark:hover:bg-lx-surface-hover"
+          className="h-7 shrink-0 whitespace-nowrap rounded px-1.5 text-slate-500 hover:bg-slate-100 dark:text-slate-400 dark:hover:bg-lx-surface-hover"
         >
           ▥
         </button>
