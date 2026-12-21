@@ -9,6 +9,8 @@ from git tags `vX.Y.Z`. `lexisync-mcp` is versioned and published separately.
 
 ## [Unreleased]
 
+- Quality readiness now treats keys with no translation row for a configured language as empty: per-language `keys`/`empty` use the full key count, untranslated languages are no longer reported as ready, and Run check / publish gating flag missing rows as `empty_value`.
+
 - GitHub-style two-column Settings (UI-07): new reusable `SettingsLayout` shell (centered `max-w-6xl`, grouped left nav with icons, active highlight and accent bar, mobile section select) applied to Org Settings (General, Access: Members / Two-factor authentication, Preferences: Notifications, Danger zone) and Project Settings (General, Content: Languages, Integrations: API keys / Webhooks, Data: Backup & export for `project.manage`, Danger zone); only the selected section renders, synced with `?section=<key>` (unknown or not-permitted keys fall back to General) so deep links and back/forward work and switching lands at the top; EN + NL labels and unit tests; E2E specs deep-link to the moved sections.
 
 - Settings no longer jumps to the bottom on open (BUG-02): removed `autoFocus` from the project API keys empty-state "Create your first key" button, which grabbed focus (scrolling the page down to it) once the keys list loaded empty on Project Settings; added a regression test guarding all Org and Project Settings panels against auto-focus/auto-scroll on mount.

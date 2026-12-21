@@ -40,11 +40,21 @@ export async function validateProject(
 ): Promise<ValidationReport> {
   const project = await prisma.project.findUniqueOrThrow({
     where: { id: projectId },
-    select: { id: true, referenceLng: true, qualityConfig: true },
+    select: {
+      id: true,
+      referenceLng: true,
+      qualityConfig: true,
+      languages: { select: { code: true } },
+    },
   });
   const referenceLng = project.referenceLng || 'en';
   const config = parseQualityConfig(project.qualityConfig);
   const langFilter = opts?.languages?.map((l) => l.toLowerCase());
+  // Configured languages (+ reference) that every key is expected to have a
+  // row for. A missing row counts as an empty value, same as a blank row.
+  const expectedLangs = [
+    ...new Set([referenceLng, ...(project.languages ?? []).map((l) => l.code)]),
+  ].filter((code) => !langFilter || langFilter.includes(code));
 
   const namespaces = await prisma.namespace.findMany({
     where: { projectId },
@@ -63,6 +73,22 @@ export async function validateProject(
   for (const ns of namespaces) {
     for (const key of ns.keys) {
       const src = key.translations.find((t) => t.languageCode === referenceLng)?.value ?? '';
+
+      for (const code of expectedLangs) {
+        if (key.translations.some((t) => t.languageCode === code)) continue;
+        checked += 1;
+        issues.push({
+          keyId: key.id,
+          namespace: ns.name,
+          identifier: key.identifier,
+          languageCode: code,
+          code: 'empty_value',
+          severity: 'error',
+          message:
+            code === referenceLng ? 'Reference value is empty' : 'Translation value is empty',
+          meta: { missingRow: true },
+        });
+      }
 
       for (const t of key.translations) {
         if (langFilter && !langFilter.includes(t.languageCode)) continue;
@@ -313,7 +339,7 @@ export async function languageStatusSummary(projectId: string): Promise<{
   return {
     referenceLng,
     languages,
-    ready: report.ready,
+    ready: report.ready && languages.every((l) => l.ready),
   };
 }
 
@@ -422,11 +448,11 @@ export async function qualityStatusSummaryFast(projectId: string): Promise<{
   for (const pl of projectLanguages) ensure(pl.code);
   ensure(referenceLng);
 
-  // `totalKeys` is the denominator per language (existing semantics).
+  // Every language is measured against all keys. Keys without a row for a
+  // language count as empty, just like blank rows.
   for (const b of buckets.values()) {
-    if (b.keys === 0) {
-      b.keys = totalKeys;
-    }
+    b.keys = totalKeys;
+    b.empty = Math.max(0, totalKeys - b.filled);
   }
 
   const languages: LanguageStatus[] = [...buckets.values()]
@@ -444,9 +470,7 @@ export async function qualityStatusSummaryFast(projectId: string): Promise<{
       ready: b.errors === 0 && b.empty === 0,
     }));
 
-  // `ready` mirrors the old contract — no blocking issues. With issues
-  // excluded here we treat ready as true when there are no empties per language.
-  const ready = languages.every((l) => l.empty === 0);
+  const ready = languages.every((l) => l.ready);
 
   return { referenceLng, languages, ready };
 }
