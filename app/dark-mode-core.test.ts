@@ -53,8 +53,8 @@ describe('Dark mode core tokens and surfaces (UI-03a)', () => {
     expect(shell).toContain('bg-lx-sidebar text-white');
     expect(shell).not.toContain('bg-lx-ink text-white');
     expect(shell).not.toContain('bg-lx-ink/50');
-    expect(shell).toContain('dark:bg-lx-surface/90');
-    expect(shell).toContain('dark:bg-lx-surface/95');
+    expect(shell).toMatch(/dark:bg-lx-surface(?![\w/-])/);
+    expect(shell).not.toMatch(/dark:bg-lx-surface\/\d+/);
   });
 
   it('applies dark surface styling to topbar, profile, new-project, and auth pages', () => {

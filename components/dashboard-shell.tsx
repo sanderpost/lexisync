@@ -130,7 +130,12 @@ export function DashboardShell({
           },
         ]
       : []),
-    { href: docsSiteUrl(), label: t('nav.docs', { defaultValue: 'Docs' }), icon: BookOpen },
+    {
+      href: docsSiteUrl(),
+      label: t('nav.docs', { defaultValue: 'Docs' }),
+      icon: BookOpen,
+      external: true,
+    },
   ];
 
   // Mobile bottom nav: first 4 + "more"
@@ -176,6 +181,7 @@ export function DashboardShell({
               <div className="flex items-center">
                 <Link
                   href={item.href}
+                  {...(item.external ? { target: '_blank', rel: 'noopener noreferrer' } : {})}
                   onClick={() => setMobileOpen(false)}
                   aria-label={item.label}
                   aria-current={active ? 'page' : undefined}
@@ -328,7 +334,7 @@ export function DashboardShell({
       <div className="flex min-w-0 flex-1 flex-col">
         {/* Top bar */}
         <header
-          className="sticky top-0 z-30 flex items-center gap-3 border-b border-lx-line/80 bg-white/90 px-3 py-2.5 backdrop-blur dark:bg-lx-surface/90"
+          className="sticky top-0 z-30 flex items-center gap-3 border-b border-lx-line bg-white/90 px-3 py-2.5 backdrop-blur dark:bg-lx-surface"
           data-testid="top-bar"
         >
           {/* Mobile menu trigger */}
@@ -371,7 +377,7 @@ export function DashboardShell({
 
         {/* Mobile bottom nav */}
         <nav
-          className="fixed inset-x-0 bottom-0 z-40 flex h-14 items-center justify-around border-t border-lx-line bg-white/95 px-2 py-1.5 backdrop-blur pb-[env(safe-area-inset-bottom)] dark:bg-lx-surface/95 md:hidden"
+          className="fixed inset-x-0 bottom-0 z-40 flex h-14 items-center justify-around border-t border-lx-line bg-white/95 px-2 py-1.5 backdrop-blur pb-[env(safe-area-inset-bottom)] dark:bg-lx-surface md:hidden"
           data-testid="mobile-bottom-nav"
           aria-label={t('nav.mobileNav', { defaultValue: 'Mobile navigation' })}
         >
@@ -382,6 +388,7 @@ export function DashboardShell({
               <Link
                 key={item.href}
                 href={item.href}
+                {...(item.external ? { target: '_blank', rel: 'noopener noreferrer' } : {})}
                 className={`flex flex-1 flex-col items-center gap-0.5 rounded-lg px-2 py-1 text-[11px] font-medium ${
                   active
                     ? 'text-lx-accent-ink'
@@ -423,6 +430,7 @@ export function DashboardShell({
                     <Link
                       key={item.href}
                       href={item.href}
+                      {...(item.external ? { target: '_blank', rel: 'noopener noreferrer' } : {})}
                       onClick={() => setMoreOpen(false)}
                       className="flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-medium text-slate-700 hover:bg-slate-100 dark:text-slate-200 dark:hover:bg-lx-surface-hover"
                     >

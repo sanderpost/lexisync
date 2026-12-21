@@ -67,7 +67,7 @@ export function PaneSplitter({
       onPointerDown={onPointerDown}
       onPointerMove={onPointerMove}
       onPointerUp={onPointerUp}
-      className="group relative w-1 shrink-0 cursor-col-resize bg-lx-line/60 outline-none hover:bg-lx-accent/40 focus-visible:bg-lx-accent"
+      className="group relative w-1 shrink-0 cursor-col-resize bg-lx-line outline-none hover:bg-lx-accent/40 focus-visible:bg-lx-accent"
     >
       <span className="absolute inset-y-0 -left-1 -right-1" aria-hidden />
     </div>

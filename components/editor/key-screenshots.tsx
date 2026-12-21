@@ -157,7 +157,7 @@ function ShotView({
             type="button"
             data-testid="shot-clear"
             onClick={() => onRect(null)}
-            className="rounded bg-white/10 dark:bg-lx-surface/10 px-2 py-1 hover:bg-white/20"
+            className="rounded bg-white/10 dark:bg-slate-900/40 px-2 py-1 hover:bg-white/20"
           >
             {t('shotsClearRect')}
           </button>
@@ -166,7 +166,7 @@ function ShotView({
           type="button"
           data-testid="shot-unlink"
           onClick={onUnlink}
-          className="rounded bg-white/10 dark:bg-lx-surface/10 px-2 py-1 hover:bg-white/20"
+          className="rounded bg-white/10 dark:bg-slate-900/40 px-2 py-1 hover:bg-white/20"
         >
           {t('shotsUnlink')}
         </button>
