@@ -55,7 +55,7 @@ Expected (from `proxy.ts`, `lib/csp.ts` and `next.config.ts`):
   only when the request reached it over https, directly or with `X-Forwarded-Proto: https`.
   If it is missing, the proxy is probably not forwarding `X-Forwarded-Proto: https`.
 - Also present: `X-Content-Type-Options: nosniff`, `Referrer-Policy: strict-origin-when-cross-origin`,
-  `X-Frame-Options: DENY`, `Permissions-Policy: camera=(), microphone=(), geolocation=(), interest-cohort=()`.
+  `X-Frame-Options: DENY`, `Permissions-Policy: camera=(), microphone=(), geolocation=()`.
 - Each header appears once. A proxy that adds its own CSP or HSTS must not produce a second,
   conflicting value.
 
