@@ -13,14 +13,18 @@ export function DiffText({ diff }: { diff: DiffSegment[] }) {
         d.op === 'eq' ? (
           <span key={i}>{d.text}</span>
         ) : d.op === 'del' ? (
-          <del key={i} data-testid="diff-del" className="bg-rose-50 text-rose-700">
+          <del
+            key={i}
+            data-testid="diff-del"
+            className="bg-rose-50 text-rose-700 dark:bg-rose-950/50 dark:text-rose-300"
+          >
             {d.text}
           </del>
         ) : (
           <ins
             key={i}
             data-testid="diff-add"
-            className="bg-emerald-50 text-emerald-800 no-underline"
+            className="bg-emerald-50 text-emerald-800 dark:bg-emerald-950/50 dark:text-emerald-300 no-underline"
           >
             {d.text}
           </ins>
@@ -50,31 +54,39 @@ export function KeyHistoryPanel({
 }) {
   const t = useEditorT();
   const locale = useEditorLocale();
-  if (!lang) return <p className="text-slate-500">{t('historyPickRow')}</p>;
-  if (error) return <p className="text-rose-700">{t('historyError')}</p>;
-  if (!entries) return <p className="text-slate-500">{loading ? t('historyLoading') : ''}</p>;
-  if (!entries.length) return <p className="text-slate-500">{t('historyEmpty', { lang })}</p>;
+  if (!lang) return <p className="text-slate-500 dark:text-slate-400">{t('historyPickRow')}</p>;
+  if (error) return <p className="text-rose-700 dark:text-rose-300">{t('historyError')}</p>;
+  if (!entries)
+    return (
+      <p className="text-slate-500 dark:text-slate-400">{loading ? t('historyLoading') : ''}</p>
+    );
+  if (!entries.length)
+    return <p className="text-slate-500 dark:text-slate-400">{t('historyEmpty', { lang })}</p>;
   return (
     <ol data-testid="key-history" aria-label={t('historyLabel', { lang })} className="space-y-3">
       {entries.map((e) => (
         <li key={e.id} data-testid="history-entry" data-revision={e.revision} className="text-sm">
-          <div className="flex items-center gap-2 text-[11px] text-slate-500">
+          <div className="flex items-center gap-2 text-[11px] text-slate-500 dark:text-slate-400">
             <span className="font-mono">#{e.revision}</span>
             <span>{e.actorEmail ?? t('historyNoAuthor')}</span>
-            <span className="rounded bg-slate-100 px-1">{originLabel(t, e.origin)}</span>
+            <span className="rounded bg-slate-100 px-1 dark:bg-lx-surface-subtle">
+              {originLabel(t, e.origin)}
+            </span>
             <time dateTime={e.createdAt}>{new Date(e.createdAt).toLocaleString(locale)}</time>
           </div>
-          <div className="mt-0.5 rounded bg-slate-50 p-1.5">
+          <div className="mt-0.5 rounded bg-slate-50 p-1.5 dark:bg-lx-surface-subtle">
             <DiffText diff={e.diff} />
           </div>
           {e.current ? (
-            <span className="text-[11px] text-slate-500">{t('historyCurrent')}</span>
+            <span className="text-[11px] text-slate-500 dark:text-slate-400">
+              {t('historyCurrent')}
+            </span>
           ) : (
             <button
               type="button"
               data-testid="history-restore"
               onClick={() => onRestore(e)}
-              className="text-[11px] text-lx-accent hover:underline"
+              className="text-[11px] text-lx-accent-ink hover:underline"
             >
               {t('historyRestore')}
             </button>

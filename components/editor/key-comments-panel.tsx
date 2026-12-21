@@ -44,7 +44,7 @@ export function KeyCommentsPanel({
     setFailed(null);
   }, [keyId]);
 
-  if (!keyId) return <p className="text-slate-500">{t('commentsPickKey')}</p>;
+  if (!keyId) return <p className="text-slate-500 dark:text-slate-400">{t('commentsPickKey')}</p>;
   const langScope = lang && lang !== source ? lang : null;
 
   async function post() {
@@ -74,8 +74,10 @@ export function KeyCommentsPanel({
 
   return (
     <div data-testid="key-comments" className="space-y-3 text-sm">
-      {error && <p className="text-rose-700">{t('commentsError')}</p>}
-      {comments && comments.length === 0 && <p className="text-slate-500">{t('commentsEmpty')}</p>}
+      {error && <p className="text-rose-700 dark:text-rose-300">{t('commentsError')}</p>}
+      {comments && comments.length === 0 && (
+        <p className="text-slate-500 dark:text-slate-400">{t('commentsEmpty')}</p>
+      )}
       {comments && comments.length > 0 && (
         <ol className="space-y-2">
           {comments.map((c) => (
@@ -85,11 +87,11 @@ export function KeyCommentsPanel({
               data-resolved={c.resolvedAt ? 'true' : 'false'}
               className={`rounded border border-lx-line p-2 ${c.resolvedAt ? 'opacity-60' : ''}`}
             >
-              <div className="flex flex-wrap items-center gap-2 text-[11px] text-slate-500">
-                <span className="font-medium text-slate-700">
+              <div className="flex flex-wrap items-center gap-2 text-[11px] text-slate-500 dark:text-slate-400">
+                <span className="font-medium text-slate-700 dark:text-slate-200">
                   {c.author?.name || c.author?.email || t('historyNoAuthor')}
                 </span>
-                <span className="rounded bg-slate-100 px-1">
+                <span className="rounded bg-slate-100 px-1 dark:bg-lx-surface-subtle">
                   {c.languageCode ?? t('commentsWholeKey')}
                 </span>
                 <time dateTime={c.createdAt}>{new Date(c.createdAt).toLocaleString(locale)}</time>
@@ -114,7 +116,7 @@ export function KeyCommentsPanel({
                         setEditing(null);
                       }
                     }}
-                    className="w-full rounded border border-lx-line px-2 py-1 text-sm"
+                    className="w-full rounded border border-lx-line bg-white px-2 py-1 text-sm text-lx-ink placeholder:text-slate-400 dark:bg-lx-surface-subtle dark:placeholder:text-slate-500"
                   />
                   <button
                     type="button"
@@ -134,7 +136,7 @@ export function KeyCommentsPanel({
                     type="button"
                     data-testid="comment-edit"
                     onClick={() => setEditing({ id: c.id, body: c.body })}
-                    className="text-lx-accent hover:underline"
+                    className="text-lx-accent-ink hover:underline"
                   >
                     {t('commentsEdit')}
                   </button>
@@ -143,7 +145,7 @@ export function KeyCommentsPanel({
                   type="button"
                   data-testid="comment-resolve"
                   onClick={() => void toggle(c)}
-                  className="text-lx-accent hover:underline"
+                  className="text-lx-accent-ink hover:underline"
                 >
                   {c.resolvedAt ? t('commentsReopen') : t('commentsResolve')}
                 </button>
@@ -152,7 +154,7 @@ export function KeyCommentsPanel({
                     type="button"
                     data-testid="comment-delete"
                     onClick={() => void remove(c)}
-                    className="text-rose-700 hover:underline"
+                    className="text-rose-700 dark:text-rose-300 hover:underline"
                   >
                     {t('commentsDelete')}
                   </button>
@@ -182,7 +184,7 @@ export function KeyCommentsPanel({
               void post();
             }
           }}
-          className="w-full rounded border border-lx-line px-2 py-1 text-sm"
+          className="w-full rounded border border-lx-line bg-white px-2 py-1 text-sm text-lx-ink placeholder:text-slate-400 dark:bg-lx-surface-subtle dark:placeholder:text-slate-500"
         />
         <div className="flex items-center gap-2">
           {langScope && (
@@ -191,7 +193,7 @@ export function KeyCommentsPanel({
               aria-label={t('commentsScope')}
               value={scope}
               onChange={(e) => setScope(e.target.value as 'key' | 'lang')}
-              className="rounded border border-lx-line px-1 py-0.5 text-xs"
+              className="rounded border border-lx-line bg-white px-1 py-0.5 text-xs text-lx-ink dark:bg-lx-surface-subtle"
             >
               <option value="key">{t('commentsWholeKey')}</option>
               <option value="lang">{t('commentsOnlyLang', { lang: langScope })}</option>
@@ -205,7 +207,7 @@ export function KeyCommentsPanel({
           >
             {t('commentsPost')}
           </button>
-          <span role="status" className="text-xs text-rose-700">
+          <span role="status" className="text-xs text-rose-700 dark:text-rose-300">
             {failed === 'delete' ? t('commentsDeleteFailed') : failed ? t('commentsFailed') : ''}
           </span>
         </div>

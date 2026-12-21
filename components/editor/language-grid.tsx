@@ -927,7 +927,7 @@ export function LanguageGrid(props: LanguageGridProps) {
               <div
                 role="row"
                 aria-rowindex={1}
-                className="sticky top-0 z-20 grid border-b border-lx-line bg-slate-50 text-xs font-medium text-slate-600"
+                className="sticky top-0 z-20 grid border-b border-lx-line bg-slate-50 text-xs font-medium text-slate-600 dark:bg-lx-surface-subtle dark:text-slate-300"
                 style={{
                   gridTemplateColumns: `${props.keyColumnWidth}px 1fr`,
                   height: GRID_HEADER_HEIGHT,
@@ -935,7 +935,7 @@ export function LanguageGrid(props: LanguageGridProps) {
               >
                 <div
                   role="columnheader"
-                  className="sticky left-0 flex items-center bg-slate-50 px-3"
+                  className="sticky left-0 flex items-center bg-slate-50 px-3 dark:bg-lx-surface-subtle"
                 >
                   <span className="flex-1">{t('colKey')}</span>
                 </div>
@@ -953,7 +953,7 @@ export function LanguageGrid(props: LanguageGridProps) {
                   {pluralGaps > 0 && (
                     <span
                       data-testid="plural-gap-count"
-                      className="ml-2 whitespace-nowrap rounded bg-amber-50 px-1 text-[11px] font-medium text-amber-900"
+                      className="ml-2 whitespace-nowrap rounded bg-amber-50 px-1 text-[11px] font-medium text-amber-900 dark:bg-amber-950/60 dark:text-amber-200"
                     >
                       {t('pluralGapCount', { count: pluralGaps })}
                     </span>
@@ -1019,7 +1019,10 @@ export function LanguageGrid(props: LanguageGridProps) {
               </div>
               {loadingMore && (
                 // Visual only: a grid may only hold rows (ED-20).
-                <p aria-hidden="true" className="px-3 py-2 text-xs text-slate-500">
+                <p
+                  aria-hidden="true"
+                  className="px-3 py-2 text-xs text-slate-500 dark:text-slate-400"
+                >
                   {t('loadMore')}
                 </p>
               )}
@@ -1053,7 +1056,7 @@ function IcuText({ text }: { text: string }) {
             key={i}
             data-testid="icu-token"
             title={t('icuLegend')}
-            className="font-mono text-[12px] text-sky-700"
+            className="font-mono text-[12px] text-sky-700 dark:text-sky-300"
           >
             {seg.text}
           </span>
@@ -1074,7 +1077,7 @@ function Chips({ text }: { text: string }) {
           <span
             key={i}
             data-testid="value-chip"
-            className="mx-px rounded border border-violet-200 bg-violet-50 px-1 font-mono text-[12px] text-violet-800"
+            className="mx-px rounded border border-violet-200 bg-violet-50 px-1 font-mono text-[12px] text-violet-800 dark:border-violet-800/60 dark:bg-violet-950/60 dark:text-violet-300"
           >
             {part.text}
           </span>
@@ -1131,7 +1134,7 @@ function GroupRow({
       data-testid="namespace-group"
       data-namespace={item.name}
       onFocus={onFocusRow}
-      className="flex items-center gap-2 border-b border-lx-line bg-slate-100 px-2 text-xs font-medium text-slate-700 outline-none focus:ring-2 focus:ring-inset focus:ring-sky-500"
+      className="flex items-center gap-2 border-b border-lx-line bg-slate-100 px-2 text-xs font-medium text-slate-700 outline-none focus:ring-2 focus:ring-inset focus:ring-sky-500 dark:bg-lx-surface-subtle dark:text-slate-200"
       style={{ height: GROUP_HEIGHT }}
     >
       <div role="gridcell" aria-colindex={1} aria-colspan={2} className="flex items-center gap-2">
@@ -1141,12 +1144,14 @@ function GroupRow({
           aria-label={item.name}
           aria-expanded={!item.collapsed}
           onClick={onToggle}
-          className="w-4 text-slate-500"
+          className="w-4 text-slate-500 dark:text-slate-400"
         >
           {item.collapsed ? '▸' : '▾'}
         </button>
         <span className="font-mono">{item.name}</span>
-        <span className="text-slate-600">{t('keysCount', { count: item.count })}</span>
+        <span className="text-slate-600 dark:text-slate-400">
+          {t('keysCount', { count: item.count })}
+        </span>
       </div>
     </div>
   );
@@ -1206,7 +1211,7 @@ const KeyBlock = memo(function KeyBlock(p: KeyBlockProps) {
       aria-label={key.identifier}
       data-testid="key-block"
       data-key-id={key.id}
-      className="grid border-b border-slate-200"
+      className="grid border-b border-slate-200 dark:border-lx-line"
       style={{ gridTemplateColumns: `${p.keyColumnWidth}px 1fr` }}
     >
       {/* ED-20: the key column is visual (a "rowspan" over the language rows);
@@ -1214,7 +1219,7 @@ const KeyBlock = memo(function KeyBlock(p: KeyBlockProps) {
       <div
         id={keyColumnId(key.id)}
         aria-hidden="true"
-        className="sticky left-0 z-10 border-r border-slate-200 bg-white"
+        className="sticky left-0 z-10 border-r border-slate-200 bg-white dark:border-lx-line dark:bg-lx-surface"
       >
         <div className="sticky px-3 py-1.5" style={{ top: GRID_HEADER_HEIGHT }}>
           <div className="flex items-start gap-1.5">
@@ -1233,7 +1238,7 @@ const KeyBlock = memo(function KeyBlock(p: KeyBlockProps) {
               />
             )}
             <div
-              className="break-all font-mono text-xs text-slate-800"
+              className="break-all font-mono text-xs text-slate-800 dark:text-slate-100"
               data-testid="key-identifier"
             >
               {key.identifier}
@@ -1243,7 +1248,7 @@ const KeyBlock = memo(function KeyBlock(p: KeyBlockProps) {
             <span
               data-testid="variant-badge"
               title={t('variantBadgeHint')}
-              className="mt-0.5 mr-1 inline-block rounded bg-pink-50 px-1 text-[11px] text-pink-800"
+              className="mt-0.5 mr-1 inline-block rounded bg-pink-50 px-1 text-[11px] text-pink-800 dark:bg-pink-950/60 dark:text-pink-300"
             >
               {t('variantBadge')}
             </span>
@@ -1252,7 +1257,7 @@ const KeyBlock = memo(function KeyBlock(p: KeyBlockProps) {
             <span
               data-testid="plural-badge"
               title={t('pluralBadgeHint')}
-              className="mt-0.5 mr-1 inline-block rounded bg-violet-50 px-1 text-[11px] text-violet-800"
+              className="mt-0.5 mr-1 inline-block rounded bg-violet-50 px-1 text-[11px] text-violet-800 dark:bg-violet-950/60 dark:text-violet-300"
             >
               {pluralOf(key)!.group.ordinal ? t('ordinalBadge') : t('pluralBadge')}
             </span>
@@ -1260,22 +1265,28 @@ const KeyBlock = memo(function KeyBlock(p: KeyBlockProps) {
           {(key.duplicates ?? 0) > 1 && (
             <span
               data-testid="dup-badge"
-              className="mt-0.5 inline-block rounded bg-amber-50 px-1 text-[11px] text-amber-800"
+              className="mt-0.5 inline-block rounded bg-amber-50 px-1 text-[11px] text-amber-800 dark:bg-amber-950/60 dark:text-amber-200"
             >
               {t('dupBadge', { n: key.duplicates! })}
             </span>
           )}
           {showMeta && (
-            <div data-testid="key-meta" className="mt-1 space-y-1 text-[11px] text-slate-500">
+            <div
+              data-testid="key-meta"
+              className="mt-1 space-y-1 text-[11px] text-slate-500 dark:text-slate-400"
+            >
               {key.description && <p className="line-clamp-2">{key.description}</p>}
               <div className="flex flex-wrap gap-1">
                 {key.maxLength ? (
-                  <span className="rounded bg-slate-100 px-1 text-slate-600">
+                  <span className="rounded bg-slate-100 px-1 text-slate-600 dark:bg-lx-surface-subtle dark:text-slate-300">
                     {t('maxLengthShort', { n: key.maxLength })}
                   </span>
                 ) : null}
                 {(key.tags || []).map((t) => (
-                  <span key={t} className="rounded bg-sky-50 px-1 text-sky-700">
+                  <span
+                    key={t}
+                    className="rounded bg-sky-50 px-1 text-sky-700 dark:bg-sky-950/60 dark:text-sky-300"
+                  >
                     {t}
                   </span>
                 ))}
@@ -1429,16 +1440,24 @@ const LanguageRow = memo(function LanguageRow({
       }}
       onDoubleClick={() => onStartEdit(row.lang)}
       className={`border-l-[3px] ${failed ? 'border-l-rose-600' : STRIP[status]} px-3 ${pad} outline-none focus:ring-2 focus:ring-inset focus:ring-sky-500 ${
-        failed ? 'bg-rose-50' : selected ? 'bg-sky-50' : isSource ? 'bg-slate-50' : 'bg-white'
-      } ${row.kind === 'outside' ? 'opacity-75' : ''} border-b border-b-slate-100 last:border-b-0`}
+        failed
+          ? 'bg-rose-50 dark:bg-rose-950/40'
+          : selected
+            ? 'bg-sky-50 dark:bg-sky-950/40'
+            : isSource
+              ? 'bg-slate-50 dark:bg-lx-surface-subtle/60'
+              : 'bg-white dark:bg-lx-surface'
+      } ${row.kind === 'outside' ? 'opacity-75' : ''} border-b border-b-slate-100 last:border-b-0 dark:border-b-lx-line/60`}
     >
       <div role="gridcell" aria-colindex={2}>
         {view.chrome && (
           <div
-            className="mb-0.5 flex items-center gap-2 text-[11px] text-slate-500"
+            className="mb-0.5 flex items-center gap-2 text-[11px] text-slate-500 dark:text-slate-400"
             data-testid="row-chrome"
           >
-            <span className="font-mono font-medium text-slate-700">{row.lang}</span>
+            <span className="font-mono font-medium text-slate-700 dark:text-slate-200">
+              {row.lang}
+            </span>
             <span
               className={`inline-block h-2 w-2 rounded-full ${DOT[status]}`}
               title={t(`status.${status}`)}
@@ -1446,10 +1465,15 @@ const LanguageRow = memo(function LanguageRow({
               role="img"
             />
             {isSource && (
-              <span className="rounded bg-slate-200 px-1 text-slate-600">{t('sourceLabel')}</span>
+              <span className="rounded bg-slate-200 px-1 text-slate-600 dark:bg-lx-surface-subtle dark:text-slate-300">
+                {t('sourceLabel')}
+              </span>
             )}
             {readOnly && (
-              <span data-testid="row-readonly" className="rounded bg-slate-200 px-1 text-slate-600">
+              <span
+                data-testid="row-readonly"
+                className="rounded bg-slate-200 px-1 text-slate-600 dark:bg-lx-surface-subtle dark:text-slate-300"
+              >
                 {t('readOnlyLabel')}
               </span>
             )}
@@ -1472,7 +1496,7 @@ const LanguageRow = memo(function LanguageRow({
                 role="img"
                 aria-label={t('rowComments', { count: openComments })}
                 title={t('rowComments', { count: openComments })}
-                className="text-sky-700"
+                className="text-sky-700 dark:text-sky-300"
               >
                 💬 {openComments}
               </span>
@@ -1481,9 +1505,9 @@ const LanguageRow = memo(function LanguageRow({
               data-testid="char-count"
               className={
                 flags.lengthState === 'over'
-                  ? 'text-rose-600'
+                  ? 'text-rose-600 dark:text-rose-400'
                   : flags.lengthState === 'warn'
-                    ? 'text-amber-600'
+                    ? 'text-amber-600 dark:text-amber-400'
                     : ''
               }
             >
@@ -1495,7 +1519,11 @@ const LanguageRow = memo(function LanguageRow({
                 role="img"
                 aria-label={flags.placeholdersOk ? t('placeholdersOk') : t('placeholdersBad')}
                 title={flags.placeholdersOk ? t('placeholdersOk') : t('placeholdersBad')}
-                className={flags.placeholdersOk ? 'text-emerald-600' : 'text-rose-600'}
+                className={
+                  flags.placeholdersOk
+                    ? 'text-emerald-600 dark:text-emerald-400'
+                    : 'text-rose-600 dark:text-rose-400'
+                }
               >
                 {flags.placeholdersOk ? '{✓}' : '{✗}'}
               </span>
@@ -1516,7 +1544,7 @@ const LanguageRow = memo(function LanguageRow({
                 data-testid="flag-issue"
                 aria-label={t('flagIssue')}
                 title={t('flagIssue')}
-                className="text-rose-600"
+                className="text-rose-600 dark:text-rose-400"
               >
                 ⚠
               </span>
@@ -1527,7 +1555,7 @@ const LanguageRow = memo(function LanguageRow({
                 data-testid="flag-over-length"
                 aria-label={t('flagOverLength')}
                 title={t('flagOverLength')}
-                className="text-rose-600"
+                className="text-rose-600 dark:text-rose-400"
               >
                 ⤢
               </span>
@@ -1557,7 +1585,9 @@ const LanguageRow = memo(function LanguageRow({
                     switchTab(keyData.id, row.lang, { variant: v });
                   }}
                   className={`rounded px-1.5 ${
-                    on ? 'bg-pink-600 text-white' : 'bg-slate-100 text-slate-700 hover:bg-slate-200'
+                    on
+                      ? 'bg-pink-600 text-white'
+                      : 'bg-slate-100 text-slate-700 hover:bg-slate-200 dark:bg-lx-surface-subtle dark:text-slate-200 dark:hover:bg-lx-surface-hover'
                   }`}
                 >
                   {variantName(t, v)}
@@ -1595,7 +1625,7 @@ const LanguageRow = memo(function LanguageRow({
                   className={`rounded px-1.5 font-mono ${
                     on
                       ? 'bg-violet-600 text-white'
-                      : 'bg-slate-100 text-slate-700 hover:bg-slate-200'
+                      : 'bg-slate-100 text-slate-700 hover:bg-slate-200 dark:bg-lx-surface-subtle dark:text-slate-200 dark:hover:bg-lx-surface-hover'
                   } ${!filled && required && !on ? 'ring-1 ring-inset ring-amber-400' : ''} ${
                     required ? '' : 'italic'
                   }`}
@@ -1610,7 +1640,7 @@ const LanguageRow = memo(function LanguageRow({
           <span
             data-testid="missing-plural"
             title={t('pluralMissingHint')}
-            className="mb-0.5 inline-block rounded bg-amber-50 px-1 text-[11px] font-medium text-amber-900"
+            className="mb-0.5 inline-block rounded bg-amber-50 px-1 text-[11px] font-medium text-amber-900 dark:bg-amber-950/60 dark:text-amber-200"
           >
             {missingLabel}
           </span>
@@ -1630,7 +1660,7 @@ const LanguageRow = memo(function LanguageRow({
           <div className="relative">
             <p
               data-testid="row-value"
-              className={`whitespace-pre-wrap break-words ${isSource ? 'text-slate-600' : 'text-slate-900'} ${
+              className={`whitespace-pre-wrap break-words ${isSource ? 'text-slate-600 dark:text-slate-300' : 'text-slate-900 dark:text-lx-ink'} ${
                 clamped ? 'line-clamp-3' : ''
               }`}
             >
@@ -1656,16 +1686,19 @@ const LanguageRow = memo(function LanguageRow({
               )}
             </p>
             {clamped && likelyOverflows(value) && (
-              <div className="pointer-events-none absolute inset-x-0 bottom-0 h-4 bg-gradient-to-t from-white" />
+              <div className="pointer-events-none absolute inset-x-0 bottom-0 h-4 bg-gradient-to-t from-white dark:from-lx-surface" />
             )}
           </div>
         ) : (
-          <p data-testid="row-placeholder" className="italic text-slate-600">
+          <p data-testid="row-placeholder" className="italic text-slate-600 dark:text-slate-400">
             {readOnly ? t('emptyReadOnly') : isSource ? t('emptySource') : t('emptyTarget')}
           </p>
         )}
         {plural && (focused || editing) && (
-          <p data-testid="plural-preview" className="mt-1 text-[11px] text-slate-500">
+          <p
+            data-testid="plural-preview"
+            className="mt-1 text-[11px] text-slate-500 dark:text-slate-400"
+          >
             {t('pluralPreview')}{' '}
             {pluralPreview(
               row.lang,
@@ -1680,7 +1713,7 @@ const LanguageRow = memo(function LanguageRow({
           <ul
             data-testid="glossary-hints"
             aria-label={t('glossaryHints')}
-            className="mt-1 space-y-0.5 text-[11px] text-sky-800"
+            className="mt-1 space-y-0.5 text-[11px] text-sky-800 dark:text-sky-300"
           >
             {hints.map((term) => (
               <li key={term.id}>
@@ -1696,7 +1729,11 @@ const LanguageRow = memo(function LanguageRow({
                 key={`${f.code}-${i}`}
                 data-code={f.code}
                 data-severity={f.severity}
-                className={f.severity === 'error' ? 'text-rose-700' : 'text-amber-700'}
+                className={
+                  f.severity === 'error'
+                    ? 'text-rose-700 dark:text-rose-300'
+                    : 'text-amber-700 dark:text-amber-300'
+                }
               >
                 {f.severity === 'error' ? '✗ ' : '! '}
                 {findingMessage(t, f)}
@@ -1710,7 +1747,7 @@ const LanguageRow = memo(function LanguageRow({
             role="group"
             aria-label={t('conflictLabel')}
             data-testid="conflict-popover"
-            className="mt-1 rounded border border-amber-300 bg-amber-50 p-2 text-[12px] text-amber-900"
+            className="mt-1 rounded border border-amber-300 bg-amber-50 p-2 text-[12px] text-amber-900 dark:border-amber-800/60 dark:bg-amber-950/50 dark:text-amber-200"
           >
             <p role="alert">{conflictTitleText(t, save.conflict.author)}</p>
             <p className="mt-1">
@@ -1731,7 +1768,7 @@ const LanguageRow = memo(function LanguageRow({
                   key={choice}
                   type="button"
                   data-testid={`conflict-${choice}`}
-                  className="rounded border border-amber-400 bg-white px-2 py-0.5 hover:bg-amber-100"
+                  className="rounded border border-amber-400 bg-white px-2 py-0.5 hover:bg-amber-100 dark:border-amber-700 dark:bg-lx-surface dark:text-amber-100 dark:hover:bg-amber-900/50"
                   onClick={(e) => {
                     e.stopPropagation();
                     onResolve(row.lang, choice);
@@ -1747,7 +1784,7 @@ const LanguageRow = memo(function LanguageRow({
           <p
             data-testid="save-indicator"
             role={failed ? 'alert' : undefined}
-            className={`mt-0.5 text-[11px] ${failed ? 'text-rose-700' : 'text-slate-500'}`}
+            className={`mt-0.5 text-[11px] ${failed ? 'text-rose-700 dark:text-rose-300' : 'text-slate-500 dark:text-slate-400'}`}
           >
             {save.state === 'pending'
               ? t('saving')
@@ -1855,7 +1892,7 @@ function TextareaEditor({
         }
       }}
       onBlur={() => finish('blur')}
-      className="w-full resize-none rounded border border-sky-400 bg-white px-1.5 py-1 text-sm outline-none"
+      className="w-full resize-none rounded border border-sky-400 bg-white px-1.5 py-1 text-sm text-lx-ink outline-none dark:border-sky-500 dark:bg-lx-surface"
     />
   );
 }

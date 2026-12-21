@@ -24,15 +24,15 @@ export function BulkBar({
   const t = useEditorT();
   const [tag, setTag] = useState('');
   const btn =
-    'rounded border border-lx-line bg-white px-2 py-0.5 hover:border-lx-accent disabled:opacity-50';
+    'rounded border border-lx-line bg-white px-2 py-0.5 text-lx-ink hover:border-lx-accent hover:bg-slate-50 disabled:opacity-50 dark:bg-lx-surface dark:hover:bg-lx-surface-hover';
   return (
     <div
       role="toolbar"
       aria-label={selectionLongText(t, pairs, keys)}
       data-testid="bulk-bar"
-      className="flex flex-wrap items-center gap-2 border-b border-lx-line bg-sky-50 px-3 py-1.5 text-[12px]"
+      className="flex flex-wrap items-center gap-2 border-b border-lx-line bg-sky-50 px-3 py-1.5 text-[12px] dark:bg-sky-950/40"
     >
-      <span data-testid="bulk-count" className="font-medium text-slate-700">
+      <span data-testid="bulk-count" className="font-medium text-slate-700 dark:text-slate-200">
         {selectionLongText(t, pairs, keys)}
       </span>
       <button type="button" className={btn} disabled={busy} onClick={() => onAction('approve')}>
@@ -74,7 +74,7 @@ export function BulkBar({
           value={tag}
           placeholder={t('bulkTagPlaceholder')}
           onChange={(e) => setTag(e.target.value)}
-          className="w-24 rounded border border-lx-line bg-white px-1 py-0.5 placeholder:text-slate-600"
+          className="w-24 rounded border border-lx-line bg-white px-1 py-0.5 text-lx-ink placeholder:text-slate-600 dark:bg-lx-surface-subtle dark:placeholder:text-slate-400"
         />
         <button type="submit" className={btn} disabled={busy || !tag.trim()}>
           {t('bulkTag')}

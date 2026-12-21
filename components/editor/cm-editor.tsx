@@ -58,7 +58,7 @@ class ChipWidget extends WidgetType {
   toDOM() {
     const el = document.createElement('span');
     el.className =
-      'lx-chip mx-px rounded border border-violet-300 bg-violet-50 px-1 font-mono text-[12px] text-violet-800';
+      'lx-chip mx-px rounded border border-violet-300 bg-violet-50 px-1 font-mono text-[12px] text-violet-800 dark:border-violet-700 dark:bg-violet-950/60 dark:text-violet-300';
     el.dataset.testid = 'placeholder-chip';
     el.textContent = this.text;
     return el;
@@ -89,7 +89,11 @@ export const placeholderChips = ViewPlugin.fromClass(
 );
 
 const theme = EditorView.theme({
-  '&': { fontSize: '14px', backgroundColor: 'white' },
+  '&': { fontSize: '14px', backgroundColor: 'var(--lx-surface)', color: 'var(--lx-ink)' },
+  '.cm-cursor, .cm-dropCursor': { borderLeftColor: 'var(--lx-ink)' },
+  '&.cm-focused .cm-selectionBackground, .cm-selectionBackground, .cm-content ::selection': {
+    backgroundColor: 'var(--lx-accent-soft)',
+  },
   '&.cm-focused': { outline: 'none' },
   '.cm-content': { padding: '4px 6px', lineHeight: '1.5', fontFamily: 'inherit' },
   // Auto-grow up to 12 lines, then scroll.
@@ -217,7 +221,7 @@ export default function CmEditor({
     <div
       ref={host}
       data-testid="row-editor"
-      className="rounded border border-sky-400 focus-within:ring-1 focus-within:ring-sky-400"
+      className="rounded border border-sky-400 focus-within:ring-1 focus-within:ring-sky-400 dark:border-sky-500 dark:focus-within:ring-sky-500"
     />
   );
 }

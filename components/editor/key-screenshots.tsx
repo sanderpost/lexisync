@@ -142,7 +142,7 @@ function ShotView({
       aria-modal="true"
       aria-label={t('shots')}
       data-testid="shot-view"
-      className="fixed inset-0 z-50 flex flex-col items-center justify-center gap-2 bg-slate-900/80 p-6"
+      className="fixed inset-0 z-50 flex flex-col items-center justify-center gap-2 bg-slate-900/80 dark:bg-slate-950/85 p-6"
       onKeyDown={(e) => {
         if (e.key === 'Escape') {
           e.stopPropagation();
@@ -258,17 +258,17 @@ export function KeyScreenshots({ projectId, keyId }: { projectId: string; keyId:
         setOver(false);
         void take(e.dataTransfer.files);
       }}
-      className={`rounded border border-dashed p-2 outline-none focus:ring-1 focus:ring-lx-accent ${over ? 'border-lx-accent bg-indigo-50' : 'border-lx-line'}`}
+      className={`rounded border border-dashed p-2 outline-none focus:ring-1 focus:ring-lx-accent ${over ? 'border-lx-accent bg-indigo-50 dark:bg-indigo-950/40' : 'border-lx-line'}`}
     >
-      <h3 className="text-xs text-slate-500" title={t('shotsHint')}>
+      <h3 className="text-xs text-slate-500 dark:text-slate-400" title={t('shotsHint')}>
         {t('shots')}
       </h3>
       {shots.error ? (
-        <p className="mt-1 text-xs text-rose-700">{t('shotsError')}</p>
+        <p className="mt-1 text-xs text-rose-700 dark:text-rose-300">{t('shotsError')}</p>
       ) : shots.list === null ? (
-        <p className="mt-1 text-xs text-slate-600">…</p>
+        <p className="mt-1 text-xs text-slate-600 dark:text-slate-300">…</p>
       ) : shots.list.length === 0 ? (
-        <p className="mt-1 text-xs text-slate-600">{t('shotsEmpty')}</p>
+        <p className="mt-1 text-xs text-slate-600 dark:text-slate-300">{t('shotsEmpty')}</p>
       ) : (
         <ul className="mt-1 grid grid-cols-2 gap-2">
           {shots.list.map((s) => (
@@ -279,7 +279,7 @@ export function KeyScreenshots({ projectId, keyId }: { projectId: string; keyId:
                 data-id={s.id}
                 title={`${t('shotsOpen')} (${s.width}×${s.height})`}
                 onClick={() => setOpen(s.id)}
-                className="relative block w-full overflow-hidden rounded border border-lx-line bg-slate-50"
+                className="relative block w-full overflow-hidden rounded border border-lx-line bg-slate-50 dark:bg-lx-surface-subtle"
               >
                 <img src={s.url} alt="" loading="lazy" className="block w-full" />
                 <Highlight rect={s.rect} />
@@ -289,7 +289,7 @@ export function KeyScreenshots({ projectId, keyId }: { projectId: string; keyId:
                 data-testid="shot-unlink"
                 data-id={s.id}
                 onClick={() => void shots.unlink(s.id).then((ok) => done(ok))}
-                className="w-full rounded border border-lx-line px-2 py-0.5 text-xs text-rose-700 hover:bg-rose-50"
+                className="w-full rounded border border-lx-line px-2 py-0.5 text-xs text-rose-700 hover:bg-rose-50 dark:text-rose-300 dark:hover:bg-rose-950/50"
               >
                 {t('shotsUnlink')}
               </button>
@@ -297,7 +297,7 @@ export function KeyScreenshots({ projectId, keyId }: { projectId: string; keyId:
           ))}
         </ul>
       )}
-      <p className="mt-1 text-[11px] text-slate-600">{t('shotsHint')}</p>
+      <p className="mt-1 text-[11px] text-slate-600 dark:text-slate-300">{t('shotsHint')}</p>
       <div className="mt-1 flex flex-wrap items-center gap-2 text-xs">
         <input
           ref={fileRef}
@@ -316,7 +316,7 @@ export function KeyScreenshots({ projectId, keyId }: { projectId: string; keyId:
           data-testid="shot-upload"
           disabled={busy}
           onClick={() => fileRef.current?.click()}
-          className="rounded border border-lx-line px-2 py-0.5 hover:bg-slate-50 disabled:opacity-50"
+          className="rounded border border-lx-line px-2 py-0.5 hover:bg-slate-50 dark:hover:bg-lx-surface-hover disabled:opacity-50"
         >
           {busy ? t('shotsUploading') : t('shotsUpload')}
         </button>
@@ -328,21 +328,23 @@ export function KeyScreenshots({ projectId, keyId }: { projectId: string; keyId:
             if (!all) return done(false);
             setPicker(all.filter((s) => !linked.has(s.id)));
           }}
-          className="rounded border border-lx-line px-2 py-0.5 hover:bg-slate-50"
+          className="rounded border border-lx-line px-2 py-0.5 hover:bg-slate-50 dark:hover:bg-lx-surface-hover"
         >
           {t('shotsLink')}
         </button>
         {msg && (
-          <span role="alert" className="text-rose-700">
+          <span role="alert" className="text-rose-700 dark:text-rose-300">
             {t(MSG_KEY[msg])}
           </span>
         )}
       </div>
       {picker && (
         <div data-testid="shot-picker" className="mt-2 rounded border border-lx-line p-2">
-          <p className="mb-1 text-[11px] text-slate-500">{t('shotsLinkTitle')}</p>
+          <p className="mb-1 text-[11px] text-slate-500 dark:text-slate-400">
+            {t('shotsLinkTitle')}
+          </p>
           {picker.length === 0 ? (
-            <p className="text-xs text-slate-600">{t('shotsLinkNone')}</p>
+            <p className="text-xs text-slate-600 dark:text-slate-300">{t('shotsLinkNone')}</p>
           ) : (
             <ul className="grid grid-cols-3 gap-1">
               {picker.map((s) => (

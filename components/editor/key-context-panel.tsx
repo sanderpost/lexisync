@@ -100,32 +100,36 @@ export function KeyContextPanel({
   return (
     <div data-testid="key-context" className="space-y-3 text-sm">
       <dl className="space-y-1">
-        <dt className="text-xs text-slate-500">{t('ctxKey')}</dt>
+        <dt className="text-xs text-slate-500 dark:text-slate-400">{t('ctxKey')}</dt>
         <dd className="break-all font-mono text-xs">{keyData.identifier}</dd>
-        <dt className="text-xs text-slate-500">{t('ctxNamespace')}</dt>
+        <dt className="text-xs text-slate-500 dark:text-slate-400">{t('ctxNamespace')}</dt>
         <dd className="font-mono text-xs">{keyData.namespace}</dd>
-        <dt className="text-xs text-slate-500">
+        <dt className="text-xs text-slate-500 dark:text-slate-400">
           {t('ctxSource')} ({source}){lang && lang !== source ? ` → ${lang}` : ''}
         </dt>
-        <dd className="whitespace-pre-wrap rounded bg-slate-50 p-2 text-slate-700">
-          {sourceText || <span className="italic text-slate-600">{t('emptySource')}</span>}
+        <dd className="whitespace-pre-wrap rounded bg-slate-50 p-2 text-slate-700 dark:bg-lx-surface-subtle dark:text-slate-200">
+          {sourceText || (
+            <span className="italic text-slate-600 dark:text-slate-300">{t('emptySource')}</span>
+          )}
         </dd>
       </dl>
       {stale && (
         <section
           data-testid="ctx-stale"
-          className="rounded border border-amber-200 bg-amber-50 p-2"
+          className="rounded border border-amber-200 bg-amber-50 p-2 dark:border-amber-800/60 dark:bg-amber-950/50"
         >
-          <h3 className="text-xs font-medium text-amber-900">{t('ctxStale')}</h3>
+          <h3 className="text-xs font-medium text-amber-900 dark:text-amber-200">
+            {t('ctxStale')}
+          </h3>
           {stale.diff ? (
             <p className="mt-1 text-sm">
-              <span className="block text-[11px] text-slate-500">
+              <span className="block text-[11px] text-slate-500 dark:text-slate-400">
                 {t('ctxStaleFrom', { rev: stale.diff.revision })}
               </span>
               <DiffText diff={stale.diff.diff} />
             </p>
           ) : (
-            <p className="mt-1 text-xs text-slate-600">
+            <p className="mt-1 text-xs text-slate-600 dark:text-slate-300">
               {stale.loading ? '…' : t('ctxStaleUnknown')}
             </p>
           )}
@@ -133,13 +137,13 @@ export function KeyContextPanel({
       )}
       {others && others.length > 0 && (
         <section data-testid="ctx-others">
-          <h3 className="text-xs text-slate-500" title={t('ctxOthersHint')}>
+          <h3 className="text-xs text-slate-500 dark:text-slate-400" title={t('ctxOthersHint')}>
             {t('ctxOthers')}
           </h3>
           <ul className="mt-1 space-y-1">
             {others.map((o) => (
               <li key={o.code} data-testid="ctx-other" data-lang={o.code} className="flex gap-2">
-                <span className="w-10 shrink-0 font-mono text-[11px] text-slate-500">
+                <span className="w-10 shrink-0 font-mono text-[11px] text-slate-500 dark:text-slate-400">
                   {o.n !== null ? `${o.n} ` : ''}
                   {o.code}
                 </span>
@@ -149,22 +153,26 @@ export function KeyContextPanel({
                     data-testid="ctx-copy"
                     title={t('ctxCopy', { code: o.code })}
                     onClick={() => onCopy?.(o)}
-                    className="min-w-0 flex-1 whitespace-pre-wrap break-words rounded px-1 text-left hover:bg-slate-100"
+                    className="min-w-0 flex-1 whitespace-pre-wrap break-words rounded px-1 text-left hover:bg-slate-100 dark:hover:bg-lx-surface-hover"
                   >
                     {o.value}
                   </button>
                 ) : (
-                  <span className="flex-1 italic text-slate-600">{t('ctxEmpty')}</span>
+                  <span className="flex-1 italic text-slate-600 dark:text-slate-300">
+                    {t('ctxEmpty')}
+                  </span>
                 )}
                 {o.hidden && (
                   <span className="shrink-0 text-[11px]">
-                    <span className="mr-1 text-slate-600">{t('ctxHiddenLang')}</span>
+                    <span className="mr-1 text-slate-600 dark:text-slate-300">
+                      {t('ctxHiddenLang')}
+                    </span>
                     <button
                       type="button"
                       data-testid="ctx-reveal"
                       title={t('ctxRevealHint')}
                       onClick={() => onReveal?.(o.code)}
-                      className="text-lx-accent hover:underline"
+                      className="text-lx-accent-ink hover:underline"
                     >
                       {t('ctxReveal')}
                     </button>
@@ -183,7 +191,7 @@ export function KeyContextPanel({
           void save();
         }}
       >
-        <label className="block text-xs text-slate-600">
+        <label className="block text-xs text-slate-600 dark:text-slate-300">
           {t('ctxDescription')}
           <textarea
             ref={descRef}
@@ -191,10 +199,10 @@ export function KeyContextPanel({
             value={description}
             onChange={(e) => setDescription(e.target.value)}
             rows={3}
-            className="mt-0.5 w-full rounded border border-lx-line px-2 py-1 text-sm"
+            className="mt-0.5 w-full rounded border border-lx-line bg-white px-2 py-1 text-sm text-lx-ink placeholder:text-slate-400 dark:bg-lx-surface-subtle dark:placeholder:text-slate-500"
           />
         </label>
-        <label className="block text-xs text-slate-600">
+        <label className="block text-xs text-slate-600 dark:text-slate-300">
           {t('ctxMaxLength')}
           <input
             data-testid="ctx-maxLength"
@@ -202,16 +210,16 @@ export function KeyContextPanel({
             min={1}
             value={maxLength}
             onChange={(e) => setMaxLength(e.target.value)}
-            className="mt-0.5 w-full rounded border border-lx-line px-2 py-1 text-sm"
+            className="mt-0.5 w-full rounded border border-lx-line bg-white px-2 py-1 text-sm text-lx-ink placeholder:text-slate-400 dark:bg-lx-surface-subtle dark:placeholder:text-slate-500"
           />
         </label>
-        <label className="block text-xs text-slate-600">
+        <label className="block text-xs text-slate-600 dark:text-slate-300">
           {t('ctxTags')}
           <input
             data-testid="ctx-tags"
             value={tags}
             onChange={(e) => setTags(e.target.value)}
-            className="mt-0.5 w-full rounded border border-lx-line px-2 py-1 text-sm"
+            className="mt-0.5 w-full rounded border border-lx-line bg-white px-2 py-1 text-sm text-lx-ink placeholder:text-slate-400 dark:bg-lx-surface-subtle dark:placeholder:text-slate-500"
           />
         </label>
         <div className="flex items-center gap-2">
@@ -223,7 +231,7 @@ export function KeyContextPanel({
           >
             {t('ctxSave')}
           </button>
-          <span role="status" className="text-xs text-slate-500">
+          <span role="status" className="text-xs text-slate-500 dark:text-slate-400">
             {state === 'saved'
               ? t('ctxSaved')
               : state === 'failed'

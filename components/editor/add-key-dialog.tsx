@@ -92,10 +92,11 @@ export function AddKeyDialog({
 
   const message = invalid?.message || error;
   const describedBy = (f: AddKeyField) => (invalid?.field === f ? 'ev2-add-key-error' : undefined);
-  const label = 'block text-xs font-medium text-slate-600';
-  const input = 'mt-0.5 h-8 w-full rounded border border-lx-line px-2 text-sm';
+  const label = 'block text-xs font-medium text-slate-600 dark:text-slate-300';
+  const input =
+    'mt-0.5 h-8 w-full rounded border border-lx-line bg-white px-2 text-sm text-lx-ink placeholder:text-slate-400 dark:bg-lx-surface-subtle dark:placeholder:text-slate-500';
   return (
-    <div className="fixed inset-0 z-50 flex items-start justify-center bg-slate-900/30 pt-[12vh]">
+    <div className="fixed inset-0 z-50 flex items-start justify-center bg-slate-900/30 pt-[12vh] dark:bg-slate-950/70">
       <div
         ref={rootRef}
         role="dialog"
@@ -103,7 +104,7 @@ export function AddKeyDialog({
         aria-labelledby="ev2-add-key-title"
         data-testid="add-key-dialog"
         onKeyDown={onKeyDown}
-        className="w-full max-w-md space-y-3 rounded-lg border border-lx-line bg-white p-4 shadow-xl"
+        className="w-full max-w-md space-y-3 rounded-lg border border-lx-line bg-white p-4 shadow-xl dark:bg-lx-surface"
       >
         <h2 id="ev2-add-key-title" className="text-sm font-semibold text-lx-ink">
           {t('addKeyTitle')}
@@ -159,7 +160,7 @@ export function AddKeyDialog({
             aria-invalid={invalid?.field === 'description' || undefined}
             aria-describedby={describedBy('description')}
             data-testid="add-key-description"
-            className="mt-0.5 w-full rounded border border-lx-line px-2 py-1 text-sm"
+            className="mt-0.5 w-full rounded border border-lx-line bg-white px-2 py-1 text-sm text-lx-ink placeholder:text-slate-400 dark:bg-lx-surface-subtle dark:placeholder:text-slate-500"
           />
         </label>
         <label className={label}>
@@ -184,22 +185,26 @@ export function AddKeyDialog({
             onChange={(e) => set('source')(e.target.value)}
             rows={2}
             data-testid="add-key-source"
-            className="mt-0.5 w-full rounded border border-lx-line px-2 py-1 text-sm"
+            className="mt-0.5 w-full rounded border border-lx-line bg-white px-2 py-1 text-sm text-lx-ink placeholder:text-slate-400 dark:bg-lx-surface-subtle dark:placeholder:text-slate-500"
           />
         </label>
         {message && (
-          <p id="ev2-add-key-error" role="alert" className="text-xs text-rose-600">
+          <p
+            id="ev2-add-key-error"
+            role="alert"
+            className="text-xs text-rose-600 dark:text-rose-400"
+          >
             {message}
           </p>
         )}
         <div className="flex items-center justify-between gap-2 pt-1">
-          <span className="text-[11px] text-slate-500">{t('addKeyHint')}</span>
+          <span className="text-[11px] text-slate-500 dark:text-slate-400">{t('addKeyHint')}</span>
           <div className="flex gap-2">
             <button
               type="button"
               onClick={onCancel}
               data-testid="add-key-cancel"
-              className="h-7 rounded border border-lx-line px-2 text-sm text-slate-700 hover:bg-slate-50"
+              className="h-7 rounded border border-lx-line px-2 text-sm text-slate-700 hover:bg-slate-50 dark:text-slate-200 dark:hover:bg-lx-surface-hover"
             >
               {t('addKeyCancel')}
             </button>

@@ -14,7 +14,7 @@ export function EditorInspector({
         aria-labelledby="inspector-heading"
         aria-label="Translation details"
         data-testid="editor-inspector"
-        className="flex h-full items-center justify-center p-4 text-sm text-slate-500"
+        className="flex h-full items-center justify-center p-4 text-sm text-slate-500 dark:text-slate-400"
       >
         <h2 id="inspector-heading" className="sr-only">
           Translation details
@@ -35,11 +35,15 @@ export function EditorInspector({
       <h2 id="inspector-heading" className="sr-only">
         Translation details
       </h2>
-      <p className="font-mono text-xs text-slate-500">{selected.namespace}</p>
-      <p className="mt-1 font-semibold text-slate-900" role="status" aria-live="polite">
+      <p className="font-mono text-xs text-slate-500 dark:text-slate-400">{selected.namespace}</p>
+      <p
+        className="mt-1 font-semibold text-slate-900 dark:text-lx-ink"
+        role="status"
+        aria-live="polite"
+      >
         {selected.identifier}
       </p>
-      <p className="mt-2 text-xs text-slate-500">{selected.id}</p>
+      <p className="mt-2 text-xs text-slate-500 dark:text-slate-400">{selected.id}</p>
     </aside>
   );
 }
