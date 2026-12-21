@@ -43,7 +43,9 @@ export function EditorSidebar({
   const total = namespaces.reduce((n, ns) => n + ns.keyCount, 0);
   const item = (active: boolean) =>
     `flex w-full items-center justify-between rounded px-2 py-1 text-left text-sm ${
-      active ? 'bg-lx-accent/10 font-medium text-lx-accent' : 'text-slate-700 hover:bg-slate-100'
+      active
+        ? 'bg-lx-accent/10 font-medium text-lx-accent-ink dark:bg-sky-500/15'
+        : 'text-slate-700 hover:bg-slate-100 dark:text-slate-200 dark:hover:bg-lx-surface-hover'
     }`;
   return (
     <div data-testid="editor-sidebar-content" className="space-y-4 p-2">
@@ -58,14 +60,14 @@ export function EditorSidebar({
             aria-label={t('searchLabel')}
             title={`${t('searchLabel')} (/)`}
             data-testid="editor-v2-search"
-            className="h-7 w-full rounded border border-lx-line px-2 text-sm"
+            className="h-7 w-full rounded border border-lx-line bg-white px-2 text-sm text-lx-ink placeholder:text-slate-400 dark:bg-lx-surface-subtle dark:placeholder:text-slate-500 dark:text-slate-400"
           />
         </div>
       )}
       <section aria-labelledby="ev2-ns-heading">
         <h2
           id="ev2-ns-heading"
-          className="px-2 pb-1 text-[11px] font-semibold uppercase tracking-wide text-slate-500"
+          className="px-2 pb-1 text-[11px] font-semibold uppercase tracking-wide text-slate-500 dark:text-slate-400"
         >
           {t('namespaces')}
         </h2>
@@ -78,7 +80,9 @@ export function EditorSidebar({
               onClick={() => onNamespaceChange('')}
             >
               <span>{t('allNamespaces')}</span>
-              <span className="text-xs tabular-nums text-slate-500">{total}</span>
+              <span className="text-xs tabular-nums text-slate-500 dark:text-slate-400">
+                {total}
+              </span>
             </button>
           </li>
           {namespaces.map((ns) => (
@@ -91,7 +95,9 @@ export function EditorSidebar({
                 data-testid="sidebar-namespace"
               >
                 <span className="truncate font-mono text-xs">{ns.name}</span>
-                <span className="text-xs tabular-nums text-slate-500">{ns.keyCount}</span>
+                <span className="text-xs tabular-nums text-slate-500 dark:text-slate-400">
+                  {ns.keyCount}
+                </span>
               </button>
             </li>
           ))}
@@ -102,7 +108,7 @@ export function EditorSidebar({
           <div className="flex items-center justify-between px-2 pb-1">
             <h2
               id="ev2-status-heading"
-              className="text-[11px] font-semibold uppercase tracking-wide text-slate-500"
+              className="text-[11px] font-semibold uppercase tracking-wide text-slate-500 dark:text-slate-400"
             >
               {t('filterStatus')}
             </h2>
@@ -111,7 +117,7 @@ export function EditorSidebar({
               data-testid="filter-lang"
               value={filterLang}
               onChange={(e) => onFiltersChange({ ...filters, lang: e.target.value })}
-              className="h-6 rounded border border-lx-line bg-white px-1 font-mono text-[11px]"
+              className="h-6 rounded border border-lx-line bg-white px-1 font-mono text-[11px] text-lx-ink dark:bg-lx-surface-subtle"
             >
               {languages.map((l) => {
                 const waiting = counts?.progress[l]?.toReview;
@@ -134,7 +140,7 @@ export function EditorSidebar({
                 onClick={() => onFiltersChange({ ...filters, status: null })}
               >
                 <span>{t('filterAllStatuses')}</span>
-                <span className="text-xs tabular-nums text-slate-500">
+                <span className="text-xs tabular-nums text-slate-500 dark:text-slate-400">
                   {counts?.totalKeys ?? ''}
                 </span>
               </button>
@@ -155,14 +161,14 @@ export function EditorSidebar({
                   }
                 >
                   <span>{t(`status.${s}`)}</span>
-                  <span className="text-xs tabular-nums text-slate-500">
+                  <span className="text-xs tabular-nums text-slate-500 dark:text-slate-400">
                     {counts?.statuses[s] ?? ''}
                   </span>
                 </button>
               </li>
             ))}
           </ul>
-          <h3 className="px-2 pb-1 pt-3 text-[11px] font-semibold uppercase tracking-wide text-slate-500">
+          <h3 className="px-2 pb-1 pt-3 text-[11px] font-semibold uppercase tracking-wide text-slate-500 dark:text-slate-400">
             {t('filterFlags')}
           </h3>
           <ul className="space-y-0.5">
@@ -182,7 +188,7 @@ export function EditorSidebar({
                   }
                 >
                   <span>{t(`flags.${f}`)}</span>
-                  <span className="text-xs tabular-nums text-slate-500">
+                  <span className="text-xs tabular-nums text-slate-500 dark:text-slate-400">
                     {counts?.flags[f] ?? ''}
                   </span>
                 </button>
@@ -193,7 +199,7 @@ export function EditorSidebar({
             <button
               type="button"
               data-testid="filter-clear"
-              className="mt-2 px-2 text-xs text-lx-accent hover:underline"
+              className="mt-2 px-2 text-xs text-lx-accent-ink hover:underline"
               onClick={() => onFiltersChange({ status: null, flags: [], lang: filters.lang })}
             >
               {t('filterClear')}

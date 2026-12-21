@@ -62,28 +62,30 @@ export function PropagateOffer({
       role="group"
       aria-label={t('propagateQuestion', { count: offer.empty.length })}
       data-testid="propagate-offer"
-      className="border-b border-lx-line bg-amber-50 px-3 py-1.5 text-[12px] text-slate-800"
+      className="border-b border-lx-line bg-amber-50 px-3 py-1.5 text-[12px] text-slate-800 dark:bg-amber-950/50 dark:text-amber-100"
     >
       <div className="flex flex-wrap items-center gap-2">
         <span className="font-medium">{t('propagateQuestion', { count: offer.empty.length })}</span>
         <button
           type="button"
           onClick={onYes}
-          className="rounded border border-lx-line bg-white px-2 py-0.5 hover:border-lx-accent"
+          className="rounded border border-lx-line bg-white px-2 py-0.5 text-lx-ink hover:border-lx-accent dark:bg-lx-surface dark:hover:bg-lx-surface-hover"
         >
           {t('propagateYes')}
         </button>
         <button
           type="button"
           onClick={onNo}
-          className="rounded border border-lx-line bg-white px-2 py-0.5 hover:border-lx-accent"
+          className="rounded border border-lx-line bg-white px-2 py-0.5 text-lx-ink hover:border-lx-accent dark:bg-lx-surface dark:hover:bg-lx-surface-hover"
         >
           {t('propagateNo')}
         </button>
       </div>
       {offer.different.length > 0 && (
         <fieldset className="mt-1">
-          <legend className="text-[11px] text-slate-600">{t('propagateDifferent')}</legend>
+          <legend className="text-[11px] text-slate-600 dark:text-amber-200/80">
+            {t('propagateDifferent')}
+          </legend>
           {offer.different.map((d) => (
             <label key={d.keyId} className="mr-3 inline-flex items-center gap-1">
               <input
@@ -93,7 +95,7 @@ export function PropagateOffer({
                 onChange={() => onToggle(d.keyId)}
               />
               <span className="font-mono">{d.identifier}</span>
-              <span className="text-slate-500">({d.value})</span>
+              <span className="text-slate-500 dark:text-amber-200/70">({d.value})</span>
             </label>
           ))}
         </fieldset>

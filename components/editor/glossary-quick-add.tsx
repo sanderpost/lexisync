@@ -67,7 +67,8 @@ export function GlossaryQuickAdd({
       caseSensitive,
     });
   };
-  const field = 'rounded border border-lx-line px-1.5 py-0.5';
+  const field =
+    'rounded border border-lx-line bg-white px-1.5 py-0.5 text-lx-ink dark:bg-lx-surface-subtle';
   return (
     <form
       role="dialog"
@@ -81,7 +82,7 @@ export function GlossaryQuickAdd({
           onCancel();
         }
       }}
-      className="border-b border-lx-line bg-sky-50 px-3 py-1.5 text-[12px] text-slate-800"
+      className="border-b border-lx-line bg-sky-50 px-3 py-1.5 text-[12px] text-slate-800 dark:bg-sky-950/40 dark:text-slate-100"
     >
       <p className="font-medium">{t('glossaryAddTitle', { term: state.sourceTerm })}</p>
       <div className="mt-1 flex flex-wrap items-center gap-2">
@@ -139,14 +140,14 @@ export function GlossaryQuickAdd({
         <button
           type="submit"
           disabled={busy}
-          className="rounded border border-lx-line bg-white px-2 py-0.5 hover:border-lx-accent"
+          className="rounded border border-lx-line bg-white px-2 py-0.5 text-lx-ink hover:border-lx-accent dark:bg-lx-surface dark:hover:bg-lx-surface-hover"
         >
           {existing && confirmed === existing ? t('glossaryOverwrite') : t('glossaryAdd')}
         </button>
         <button
           type="button"
           onClick={onCancel}
-          className="rounded border border-lx-line bg-white px-2 py-0.5 hover:border-lx-accent"
+          className="rounded border border-lx-line bg-white px-2 py-0.5 text-lx-ink hover:border-lx-accent dark:bg-lx-surface dark:hover:bg-lx-surface-hover"
         >
           {t('glossaryCancel')}
         </button>
@@ -155,7 +156,7 @@ export function GlossaryQuickAdd({
         <p
           role={confirmed === existing ? 'alert' : undefined}
           data-testid="glossary-existing"
-          className="mt-1 text-amber-800"
+          className="mt-1 text-amber-800 dark:text-amber-300"
         >
           {confirmed === existing
             ? t('glossaryConfirmOverwrite', { hint: termHint(t, existing) })
@@ -163,7 +164,11 @@ export function GlossaryQuickAdd({
         </p>
       )}
       {error && (
-        <p role="alert" data-testid="glossary-error" className="mt-1 text-rose-700">
+        <p
+          role="alert"
+          data-testid="glossary-error"
+          className="mt-1 text-rose-700 dark:text-rose-300"
+        >
           {error}
         </p>
       )}

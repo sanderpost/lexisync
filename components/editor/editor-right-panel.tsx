@@ -31,10 +31,12 @@ export function EditorRightPanel({
     onTabChange?.(t);
   };
   const body: Record<PanelTab, ReactNode> = {
-    context: context ?? <p className="text-slate-500">{t('panelEmpty')}</p>,
-    assist: assist ?? <p className="text-slate-500">{t('assistLater')}</p>,
-    history: history ?? <p className="text-slate-500">{t('historyLater')}</p>,
-    comments: comments ?? <p className="text-slate-500">{t('commentsLater')}</p>,
+    context: context ?? <p className="text-slate-500 dark:text-slate-400">{t('panelEmpty')}</p>,
+    assist: assist ?? <p className="text-slate-500 dark:text-slate-400">{t('assistLater')}</p>,
+    history: history ?? <p className="text-slate-500 dark:text-slate-400">{t('historyLater')}</p>,
+    comments: comments ?? (
+      <p className="text-slate-500 dark:text-slate-400">{t('commentsLater')}</p>
+    ),
   };
   return (
     <div className="flex h-full flex-col" data-testid="editor-right-panel-content">
@@ -63,8 +65,8 @@ export function EditorRightPanel({
             onClick={() => setTab(id)}
             className={`-mb-px border-b-2 px-2 py-1.5 text-xs font-medium ${
               tab === id
-                ? 'border-lx-accent text-lx-accent'
-                : 'border-transparent text-slate-500 hover:text-slate-800'
+                ? 'border-lx-accent text-lx-accent-ink'
+                : 'border-transparent text-slate-500 hover:text-slate-800 dark:text-slate-400 dark:hover:text-slate-200'
             }`}
           >
             {t(`panelTabs.${id}`)}

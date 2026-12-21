@@ -82,7 +82,7 @@ export function ViewSettingsPopover({
       aria-modal="false"
       aria-label={t('view')}
       data-testid="view-settings"
-      className="absolute right-0 top-9 z-50 max-h-[80vh] w-80 overflow-y-auto rounded-lg border border-lx-line bg-white p-3 text-sm shadow-xl"
+      className="absolute right-0 top-9 z-50 max-h-[80vh] w-80 overflow-y-auto rounded-lg border border-lx-line bg-white p-3 text-sm shadow-xl dark:bg-lx-surface"
       onKeyDown={(e) => {
         if (e.key === 'Escape') {
           e.stopPropagation();
@@ -91,11 +91,13 @@ export function ViewSettingsPopover({
       }}
     >
       <h2 className="mb-1 font-semibold text-lx-ink">{t('view')}</h2>
-      <p className="mb-1 text-xs text-slate-500">{t('viewLangsHint')}</p>
+      <p className="mb-1 text-xs text-slate-500 dark:text-slate-400">{t('viewLangsHint')}</p>
       <ul className="mb-2 rounded border border-lx-line" aria-label={t('viewLangs')}>
-        <li className="flex items-center gap-2 border-b border-lx-line bg-slate-50 px-2 py-1">
+        <li className="flex items-center gap-2 border-b border-lx-line bg-slate-50 px-2 py-1 dark:bg-lx-surface-subtle">
           <span className="w-10 font-mono text-xs">{source.code}</span>
-          <span className="flex-1 text-xs text-slate-500">{t('viewSourcePinned')}</span>
+          <span className="flex-1 text-xs text-slate-500 dark:text-slate-400">
+            {t('viewSourcePinned')}
+          </span>
         </li>
         {ordered.map((code) => {
           const isVisible = visible.includes(code);
@@ -121,7 +123,7 @@ export function ViewSettingsPopover({
                 data-testid="view-lang-toggle"
               />
               <span className="w-10 font-mono text-xs">{code}</span>
-              <span className="flex-1 truncate text-xs text-slate-600">
+              <span className="flex-1 truncate text-xs text-slate-600 dark:text-slate-300">
                 {byCode.get(code)?.name || code}
               </span>
               {isVisible && (
@@ -130,7 +132,7 @@ export function ViewSettingsPopover({
                     type="button"
                     aria-label={`${code} ${t('viewMoveUp')}`}
                     onClick={() => setLangs(moveLang(visible, code, -1))}
-                    className="px-1 text-slate-500 hover:text-lx-ink"
+                    className="px-1 text-slate-500 hover:text-lx-ink dark:text-slate-400"
                   >
                     ↑
                   </button>
@@ -138,7 +140,7 @@ export function ViewSettingsPopover({
                     type="button"
                     aria-label={`${code} ${t('viewMoveDown')}`}
                     onClick={() => setLangs(moveLang(visible, code, 1))}
-                    className="px-1 text-slate-500 hover:text-lx-ink"
+                    className="px-1 text-slate-500 hover:text-lx-ink dark:text-slate-400"
                   >
                     ↓
                   </button>
@@ -159,7 +161,9 @@ export function ViewSettingsPopover({
         {check('singleKeys', t('viewSingleKeys'), 'view-singleKeys')}
       </div>
       <fieldset className="mt-2">
-        <legend className="text-xs font-medium text-slate-600">{t('viewDensity')}</legend>
+        <legend className="text-xs font-medium text-slate-600 dark:text-slate-300">
+          {t('viewDensity')}
+        </legend>
         <div className="flex gap-3">
           {(['compact', 'comfortable'] as const).map((d) => (
             <label key={d} className="flex items-center gap-1">
@@ -176,7 +180,9 @@ export function ViewSettingsPopover({
         </div>
       </fieldset>
       <fieldset className="mt-2">
-        <legend className="text-xs font-medium text-slate-600">{t('viewEnter')}</legend>
+        <legend className="text-xs font-medium text-slate-600 dark:text-slate-300">
+          {t('viewEnter')}
+        </legend>
         {(['nextKey', 'nextRow'] as const).map((v) => (
           <label key={v} className="flex items-center gap-1">
             <input
@@ -195,7 +201,7 @@ export function ViewSettingsPopover({
           value={presetLang}
           onChange={(e) => setPresetLang(e.target.value)}
           aria-label={t('presetPickLang')}
-          className="rounded border border-lx-line px-1 py-1 text-xs"
+          className="rounded border border-lx-line bg-white px-1 py-1 text-xs text-lx-ink dark:bg-lx-surface-subtle"
           data-testid="preset-lang"
         >
           {targets.map((t) => (
@@ -209,7 +215,7 @@ export function ViewSettingsPopover({
           disabled={!presetLang}
           onClick={() => onChange(sourcePlusOne(view, presetLang))}
           data-testid="preset-apply"
-          className="flex-1 rounded border border-lx-line px-2 py-1 text-xs hover:bg-slate-50 disabled:opacity-50"
+          className="flex-1 rounded border border-lx-line px-2 py-1 text-xs hover:bg-slate-50 disabled:opacity-50 dark:hover:bg-lx-surface-hover"
         >
           {t('presetSourcePlusOne')}
         </button>
@@ -241,7 +247,7 @@ export function PresetLanguagePicker({
       role="dialog"
       aria-label={t('presetPickLang')}
       data-testid="preset-picker"
-      className="absolute right-0 top-9 z-50 w-56 rounded-lg border border-lx-line bg-white p-2 text-sm shadow-xl"
+      className="absolute right-0 top-9 z-50 w-56 rounded-lg border border-lx-line bg-white p-2 text-sm shadow-xl dark:bg-lx-surface"
       onKeyDown={(e) => {
         if (e.key === 'Escape') {
           e.stopPropagation();
@@ -249,14 +255,14 @@ export function PresetLanguagePicker({
         }
       }}
     >
-      <p className="mb-1 text-xs text-slate-500">{t('presetPickLang')}</p>
+      <p className="mb-1 text-xs text-slate-500 dark:text-slate-400">{t('presetPickLang')}</p>
       <ul>
         {targets.map((t) => (
           <li key={t.code}>
             <button
               type="button"
               onClick={() => onPick(t.code)}
-              className="flex w-full gap-2 rounded px-2 py-1 text-left hover:bg-slate-50 focus:bg-slate-100"
+              className="flex w-full gap-2 rounded px-2 py-1 text-left hover:bg-slate-50 focus:bg-slate-100 dark:hover:bg-lx-surface-hover dark:focus:bg-lx-surface-hover"
             >
               <span className="w-10 font-mono text-xs">{t.code}</span>
               <span className="truncate text-xs">{t.name}</span>

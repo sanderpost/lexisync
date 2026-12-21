@@ -22,13 +22,13 @@ export function EditorToolbar({
   const { t } = useTranslation('dashboard');
   return (
     <div
-      className="sticky top-0 z-10 flex flex-wrap items-center gap-2 border-b border-slate-200 bg-white px-4 py-2.5"
+      className="sticky top-0 z-10 flex flex-wrap items-center gap-2 border-b border-slate-200 bg-white px-4 py-2.5 dark:border-lx-line dark:bg-lx-surface"
       data-testid="editor-toolbar"
     >
       <select
         value={namespace}
         onChange={(e) => onNamespaceChange(e.target.value)}
-        className="rounded-md border border-slate-200 px-2 py-1.5 text-sm"
+        className="rounded-md border border-slate-200 bg-white px-2 py-1.5 text-sm text-lx-ink dark:border-lx-line dark:bg-lx-surface-subtle dark:placeholder:text-slate-500"
         aria-label={t('editor.namespace', { defaultValue: 'Namespace' })}
       >
         {namespaces.map((n) => (
@@ -42,14 +42,14 @@ export function EditorToolbar({
         value={search}
         onChange={(e) => onSearchChange(e.target.value)}
         placeholder={t('editor.search', { defaultValue: 'Search keys…' })}
-        className="min-w-[12rem] flex-1 rounded-md border border-slate-200 px-2 py-1.5 text-sm"
+        className="min-w-[12rem] flex-1 rounded-md border border-slate-200 bg-white px-2 py-1.5 text-sm text-lx-ink dark:border-lx-line dark:bg-lx-surface-subtle dark:placeholder:text-slate-500"
         data-testid="editor-search"
       />
       <div className="ml-auto flex items-center gap-2">
         <button
           type="button"
           onClick={() => onDensityChange(density === 'compact' ? 'comfortable' : 'compact')}
-          className="rounded-md border border-slate-200 px-2 py-1.5 text-sm"
+          className="rounded-md border border-slate-200 bg-white px-2 py-1.5 text-sm text-lx-ink dark:border-lx-line dark:bg-lx-surface-subtle dark:placeholder:text-slate-500"
           data-testid="density-toggle"
           aria-pressed={density === 'compact'}
           aria-label={t('editor.density', { defaultValue: 'Density' })}

@@ -1256,7 +1256,7 @@ function EditorWorkspace({ projectId, userId, access }: ShellProps) {
     >
       {taskId && (
         <div
-          className="flex flex-wrap items-center gap-3 border-b border-lx-line bg-white px-3 py-2 text-sm text-slate-800"
+          className="flex flex-wrap items-center gap-3 border-b border-lx-line bg-white px-3 py-2 text-sm text-slate-800 dark:bg-lx-surface dark:text-slate-100"
           data-testid="task-banner"
         >
           {taskBanner === 'missing' || taskBanner === null ? (
@@ -1306,7 +1306,7 @@ function EditorWorkspace({ projectId, userId, access }: ShellProps) {
           )}
           <button
             type="button"
-            className="ml-auto text-sky-800 underline"
+            className="ml-auto text-sky-800 underline dark:text-sky-300"
             onClick={() => {
               setTaskId('');
               const url = new URL(window.location.href);
@@ -1331,7 +1331,7 @@ function EditorWorkspace({ projectId, userId, access }: ShellProps) {
               onClick={() => setPopover((p) => (p === 'view' ? null : 'view'))}
               title={withChord(t('view'), 'Ctrl/Cmd+,')}
               data-testid="view-button"
-              className="h-7 rounded border border-lx-line px-2 text-slate-700 hover:bg-slate-50"
+              className="h-7 rounded border border-lx-line px-2 text-slate-700 hover:bg-slate-50 dark:text-slate-200 dark:hover:bg-lx-surface-hover"
             >
               {t('view')}
             </button>
@@ -1364,7 +1364,7 @@ function EditorWorkspace({ projectId, userId, access }: ShellProps) {
               key={c}
               data-testid={`progress-chip-${c}`}
               title={tp === null ? c : t('progressChip', { lang: c, translated: tp, reviewed: r! })}
-              className="inline-flex items-center gap-1 rounded border border-lx-line px-1.5 py-0.5 font-mono text-[11px] text-slate-600"
+              className="inline-flex items-center gap-1 rounded border border-lx-line px-1.5 py-0.5 font-mono text-[11px] text-slate-600 dark:text-slate-300"
             >
               {c}
               {tp !== null && (
@@ -1373,7 +1373,7 @@ function EditorWorkspace({ projectId, userId, access }: ShellProps) {
                     type="button"
                     aria-label={t('progressTranslated', { lang: c, percent: tp })}
                     data-testid={`progress-translated-${c}`}
-                    className="tabular-nums hover:text-lx-accent"
+                    className="tabular-nums hover:text-lx-accent-ink"
                     onClick={() => setFilters({ status: 'untranslated', flags: [], lang: c })}
                   >
                     {tp}%
@@ -1383,7 +1383,7 @@ function EditorWorkspace({ projectId, userId, access }: ShellProps) {
                     type="button"
                     aria-label={t('progressReviewed', { lang: c, percent: r! })}
                     data-testid={`progress-reviewed-${c}`}
-                    className="tabular-nums text-emerald-700 hover:text-lx-accent"
+                    className="tabular-nums text-emerald-700 hover:text-lx-accent-ink dark:text-emerald-400"
                     onClick={() => setFilters({ status: 'needs_review', flags: [], lang: c })}
                   >
                     {r}%
@@ -1395,7 +1395,7 @@ function EditorWorkspace({ projectId, userId, access }: ShellProps) {
                         type="button"
                         aria-label={t('progressToReview', { lang: c, count: p.toReview })}
                         data-testid={`progress-to-review-${c}`}
-                        className="tabular-nums text-sky-800 hover:text-lx-accent"
+                        className="tabular-nums text-sky-800 hover:text-lx-accent-ink dark:text-sky-300"
                         onClick={() => setFilters({ status: 'needs_review', flags: [], lang: c })}
                       >
                         {p.toReview}
@@ -1421,7 +1421,7 @@ function EditorWorkspace({ projectId, userId, access }: ShellProps) {
               aria-label={t('sidebarLabel')}
               data-testid="editor-v2-sidebar"
               data-scroll-region="sidebar"
-              className="shrink-0 overflow-y-auto border-r border-lx-line bg-white"
+              className="shrink-0 overflow-y-auto border-r border-lx-line bg-white dark:bg-lx-surface"
               style={{ width: layout.sidebarWidth }}
             >
               <EditorSidebar
@@ -1453,18 +1453,18 @@ function EditorWorkspace({ projectId, userId, access }: ShellProps) {
           aria-label={t('editorRegion')}
           tabIndex={-1}
           data-testid="editor-v2-grid-area"
-          className="flex min-h-0 min-w-0 flex-1 flex-col bg-white outline-none"
+          className="flex min-h-0 min-w-0 flex-1 flex-col bg-white outline-none dark:bg-lx-surface"
         >
           {catalog.error && !catalog.project ? (
-            <p role="alert" className="p-4 text-sm text-rose-600">
+            <p role="alert" className="p-4 text-sm text-rose-600 dark:text-rose-400">
               {t('loadFailed')}: {catalog.error}
             </p>
           ) : catalog.loading && !catalog.project ? (
-            <p role="status" className="p-4 text-sm text-slate-500">
+            <p role="status" className="p-4 text-sm text-slate-500 dark:text-slate-400">
               {t('loading')}
             </p>
           ) : catalog.keys.length === 0 ? (
-            <p className="p-4 text-sm text-slate-500">{t('noKeys')}</p>
+            <p className="p-4 text-sm text-slate-500 dark:text-slate-400">{t('noKeys')}</p>
           ) : (
             <>
               {quickAdd && (
@@ -1556,7 +1556,7 @@ function EditorWorkspace({ projectId, userId, access }: ShellProps) {
               aria-label={t('panelLabel')}
               data-testid="editor-v2-panel"
               data-scroll-region="panel"
-              className="shrink-0 overflow-y-auto border-l border-lx-line bg-white"
+              className="shrink-0 overflow-y-auto border-l border-lx-line bg-white dark:bg-lx-surface"
               style={{ width: layout.panelWidth }}
             >
               <EditorRightPanel
@@ -1641,7 +1641,7 @@ function EditorWorkspace({ projectId, userId, access }: ShellProps) {
         <div
           role="status"
           data-testid="editor-toast"
-          className="fixed bottom-10 left-1/2 z-50 flex -translate-x-1/2 items-center gap-3 rounded bg-slate-900 px-3 py-2 text-sm text-white shadow-lg"
+          className="fixed bottom-10 left-1/2 z-50 flex -translate-x-1/2 items-center gap-3 rounded bg-slate-900 px-3 py-2 text-sm text-white shadow-lg dark:border dark:border-lx-line-strong dark:bg-slate-800"
         >
           <span>{toast.text}</span>
           {toast.undo && (
@@ -1678,12 +1678,15 @@ function EditorWorkspace({ projectId, userId, access }: ShellProps) {
         extra={t('keysShown', { shown: catalog.keys.length, total })}
         job={
           translateJob.job ? (
-            <span data-testid="job-progress" className="flex items-center gap-2 text-slate-700">
+            <span
+              data-testid="job-progress"
+              className="flex items-center gap-2 text-slate-700 dark:text-slate-200"
+            >
               {t('jobProgress', { done: translateJob.job.done, total: translateJob.job.total })}
               <button
                 type="button"
                 data-testid="job-cancel"
-                className="text-sky-700 hover:underline"
+                className="text-sky-700 hover:underline dark:text-sky-300"
                 onClick={() => void translateJob.cancel()}
               >
                 {t('jobCancel')}

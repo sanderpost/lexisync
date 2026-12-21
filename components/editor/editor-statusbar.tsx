@@ -26,12 +26,14 @@ export function EditorStatusBar({
   return (
     <div
       data-testid="editor-statusbar"
-      className="flex h-6 shrink-0 items-center gap-4 border-t border-lx-line bg-white px-3 text-[11px] text-slate-500"
+      className="flex h-6 shrink-0 items-center gap-4 border-t border-lx-line bg-white px-3 text-[11px] text-slate-500 dark:bg-lx-surface dark:text-slate-400"
     >
       <span
         data-testid="save-state"
         data-state={saveState}
-        className={saveState === 'failed' ? 'font-medium text-rose-600' : undefined}
+        className={
+          saveState === 'failed' ? 'font-medium text-rose-600 dark:text-rose-400' : undefined
+        }
       >
         {save}
       </span>
@@ -39,7 +41,7 @@ export function EditorStatusBar({
       {extra ? <span>{extra}</span> : null}
       {job}
       {message ? (
-        <span className="truncate text-slate-700" data-testid="status-message">
+        <span className="truncate text-slate-700 dark:text-slate-200" data-testid="status-message">
           {message}
         </span>
       ) : null}
