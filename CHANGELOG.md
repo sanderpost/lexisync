@@ -9,6 +9,8 @@ from git tags `vX.Y.Z`. `lexisync-mcp` is versioned and published separately.
 
 ## [Unreleased]
 
+- Project tabs no longer shift when switching between Translations and other project tabs (UI-08): the Translations editor top bar used `px-2 sm:px-3` while every other project route used `px-3 sm:px-4` (a 4px horizontal jump) and wrapped the tabs in an extra flex container; all project routes now render the same shared `ProjectTabBar` (identical height, padding, border and spacing) with the editor controls in a right-side `actions` slot, and `html` reserves a stable scrollbar gutter so moving between the fixed-height editor and scrollable pages causes no scrollbar-width shift.
+
 - Quality readiness now treats keys with no translation row for a configured language as empty: per-language `keys`/`empty` use the full key count, untranslated languages are no longer reported as ready, and Run check / publish gating flag missing rows as `empty_value`.
 
 - GitHub-style two-column Settings (UI-07): new reusable `SettingsLayout` shell (centered `max-w-6xl`, grouped left nav with icons, active highlight and accent bar, mobile section select) applied to Org Settings (General, Access: Members / Two-factor authentication, Preferences: Notifications, Danger zone) and Project Settings (General, Content: Languages, Integrations: API keys / Webhooks, Data: Backup & export for `project.manage`, Danger zone); only the selected section renders, synced with `?section=<key>` (unknown or not-permitted keys fall back to General) so deep links and back/forward work and switching lands at the top; EN + NL labels and unit tests; E2E specs deep-link to the moved sections.

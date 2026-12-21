@@ -55,6 +55,12 @@ html.dark {
   --background: var(--lx-canvas);
 }
 
+/* UI-08: reserve scrollbar space so switching between the fixed-height editor and
+   scrollable project pages never shifts the tab bar horizontally. */
+html {
+  scrollbar-gutter: stable;
+}
+
 body {
   color: var(--foreground);
   background: var(--background);
