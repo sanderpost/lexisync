@@ -46,6 +46,7 @@ export default async function ProfilePage() {
       orgName={org.name}
       orgSlug={org.slug}
       userName={user.name || user.email}
+      userEmail={user.email}
       isPlatformAdmin={isPlatformAdmin}
     >
       <ProfileView name={user.name} email={user.email} orgName={org.name} role={role} />

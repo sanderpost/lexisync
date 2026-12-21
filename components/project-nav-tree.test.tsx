@@ -23,7 +23,6 @@ vi.mock('@/components/command-palette', () => ({ CommandPalette: () => null }));
 vi.mock('@/components/operations-center', () => ({ OperationsCenter: () => null }));
 
 import { ProjectNavTree } from './project-nav-tree';
-import { DashboardShell } from './dashboard-shell';
 
 const projects = (n: number) =>
   Array.from({ length: n }, (_, i) => ({
@@ -149,38 +148,5 @@ describe('ProjectNavTree (ED-24)', () => {
     });
     render(<ProjectNavTree pathname="/" />);
     expect(await screen.findByText('Geen projecten')).toBeTruthy();
-  });
-});
-
-describe('DashboardShell sidebar (ED-24)', () => {
-  it('Projects is active on /projects/*', () => {
-    nav.pathname = '/projects/p1/cdn';
-    render(<DashboardShell orgName="Acme">{null}</DashboardShell>);
-    const links = screen.getAllByTestId('nav-/');
-    expect(links[0].getAttribute('aria-current')).toBe('page');
-    expect(screen.getAllByTestId('nav-/settings')[0].getAttribute('aria-current')).toBeNull();
-    expect(screen.queryByTestId('project-nav-tree')).toBeNull();
-    expect(screen.queryByTestId('nav-projects-toggle')).toBeNull();
-  });
-
-  it('expanded rail lists projects under Projects; collapsible', async () => {
-    nav.pathname = '/projects/p2/intelligence';
-    render(<DashboardShell orgName="Acme">{null}</DashboardShell>);
-    const rail = screen.getByTestId('desktop-rail');
-    expect(within(rail).queryByTestId('project-nav-tree')).toBeNull();
-    fireEvent.mouseEnter(rail);
-    await within(rail).findByText('App 02');
-    expect(within(rail).getByTestId('nav-route-p2-intelligence').getAttribute('aria-current')).toBe(
-      'page',
-    );
-    const toggle = within(rail).getByTestId('nav-projects-toggle');
-    expect(toggle.getAttribute('aria-expanded')).toBe('true');
-    expect(toggle.getAttribute('aria-controls')).toBe('nav-projects-tree-desktop');
-    act(() => {
-      fireEvent.click(toggle);
-    });
-    expect(toggle.getAttribute('aria-expanded')).toBe('false');
-    expect(within(rail).queryByTestId('project-nav-tree')).toBeNull();
-    await waitFor(() => expect(fetch).toHaveBeenCalledWith('/api/projects'));
   });
 });

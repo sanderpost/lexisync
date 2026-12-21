@@ -109,41 +109,30 @@ test.describe('project navigation (P1-04)', () => {
     await expect(page.getByRole('rowgroup', { name: 'nav.logout', exact: true })).toHaveCount(1);
   });
 
-  test('the Projects menu is active on /projects/* and the sidebar lists links per project', async ({
+  test('the top navbar shows project context and the hamburger drawer lists searchable projects', async ({
     page,
   }) => {
     const id = await demoProjectId(page);
-    const projects = page.getByRole('navigation', { name: 'Primary' }).getByTestId('nav-/');
-    await expect(projects).toHaveAttribute('aria-current', 'page');
+    const projectsIcon = page.getByTestId('topbar-projects-link');
+    await expect(projectsIcon).toHaveAttribute('aria-current', 'page');
 
     for (const tab of TABS) {
       await page.goto(tabPath(id, tab));
-      await expect(projects).toHaveAttribute('aria-current', 'page');
-      await expect(
-        page.getByRole('navigation', { name: 'Primary' }).getByTestId('nav-/settings'),
-      ).not.toHaveAttribute('aria-current', 'page');
+      await expect(projectsIcon).toHaveAttribute('aria-current', 'page');
+      await expect(page.getByTestId('top-bar-context')).toContainText('UX Review Demo');
     }
 
-    // The rail only shows labels and the project tree when pinned or hovered.
-    // Pin it through localStorage (read on load) so this works without hover.
-    await page.addInitScript(() => window.localStorage.setItem('lx-rail-pinned', '1'));
-    await page.goto(`/projects/${id}/quality`);
-    const tree = page.getByRole('complementary').getByTestId('project-nav-tree');
-    await expect(tree).toBeVisible();
-    const toggle = tree.locator(`[data-nav-item="project"][data-project-id="${id}"]`);
-    await expect(toggle).toBeVisible();
-    if ((await toggle.getAttribute('aria-expanded')) !== 'true') {
-      await toggle.focus();
-      await toggle.press('Enter');
-    }
-    await expect(toggle).toHaveAttribute('aria-expanded', 'true');
-    for (const tab of TABS) {
-      await expect(page.getByTestId(`nav-route-${id}-${tab}`)).toBeVisible();
-    }
-    await expect(tree.getByTestId(`nav-route-${id}-quality`)).toHaveAttribute(
+    await page.getByTestId('nav-drawer-trigger').click();
+    const drawer = page.getByTestId('nav-drawer');
+    await expect(drawer).toBeVisible();
+    await expect(drawer.getByTestId('drawer-nav-docs')).toHaveAttribute('target', '_blank');
+    await expect(drawer.getByTestId(`drawer-project-${id}`)).toBeVisible();
+    await expect(drawer.getByTestId(`drawer-project-${id}`)).toHaveAttribute(
       'aria-current',
       'page',
     );
+    await page.keyboard.press('Escape');
+    await expect(drawer).toBeHidden();
   });
 
   test('old ?tab= and ?view= URLs redirect, no "Vercel" in the DOM, /docs returns 308', async ({

@@ -33,7 +33,13 @@ export default async function HomePage() {
       orgName={org.name}
       orgSlug={org.slug}
       userName={user?.name || user?.email || session.email}
+      userEmail={user?.email || session.email}
       isPlatformAdmin={isPlatformAdmin}
+      projects={org.projects.map((p) => ({
+        id: p.id,
+        name: p.name,
+        orgSlug: org.slug,
+      }))}
     >
       <DashboardProjects
         projects={org.projects.map((p) => ({

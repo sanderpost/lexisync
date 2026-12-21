@@ -28,6 +28,7 @@ export default async function TasksPage() {
       orgName={org.name}
       orgSlug={org.slug}
       userName={user.name || user.email}
+      userEmail={user.email}
       isPlatformAdmin={isPlatformAdmin}
     >
       <MyTasks />

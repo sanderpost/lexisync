@@ -25,7 +25,7 @@ export default async function ProjectMemoryPage({
     prisma.user.findUnique({ where: { id: session.userId } }),
     prisma.project.findFirst({
       where: { id: projectId, organizationId: session.organizationId },
-      select: { id: true },
+      select: { id: true, name: true },
     }),
     loadAccess(session.userId, session.organizationId),
   ]);
@@ -39,6 +39,9 @@ export default async function ProjectMemoryPage({
       orgName={org.name}
       orgSlug={org.slug}
       userName={user?.name || user?.email || session.email}
+      userEmail={user?.email || session.email}
+      projectId={project.id}
+      projectName={project.name}
       isPlatformAdmin={isPlatformAdmin}
     >
       <TmGlossaryPanel projectId={project.id} canImport={access?.can('project.manage') ?? false} />

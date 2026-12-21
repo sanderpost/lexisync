@@ -42,6 +42,9 @@ export default async function ProjectSettingsPage({
       orgName={org.name}
       orgSlug={org.slug}
       userName={user?.name || user?.email || session.email}
+      userEmail={user?.email || session.email}
+      projectId={project.id}
+      projectName={project.name}
       isPlatformAdmin={isPlatformAdmin}
     >
       <ProjectSettingsView
