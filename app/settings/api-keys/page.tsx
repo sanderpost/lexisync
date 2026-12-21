@@ -35,6 +35,7 @@ export default async function OrgApiKeysPage() {
       orgName={org.name}
       orgSlug={org.slug}
       userName={user.name || user.email}
+      userEmail={user.email}
       isPlatformAdmin={isPlatformAdmin}
     >
       <OrgApiKeys />

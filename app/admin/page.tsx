@@ -215,6 +215,7 @@ export default async function AdminPage() {
       orgName={orgName}
       orgSlug={orgSlug}
       userName={session.name || session.email}
+      userEmail={session.email}
       isPlatformAdmin
     >
       <AdminPanel initialData={initialData} initialError={loadError} />

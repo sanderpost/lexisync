@@ -30,6 +30,7 @@ export default async function ProjectImportPage({
       where: { id: projectId, organizationId: session.organizationId },
       select: {
         id: true,
+        name: true,
         languages: { select: { code: true, name: true }, orderBy: { code: 'asc' } },
         namespaces: { select: { name: true }, orderBy: { name: 'asc' } },
       },
@@ -46,6 +47,9 @@ export default async function ProjectImportPage({
       orgName={org.name}
       orgSlug={org.slug}
       userName={user?.name || user?.email || session.email}
+      userEmail={user?.email || session.email}
+      projectId={project.id}
+      projectName={project.name}
       isPlatformAdmin={isPlatformAdmin}
     >
       <ImportPanel projectId={project.id} canImport={access?.can('keys.write') ?? false} />

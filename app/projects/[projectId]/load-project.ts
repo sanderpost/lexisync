@@ -42,6 +42,9 @@ export async function loadProjectPage(projectId: string, returnTo: string) {
       orgName: org.name,
       orgSlug: org.slug,
       userName: user?.name || user?.email || session.email,
+      userEmail: user?.email || session.email,
+      projectId: project.id,
+      projectName: project.name,
       isPlatformAdmin,
     },
   };

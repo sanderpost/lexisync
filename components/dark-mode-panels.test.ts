@@ -76,10 +76,9 @@ describe('Dark mode project tabs, org settings, and platform admin (UI-03c)', ()
 
   it('opens the external Docs nav link in a new tab everywhere (UI-05)', () => {
     const src = readProjectFile('components/dashboard-shell.tsx');
-    expect(src).toMatch(/href: docsSiteUrl\(\),[\s\S]{0,120}external: true/);
-    const spreads =
-      src.match(/item\.external \? \{ target: '_blank', rel: 'noopener noreferrer' \}/g) ?? [];
-    expect(spreads.length).toBe(3);
+    expect(src).toMatch(
+      /href=\{docsSiteUrl\(\)\}[\s\S]{0,120}target="_blank"[\s\S]{0,80}rel="noopener noreferrer"/,
+    );
   });
 
   it('applies dark-mode styling across project tabs, org settings, and platform admin', () => {

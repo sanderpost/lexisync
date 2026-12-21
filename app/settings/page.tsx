@@ -38,6 +38,7 @@ export default async function SettingsPage() {
       orgName={org.name}
       orgSlug={org.slug}
       userName={user.name || user.email}
+      userEmail={user.email}
       isPlatformAdmin={isPlatformAdmin}
     >
       <SettingsView

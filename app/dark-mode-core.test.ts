@@ -48,11 +48,11 @@ describe('Dark mode core tokens and surfaces (UI-03a)', () => {
     }
   });
 
-  it('uses bg-lx-sidebar (not bg-lx-ink) for the dashboard rail and dark-safe backdrops', () => {
+  it('uses dark-safe surfaces and backdrops in DashboardShell (no bg-lx-ink or opacity on var tokens)', () => {
     const shell = readProjectFile('components/dashboard-shell.tsx');
-    expect(shell).toContain('bg-lx-sidebar text-white');
     expect(shell).not.toContain('bg-lx-ink text-white');
     expect(shell).not.toContain('bg-lx-ink/50');
+    expect(shell).toContain('bg-slate-950/60');
     expect(shell).toMatch(/dark:bg-lx-surface(?![\w/-])/);
     expect(shell).not.toMatch(/dark:bg-lx-surface\/\d+/);
   });
