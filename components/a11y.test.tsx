@@ -46,7 +46,11 @@ async function runAxe(container: HTMLElement) {
 
 describe('a11y smoke', () => {
   it('DashboardShell has no critical/serious axe violations', async () => {
-    const { container } = render(<DashboardShell orgName="Acme">{null}</DashboardShell>);
+    const { container } = render(
+      <DashboardShell orgName="Acme" orgSlug="acme" userName="Ada Lovelace">
+        {null}
+      </DashboardShell>,
+    );
     const violations = await runAxe(container);
     expect(violations).toEqual([]);
   });

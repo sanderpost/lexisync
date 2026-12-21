@@ -245,7 +245,7 @@ describe('DashboardShell profile dropdown (NAV-02)', () => {
     );
 
     const trigger = screen.getByTestId('profile-menu-trigger');
-    expect(trigger.textContent).toBe('AL');
+    expect(trigger.textContent).toContain('AL');
     expect(trigger.getAttribute('aria-haspopup')).toBe('menu');
     expect(trigger.getAttribute('aria-expanded')).toBe('false');
 

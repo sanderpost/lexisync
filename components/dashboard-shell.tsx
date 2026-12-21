@@ -580,11 +580,14 @@ export function DashboardShell({
               onClick={() => setProfileOpen((v) => !v)}
               aria-haspopup="menu"
               aria-expanded={profileOpen}
-              aria-label={t('appShell.profileMenu', { defaultValue: 'Account menu' })}
               title={displayName}
               className="flex h-8 w-8 items-center justify-center rounded-full border border-lx-line-strong bg-slate-100 text-xs font-semibold text-lx-ink transition-colors hover:bg-slate-200 dark:bg-lx-surface-subtle dark:hover:bg-lx-surface-hover"
             >
-              <span aria-hidden="true">{initials}</span>
+              <span>{initials}</span>
+              <span className="sr-only">
+                {' '}
+                {t('appShell.profileMenu', { defaultValue: 'Account menu' })}
+              </span>
             </button>
 
             {profileOpen && (
