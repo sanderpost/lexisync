@@ -1,6 +1,7 @@
 import { redirect } from 'next/navigation';
 import prisma from '@/lib/prisma';
 import { getSession } from '@/lib/session';
+import { loadAccess } from '@/lib/authz';
 import { DashboardShell } from '@/components/dashboard-shell';
 import { SettingsView } from '@/components/settings-view';
 
@@ -11,7 +12,7 @@ export default async function SettingsPage() {
   }
   if (!session.organizationId) redirect('/onboarding/1');
 
-  const [user, org] = await Promise.all([
+  const [user, org, access] = await Promise.all([
     prisma.user.findUnique({
       where: { id: session.userId },
       include: { accounts: { select: { provider: true } } },
@@ -24,6 +25,7 @@ export default async function SettingsPage() {
         slug: true,
       },
     }),
+    loadAccess(session.userId, session.organizationId),
   ]);
 
   if (!user || !org) redirect('/login');
@@ -34,10 +36,15 @@ export default async function SettingsPage() {
   return (
     <DashboardShell
       orgName={org.name}
+      orgSlug={org.slug}
       userName={user.name || user.email}
       isPlatformAdmin={isPlatformAdmin}
     >
-      <SettingsView orgName={org.name} slug={org.slug} />
+      <SettingsView
+        orgName={org.name}
+        slug={org.slug}
+        canManageOrg={access?.can('org.manage') ?? false}
+      />
     </DashboardShell>
   );
 }

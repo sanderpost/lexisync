@@ -189,13 +189,15 @@ export default async function AdminPage() {
   }
 
   let orgName = 'Platform';
+  let orgSlug = '';
   if (session.organizationId) {
     const org = await prisma.organization.findUnique({
       where: { id: session.organizationId },
-      select: { name: true },
+      select: { name: true, slug: true },
     });
     if (org) {
       orgName = org.name;
+      orgSlug = org.slug;
     }
   }
 
@@ -209,7 +211,12 @@ export default async function AdminPage() {
   }
 
   return (
-    <DashboardShell orgName={orgName} userName={session.name || session.email} isPlatformAdmin>
+    <DashboardShell
+      orgName={orgName}
+      orgSlug={orgSlug}
+      userName={session.name || session.email}
+      isPlatformAdmin
+    >
       <AdminPanel initialData={initialData} initialError={loadError} />
     </DashboardShell>
   );

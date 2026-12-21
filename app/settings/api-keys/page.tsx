@@ -21,7 +21,7 @@ export default async function OrgApiKeysPage() {
     }),
     prisma.organization.findUnique({
       where: { id: session.organizationId },
-      select: { name: true },
+      select: { name: true, slug: true },
     }),
   ]);
 
@@ -33,6 +33,7 @@ export default async function OrgApiKeysPage() {
   return (
     <DashboardShell
       orgName={org.name}
+      orgSlug={org.slug}
       userName={user.name || user.email}
       isPlatformAdmin={isPlatformAdmin}
     >

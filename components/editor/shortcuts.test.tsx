@@ -16,7 +16,10 @@ vi.mock('next/link', () => ({
     </a>
   ),
 }));
-vi.mock('next/navigation', () => ({ useRouter: () => ({ push: vi.fn() }) }));
+vi.mock('next/navigation', () => ({
+  useRouter: () => ({ push: vi.fn() }),
+  usePathname: () => window.location.pathname,
+}));
 vi.mock('react-i18next', async () =>
   (await import('@/lib/editor-v2/test/i18n')).reactI18nextMock(() => 'nl'),
 );

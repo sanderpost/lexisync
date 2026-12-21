@@ -40,6 +40,7 @@ export default async function ProjectSettingsPage({
   return (
     <DashboardShell
       orgName={org.name}
+      orgSlug={org.slug}
       userName={user?.name || user?.email || session.email}
       isPlatformAdmin={isPlatformAdmin}
     >
