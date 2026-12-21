@@ -48,18 +48,22 @@ export function SettingsView(props: { orgName: string; slug: string }) {
         {t('settings.title', { defaultValue: 'Settings' })}
       </h1>
 
-      <section className="mb-6 rounded-xl border border-lx-line bg-white p-4 shadow-sm sm:p-6">
+      <section className="mb-6 rounded-xl border border-lx-line bg-white dark:bg-lx-surface p-4 shadow-sm sm:p-6">
         <h2 className="mb-4 font-semibold text-lx-ink">
           {t('settings.orgTitle', { defaultValue: 'Organization' })}
         </h2>
         <dl className="grid gap-3 text-sm">
           <div>
-            <dt className="text-slate-500">{t('settings.name', { defaultValue: 'Name' })}</dt>
+            <dt className="text-slate-500 dark:text-slate-400">
+              {t('settings.name', { defaultValue: 'Name' })}
+            </dt>
             <dd className="break-words font-medium">{props.orgName}</dd>
           </div>
           <div>
-            <dt className="text-slate-500">{t('settings.slug', { defaultValue: 'Slug' })}</dt>
-            <dd className="break-all font-mono text-slate-700">{props.slug}</dd>
+            <dt className="text-slate-500 dark:text-slate-400">
+              {t('settings.slug', { defaultValue: 'Slug' })}
+            </dt>
+            <dd className="break-all font-mono text-slate-700 dark:text-slate-200">{props.slug}</dd>
           </div>
           <div></div>
         </dl>
@@ -67,7 +71,7 @@ export function SettingsView(props: { orgName: string; slug: string }) {
           <Link
             href="/settings/api-keys"
             data-testid="org-api-keys-link"
-            className="text-sm font-medium text-sky-700 hover:underline"
+            className="text-sm font-medium text-sky-700 dark:text-sky-300 hover:underline"
           >
             {tAuth('apiKeys.title')}
           </Link>
@@ -82,8 +86,8 @@ export function SettingsView(props: { orgName: string; slug: string }) {
 
       <NotificationTargetsPanel />
 
-      <section className="rounded-xl border border-red-200 bg-red-50/40 p-4 shadow-sm sm:p-6">
-        <h2 className="mb-1 font-semibold text-red-800">
+      <section className="rounded-xl border border-red-200 dark:border-red-800/60 bg-red-50/40 dark:bg-red-950/40 p-4 shadow-sm sm:p-6">
+        <h2 className="mb-1 font-semibold text-red-800 dark:text-red-300">
           {t('settings.dangerTitle', { defaultValue: 'Danger zone' })}
         </h2>
         <p className="mb-4 text-sm text-red-900/80">
@@ -96,12 +100,12 @@ export function SettingsView(props: { orgName: string; slug: string }) {
           <button
             type="button"
             onClick={() => setOpen(true)}
-            className="rounded-lg border border-red-300 bg-white px-4 py-2 text-sm font-medium text-red-700 hover:bg-red-50"
+            className="rounded-lg border border-red-300 dark:border-red-800/60 bg-white dark:bg-lx-surface px-4 py-2 text-sm font-medium text-red-700 dark:text-red-300 hover:bg-red-50 dark:hover:bg-red-950/50"
           >
             {t('settings.deleteOpen', { defaultValue: 'Delete organization' })}
           </button>
         ) : (
-          <div className="space-y-3 rounded-lg border border-red-200 bg-white p-4">
+          <div className="space-y-3 rounded-lg border border-red-200 dark:border-red-800/60 bg-white dark:bg-lx-surface p-4">
             <label htmlFor="confirm-delete-email" className="block text-sm font-medium text-lx-ink">
               {t('settings.confirmEmailLabel', {
                 defaultValue: 'Type the organization name to confirm',
@@ -116,10 +120,14 @@ export function SettingsView(props: { orgName: string; slug: string }) {
               onChange={(e) => setConfirmEmail(e.target.value)}
               aria-describedby={error ? 'delete-org-error' : undefined}
               aria-invalid={error ? true : undefined}
-              className="w-full rounded-lg border border-slate-300 px-3 py-2 font-mono text-sm"
+              className="w-full rounded-lg border border-slate-300 dark:border-lx-line-strong px-3 py-2 font-mono text-sm"
             />
             {error && (
-              <p id="delete-org-error" role="alert" className="text-sm text-red-600">
+              <p
+                id="delete-org-error"
+                role="alert"
+                className="text-sm text-red-600 dark:text-red-300"
+              >
                 {error}
               </p>
             )}
@@ -140,7 +148,7 @@ export function SettingsView(props: { orgName: string; slug: string }) {
                   setConfirmEmail('');
                   setError('');
                 }}
-                className="rounded-lg border border-lx-line px-4 py-2 text-sm text-lx-ink-muted hover:bg-slate-50"
+                className="rounded-lg border border-lx-line px-4 py-2 text-sm text-lx-ink-muted hover:bg-slate-50 dark:hover:bg-lx-surface-hover"
               >
                 Cancel
               </button>

@@ -132,14 +132,14 @@ export function ProjectSettingsView({
         <h1 id="project-settings-title" className="mt-2 text-2xl font-bold text-lx-ink sm:text-3xl">
           {t('projectSettings.title', { defaultValue: 'Project settings' })}
         </h1>
-        <p className="mt-1 text-sm text-slate-600">{projectName}</p>
+        <p className="mt-1 text-sm text-slate-600 dark:text-slate-300">{projectName}</p>
       </div>
 
-      <section className="rounded-xl border border-lx-line bg-white p-4 sm:p-6">
+      <section className="rounded-xl border border-lx-line bg-white dark:bg-lx-surface p-4 sm:p-6">
         <h2 className="font-semibold text-lx-ink">
           {t('projectSettings.languages.title', { defaultValue: 'Reference language' })}
         </h2>
-        <p className="mt-1 text-sm text-slate-600">
+        <p className="mt-1 text-sm text-slate-600 dark:text-slate-300">
           {t('projectSettings.languages.subtitle', {
             defaultValue:
               'The reference language is the project source of truth (Locize-style). defaultValues from saveMissing land here, and AI translate always runs FROM this language TO your targets.',
@@ -148,13 +148,13 @@ export function ProjectSettingsView({
 
         <div className="mt-6 max-w-md">
           <label className="block">
-            <span className="block text-sm font-medium text-slate-700">
+            <span className="block text-sm font-medium text-slate-700 dark:text-slate-200">
               {t('projectSettings.referenceLng', { defaultValue: 'Reference language' })}
             </span>
             <select
               value={ref}
               onChange={(e) => setRef(e.target.value)}
-              className="mt-1 block w-full rounded-lg border border-slate-300 px-3 py-2 text-sm outline-none focus:border-sky-400 focus:ring-2 focus:ring-lx-accent-soft"
+              className="mt-1 block w-full rounded-lg border border-slate-300 dark:border-lx-line-strong px-3 py-2 text-sm outline-none focus:border-sky-400 focus:ring-2 focus:ring-lx-accent-soft"
             >
               {/* Keep current value visible even if not in curated list */}
               {!BCP47_OPTIONS.some((o) => o.code === ref) && ref ? (
@@ -169,7 +169,7 @@ export function ProjectSettingsView({
           </label>
         </div>
 
-        <div className="mt-4 rounded-lg border border-lx-line bg-slate-50 p-3 text-xs text-lx-ink-muted">
+        <div className="mt-4 rounded-lg border border-lx-line bg-slate-50 dark:bg-lx-surface-subtle p-3 text-xs text-lx-ink-muted">
           <p>
             {t('projectSettings.languages.note', {
               defaultValue: 'Currently enabled: {{count}} languages',
@@ -185,12 +185,16 @@ export function ProjectSettingsView({
         </div>
 
         {msg && (
-          <p role="status" aria-live="polite" className="mt-4 text-sm text-emerald-700">
+          <p
+            role="status"
+            aria-live="polite"
+            className="mt-4 text-sm text-emerald-700 dark:text-emerald-300"
+          >
             {msg}
           </p>
         )}
         {error && (
-          <p role="alert" className="mt-4 text-sm text-red-700">
+          <p role="alert" className="mt-4 text-sm text-red-700 dark:text-red-300">
             {error}
           </p>
         )}
@@ -227,7 +231,7 @@ export function ProjectSettingsView({
 
       <TmGlossaryLink projectId={projectId} />
 
-      <p className="mt-4 text-sm text-slate-600">
+      <p className="mt-4 text-sm text-slate-600 dark:text-slate-300">
         {t('projectSettings.intelligenceNote', {
           defaultValue:
             'Manage auto-translate policy, style guide, glossary, and jobs in the catalog editor.',
@@ -243,12 +247,14 @@ export function ProjectSettingsView({
       </p>
       <section
         data-testid="manage-languages-card"
-        className="mt-6 rounded-xl border border-lx-line bg-white p-4 sm:p-6"
+        className="mt-6 rounded-xl border border-lx-line bg-white dark:bg-lx-surface p-4 sm:p-6"
       >
         <h2 className="text-base font-semibold">
           {t('settings.languages.title', { defaultValue: 'Manage project languages' })}
         </h2>
-        {langMsg && <p className="mt-2 text-sm text-emerald-600">{langMsg}</p>}
+        {langMsg && (
+          <p className="mt-2 text-sm text-emerald-600 dark:text-emerald-300">{langMsg}</p>
+        )}
         <div className="mt-4 grid gap-6 sm:grid-cols-2">
           <ul className="space-y-2">
             {languages.map((l) => (
@@ -258,7 +264,7 @@ export function ProjectSettingsView({
                 className="flex items-center justify-between rounded-lg border border-lx-line px-3 py-2 text-sm"
               >
                 <span className="font-mono">
-                  {l.code} <span className="text-slate-600">{l.name}</span>
+                  {l.code} <span className="text-slate-600 dark:text-slate-300">{l.name}</span>
                 </span>
                 {!l.isSource && (
                   <LanguageReviewRequired
@@ -268,7 +274,9 @@ export function ProjectSettingsView({
                   />
                 )}
                 {l.isSource ? (
-                  <span className="rounded bg-sky-50 px-2 py-0.5 text-xs text-sky-700">Source</span>
+                  <span className="rounded bg-sky-50 dark:bg-sky-950/40 px-2 py-0.5 text-xs text-sky-700 dark:text-sky-300">
+                    Source
+                  </span>
                 ) : (
                   <button
                     data-testid="remove-language-button"
@@ -277,7 +285,7 @@ export function ProjectSettingsView({
                       setRemoveLang(l);
                       setRemoveConfirm('');
                     }}
-                    className="text-rose-600"
+                    className="text-rose-600 dark:text-rose-300"
                   >
                     Remove
                   </button>
@@ -286,7 +294,7 @@ export function ProjectSettingsView({
             ))}
           </ul>
           <div>
-            <label className="text-xs text-slate-600">Add language</label>
+            <label className="text-xs text-slate-600 dark:text-slate-300">Add language</label>
             <div className="mt-1">
               <LanguageMultiSelect
                 value={langPick}
@@ -327,9 +335,9 @@ export function ProjectSettingsView({
           data-testid="remove-language-dialog"
           className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/40"
         >
-          <div className="w-full max-w-md rounded-xl bg-white p-6">
+          <div className="w-full max-w-md rounded-xl bg-white dark:bg-lx-surface p-6">
             <h3 className="text-lg font-semibold">Remove language '{removeLang.name}'?</h3>
-            <p className="mt-2 text-sm text-rose-600">
+            <p className="mt-2 text-sm text-rose-600 dark:text-rose-300">
               All translations for {removeLang.code} will be permanently deleted.
             </p>
             <input
@@ -337,14 +345,14 @@ export function ProjectSettingsView({
               value={removeConfirm}
               onChange={(e) => setRemoveConfirm(e.target.value)}
               placeholder={removeLang.code}
-              className="mt-3 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
+              className="mt-3 w-full rounded-lg border border-slate-300 dark:border-lx-line-strong px-3 py-2 text-sm"
             />
             <div className="mt-4 flex justify-end gap-2">
               <button
                 data-testid="remove-language-cancel"
                 type="button"
                 onClick={() => setRemoveLang(null)}
-                className="rounded-lg border border-slate-200 px-4 py-2 text-sm"
+                className="rounded-lg border border-slate-200 dark:border-lx-line px-4 py-2 text-sm"
               >
                 Cancel
               </button>
@@ -377,14 +385,17 @@ export function ProjectSettingsView({
       <ApiKeysManager projectId={projectId} />
       <ProjectWebhooksPanel projectId={projectId} />
       {canManageProject && <ProjectBackupPanel projectId={projectId} />}
-      <div data-testid="danger-zone" className="mt-8 border-t border-rose-200 pt-6">
-        <h2 className="text-base font-semibold text-rose-700">Danger zone</h2>
-        <p className="mt-1 text-sm text-slate-600">
+      <div
+        data-testid="danger-zone"
+        className="mt-8 border-t border-rose-200 dark:border-rose-800/60 pt-6"
+      >
+        <h2 className="text-base font-semibold text-rose-700 dark:text-rose-300">Danger zone</h2>
+        <p className="mt-1 text-sm text-slate-600 dark:text-slate-300">
           Irreversible actions that affect this project and all its data.
         </p>
         <div
           data-testid="danger-zone-card"
-          className="mt-4 flex flex-col gap-3 rounded-lg border border-rose-200 bg-rose-50/40 p-4 sm:flex-row sm:items-center sm:justify-between"
+          className="mt-4 flex flex-col gap-3 rounded-lg border border-rose-200 dark:border-rose-800/60 bg-rose-50/40 dark:bg-rose-950/40 p-4 sm:flex-row sm:items-center sm:justify-between"
         >
           <div>
             <p className="font-medium text-lx-ink">Delete this project</p>
@@ -409,11 +420,11 @@ export function ProjectSettingsView({
           data-testid="delete-project-dialog"
           role="dialog"
           aria-modal="true"
-          className="fixed inset-0 z-50 flex items-center justify-center bg-lx-ink/40"
+          className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/60"
         >
-          <div className="w-full max-w-md rounded-xl bg-white p-6">
+          <div className="w-full max-w-md rounded-xl bg-white dark:bg-lx-surface p-6">
             <h3 className="text-lg font-semibold text-lx-ink">Delete project '{projectName}'?</h3>
-            <ul className="mt-3 list-disc pl-5 text-sm text-rose-700">
+            <ul className="mt-3 list-disc pl-5 text-sm text-rose-700 dark:text-rose-300">
               <li>All keys and translations will be permanently deleted.</li>
               <li>All published versions and CDN artifacts will be removed.</li>
               <li>Team members will lose access.</li>
@@ -427,11 +438,15 @@ export function ProjectSettingsView({
               placeholder="Project name"
               aria-describedby={deleteError ? 'delete-project-error' : undefined}
               aria-invalid={deleteError ? true : undefined}
-              className="mt-2 w-full rounded-lg border border-slate-300 px-3 py-2"
+              className="mt-2 w-full rounded-lg border border-slate-300 dark:border-lx-line-strong px-3 py-2"
               autoFocus
             />
             {deleteError && (
-              <p id="delete-project-error" role="alert" className="mt-2 text-sm text-red-600">
+              <p
+                id="delete-project-error"
+                role="alert"
+                className="mt-2 text-sm text-red-600 dark:text-red-300"
+              >
                 {deleteError}
               </p>
             )}
@@ -472,7 +487,10 @@ export function ProjectSettingsView({
               </button>
             </div>
             {deleting && (
-              <p data-testid="delete-progress" className="mt-2 text-sm text-slate-600">
+              <p
+                data-testid="delete-progress"
+                className="mt-2 text-sm text-slate-600 dark:text-slate-300"
+              >
                 Deletion in progress
               </p>
             )}

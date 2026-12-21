@@ -70,9 +70,12 @@ export default function HomePage() {
             {t('brand', { defaultValue: 'LexiSync' })}
           </span>
         </div>
-        <nav className="flex max-w-full flex-wrap items-center justify-end gap-2 text-sm text-slate-600 sm:gap-4">
+        <nav className="flex max-w-full flex-wrap items-center justify-end gap-2 text-sm text-slate-600 dark:text-slate-300 sm:gap-4">
           <LanguageSwitcher variant="light" />
-          <Link href={docsSiteUrl()} className="hidden hover:text-slate-900 sm:inline">
+          <Link
+            href={docsSiteUrl()}
+            className="hidden hover:text-slate-900 dark:hover:text-lx-ink sm:inline"
+          >
             {t('nav.docs', { defaultValue: 'Docs' })}
           </Link>
           <AuthNav variant="light" />
@@ -82,16 +85,18 @@ export default function HomePage() {
       <main className="relative z-10 mx-auto max-w-6xl px-4 pb-20 pt-10 sm:px-6 sm:pb-28 sm:pt-16">
         <div className="grid items-end gap-12 lg:grid-cols-12 lg:gap-10">
           <div className="lg:col-span-7">
-            <p className="mb-4 font-mono text-[11px] uppercase tracking-[0.22em] text-sky-700 sm:text-xs">
+            <p className="mb-4 font-mono text-[11px] uppercase tracking-[0.22em] text-sky-700 dark:text-sky-300 sm:text-xs">
               {t('eyebrow', { defaultValue: 'Translation ops for product teams' })}
             </p>
-            <h1 className="max-w-xl text-[2.35rem] font-semibold leading-[1.08] tracking-tight text-slate-900 sm:text-5xl md:text-[3.35rem]">
+            <h1 className="max-w-xl text-[2.35rem] font-semibold leading-[1.08] tracking-tight text-slate-900 dark:text-lx-ink sm:text-5xl md:text-[3.35rem]">
               {t('headline', { defaultValue: 'Locales that ship with your code.' })}
               {t('headlineAccent', { defaultValue: '' }) ? (
-                <span className="text-slate-500">{t('headlineAccent', { defaultValue: '' })}</span>
+                <span className="text-slate-500 dark:text-slate-400">
+                  {t('headlineAccent', { defaultValue: '' })}
+                </span>
               ) : null}
             </h1>
-            <p className="mt-6 max-w-lg text-base leading-relaxed text-slate-600 sm:text-lg">
+            <p className="mt-6 max-w-lg text-base leading-relaxed text-slate-600 dark:text-slate-300 sm:text-lg">
               {t('subhead', {
                 defaultValue:
                   'One working copy. Versioned CDN freezes. CLI + dashboard for the strings that still need humans — without the sprawl of half-synced JSON files.',
@@ -109,12 +114,12 @@ export default function HomePage() {
               </AuthPrimaryCta>
               <Link
                 href={docsSiteUrl()}
-                className="inline-flex items-center justify-center gap-2 rounded-full border border-slate-300/90 bg-[var(--lx-surface)] px-5 py-3 text-sm font-medium text-slate-800 shadow-sm hover:border-slate-400"
+                className="inline-flex items-center justify-center gap-2 rounded-full border border-slate-300/90 dark:border-lx-line-strong bg-[var(--lx-surface)] px-5 py-3 text-sm font-medium text-slate-800 dark:text-lx-ink shadow-sm hover:border-slate-400"
               >
                 {t('cta.docs', { defaultValue: 'Documentation' })}
               </Link>
             </div>
-            <p className="mt-5 font-mono text-xs text-slate-600 sm:text-[13px]">
+            <p className="mt-5 font-mono text-xs text-slate-600 dark:text-slate-300 sm:text-[13px]">
               {t('freeNote', { defaultValue: 'Free: 1 project · 500 keys · CDN + CLI. No card.' })}
             </p>
           </div>
@@ -126,7 +131,7 @@ export default function HomePage() {
                 className="absolute -right-8 -top-8 h-32 w-32 rounded-full border border-sky-200/80"
                 aria-hidden
               />
-              <div className="absolute bottom-6 left-6 font-mono text-[10px] uppercase tracking-widest text-slate-600">
+              <div className="absolute bottom-6 left-6 font-mono text-[10px] uppercase tracking-widest text-slate-600 dark:text-slate-300">
                 en → nl · de · fr
               </div>
               <p className="font-mono text-[11px] text-sky-800/80">
@@ -140,10 +145,10 @@ export default function HomePage() {
                 ].map((row) => (
                   <li
                     key={row.k}
-                    className="flex items-baseline justify-between gap-4 border-b border-dashed border-slate-200 pb-3 last:border-0"
+                    className="flex items-baseline justify-between gap-4 border-b border-dashed border-slate-200 dark:border-lx-line pb-3 last:border-0"
                   >
-                    <code className="text-xs text-slate-500">{row.k}</code>
-                    <span className="text-sm font-medium tracking-tight text-slate-900">
+                    <code className="text-xs text-slate-500 dark:text-slate-400">{row.k}</code>
+                    <span className="text-sm font-medium tracking-tight text-slate-900 dark:text-lx-ink">
                       {row.v}
                     </span>
                   </li>
@@ -151,7 +156,9 @@ export default function HomePage() {
               </ul>
               <div className="mt-10 flex items-center gap-2">
                 <span className="h-2 w-2 rounded-full bg-emerald-500" />
-                <span className="font-mono text-[11px] text-slate-500">production · frozen</span>
+                <span className="font-mono text-[11px] text-slate-500 dark:text-slate-400">
+                  production · frozen
+                </span>
               </div>
             </div>
           </div>
@@ -159,21 +166,23 @@ export default function HomePage() {
 
         {/* Process strip */}
         <section className="mt-20 border-y border-[var(--lx-line)] py-10 sm:mt-28">
-          <p className="mb-8 max-w-2xl text-sm font-medium uppercase tracking-[0.18em] text-slate-600">
+          <p className="mb-8 max-w-2xl text-sm font-medium uppercase tracking-[0.18em] text-slate-600 dark:text-slate-300">
             {t('proof.title', { defaultValue: 'Built for the path you already use' })}
           </p>
           <div className="grid gap-8 sm:grid-cols-2 lg:grid-cols-4">
             {features.map((f) => (
               <div key={f.n} className="min-w-0">
-                <p className="font-mono text-xs text-sky-700">{f.n}</p>
-                <h3 className="mt-2 text-base font-semibold tracking-tight text-slate-900">
+                <p className="font-mono text-xs text-sky-700 dark:text-sky-300">{f.n}</p>
+                <h3 className="mt-2 text-base font-semibold tracking-tight text-slate-900 dark:text-lx-ink">
                   {f.title}
                 </h3>
-                <p className="mt-2 text-sm leading-relaxed text-slate-600">{f.desc}</p>
+                <p className="mt-2 text-sm leading-relaxed text-slate-600 dark:text-slate-300">
+                  {f.desc}
+                </p>
               </div>
             ))}
           </div>
-          <p className="mt-10 max-w-2xl text-sm leading-relaxed text-slate-600 sm:text-base">
+          <p className="mt-10 max-w-2xl text-sm leading-relaxed text-slate-600 dark:text-slate-300 sm:text-base">
             {t('proof.body', {
               defaultValue:
                 'Developers push source. Product fills targets. Apps pin a version. When something breaks, restore the last good freeze.',
@@ -181,17 +190,17 @@ export default function HomePage() {
           </p>
         </section>
 
-        <footer className="mt-16 flex flex-col gap-4 border-t border-[var(--lx-line)] pt-8 text-sm text-slate-600 sm:flex-row sm:items-center sm:justify-between">
+        <footer className="mt-16 flex flex-col gap-4 border-t border-[var(--lx-line)] pt-8 text-sm text-slate-600 dark:text-slate-300 sm:flex-row sm:items-center sm:justify-between">
           <p className="max-w-md">
             {t('footer.tagline', {
               defaultValue: 'LexiSync — translation infrastructure without the ceremony.',
             })}
           </p>
           <div className="flex flex-wrap gap-4">
-            <Link href={docsSiteUrl()} className="hover:text-slate-800">
+            <Link href={docsSiteUrl()} className="hover:text-slate-800 dark:hover:text-lx-ink">
               {t('nav.docs', { defaultValue: 'Docs' })}
             </Link>
-            <Link href="/login" className="hover:text-slate-800">
+            <Link href="/login" className="hover:text-slate-800 dark:hover:text-lx-ink">
               {t('nav.signIn', { defaultValue: 'Sign in' })}
             </Link>
           </div>

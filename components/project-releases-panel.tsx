@@ -166,7 +166,7 @@ export function ReleasesSection({ releases, busy }: { releases: Releases; busy: 
   } = releases;
   return (
     <div className="space-y-8">
-      <section className="rounded-xl border border-lx-line bg-white p-4 sm:p-6">
+      <section className="rounded-xl border border-lx-line bg-white dark:bg-lx-surface p-4 sm:p-6">
         <h2 className="mb-1 font-semibold text-lx-ink">
           {t('editor.rollbackHowTitle', { defaultValue: 'How rollback works' })}
         </h2>
@@ -176,7 +176,7 @@ export function ReleasesSection({ releases, busy }: { releases: Releases; busy: 
               'Each publish freezes a PublicationManifest: exact values + revision IDs. Restore to CDN rewrites only the published CDN tag from those snapshots. Your editor working copy stays as-is — apps on that version tag get the old catalog back.',
           })}
         </p>
-        <p className="text-xs text-slate-500">
+        <p className="text-xs text-slate-500 dark:text-slate-400">
           {t('editor.rollbackHowFoot', {
             defaultValue:
               'Working-copy undo is separate: open a key’s history → Restore revision (creates a new revision with origin restore).',
@@ -184,13 +184,13 @@ export function ReleasesSection({ releases, busy }: { releases: Releases; busy: 
         </p>
       </section>
 
-      <section className="rounded-xl border border-lx-line bg-white p-4 sm:p-6">
+      <section className="rounded-xl border border-lx-line bg-white dark:bg-lx-surface p-4 sm:p-6">
         <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
           <div>
             <h2 className="font-semibold text-lx-ink">
               {t('editor.manifestsTitle', { defaultValue: 'Publication manifests' })}
             </h2>
-            <p className="text-sm text-slate-500">
+            <p className="text-sm text-slate-500 dark:text-slate-400">
               {t('editor.manifestsSub', { defaultValue: 'Every publish / rollback attempt.' })}
             </p>
           </div>
@@ -198,7 +198,7 @@ export function ReleasesSection({ releases, busy }: { releases: Releases; busy: 
             type="button"
             disabled={manifestsLoading || busy}
             onClick={() => void loadManifests()}
-            className="rounded-lg border border-lx-line px-3 py-1.5 text-sm text-slate-700"
+            className="rounded-lg border border-lx-line px-3 py-1.5 text-sm text-slate-700 dark:text-slate-200"
           >
             {manifestsLoading
               ? t('editor.loadingShort', { defaultValue: 'Loading…' })
@@ -206,11 +206,11 @@ export function ReleasesSection({ releases, busy }: { releases: Releases; busy: 
           </button>
         </div>
         {manifestsLoading && !manifests.length ? (
-          <p className="text-sm text-slate-500">
+          <p className="text-sm text-slate-500 dark:text-slate-400">
             {t('editor.loadingManifests', { defaultValue: 'Loading manifests…' })}
           </p>
         ) : !manifests.length ? (
-          <p className="text-sm text-slate-500">
+          <p className="text-sm text-slate-500 dark:text-slate-400">
             {t('editor.noManifests', {
               defaultValue: 'No manifests yet — publish once to create the first freeze.',
             })}
@@ -218,7 +218,7 @@ export function ReleasesSection({ releases, busy }: { releases: Releases; busy: 
         ) : (
           <div className="overflow-x-auto">
             <table className="w-full min-w-[44rem] text-sm">
-              <thead className="text-left text-slate-500">
+              <thead className="text-left text-slate-500 dark:text-slate-400">
                 <tr>
                   <th className="pb-2 font-medium">
                     {t('editor.col.when', { defaultValue: 'When' })}
@@ -245,14 +245,17 @@ export function ReleasesSection({ releases, busy }: { releases: Releases; busy: 
               </thead>
               <tbody>
                 {manifests.map((m) => (
-                  <tr key={m.id} className="border-t border-slate-100 align-top">
+                  <tr
+                    key={m.id}
+                    className="border-t border-slate-100 dark:border-lx-line align-top"
+                  >
                     <td className="whitespace-nowrap py-2 text-xs text-lx-ink-muted">
                       {new Date(m.publishedAt || m.createdAt).toLocaleString()}
                     </td>
                     <td className="py-2 font-mono text-xs">
                       {m.version}
                       {m.restoredFromId ? (
-                        <span className="mt-0.5 block text-[10px] text-amber-700">
+                        <span className="mt-0.5 block text-[10px] text-amber-700 dark:text-amber-300">
                           {t('editor.rollback', { defaultValue: 'rollback' })}
                         </span>
                       ) : null}
@@ -261,30 +264,32 @@ export function ReleasesSection({ releases, busy }: { releases: Releases; busy: 
                       <span
                         className={`rounded px-1.5 py-0.5 text-[11px] font-medium ${
                           m.status === 'published'
-                            ? 'bg-emerald-50 text-emerald-800'
+                            ? 'bg-emerald-50 dark:bg-emerald-950/40 text-emerald-800 dark:text-emerald-300'
                             : m.status === 'failed'
-                              ? 'bg-red-50 text-red-700'
-                              : 'bg-slate-100 text-lx-ink-muted'
+                              ? 'bg-red-50 dark:bg-red-950/40 text-red-700 dark:text-red-300'
+                              : 'bg-slate-100 dark:bg-lx-surface-subtle text-lx-ink-muted'
                         }`}
                       >
                         {m.status}
                       </span>
                       {m.error ? (
-                        <span className="mt-1 block max-w-[12rem] text-[10px] text-red-600">
+                        <span className="mt-1 block max-w-[12rem] text-[10px] text-red-600 dark:text-red-300">
                           {m.error}
                         </span>
                       ) : null}
                     </td>
                     <td className="py-2 text-xs capitalize text-lx-ink-muted">{m.source}</td>
                     <td className="py-2 text-xs">{m.entryCount}</td>
-                    <td className="break-all py-2 text-xs text-slate-500">{m.actorEmail || '—'}</td>
+                    <td className="break-all py-2 text-xs text-slate-500 dark:text-slate-400">
+                      {m.actorEmail || '—'}
+                    </td>
                     <td className="py-2">
                       <div className="flex flex-wrap gap-1">
                         <button
                           type="button"
                           disabled={busy || m.status !== 'published'}
                           onClick={() => void rollbackManifest(m.id, m.version)}
-                          className="rounded border border-amber-200 bg-amber-50 px-2 py-1 text-xs text-amber-900 disabled:opacity-40"
+                          className="rounded border border-amber-200 dark:border-amber-800/60 bg-amber-50 dark:bg-amber-950/40 px-2 py-1 text-xs text-amber-900 dark:text-amber-200 disabled:opacity-40"
                           title="Rewrite CDN tag from this frozen snapshot"
                         >
                           Restore to CDN
@@ -313,16 +318,16 @@ export function ReleasesSection({ releases, busy }: { releases: Releases; busy: 
         )}
       </section>
 
-      <section className="rounded-xl border border-lx-line bg-white p-4 sm:p-6">
+      <section className="rounded-xl border border-lx-line bg-white dark:bg-lx-surface p-4 sm:p-6">
         <h2 className="mb-1 font-semibold text-lx-ink">Diff two publications</h2>
-        <p className="mb-4 text-sm text-slate-500">
+        <p className="mb-4 text-sm text-slate-500 dark:text-slate-400">
           Compare frozen catalogs (not the live editor). B is typically the newer publish.
         </p>
         <div className="mb-4 flex flex-wrap items-end gap-3">
-          <label className="text-xs text-slate-500">
+          <label className="text-xs text-slate-500 dark:text-slate-400">
             {t('editor.diffALabel', { defaultValue: 'Manifest A (older)' })}
             <select
-              className="mt-1 block max-w-full rounded-lg border border-slate-300 px-2 py-2 font-mono text-xs sm:min-w-[16rem]"
+              className="mt-1 block max-w-full rounded-lg border border-slate-300 dark:border-lx-line-strong px-2 py-2 font-mono text-xs sm:min-w-[16rem]"
               value={compareA}
               onChange={(e) => setCompareA(e.target.value)}
             >
@@ -336,10 +341,10 @@ export function ReleasesSection({ releases, busy }: { releases: Releases; busy: 
               ))}
             </select>
           </label>
-          <label className="text-xs text-slate-500">
+          <label className="text-xs text-slate-500 dark:text-slate-400">
             {t('editor.diffBLabel', { defaultValue: 'Manifest B (newer)' })}
             <select
-              className="mt-1 block max-w-full rounded-lg border border-slate-300 px-2 py-2 font-mono text-xs sm:min-w-[16rem]"
+              className="mt-1 block max-w-full rounded-lg border border-slate-300 dark:border-lx-line-strong px-2 py-2 font-mono text-xs sm:min-w-[16rem]"
               value={compareB}
               onChange={(e) => setCompareB(e.target.value)}
             >
@@ -357,7 +362,7 @@ export function ReleasesSection({ releases, busy }: { releases: Releases; busy: 
             type="button"
             disabled={busy || !compareA || !compareB || compareA === compareB}
             onClick={() => void runCompare()}
-            className="rounded-lg bg-lx-ink px-4 py-2 text-sm font-medium text-white disabled:opacity-40"
+            className="rounded-lg bg-lx-accent hover:bg-lx-accent-hover px-4 py-2 text-sm font-medium text-white disabled:opacity-40"
           >
             Compare
           </button>
@@ -365,34 +370,38 @@ export function ReleasesSection({ releases, busy }: { releases: Releases; busy: 
         {compare && (
           <div className="space-y-4">
             <div className="flex flex-wrap gap-3 text-sm">
-              <span className="rounded-lg bg-emerald-50 px-3 py-1 text-emerald-800">
+              <span className="rounded-lg bg-emerald-50 dark:bg-emerald-950/40 px-3 py-1 text-emerald-800 dark:text-emerald-300">
                 +{compare.summary.added} added
               </span>
-              <span className="rounded-lg bg-red-50 px-3 py-1 text-red-800">
+              <span className="rounded-lg bg-red-50 dark:bg-red-950/40 px-3 py-1 text-red-800 dark:text-red-300">
                 −{compare.summary.removed} removed
               </span>
-              <span className="rounded-lg bg-amber-50 px-3 py-1 text-amber-900">
+              <span className="rounded-lg bg-amber-50 dark:bg-amber-950/40 px-3 py-1 text-amber-900 dark:text-amber-200">
                 ~{compare.summary.changed} changed
               </span>
-              <span className="rounded-lg bg-slate-100 px-3 py-1 text-lx-ink-muted">
+              <span className="rounded-lg bg-slate-100 dark:bg-lx-surface-subtle px-3 py-1 text-lx-ink-muted">
                 {compare.summary.unchanged} unchanged
               </span>
             </div>
             {compare.changed.length > 0 && (
               <div>
-                <h3 className="mb-2 text-sm font-medium text-slate-800">Changed</h3>
+                <h3 className="mb-2 text-sm font-medium text-slate-800 dark:text-lx-ink">
+                  Changed
+                </h3>
                 <ul className="max-h-64 space-y-2 overflow-y-auto text-xs">
                   {compare.changed.map((c, i) => (
                     <li
                       key={`${c.namespace}-${c.identifier}-${c.languageCode}-${i}`}
-                      className="rounded-lg border border-slate-100 bg-slate-50 p-2"
+                      className="rounded-lg border border-slate-100 dark:border-lx-line bg-slate-50 dark:bg-lx-surface-subtle p-2"
                     >
-                      <p className="font-mono text-slate-700">
+                      <p className="font-mono text-slate-700 dark:text-slate-200">
                         {c.namespace}.{c.identifier}{' '}
-                        <span className="text-slate-600">[{c.languageCode}]</span>
+                        <span className="text-slate-600 dark:text-slate-300">
+                          [{c.languageCode}]
+                        </span>
                       </p>
                       <p className="mt-1 text-red-700/90 line-through">{c.from || '∅'}</p>
-                      <p className="text-emerald-800">{c.to || '∅'}</p>
+                      <p className="text-emerald-800 dark:text-emerald-300">{c.to || '∅'}</p>
                     </li>
                   ))}
                 </ul>
@@ -400,7 +409,9 @@ export function ReleasesSection({ releases, busy }: { releases: Releases; busy: 
             )}
             {compare.added.length > 0 && (
               <div>
-                <h3 className="mb-2 text-sm font-medium text-slate-800">Added in B</h3>
+                <h3 className="mb-2 text-sm font-medium text-slate-800 dark:text-lx-ink">
+                  Added in B
+                </h3>
                 <ul className="max-h-40 space-y-1 overflow-y-auto text-xs text-lx-ink-muted">
                   {compare.added.map((c, i) => (
                     <li key={`a-${i}`} className="font-mono">
@@ -412,7 +423,9 @@ export function ReleasesSection({ releases, busy }: { releases: Releases; busy: 
             )}
             {compare.removed.length > 0 && (
               <div>
-                <h3 className="mb-2 text-sm font-medium text-slate-800">Removed in B</h3>
+                <h3 className="mb-2 text-sm font-medium text-slate-800 dark:text-lx-ink">
+                  Removed in B
+                </h3>
                 <ul className="max-h-40 space-y-1 overflow-y-auto text-xs text-lx-ink-muted">
                   {compare.removed.map((c, i) => (
                     <li key={`r-${i}`} className="font-mono">

@@ -104,3 +104,17 @@ html.dark .lx-grid-fade {
     linear-gradient(to right, rgb(248 250 252 / 0.05) 1px, transparent 1px),
     linear-gradient(to bottom, rgb(248 250 252 / 0.05) 1px, transparent 1px);
 }
+
+@layer base {
+  :where(html.dark)
+    :where(
+      input:not([type='checkbox']):not([type='radio']):not([type='range']):not([type='color']):not(
+          [type='file']
+        ),
+      select,
+      textarea
+    ) {
+    background-color: var(--lx-surface-subtle);
+    color: var(--lx-ink);
+  }
+}

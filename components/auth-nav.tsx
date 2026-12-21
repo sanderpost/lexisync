@@ -71,9 +71,9 @@ export function AuthNav({
   if (status === 'loading') {
     return (
       <div className={`flex items-center gap-2 sm:gap-3 ${className}`} aria-hidden>
-        <span className="inline-block h-8 w-16 animate-pulse rounded-md bg-slate-200/40" />
+        <span className="inline-block h-8 w-16 animate-pulse rounded-md bg-slate-200/40 dark:bg-slate-700/40" />
         {showGetStarted ? (
-          <span className="inline-block h-8 w-24 animate-pulse rounded-lg bg-slate-200/40" />
+          <span className="inline-block h-8 w-24 animate-pulse rounded-lg bg-slate-200/40 dark:bg-slate-700/40" />
         ) : null}
       </div>
     );
@@ -88,7 +88,7 @@ export function AuthNav({
         {label ? (
           <span
             className={`hidden max-w-[10rem] truncate text-xs sm:inline ${
-              variant === 'dark' ? 'text-slate-400' : 'text-slate-600'
+              variant === 'dark' ? 'text-slate-400' : 'text-slate-600 dark:text-slate-300'
             }`}
             title={user?.email || undefined}
           >

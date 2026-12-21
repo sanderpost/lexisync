@@ -87,13 +87,13 @@ export function ProjectWebhooksPanel({ projectId }: { projectId: string }) {
   return (
     <section
       aria-labelledby="webhooks-heading"
-      className="rounded-xl border border-lx-line bg-white p-4 sm:p-6 space-y-6"
+      className="rounded-xl border border-lx-line bg-white dark:bg-lx-surface p-4 sm:p-6 space-y-6"
     >
       <div>
         <h3 id="webhooks-heading" className="font-semibold text-lx-ink">
           Webhooks
         </h3>
-        <p className="text-sm text-slate-500">
+        <p className="text-sm text-slate-500 dark:text-slate-400">
           Receive publish, review, issue, and job events. HMAC in X-LexiSync-Signature.
         </p>
       </div>
@@ -101,28 +101,28 @@ export function ProjectWebhooksPanel({ projectId }: { projectId: string }) {
         <p
           role={error ? 'alert' : 'status'}
           aria-live="polite"
-          className={`text-sm ${error ? 'text-red-600' : 'text-emerald-700'}`}
+          className={`text-sm ${error ? 'text-red-600 dark:text-red-300' : 'text-emerald-700 dark:text-emerald-300'}`}
         >
           {error || msg}
         </p>
       )}
-      <div className="flex flex-wrap items-end gap-3 rounded-lg border border-slate-100 bg-slate-50 p-3">
-        <label className="min-w-[16rem] flex-1 text-xs text-slate-500">
+      <div className="flex flex-wrap items-end gap-3 rounded-lg border border-slate-100 dark:border-lx-line bg-slate-50 dark:bg-lx-surface-subtle p-3">
+        <label className="min-w-[16rem] flex-1 text-xs text-slate-500 dark:text-slate-400">
           URL
           <input
-            className="mt-1 block w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
+            className="mt-1 block w-full rounded-lg border border-slate-300 dark:border-lx-line-strong px-3 py-2 text-sm"
             value={whUrl}
             onChange={(e) => setWhUrl(e.target.value)}
             placeholder="https://example.com/hooks/lexisync"
           />
         </label>
-        <div className="text-xs text-slate-500">
+        <div className="text-xs text-slate-500 dark:text-slate-400">
           Events
           <div className="mt-1 flex flex-wrap gap-2">
             {WEBHOOK_EVENTS.map((ev) => (
               <label
                 key={ev}
-                className="inline-flex items-center gap-1 rounded border border-lx-line bg-white px-2 py-1"
+                className="inline-flex items-center gap-1 rounded border border-lx-line bg-white dark:bg-lx-surface px-2 py-1"
               >
                 <input
                   type="checkbox"
@@ -142,20 +142,20 @@ export function ProjectWebhooksPanel({ projectId }: { projectId: string }) {
           type="button"
           disabled={busy || !whUrl}
           onClick={() => void createWebhook()}
-          className="rounded-lg bg-lx-ink px-3 py-2 text-sm font-medium text-white disabled:opacity-40"
+          className="rounded-lg bg-lx-accent hover:bg-lx-accent-hover px-3 py-2 text-sm font-medium text-white disabled:opacity-40"
         >
           Add webhook
         </button>
       </div>
       {lastSecret && (
-        <p className="rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 font-mono text-xs text-amber-950">
+        <p className="rounded-lg border border-amber-200 dark:border-amber-800/60 bg-amber-50 dark:bg-amber-950/40 px-3 py-2 font-mono text-xs text-amber-950">
           secret (shown once): {lastSecret}
         </p>
       )}
       {!webhooks.length ? (
-        <p className="text-sm text-slate-500">No webhooks yet.</p>
+        <p className="text-sm text-slate-500 dark:text-slate-400">No webhooks yet.</p>
       ) : (
-        <ul className="divide-y divide-slate-100 rounded-lg border border-lx-line">
+        <ul className="divide-y divide-slate-100 dark:divide-lx-line rounded-lg border border-lx-line">
           {webhooks.map((w) => (
             <li
               key={w.id}
@@ -163,7 +163,7 @@ export function ProjectWebhooksPanel({ projectId }: { projectId: string }) {
             >
               <div>
                 <div className="break-all font-mono text-xs">{w.url}</div>
-                <div className="mt-1 text-xs text-slate-500">
+                <div className="mt-1 text-xs text-slate-500 dark:text-slate-400">
                   {w.events.join(', ')} · {w.enabled ? 'enabled' : 'disabled'} ·{' '}
                   {w.hasSecret ? 'signed' : 'no secret'}
                 </div>
@@ -172,7 +172,7 @@ export function ProjectWebhooksPanel({ projectId }: { projectId: string }) {
                 type="button"
                 disabled={busy}
                 onClick={() => void deleteWebhook(w.id)}
-                className="rounded border border-red-200 px-2 py-1 text-xs text-red-700"
+                className="rounded border border-red-200 dark:border-red-800/60 px-2 py-1 text-xs text-red-700 dark:text-red-300"
               >
                 Delete
               </button>

@@ -183,20 +183,24 @@ export function MembersPanel() {
     <section
       aria-labelledby="members-title"
       data-testid="members-panel"
-      className="mb-6 rounded-xl border border-lx-line bg-white p-4 shadow-sm sm:p-6"
+      className="mb-6 rounded-xl border border-lx-line bg-white dark:bg-lx-surface p-4 shadow-sm sm:p-6"
     >
       <h2 id="members-title" className="mb-1 font-semibold text-lx-ink">
         {t('members.title')}
       </h2>
-      <p className="mb-4 text-sm text-slate-600">{t('members.intro')}</p>
+      <p className="mb-4 text-sm text-slate-600 dark:text-slate-300">{t('members.intro')}</p>
 
       {loadFailed && (
-        <p role="alert" className="text-sm text-red-700">
+        <p role="alert" className="text-sm text-red-700 dark:text-red-300">
           {t('members.loadFailed')}
         </p>
       )}
       {error && (
-        <p role="alert" data-testid="members-error" className="mb-3 text-sm text-red-700">
+        <p
+          role="alert"
+          data-testid="members-error"
+          className="mb-3 text-sm text-red-700 dark:text-red-300"
+        >
           {errorText(error)}
         </p>
       )}
@@ -206,7 +210,7 @@ export function MembersPanel() {
           <div className="overflow-x-auto">
             <table className="w-full text-left text-sm" data-testid="members-table">
               <thead>
-                <tr className="border-b border-lx-line text-slate-600">
+                <tr className="border-b border-lx-line text-slate-600 dark:text-slate-300">
                   <th scope="col" className="py-2 pr-3 font-medium">
                     {t('members.name')}
                   </th>
@@ -238,10 +242,14 @@ export function MembersPanel() {
                       <td className="py-2 pr-3 font-medium text-lx-ink">
                         {label}{' '}
                         {m.userId === data.me.userId && (
-                          <span className="font-normal text-slate-600">{t('members.you')}</span>
+                          <span className="font-normal text-slate-600 dark:text-slate-300">
+                            {t('members.you')}
+                          </span>
                         )}
                       </td>
-                      <td className="whitespace-nowrap py-2 pr-3 text-slate-700">{m.email}</td>
+                      <td className="whitespace-nowrap py-2 pr-3 text-slate-700 dark:text-slate-200">
+                        {m.email}
+                      </td>
                       <td className="py-2 pr-3">
                         {editable ? (
                           <select
@@ -254,7 +262,7 @@ export function MembersPanel() {
                             aria-label={t('members.roleOf', { name: label })}
                             data-testid="member-role"
                             onChange={(e) => void changeRole(m.userId, e.target.value)}
-                            className="rounded-md border border-slate-300 bg-white px-2 py-1 text-sm"
+                            className="rounded-md border border-slate-300 dark:border-lx-line-strong bg-white dark:bg-lx-surface px-2 py-1 text-sm"
                           >
                             {grantable(data.me.role).map((r) => (
                               <option key={r} value={r}>
@@ -266,7 +274,7 @@ export function MembersPanel() {
                           <span data-testid="member-role-text">{t('invite.role.' + m.role)}</span>
                         )}
                       </td>
-                      <td className="py-2 pr-3 text-slate-700">
+                      <td className="py-2 pr-3 text-slate-700 dark:text-slate-200">
                         {!SCOPED.includes(m.role) ? (
                           <span aria-hidden="true">–</span>
                         ) : editable ? (
@@ -279,7 +287,7 @@ export function MembersPanel() {
                               onChange={(e) =>
                                 setLangEdits({ ...langEdits, [m.userId]: e.target.value })
                               }
-                              className="w-28 rounded-md border border-slate-300 px-2 py-1 text-sm"
+                              className="w-28 rounded-md border border-slate-300 dark:border-lx-line-strong px-2 py-1 text-sm"
                             />
                             {langEdits[m.userId] !== undefined && (
                               <button
@@ -289,7 +297,7 @@ export function MembersPanel() {
                                 onClick={() =>
                                   void saveLanguages(m.userId, m.role, langEdits[m.userId])
                                 }
-                                className="rounded-md border border-slate-300 px-2 py-1 text-xs text-slate-800 hover:bg-slate-50"
+                                className="rounded-md border border-slate-300 dark:border-lx-line-strong px-2 py-1 text-xs text-slate-800 dark:text-lx-ink hover:bg-slate-50 dark:hover:bg-lx-surface-hover"
                               >
                                 {t('members.languagesSave')}
                               </button>
@@ -301,7 +309,7 @@ export function MembersPanel() {
                           t('members.noLanguages')
                         )}
                       </td>
-                      <td className="py-2 pr-3 text-slate-700">
+                      <td className="py-2 pr-3 text-slate-700 dark:text-slate-200">
                         {m.lastActiveAt ? fmt(m.lastActiveAt, true) : t('members.never')}
                       </td>
                       <td className="py-2 text-right">
@@ -315,7 +323,7 @@ export function MembersPanel() {
                               aria-label={t('members.resetTotpConfirm', { name: label })}
                               className="mb-2 block"
                             >
-                              <span className="mr-2 text-xs text-slate-700">
+                              <span className="mr-2 text-xs text-slate-700 dark:text-slate-200">
                                 {t('members.resetTotpConfirm', { name: label })}
                               </span>
                               <button
@@ -329,7 +337,7 @@ export function MembersPanel() {
                               <button
                                 type="button"
                                 onClick={() => setResetting('')}
-                                className="rounded-md border border-slate-300 px-2 py-1 text-xs text-slate-700"
+                                className="rounded-md border border-slate-300 dark:border-lx-line-strong px-2 py-1 text-xs text-slate-700 dark:text-slate-200"
                               >
                                 {t('members.cancel')}
                               </button>
@@ -339,7 +347,7 @@ export function MembersPanel() {
                               type="button"
                               data-testid="member-totp-reset"
                               onClick={() => setResetting(m.userId)}
-                              className="mb-2 mr-2 rounded-md border border-slate-300 px-2 py-1 text-xs text-slate-800 hover:bg-slate-50"
+                              className="mb-2 mr-2 rounded-md border border-slate-300 dark:border-lx-line-strong px-2 py-1 text-xs text-slate-800 dark:text-lx-ink hover:bg-slate-50 dark:hover:bg-lx-surface-hover"
                             >
                               {t('members.resetTotp')}
                               <span className="sr-only"> {label}</span>
@@ -349,7 +357,7 @@ export function MembersPanel() {
                           <span
                             id={'member-last-owner-' + m.userId}
                             data-testid="member-last-owner-hint"
-                            className="block text-xs text-slate-600"
+                            className="block text-xs text-slate-600 dark:text-slate-300"
                           >
                             {t('members.lastOwnerHint')}
                           </span>
@@ -361,7 +369,7 @@ export function MembersPanel() {
                               role="group"
                               aria-label={t('members.removeConfirm', { name: label })}
                             >
-                              <span className="mr-2 text-xs text-red-800">
+                              <span className="mr-2 text-xs text-red-800 dark:text-red-300">
                                 {t('members.removeConfirm', { name: label })}
                               </span>
                               <button
@@ -376,7 +384,7 @@ export function MembersPanel() {
                               <button
                                 type="button"
                                 onClick={() => setConfirming('')}
-                                className="rounded-md border border-slate-300 px-2 py-1 text-xs text-slate-700"
+                                className="rounded-md border border-slate-300 dark:border-lx-line-strong px-2 py-1 text-xs text-slate-700 dark:text-slate-200"
                               >
                                 {t('members.cancel')}
                               </button>
@@ -386,7 +394,7 @@ export function MembersPanel() {
                               type="button"
                               data-testid="member-remove"
                               onClick={() => setConfirming(m.userId)}
-                              className="rounded-md border border-red-300 px-2 py-1 text-xs text-red-800 hover:bg-red-50"
+                              className="rounded-md border border-red-300 dark:border-red-800/60 px-2 py-1 text-xs text-red-800 dark:text-red-300 hover:bg-red-50 dark:hover:bg-red-950/50"
                             >
                               {t('members.remove')}
                               <span className="sr-only"> {label}</span>
@@ -406,7 +414,9 @@ export function MembersPanel() {
                 <h3 className="text-sm font-semibold text-lx-ink">{t('members.invite.title')}</h3>
                 <div className="flex flex-wrap items-end gap-3">
                   <label className="block text-sm">
-                    <span className="text-slate-700">{t('members.invite.email')}</span>
+                    <span className="text-slate-700 dark:text-slate-200">
+                      {t('members.invite.email')}
+                    </span>
                     <input
                       type="email"
                       required
@@ -414,16 +424,18 @@ export function MembersPanel() {
                       data-testid="invite-email"
                       autoComplete="off"
                       onChange={(e) => setEmail(e.target.value)}
-                      className="mt-1 block w-64 rounded-lg border border-slate-300 px-3 py-2 text-sm"
+                      className="mt-1 block w-64 rounded-lg border border-slate-300 dark:border-lx-line-strong px-3 py-2 text-sm"
                     />
                   </label>
                   <label className="block text-sm">
-                    <span className="text-slate-700">{t('members.invite.role')}</span>
+                    <span className="text-slate-700 dark:text-slate-200">
+                      {t('members.invite.role')}
+                    </span>
                     <select
                       value={role}
                       data-testid="invite-role"
                       onChange={(e) => setRole(e.target.value as Role)}
-                      className="mt-1 block rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm"
+                      className="mt-1 block rounded-lg border border-slate-300 dark:border-lx-line-strong bg-white dark:bg-lx-surface px-3 py-2 text-sm"
                     >
                       {grantable(data.me.role).map((r) => (
                         <option key={r} value={r}>
@@ -434,14 +446,16 @@ export function MembersPanel() {
                   </label>
                   {SCOPED.includes(role) && (
                     <label className="block text-sm">
-                      <span className="text-slate-700">{t('members.invite.languages')}</span>
+                      <span className="text-slate-700 dark:text-slate-200">
+                        {t('members.invite.languages')}
+                      </span>
                       <input
                         type="text"
                         value={langs}
                         data-testid="invite-languages"
                         autoComplete="off"
                         onChange={(e) => setLangs(e.target.value)}
-                        className="mt-1 block w-40 rounded-lg border border-slate-300 px-3 py-2 text-sm"
+                        className="mt-1 block w-40 rounded-lg border border-slate-300 dark:border-lx-line-strong px-3 py-2 text-sm"
                       />
                     </label>
                   )}
@@ -455,10 +469,12 @@ export function MembersPanel() {
                   </button>
                 </div>
                 {SCOPED.includes(role) && (
-                  <p className="text-xs text-slate-600">{t('members.languagesHint')}</p>
+                  <p className="text-xs text-slate-600 dark:text-slate-300">
+                    {t('members.languagesHint')}
+                  </p>
                 )}
                 {data.limit !== null && (
-                  <p className="text-xs text-slate-600">
+                  <p className="text-xs text-slate-600 dark:text-slate-300">
                     {t('members.limit', { max: data.limit })}
                   </p>
                 )}
@@ -466,7 +482,7 @@ export function MembersPanel() {
 
               {sent && (
                 <div role="status" data-testid="invite-result" className="mt-3 space-y-2 text-sm">
-                  <p className="text-emerald-800">
+                  <p className="text-emerald-800 dark:text-emerald-300">
                     {sent.emailed
                       ? t('members.invite.mailed', { email: sent.email })
                       : t('members.invite.copyOnly', { email: sent.email })}
@@ -481,12 +497,12 @@ export function MembersPanel() {
                       value={sent.url}
                       data-testid="invite-link"
                       onFocus={(e) => e.currentTarget.select()}
-                      className="w-full max-w-xl rounded-lg border border-slate-300 px-3 py-2 font-mono text-xs"
+                      className="w-full max-w-xl rounded-lg border border-slate-300 dark:border-lx-line-strong px-3 py-2 font-mono text-xs"
                     />
                     <button
                       type="button"
                       onClick={() => void copy(sent.url)}
-                      className="rounded-lg border border-slate-300 px-3 py-2 text-sm text-slate-800 hover:bg-slate-50"
+                      className="rounded-lg border border-slate-300 dark:border-lx-line-strong px-3 py-2 text-sm text-slate-800 dark:text-lx-ink hover:bg-slate-50 dark:hover:bg-lx-surface-hover"
                     >
                       {copied ? t('members.invite.copied') : t('members.invite.copy')}
                     </button>
@@ -498,17 +514,19 @@ export function MembersPanel() {
                 {t('members.pending.title')}
               </h3>
               {data.invitations.length === 0 ? (
-                <p className="text-sm text-slate-600">{t('members.pending.none')}</p>
+                <p className="text-sm text-slate-600 dark:text-slate-300">
+                  {t('members.pending.none')}
+                </p>
               ) : (
                 <ul className="divide-y divide-lx-line text-sm" data-testid="pending-list">
                   {data.invitations.map((i) => (
                     <li key={i.id} className="flex flex-wrap items-center gap-3 py-2">
                       <span className="font-medium text-lx-ink">{i.email}</span>
-                      <span className="text-slate-700">
+                      <span className="text-slate-700 dark:text-slate-200">
                         {t('invite.role.' + i.role)}
                         {i.languages.length > 0 && ' (' + i.languages.join(', ') + ')'}
                       </span>
-                      <span className="text-slate-600">
+                      <span className="text-slate-600 dark:text-slate-300">
                         {t('members.pending.expires', { date: fmt(i.expiresAt) })}
                       </span>
                       {mayTouch(data.me.role, i.role) && (
@@ -517,7 +535,7 @@ export function MembersPanel() {
                           disabled={busy}
                           data-testid="invite-revoke"
                           onClick={() => void revoke(i.id)}
-                          className="ml-auto rounded-md border border-slate-300 px-2 py-1 text-xs text-slate-700 hover:bg-slate-50"
+                          className="ml-auto rounded-md border border-slate-300 dark:border-lx-line-strong px-2 py-1 text-xs text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-lx-surface-hover"
                         >
                           {t('members.pending.revoke')}
                           <span className="sr-only"> {i.email}</span>

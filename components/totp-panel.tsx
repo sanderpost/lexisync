@@ -135,32 +135,34 @@ export function TotpPanel() {
       id="two-factor"
       aria-labelledby="totp-title"
       data-testid="totp-panel"
-      className="mb-6 rounded-xl border border-lx-line bg-white p-4 shadow-sm sm:p-6"
+      className="mb-6 rounded-xl border border-lx-line bg-white dark:bg-lx-surface p-4 shadow-sm sm:p-6"
     >
       <h2 id="totp-title" className="mb-1 font-semibold text-lx-ink">
         {t('totp.title')}
       </h2>
-      <p className="mb-4 text-sm text-slate-600">{t('totp.intro')}</p>
+      <p className="mb-4 text-sm text-slate-600 dark:text-slate-300">{t('totp.intro')}</p>
       {!loading && !loadFailed && requireTwoFactor && !enabled && !setup && !codes && (
         <p
           role="status"
           data-testid="totp-required"
-          className="mb-4 rounded-lg border border-amber-300 bg-amber-50 p-3 text-sm text-amber-950"
+          className="mb-4 rounded-lg border border-amber-300 dark:border-amber-800/60 bg-amber-50 dark:bg-amber-950/40 p-3 text-sm text-amber-950"
         >
           {t('totp.requiredBanner')}
         </p>
       )}
 
       {loading ? (
-        <p className="text-sm text-slate-600">{t('totp.loading')}</p>
+        <p className="text-sm text-slate-600 dark:text-slate-300">{t('totp.loading')}</p>
       ) : loadFailed ? (
-        <p role="alert" className="text-sm text-red-700">
+        <p role="alert" className="text-sm text-red-700 dark:text-red-300">
           {t('totp.loadFailed')}
         </p>
       ) : codes ? (
         <div data-testid="totp-recovery">
           <h3 className="mb-1 text-sm font-semibold text-lx-ink">{t('totp.recoveryTitle')}</h3>
-          <p className="mb-3 text-sm text-slate-600">{t('totp.recoveryBody')}</p>
+          <p className="mb-3 text-sm text-slate-600 dark:text-slate-300">
+            {t('totp.recoveryBody')}
+          </p>
           <ol className="mb-4 grid gap-1 font-mono text-sm text-lx-ink sm:grid-cols-2">
             {codes.map((item) => (
               <li key={item} data-testid="totp-recovery-code">
@@ -184,7 +186,7 @@ export function TotpPanel() {
             height={180}
             data-testid="totp-qr"
             src={`data:image/svg+xml;charset=utf-8,${encodeURIComponent(setup.qrSvg)}`}
-            className="rounded-md border border-lx-line bg-white"
+            className="rounded-md border border-lx-line bg-white dark:bg-lx-surface"
           />
           <p id="totp-manual" className="text-sm font-medium text-lx-ink">
             {t('totp.manual')}
@@ -208,10 +210,10 @@ export function TotpPanel() {
             required
             aria-invalid={error ? true : undefined}
             aria-describedby={error ? 'totp-error' : undefined}
-            className="w-full max-w-xs rounded-lg border border-slate-300 px-3 py-2 text-sm"
+            className="w-full max-w-xs rounded-lg border border-slate-300 dark:border-lx-line-strong px-3 py-2 text-sm"
           />
           {error && (
-            <p id="totp-error" role="alert" className="text-sm text-red-700">
+            <p id="totp-error" role="alert" className="text-sm text-red-700 dark:text-red-300">
               {errorText(error)}
             </p>
           )}
@@ -231,7 +233,7 @@ export function TotpPanel() {
                 setError('');
                 setCode('');
               }}
-              className="rounded-lg border border-lx-line px-4 py-2 text-sm text-lx-ink hover:bg-slate-50"
+              className="rounded-lg border border-lx-line px-4 py-2 text-sm text-lx-ink hover:bg-slate-50 dark:hover:bg-lx-surface-hover"
             >
               {t('totp.cancel')}
             </button>
@@ -239,8 +241,8 @@ export function TotpPanel() {
         </form>
       ) : enabled ? (
         <form onSubmit={(e) => void disable(e)} className="space-y-3">
-          <p className="text-sm text-slate-600">{t('totp.on')}</p>
-          <p className="text-sm text-slate-600">{t('totp.disableHelp')}</p>
+          <p className="text-sm text-slate-600 dark:text-slate-300">{t('totp.on')}</p>
+          <p className="text-sm text-slate-600 dark:text-slate-300">{t('totp.disableHelp')}</p>
           <label htmlFor="totp-disable-code" className="block text-sm font-medium text-lx-ink">
             {t('totp.code')}
           </label>
@@ -252,26 +254,30 @@ export function TotpPanel() {
             required
             aria-invalid={error ? true : undefined}
             aria-describedby={error ? 'totp-disable-error' : undefined}
-            className="w-full max-w-xs rounded-lg border border-slate-300 px-3 py-2 text-sm"
+            className="w-full max-w-xs rounded-lg border border-slate-300 dark:border-lx-line-strong px-3 py-2 text-sm"
           />
           {error && (
-            <p id="totp-disable-error" role="alert" className="text-sm text-red-700">
+            <p
+              id="totp-disable-error"
+              role="alert"
+              className="text-sm text-red-700 dark:text-red-300"
+            >
               {errorText(error)}
             </p>
           )}
           <button
             type="submit"
             disabled={busy}
-            className="rounded-lg border border-red-300 bg-white px-4 py-2 text-sm font-medium text-red-700 hover:bg-red-50 disabled:opacity-40"
+            className="rounded-lg border border-red-300 dark:border-red-800/60 bg-white dark:bg-lx-surface px-4 py-2 text-sm font-medium text-red-700 dark:text-red-300 hover:bg-red-50 dark:hover:bg-red-950/50 disabled:opacity-40"
           >
             {busy ? t('totp.working') : t('totp.disable')}
           </button>
         </form>
       ) : (
         <div className="space-y-3">
-          <p className="text-sm text-slate-600">{t('totp.off')}</p>
+          <p className="text-sm text-slate-600 dark:text-slate-300">{t('totp.off')}</p>
           {error && (
-            <p role="alert" className="text-sm text-red-700">
+            <p role="alert" className="text-sm text-red-700 dark:text-red-300">
               {errorText(error)}
             </p>
           )}
@@ -299,7 +305,9 @@ export function TotpPanel() {
           />
           <span>
             <span className="font-medium">{t('totp.orgLabel')}</span>
-            <span className="mt-1 block text-slate-600">{t('totp.orgHelp')}</span>
+            <span className="mt-1 block text-slate-600 dark:text-slate-300">
+              {t('totp.orgHelp')}
+            </span>
           </span>
         </label>
       )}

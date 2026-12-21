@@ -255,7 +255,7 @@ export function OrgApiKeys() {
   }) {
     if (opts.rotateRecommended) {
       return (
-        <p data-testid="rotate-recommended" className="text-sm text-amber-900">
+        <p data-testid="rotate-recommended" className="text-sm text-amber-900 dark:text-amber-200">
           {opts.ask ? t('apiKeys.rotateRecommendedAsk') : t('apiKeys.rotateRecommended')}
         </p>
       );
@@ -266,7 +266,7 @@ export function OrgApiKeys() {
       <span data-testid="api-key-creator">
         <span className="block">{label}</span>
         {opts.creator.name ? (
-          <span className="block text-slate-600">{opts.creator.email}</span>
+          <span className="block text-slate-600 dark:text-slate-300">{opts.creator.email}</span>
         ) : null}
       </span>
     );
@@ -275,23 +275,30 @@ export function OrgApiKeys() {
   return (
     <div data-testid="org-api-keys" className="mx-auto w-full max-w-5xl p-4 sm:p-6 lg:p-8">
       <p className="mb-4">
-        <Link href="/settings" className="text-sm font-medium text-sky-700 hover:underline">
+        <Link
+          href="/settings"
+          className="text-sm font-medium text-sky-700 dark:text-sky-300 hover:underline"
+        >
           {t('apiKeys.back')}
         </Link>
       </p>
       <h1 id="org-api-keys-title" className="mb-2 text-2xl font-bold text-lx-ink sm:text-3xl">
         {t('apiKeys.title')}
       </h1>
-      <p className="mb-6 text-sm text-slate-600">{t('apiKeys.intro')}</p>
+      <p className="mb-6 text-sm text-slate-600 dark:text-slate-300">{t('apiKeys.intro')}</p>
 
       {!dialogOpen && errorCode && (
-        <p role="alert" data-testid="api-keys-error" className="mb-4 text-sm text-red-700">
+        <p
+          role="alert"
+          data-testid="api-keys-error"
+          className="mb-4 text-sm text-red-700 dark:text-red-300"
+        >
           {errorText(errorCode)}
         </p>
       )}
 
       {loading ? (
-        <p role="status" className="text-sm text-slate-600">
+        <p role="status" className="text-sm text-slate-600 dark:text-slate-300">
           {t('apiKeys.loading')}
         </p>
       ) : !data ? null : (
@@ -311,10 +318,10 @@ export function OrgApiKeys() {
               </button>
             </div>
           ) : null}
-          <div className="overflow-x-auto rounded-xl border border-lx-line bg-white shadow-sm">
+          <div className="overflow-x-auto rounded-xl border border-lx-line bg-white dark:bg-lx-surface shadow-sm">
             <table className="w-full text-left text-sm" data-testid="org-api-keys-table">
               <thead>
-                <tr className="border-b border-lx-line text-slate-600">
+                <tr className="border-b border-lx-line text-slate-600 dark:text-slate-300">
                   <th scope="col" className="px-3 py-2 font-medium">
                     {t('apiKeys.name')}
                   </th>
@@ -396,28 +403,31 @@ export function OrgApiKeys() {
                     <td className="px-3 py-3">
                       <span className="font-medium text-lx-ink">{row.name}</span>
                       {row.revokedAt ? (
-                        <span data-testid="revoked-badge" className="ml-2 text-sm text-slate-600">
+                        <span
+                          data-testid="revoked-badge"
+                          className="ml-2 text-sm text-slate-600 dark:text-slate-300"
+                        >
                           {t('apiKeys.revoked')}
                         </span>
                       ) : null}
                       {row.projectName ? (
-                        <span className="mt-1 block text-slate-600">
+                        <span className="mt-1 block text-slate-600 dark:text-slate-300">
                           {t('apiKeys.project', { name: row.projectName })}
                         </span>
                       ) : null}
                       {row.keyPreview ? (
-                        <span className="mt-1 block font-mono text-slate-600">
+                        <span className="mt-1 block font-mono text-slate-600 dark:text-slate-300">
                           {row.keyPreview}
                         </span>
                       ) : null}
                     </td>
-                    <td className="px-3 py-3 text-slate-700">
+                    <td className="px-3 py-3 text-slate-700 dark:text-slate-200">
                       {row.scopes.map(scopeLabel).join(', ')}
                     </td>
-                    <td className="whitespace-nowrap px-3 py-3 text-slate-700">
+                    <td className="whitespace-nowrap px-3 py-3 text-slate-700 dark:text-slate-200">
                       {fmt(row.createdAt)}
                     </td>
-                    <td className="whitespace-nowrap px-3 py-3 text-slate-700">
+                    <td className="whitespace-nowrap px-3 py-3 text-slate-700 dark:text-slate-200">
                       {fmt(row.lastUsedAt)}
                     </td>
                     <td className="px-3 py-3">
@@ -438,7 +448,7 @@ export function OrgApiKeys() {
                               onClick={() =>
                                 setConfirm({ kind: 'rotate', id: row.id, name: row.name })
                               }
-                              className="rounded-lg border border-lx-line px-3 py-1.5 text-sm font-medium text-lx-ink hover:bg-slate-50"
+                              className="rounded-lg border border-lx-line px-3 py-1.5 text-sm font-medium text-lx-ink hover:bg-slate-50 dark:hover:bg-lx-surface-hover"
                             >
                               {t('apiKeys.rotate')}
                             </button>
@@ -451,7 +461,7 @@ export function OrgApiKeys() {
                               onClick={() =>
                                 setConfirm({ kind: 'revoke', id: row.id, name: row.name })
                               }
-                              className="rounded-lg border border-red-300 px-3 py-1.5 text-sm font-medium text-red-700 hover:bg-red-50"
+                              className="rounded-lg border border-red-300 dark:border-red-800/60 px-3 py-1.5 text-sm font-medium text-red-700 dark:text-red-300 hover:bg-red-50 dark:hover:bg-red-950/50"
                             >
                               {t('apiKeys.revoke')}
                             </button>
@@ -469,7 +479,7 @@ export function OrgApiKeys() {
 
       {createOpen && (
         <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-lx-ink/40 p-4"
+          className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/60 p-4"
           role="presentation"
           onKeyDown={(e) => {
             if (e.key === 'Escape') setCreateOpen(false);
@@ -481,13 +491,13 @@ export function OrgApiKeys() {
             aria-labelledby="create-key-title"
             data-testid="create-key-dialog"
             onSubmit={(e) => void createKey(e)}
-            className="w-full max-w-md rounded-xl bg-white p-6 shadow-lg"
+            className="w-full max-w-md rounded-xl bg-white dark:bg-lx-surface p-6 shadow-lg"
           >
             <h2 id="create-key-title" className="text-lg font-semibold text-lx-ink">
               {t('apiKeys.dialog.title')}
             </h2>
             {errorCode && (
-              <p role="alert" className="mt-3 text-sm text-red-700">
+              <p role="alert" className="mt-3 text-sm text-red-700 dark:text-red-300">
                 {errorText(errorCode)}
               </p>
             )}
@@ -502,18 +512,21 @@ export function OrgApiKeys() {
               required
               autoFocus
               autoComplete="off"
-              className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
+              className="mt-1 w-full rounded-lg border border-slate-300 dark:border-lx-line-strong px-3 py-2 text-sm"
             />
             <fieldset className="mt-4" aria-describedby="scope-hint">
               <legend className="text-sm font-medium text-lx-ink">
                 {t('apiKeys.dialog.scopes')}
               </legend>
-              <p id="scope-hint" className="mt-1 text-sm text-slate-600">
+              <p id="scope-hint" className="mt-1 text-sm text-slate-600 dark:text-slate-300">
                 {t('apiKeys.dialog.scopesRequired')}
               </p>
               <div className="mt-2 space-y-2">
                 {choices.map((scope) => (
-                  <label key={scope} className="flex items-center gap-2 text-sm text-slate-700">
+                  <label
+                    key={scope}
+                    className="flex items-center gap-2 text-sm text-slate-700 dark:text-slate-200"
+                  >
                     <input
                       type="checkbox"
                       data-testid={'scope-' + scope.replace(/:/g, '-')}
@@ -539,7 +552,7 @@ export function OrgApiKeys() {
                 data-testid="create-cancel"
                 disabled={busy}
                 onClick={() => setCreateOpen(false)}
-                className="rounded-lg border border-lx-line px-4 py-2 text-sm text-lx-ink hover:bg-slate-50"
+                className="rounded-lg border border-lx-line px-4 py-2 text-sm text-lx-ink hover:bg-slate-50 dark:hover:bg-lx-surface-hover"
               >
                 {t('apiKeys.dialog.cancel')}
               </button>
@@ -550,7 +563,7 @@ export function OrgApiKeys() {
 
       {secret && (
         <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-lx-ink/40 p-4"
+          className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/60 p-4"
           role="presentation"
         >
           <div
@@ -558,12 +571,14 @@ export function OrgApiKeys() {
             aria-modal="true"
             aria-labelledby="secret-title"
             data-testid="secret-dialog"
-            className="w-full max-w-lg rounded-xl bg-white p-6 shadow-lg"
+            className="w-full max-w-lg rounded-xl bg-white dark:bg-lx-surface p-6 shadow-lg"
           >
             <h2 id="secret-title" className="text-lg font-semibold text-lx-ink">
               {t('apiKeys.secret.title')}
             </h2>
-            <p className="mt-2 text-sm text-slate-700">{t('apiKeys.secret.body')}</p>
+            <p className="mt-2 text-sm text-slate-700 dark:text-slate-200">
+              {t('apiKeys.secret.body')}
+            </p>
             <label htmlFor="api-key-secret" className="mt-4 block text-sm font-medium text-lx-ink">
               {t('apiKeys.secret.label')}
             </label>
@@ -576,10 +591,10 @@ export function OrgApiKeys() {
               onFocus={(e) => e.currentTarget.select()}
               autoComplete="off"
               spellCheck={false}
-              className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 font-mono text-sm"
+              className="mt-1 w-full rounded-lg border border-slate-300 dark:border-lx-line-strong px-3 py-2 font-mono text-sm"
             />
             {copyFailed && (
-              <p role="alert" className="mt-2 text-sm text-red-700">
+              <p role="alert" className="mt-2 text-sm text-red-700 dark:text-red-300">
                 {t('apiKeys.error.copy_failed')}
               </p>
             )}
@@ -588,7 +603,7 @@ export function OrgApiKeys() {
                 type="button"
                 data-testid="secret-copy"
                 onClick={() => void copySecret()}
-                className="rounded-lg border border-lx-line px-4 py-2 text-sm font-medium text-lx-ink hover:bg-slate-50"
+                className="rounded-lg border border-lx-line px-4 py-2 text-sm font-medium text-lx-ink hover:bg-slate-50 dark:hover:bg-lx-surface-hover"
               >
                 {copied ? t('apiKeys.secret.copied') : t('apiKeys.secret.copy')}
               </button>
@@ -607,7 +622,7 @@ export function OrgApiKeys() {
 
       {confirm && (
         <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-lx-ink/40 p-4"
+          className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/60 p-4"
           role="presentation"
           onKeyDown={(e) => {
             if (e.key === 'Escape' && !busy) setConfirm(null);
@@ -618,14 +633,14 @@ export function OrgApiKeys() {
             aria-modal="true"
             aria-labelledby="confirm-key-title"
             data-testid="confirm-key-dialog"
-            className="w-full max-w-md rounded-xl bg-white p-6 shadow-lg"
+            className="w-full max-w-md rounded-xl bg-white dark:bg-lx-surface p-6 shadow-lg"
           >
             <h2 id="confirm-key-title" className="text-lg font-semibold text-lx-ink">
               {confirm.kind === 'revoke'
                 ? t('apiKeys.revokeDialog.title', { name: confirm.name })
                 : t('apiKeys.rotateDialog.title', { name: confirm.name })}
             </h2>
-            <p className="mt-2 text-sm text-slate-700">
+            <p className="mt-2 text-sm text-slate-700 dark:text-slate-200">
               {confirm.kind === 'revoke'
                 ? t('apiKeys.revokeDialog.body', { name: confirm.name })
                 : confirm.kind === 'legacy' && confirm.missing
@@ -635,7 +650,7 @@ export function OrgApiKeys() {
                     : t('apiKeys.rotateDialog.body')}
             </p>
             {errorCode && (
-              <p role="alert" className="mt-3 text-sm text-red-700">
+              <p role="alert" className="mt-3 text-sm text-red-700 dark:text-red-300">
                 {errorText(errorCode)}
               </p>
             )}
@@ -661,7 +676,7 @@ export function OrgApiKeys() {
                 disabled={busy}
                 autoFocus
                 onClick={() => setConfirm(null)}
-                className="rounded-lg border border-lx-line px-4 py-2 text-sm text-lx-ink hover:bg-slate-50"
+                className="rounded-lg border border-lx-line px-4 py-2 text-sm text-lx-ink hover:bg-slate-50 dark:hover:bg-lx-surface-hover"
               >
                 {t('apiKeys.dialog.cancel')}
               </button>
@@ -691,13 +706,17 @@ function LegacyRow(props: {
     <tr data-testid={props.testId} className="border-b border-lx-line align-top">
       <td className="px-3 py-3">
         <span className="font-medium text-lx-ink">{props.name}</span>
-        <span className="mt-1 block font-mono text-slate-600">
+        <span className="mt-1 block font-mono text-slate-600 dark:text-slate-300">
           {props.preview || props.missingLabel}
         </span>
       </td>
-      <td className="px-3 py-3 text-slate-700">{props.scopesLabel}</td>
-      <td className="whitespace-nowrap px-3 py-3 text-slate-700">{props.created}</td>
-      <td className="whitespace-nowrap px-3 py-3 text-slate-700">{props.lastUsed}</td>
+      <td className="px-3 py-3 text-slate-700 dark:text-slate-200">{props.scopesLabel}</td>
+      <td className="whitespace-nowrap px-3 py-3 text-slate-700 dark:text-slate-200">
+        {props.created}
+      </td>
+      <td className="whitespace-nowrap px-3 py-3 text-slate-700 dark:text-slate-200">
+        {props.lastUsed}
+      </td>
       <td className="px-3 py-3">{props.creator}</td>
       <td className="px-3 py-3">
         {props.canRotate ? (
@@ -706,7 +725,7 @@ function LegacyRow(props: {
             data-testid="rotate-legacy"
             aria-label={props.rotateName}
             onClick={props.onRotate}
-            className="rounded-lg border border-lx-line px-3 py-1.5 text-sm font-medium text-lx-ink hover:bg-slate-50"
+            className="rounded-lg border border-lx-line px-3 py-1.5 text-sm font-medium text-lx-ink hover:bg-slate-50 dark:hover:bg-lx-surface-hover"
           >
             {props.rotateLabel}
           </button>
