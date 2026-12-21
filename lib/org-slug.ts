@@ -7,20 +7,26 @@ export type OrgSlugErrorCode = 'required' | 'too_short' | 'too_long' | 'invalid_
 export type OrgSlugValidationResult =
   { ok: true; slug: string } | { ok: false; code: OrgSlugErrorCode };
 
+function trimHyphens(value: string): string {
+  let start = 0;
+  let end = value.length;
+  while (start < end && value.charCodeAt(start) === 45) start += 1;
+  while (end > start && value.charCodeAt(end - 1) === 45) end -= 1;
+  return value.slice(start, end);
+}
+
 /**
  * Convert an arbitrary organization name into a lowercase kebab-case slug
  * suitable as a base for uniqueness suffixing.
  */
 export function sanitizeOrgSlug(input: string): string {
-  const normalized = input
+  const collapsed = input
     .normalize('NFKD')
     .replace(/[\u0300-\u036f]/g, '')
     .toLowerCase()
     .trim()
-    .replace(/[^a-z0-9]+/g, '-')
-    .replace(/^-+|-+$/g, '')
-    .slice(0, ORG_SLUG_MAX_LENGTH)
-    .replace(/-+$/g, '');
+    .replace(/[^a-z0-9]+/g, '-');
+  const normalized = trimHyphens(trimHyphens(collapsed).slice(0, ORG_SLUG_MAX_LENGTH));
 
   if (!normalized) return 'org';
   if (normalized.length < ORG_SLUG_MIN_LENGTH) return normalized + '-org';
@@ -68,7 +74,7 @@ export async function generateUniqueOrgSlug(
   while (true) {
     const suffixStr = '-' + suffix;
     const maxBase = ORG_SLUG_MAX_LENGTH - suffixStr.length;
-    const trimmedBase = base.slice(0, maxBase).replace(/-+$/g, '') || 'org';
+    const trimmedBase = trimHyphens(base.slice(0, maxBase)) || 'org';
     const candidate = trimmedBase + suffixStr;
     if (!(await exists(candidate))) {
       return candidate;
