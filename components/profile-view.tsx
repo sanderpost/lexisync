@@ -73,7 +73,7 @@ export function ProfileView({
         <p className="mt-1 text-sm text-lx-ink-muted">{t('profile.subtitle')}</p>
       </div>
 
-      <section className="rounded-xl border border-lx-line bg-white p-5 space-y-4">
+      <section className="rounded-xl border border-lx-line bg-white p-5 space-y-4 dark:bg-lx-surface">
         <h2 className="text-sm font-semibold text-lx-ink">{t('profile.accountHeading')}</h2>
         <dl className="grid grid-cols-1 gap-3 text-sm sm:grid-cols-2">
           <div>
@@ -103,7 +103,7 @@ export function ProfileView({
         </dl>
       </section>
 
-      <section className="rounded-xl border border-lx-line bg-white p-5 space-y-3">
+      <section className="rounded-xl border border-lx-line bg-white p-5 space-y-3 dark:bg-lx-surface">
         <div>
           <h2 className="text-sm font-semibold text-lx-ink">{t('profile.appearanceHeading')}</h2>
           <p className="mt-0.5 text-xs text-lx-ink-muted">{t('profile.themeHint')}</p>
@@ -111,7 +111,7 @@ export function ProfileView({
         <div
           role="radiogroup"
           aria-label={t('profile.themeLabel')}
-          className="inline-flex rounded-lg border border-lx-line bg-slate-50 p-1 gap-1"
+          className="inline-flex rounded-lg border border-lx-line bg-slate-50 p-1 gap-1 dark:bg-lx-surface-subtle"
         >
           {THEME_OPTIONS.map(({ value, icon: Icon }) => {
             const selected = theme === value;
@@ -126,7 +126,7 @@ export function ProfileView({
                 className={`inline-flex items-center gap-1.5 rounded-md px-3 py-1.5 text-xs font-medium transition-colors ${
                   selected
                     ? 'bg-lx-accent text-white shadow-sm'
-                    : 'text-slate-600 hover:bg-white hover:text-lx-ink'
+                    : 'text-slate-600 hover:bg-white hover:text-lx-ink dark:text-slate-300 dark:hover:bg-lx-surface-hover'
                 }`}
               >
                 <Icon size={14} className="shrink-0" />
@@ -137,7 +137,7 @@ export function ProfileView({
         </div>
       </section>
 
-      <section className="rounded-xl border border-lx-line bg-white p-5 flex items-center justify-between gap-4">
+      <section className="rounded-xl border border-lx-line bg-white p-5 flex items-center justify-between gap-4 dark:bg-lx-surface">
         <div>
           <h2 className="text-sm font-semibold text-lx-ink">{t('profile.sessionHeading')}</h2>
           <p className="mt-0.5 text-xs text-lx-ink-muted">{t('profile.signOutHint')}</p>
@@ -147,7 +147,7 @@ export function ProfileView({
           onClick={() => void handleSignOut()}
           disabled={signingOut}
           data-testid="profile-sign-out"
-          className="inline-flex items-center gap-2 rounded-lg border border-lx-line px-3.5 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50 disabled:opacity-50"
+          className="inline-flex items-center gap-2 rounded-lg border border-lx-line px-3.5 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50 dark:text-slate-200 dark:hover:bg-lx-surface-hover disabled:opacity-50"
         >
           <LogOut size={15} className="shrink-0" />
           <span>{t('profile.signOut')}</span>

@@ -138,7 +138,7 @@ export function DashboardShell({
 
   // Rendered for the desktop rail and the mobile drawer (ids stay unique).
   const renderRail = (variant: 'desktop' | 'mobile') => (
-    <div className="flex h-full max-h-svh flex-col overflow-hidden bg-lx-ink text-white">
+    <div className="flex h-full max-h-svh flex-col overflow-hidden bg-lx-sidebar text-white">
       <div className="flex h-12 shrink-0 items-center gap-2 px-3">
         <Link
           href="/"
@@ -243,7 +243,7 @@ export function DashboardShell({
                 {t('nav.signedIn', { defaultValue: 'Signed in' })}
               </p>
               <p
-                className={`truncate font-medium ${isActive('/profile') ? 'text-white' : 'text-lx-line'}`}
+                className={`truncate font-medium ${isActive('/profile') ? 'text-white' : 'text-slate-100'}`}
               >
                 {userName || t('nav.profile', { defaultValue: 'Profile' })}
               </p>
@@ -285,7 +285,7 @@ export function DashboardShell({
     <div className="flex min-h-svh bg-[var(--lx-canvas)]">
       <a
         href="#main"
-        className="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-50 focus:rounded-md focus:bg-white focus:px-3 focus:py-2 focus:text-sm focus:shadow"
+        className="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-50 focus:rounded-md focus:bg-white focus:px-3 focus:py-2 focus:text-sm focus:text-lx-ink focus:shadow dark:focus:bg-lx-surface"
       >
         {t('nav.skipToContent', { defaultValue: 'Skip to content' })}
       </a>
@@ -310,7 +310,7 @@ export function DashboardShell({
       >
         <button
           type="button"
-          className={`absolute inset-0 bg-lx-ink/50 transition-opacity ${
+          className={`absolute inset-0 bg-slate-950/60 transition-opacity ${
             mobileOpen ? 'opacity-100' : 'opacity-0'
           }`}
           aria-label={t('nav.closeMenu', { defaultValue: 'Close menu' })}
@@ -328,14 +328,14 @@ export function DashboardShell({
       <div className="flex min-w-0 flex-1 flex-col">
         {/* Top bar */}
         <header
-          className="sticky top-0 z-30 flex items-center gap-3 border-b border-lx-line/80 bg-white/90 px-3 py-2.5 backdrop-blur"
+          className="sticky top-0 z-30 flex items-center gap-3 border-b border-lx-line/80 bg-white/90 px-3 py-2.5 backdrop-blur dark:bg-lx-surface/90"
           data-testid="top-bar"
         >
           {/* Mobile menu trigger */}
           <button
             type="button"
             onClick={() => setMobileOpen(true)}
-            className="inline-flex h-10 w-10 items-center justify-center rounded-lg border border-lx-line text-slate-700 hover:bg-slate-50 md:hidden"
+            className="inline-flex h-10 w-10 items-center justify-center rounded-lg border border-lx-line text-slate-700 hover:bg-slate-50 dark:text-slate-200 dark:hover:bg-lx-surface-hover md:hidden"
             aria-label={t('nav.openMenu', { defaultValue: 'Open menu' })}
             aria-expanded={mobileOpen}
           >
@@ -371,7 +371,7 @@ export function DashboardShell({
 
         {/* Mobile bottom nav */}
         <nav
-          className="fixed inset-x-0 bottom-0 z-40 flex h-14 items-center justify-around border-t border-lx-line bg-white/95 px-2 py-1.5 backdrop-blur pb-[env(safe-area-inset-bottom)] md:hidden"
+          className="fixed inset-x-0 bottom-0 z-40 flex h-14 items-center justify-around border-t border-lx-line bg-white/95 px-2 py-1.5 backdrop-blur pb-[env(safe-area-inset-bottom)] dark:bg-lx-surface/95 md:hidden"
           data-testid="mobile-bottom-nav"
           aria-label={t('nav.mobileNav', { defaultValue: 'Mobile navigation' })}
         >
@@ -383,7 +383,9 @@ export function DashboardShell({
                 key={item.href}
                 href={item.href}
                 className={`flex flex-1 flex-col items-center gap-0.5 rounded-lg px-2 py-1 text-[11px] font-medium ${
-                  active ? 'text-lx-accent' : 'text-slate-500 hover:text-lx-ink'
+                  active
+                    ? 'text-lx-accent-ink'
+                    : 'text-slate-500 hover:text-lx-ink dark:text-slate-400'
                 }`}
               >
                 <Icon size={20} />
@@ -394,7 +396,7 @@ export function DashboardShell({
           <button
             type="button"
             onClick={() => setMoreOpen(true)}
-            className="flex flex-1 flex-col items-center gap-0.5 rounded-lg px-2 py-1 text-[11px] font-medium text-slate-500 hover:text-lx-ink"
+            className="flex flex-1 flex-col items-center gap-0.5 rounded-lg px-2 py-1 text-[11px] font-medium text-slate-500 hover:text-lx-ink dark:text-slate-400"
             aria-label={t('nav.more', { defaultValue: 'More' })}
             aria-expanded={moreOpen}
           >
@@ -408,12 +410,12 @@ export function DashboardShell({
           <div className="fixed inset-0 z-50 md:hidden" aria-hidden={!moreOpen}>
             <button
               type="button"
-              className="absolute inset-0 bg-lx-ink/50"
+              className="absolute inset-0 bg-slate-950/60"
               aria-label={t('nav.closeMenu', { defaultValue: 'Close menu' })}
               onClick={() => setMoreOpen(false)}
             />
-            <div className="absolute inset-x-0 bottom-0 rounded-t-2xl bg-white p-4 shadow-xl">
-              <div className="mx-auto mb-3 h-1 w-10 rounded-full bg-slate-300" />
+            <div className="absolute inset-x-0 bottom-0 rounded-t-2xl border-t border-lx-line bg-white p-4 shadow-xl dark:bg-lx-surface">
+              <div className="mx-auto mb-3 h-1 w-10 rounded-full bg-slate-300 dark:bg-slate-600" />
               <nav className="space-y-1">
                 {nav.map((item) => {
                   const Icon = item.icon;
@@ -422,7 +424,7 @@ export function DashboardShell({
                       key={item.href}
                       href={item.href}
                       onClick={() => setMoreOpen(false)}
-                      className="flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-medium text-slate-700 hover:bg-slate-100"
+                      className="flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-medium text-slate-700 hover:bg-slate-100 dark:text-slate-200 dark:hover:bg-lx-surface-hover"
                     >
                       <Icon size={18} />
                       <span>{item.label}</span>
@@ -432,7 +434,7 @@ export function DashboardShell({
                 <Link
                   href="/profile"
                   onClick={() => setMoreOpen(false)}
-                  className="flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-medium text-slate-700 hover:bg-slate-100"
+                  className="flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-medium text-slate-700 hover:bg-slate-100 dark:text-slate-200 dark:hover:bg-lx-surface-hover"
                 >
                   <User size={18} />
                   <span>{t('nav.profile', { defaultValue: 'Profile' })}</span>

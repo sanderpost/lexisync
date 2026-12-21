@@ -64,13 +64,13 @@ const ACTIVE_STATUSES = ['queued', 'running', 'blocked'] as const;
 type ActiveStatus = (typeof ACTIVE_STATUSES)[number];
 
 const STATUS_COLOR: Record<string, string> = {
-  queued: 'bg-slate-100 text-slate-700',
-  running: 'bg-sky-50 text-sky-800',
-  blocked: 'bg-amber-50 text-amber-900',
-  completed: 'bg-emerald-50 text-emerald-800',
-  partial: 'bg-amber-50 text-amber-900',
-  failed: 'bg-red-50 text-red-700',
-  cancelled: 'bg-slate-100 text-slate-600',
+  queued: 'bg-slate-100 text-slate-700 dark:bg-slate-800 dark:text-slate-200',
+  running: 'bg-sky-50 text-sky-800 dark:bg-sky-950/60 dark:text-sky-300',
+  blocked: 'bg-amber-50 text-amber-900 dark:bg-amber-950/60 dark:text-amber-300',
+  completed: 'bg-emerald-50 text-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-300',
+  partial: 'bg-amber-50 text-amber-900 dark:bg-amber-950/60 dark:text-amber-300',
+  failed: 'bg-red-50 text-red-700 dark:bg-red-950/60 dark:text-red-300',
+  cancelled: 'bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-400',
 };
 
 const POLL_ACTIVE_MS = 5_000;
@@ -278,15 +278,15 @@ export function OperationsCenter({ mode = 'fab' }: { mode?: 'fab' | 'bell' } = {
     >
       {open && (
         <div
-          className="pointer-events-auto w-[min(28rem,calc(100vw-2rem))] max-h-[50vh] overflow-y-auto rounded-xl border border-slate-200 bg-white shadow-2xl ring-1 ring-slate-900/5"
+          className="pointer-events-auto w-[min(28rem,calc(100vw-2rem))] max-h-[50vh] overflow-y-auto rounded-xl border border-slate-200 bg-white shadow-2xl ring-1 ring-slate-900/5 dark:border-lx-line dark:bg-lx-surface dark:ring-white/5"
           data-testid="ops-drawer"
         >
-          <header className="sticky top-0 z-10 flex items-center justify-between gap-2 border-b border-slate-200 bg-white/95 px-4 py-3 backdrop-blur">
+          <header className="sticky top-0 z-10 flex items-center justify-between gap-2 border-b border-slate-200 bg-white/95 px-4 py-3 backdrop-blur dark:border-lx-line dark:bg-lx-surface/95">
             <div>
-              <h2 className="text-sm font-semibold text-slate-900">
+              <h2 className="text-sm font-semibold text-lx-ink">
                 {t('ops.drawerTitle', { defaultValue: 'Operations center' })}
               </h2>
-              <p className="mt-0.5 text-[11px] text-slate-500">
+              <p className="mt-0.5 text-[11px] text-lx-ink-muted">
                 {t('ops.drawerSubtitle', {
                   defaultValue: '{{active}} active · {{total}} total across your organization',
                   active: badgeCount,
@@ -298,7 +298,7 @@ export function OperationsCenter({ mode = 'fab' }: { mode?: 'fab' | 'bell' } = {
               type="button"
               onClick={() => setOpen(false)}
               aria-label={t('ops.close', { defaultValue: 'Close operations center' })}
-              className="rounded p-1 text-slate-500 hover:bg-slate-100 hover:text-slate-700 focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-500"
+              className="rounded p-1 text-slate-500 hover:bg-slate-100 hover:text-slate-700 focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-500 dark:text-slate-400 dark:hover:bg-lx-surface-hover dark:hover:text-slate-200"
             >
               <span aria-hidden="true">✕</span>
             </button>
@@ -307,15 +307,15 @@ export function OperationsCenter({ mode = 'fab' }: { mode?: 'fab' | 'bell' } = {
           {error && (
             <div
               role="alert"
-              className="mx-3 mt-3 rounded border border-red-200 bg-red-50 px-3 py-2 text-[11px] text-red-700"
+              className="mx-3 mt-3 rounded border border-red-200 bg-red-50 px-3 py-2 text-[11px] text-red-700 dark:border-red-900 dark:bg-red-950/60 dark:text-red-300"
             >
               {error}
             </div>
           )}
 
-          <ul className="divide-y divide-slate-100">
+          <ul className="divide-y divide-slate-100 dark:divide-lx-line">
             {visibleJobs.length === 0 && (
-              <li className="px-4 py-6 text-center text-xs text-slate-500">
+              <li className="px-4 py-6 text-center text-xs text-lx-ink-muted">
                 {t('ops.empty', { defaultValue: 'No jobs to show.' })}
               </li>
             )}
@@ -341,7 +341,7 @@ export function OperationsCenter({ mode = 'fab' }: { mode?: 'fab' | 'bell' } = {
                           job.targetLanguages.map((lng) => (
                             <span
                               key={lng}
-                              className="inline-flex items-center gap-1 rounded bg-slate-100 px-1.5 py-0.5 text-[11px] font-medium text-slate-700"
+                              className="inline-flex items-center gap-1 rounded bg-slate-100 px-1.5 py-0.5 text-[11px] font-medium text-slate-700 dark:bg-lx-surface-subtle dark:text-slate-200"
                               title={lng}
                             >
                               <span aria-hidden="true">{languageFlag(lng)}</span>
@@ -349,12 +349,12 @@ export function OperationsCenter({ mode = 'fab' }: { mode?: 'fab' | 'bell' } = {
                             </span>
                           ))
                         ) : (
-                          <span className="inline-flex items-center gap-1 rounded bg-slate-100 px-1.5 py-0.5 text-[11px] text-slate-600">
+                          <span className="inline-flex items-center gap-1 rounded bg-slate-100 px-1.5 py-0.5 text-[11px] text-slate-600 dark:bg-lx-surface-subtle dark:text-slate-300">
                             <span aria-hidden="true">🌐</span>
                             <span>—</span>
                           </span>
                         )}
-                        <span className="truncate text-xs font-medium text-slate-900">
+                        <span className="truncate text-xs font-medium text-lx-ink">
                           {job.projectName || job.projectId}
                         </span>
                       </div>
@@ -372,7 +372,7 @@ export function OperationsCenter({ mode = 'fab' }: { mode?: 'fab' | 'bell' } = {
                       aria-label={t('ops.dismiss', {
                         defaultValue: 'Dismiss this row',
                       })}
-                      className="rounded p-1 text-slate-600 hover:bg-slate-100 hover:text-slate-800 focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-500"
+                      className="rounded p-1 text-slate-600 hover:bg-slate-100 hover:text-slate-800 focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-500 dark:text-slate-400 dark:hover:bg-lx-surface-hover dark:hover:text-slate-200"
                     >
                       <span aria-hidden="true">✕</span>
                     </button>
@@ -410,7 +410,7 @@ export function OperationsCenter({ mode = 'fab' }: { mode?: 'fab' | 'bell' } = {
                         type="button"
                         onClick={() => void cancelJob(job)}
                         disabled={isCancelling}
-                        className="rounded border border-red-200 bg-white px-2 py-1 text-[11px] font-medium text-red-700 hover:bg-red-50 focus:outline-none focus-visible:ring-2 focus-visible:ring-red-500 disabled:cursor-not-allowed disabled:opacity-60"
+                        className="rounded border border-red-200 bg-white px-2 py-1 text-[11px] font-medium text-red-700 hover:bg-red-50 focus:outline-none focus-visible:ring-2 focus-visible:ring-red-500 disabled:cursor-not-allowed disabled:opacity-60 dark:border-red-900 dark:bg-lx-surface-subtle dark:text-red-300 dark:hover:bg-red-950/50"
                       >
                         {isCancelling
                           ? t('ops.cancelling', { defaultValue: 'Cancelling…' })
@@ -444,7 +444,7 @@ export function OperationsCenter({ mode = 'fab' }: { mode?: 'fab' | 'bell' } = {
             defaultValue: 'Open operations center ({{count}} active)',
             count: badgeCount,
           })}
-          className="relative inline-flex h-9 w-9 items-center justify-center rounded-md text-slate-700 hover:bg-slate-100 focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-400"
+          className="relative inline-flex h-9 w-9 items-center justify-center rounded-md text-slate-700 hover:bg-slate-100 focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-400 dark:text-slate-200 dark:hover:bg-lx-surface-hover"
           data-testid="ops-bell"
         >
           <span aria-hidden="true">🔔</span>

@@ -18,7 +18,7 @@ export function ProjectTabsNav({ projectId, active }: { projectId: string; activ
         {PROJECT_TABS.map((tab, i) => (
           <li key={tab} className="flex items-center">
             {i > 0 && (
-              <span aria-hidden className="px-0.5 text-slate-300">
+              <span aria-hidden className="px-0.5 text-slate-300 dark:text-slate-600">
                 |
               </span>
             )}
@@ -28,8 +28,8 @@ export function ProjectTabsNav({ projectId, active }: { projectId: string; activ
               data-testid={`project-tab-link-${tab}`}
               className={`whitespace-nowrap rounded px-1.5 py-0.5 ${
                 tab === active
-                  ? 'bg-lx-accent/10 font-medium text-lx-accent'
-                  : 'text-slate-600 hover:bg-slate-100 hover:text-lx-ink'
+                  ? 'bg-lx-accent/10 font-medium text-lx-accent-ink dark:bg-sky-500/15'
+                  : 'text-slate-600 hover:bg-slate-100 hover:text-lx-ink dark:text-slate-300 dark:hover:bg-lx-surface-hover'
               }`}
             >
               {t(`projectTabs.${tab}`)}
@@ -53,7 +53,7 @@ export function ProjectBreadcrumbTabs({
 }) {
   const t = useEditorT();
   return (
-    <div className="flex shrink-0 items-center gap-1 text-slate-500">
+    <div className="flex shrink-0 items-center gap-1 text-lx-ink-muted">
       <nav aria-label={t('breadcrumbLabel')} className="flex items-center gap-1">
         <Link href="/dashboard" className="hover:text-lx-ink">
           {t('breadcrumbProjects')}
@@ -88,7 +88,7 @@ export function ProjectTabHeader({
   return (
     <div
       data-testid="project-tab-header"
-      className="flex h-10 shrink-0 items-center gap-2 border-b border-lx-line bg-white px-2 text-sm"
+      className="flex h-10 shrink-0 items-center gap-2 border-b border-lx-line bg-white px-2 text-sm dark:bg-lx-surface"
     >
       <ProjectBreadcrumbTabs projectId={projectId} projectName={projectName} active={active} />
       {children}

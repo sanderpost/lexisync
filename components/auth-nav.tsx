@@ -60,7 +60,9 @@ export function AuthNav({
   }, []);
 
   const muted =
-    variant === 'dark' ? 'text-slate-300 hover:text-white' : 'text-slate-600 hover:text-sky-600';
+    variant === 'dark'
+      ? 'text-slate-300 hover:text-white'
+      : 'text-slate-600 hover:text-sky-600 dark:text-slate-300 dark:hover:text-white';
   const primary =
     variant === 'dark'
       ? 'whitespace-nowrap rounded-lg bg-sky-500 px-3 py-1.5 font-medium text-white hover:bg-sky-400 sm:px-4 sm:py-2'

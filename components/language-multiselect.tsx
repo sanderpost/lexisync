@@ -73,14 +73,14 @@ export function LanguageMultiSelect({
 
   return (
     <div data-testid="language-multiselect" className="relative">
-      <div className="flex flex-wrap items-center gap-1 rounded-lg border border-slate-300 bg-white px-2 py-1.5 focus-within:ring-2 focus-within:ring-sky-100">
+      <div className="flex flex-wrap items-center gap-1 rounded-lg border border-lx-line-strong bg-white px-2 py-1.5 focus-within:border-lx-accent focus-within:ring-2 focus-within:ring-lx-accent/30 dark:bg-lx-surface-subtle">
         {value.map((code) => {
           const lang = languages.find((l) => l.code === code);
           return (
             <span
               key={code}
               data-testid="language-chip"
-              className="inline-flex items-center gap-1 rounded-md bg-sky-50 px-2 py-0.5 text-xs text-sky-700"
+              className="inline-flex items-center gap-1 rounded-md bg-sky-50 px-2 py-0.5 text-xs text-sky-700 dark:bg-sky-950/60 dark:text-sky-300"
             >
               {code} — {lang?.name}
               <button
@@ -88,7 +88,7 @@ export function LanguageMultiSelect({
                 type="button"
                 aria-label={`Remove ${lang?.name}`}
                 onClick={() => remove(code)}
-                className="text-sky-500 hover:text-sky-800"
+                className="text-sky-500 hover:text-sky-800 dark:text-sky-400 dark:hover:text-sky-200"
               >
                 ×
               </button>
@@ -129,18 +129,18 @@ export function LanguageMultiSelect({
           }}
           onBlur={() => setTimeout(() => setOpen(false), 150)}
           placeholder={placeholder}
-          className="min-w-[8rem] flex-1 border-0 bg-transparent px-1 py-0.5 text-sm outline-none"
+          className="min-w-[8rem] flex-1 border-0 bg-transparent px-1 py-0.5 text-sm text-lx-ink placeholder:text-slate-400 outline-none dark:placeholder:text-slate-500"
           aria-label={ariaLabel}
         />
       </div>
-      <div className="mt-1 flex items-center gap-3 text-xs text-slate-600">
+      <div className="mt-1 flex items-center gap-3 text-xs text-lx-ink-muted">
         <span>{value.length} selected</span>
         {value.length > 0 && (
           <button
             data-testid="language-clear-all"
             type="button"
             onClick={() => onChange([])}
-            className="text-sky-700 hover:underline"
+            className="text-lx-accent-ink hover:underline"
           >
             Clear all
           </button>
@@ -152,10 +152,10 @@ export function LanguageMultiSelect({
           data-testid="language-dropdown"
           role="listbox"
           ref={parentRef}
-          className="absolute z-50 mt-1 max-h-64 w-full overflow-auto rounded-lg border border-slate-200 bg-white shadow"
+          className="absolute z-50 mt-1 max-h-64 w-full overflow-auto rounded-lg border border-lx-line bg-white shadow-lg dark:bg-lx-surface"
         >
           {filtered.length === 0 ? (
-            <div className="px-3 py-2 text-sm text-slate-500">
+            <div className="px-3 py-2 text-sm text-lx-ink-muted">
               No languages found for '{query}'.
             </div>
           ) : (
@@ -174,15 +174,15 @@ export function LanguageMultiSelect({
                     disabled={isExcluded || isSelected}
                     title={isExcluded ? 'Base language' : undefined}
                     onClick={() => add(lang.code)}
-                    className="absolute left-0 top-0 flex w-full items-center gap-2 px-3 py-1.5 text-left text-sm hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-40"
+                    className="absolute left-0 top-0 flex w-full items-center gap-2 px-3 py-1.5 text-left text-sm text-lx-ink hover:bg-slate-50 dark:hover:bg-lx-surface-hover disabled:cursor-not-allowed disabled:opacity-40"
                     style={{ transform: `translateY(${virtualRow.start}px)`, height: 32 }}
                   >
-                    <span className="font-mono text-xs text-slate-500">{lang.code}</span>
+                    <span className="font-mono text-xs text-lx-ink-muted">{lang.code}</span>
                     <span>{lang.name}</span>
                     {lang.nativeName && lang.nativeName !== lang.name && (
-                      <span className="text-slate-600">({lang.nativeName})</span>
+                      <span className="text-lx-ink-muted">({lang.nativeName})</span>
                     )}
-                    {isSelected && <span className="ml-auto text-sky-700">✓</span>}
+                    {isSelected && <span className="ml-auto text-lx-accent-ink">✓</span>}
                   </button>
                 );
               })}

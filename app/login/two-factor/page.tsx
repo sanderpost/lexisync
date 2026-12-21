@@ -42,26 +42,26 @@ export default function TwoFactorPage() {
   }
 
   return (
-    <div className="flex min-h-screen flex-col bg-slate-950 text-white">
+    <div className="flex min-h-screen flex-col bg-lx-canvas text-lx-ink">
       <header className="mx-auto flex w-full max-w-lg items-center justify-between gap-3 px-6 py-6">
-        <Link href="/" className="inline-flex items-center gap-2 text-lg font-bold">
-          <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-sky-700 text-xs">
+        <Link href="/" className="inline-flex items-center gap-2 text-lg font-bold text-lx-ink">
+          <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-lx-accent text-xs text-white">
             LX
           </span>
           {t('brand')}
         </Link>
-        <LanguageSwitcher variant="dark" />
+        <LanguageSwitcher variant="light" />
       </header>
       <main className="flex flex-1 items-start justify-center px-6 pb-16">
         <div
           data-testid="totp-challenge"
-          className="w-full max-w-md rounded-2xl border border-slate-800 bg-slate-900 p-8 shadow-xl"
+          className="w-full max-w-md rounded-2xl border border-lx-line bg-white p-8 shadow-xl dark:bg-lx-surface"
         >
-          <h1 className="mb-2 text-2xl font-bold">{t('totp.signInTitle')}</h1>
-          <p className="mb-6 text-sm text-slate-400">{t('totp.signInIntro')}</p>
+          <h1 className="mb-2 text-2xl font-bold text-lx-ink">{t('totp.signInTitle')}</h1>
+          <p className="mb-6 text-sm text-lx-ink-muted">{t('totp.signInIntro')}</p>
           <form onSubmit={(e) => void submit(e)} className="space-y-3">
             <label className="block text-sm" htmlFor="totp-challenge-code">
-              <span className="text-slate-400">{t('totp.code')}</span>
+              <span className="text-lx-ink-muted">{t('totp.code')}</span>
               <input
                 id="totp-challenge-code"
                 data-testid="totp-challenge-code"
@@ -71,25 +71,29 @@ export default function TwoFactorPage() {
                 required
                 aria-invalid={error ? true : undefined}
                 aria-describedby={error ? 'totp-challenge-error' : undefined}
-                className="mt-1 w-full rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-sm"
+                className="mt-1 w-full rounded-lg border border-lx-line-strong bg-white px-3 py-2 text-sm text-lx-ink focus:border-lx-accent focus:outline-none focus:ring-2 focus:ring-lx-accent/30 dark:bg-lx-surface-subtle"
               />
             </label>
             {error && (
-              <p id="totp-challenge-error" role="alert" className="text-sm text-red-300">
+              <p
+                id="totp-challenge-error"
+                role="alert"
+                className="text-sm text-rose-700 dark:text-red-300"
+              >
                 {errorText(error)}
               </p>
             )}
             <button
               type="submit"
               disabled={busy}
-              className="w-full rounded-xl bg-sky-700 px-4 py-3 text-sm font-semibold text-white hover:bg-sky-600 disabled:opacity-50"
+              className="w-full rounded-xl bg-lx-accent px-4 py-3 text-sm font-semibold text-white hover:bg-lx-accent-hover disabled:opacity-50"
             >
               {busy ? t('totp.working') : t('totp.signInSubmit')}
             </button>
           </form>
           <Link
             href="/login"
-            className="mt-4 block w-full text-center text-xs text-slate-400 hover:text-sky-400"
+            className="mt-4 block w-full text-center text-xs text-lx-ink-muted hover:text-lx-accent-ink"
           >
             {t('totp.signInBack')}
           </Link>

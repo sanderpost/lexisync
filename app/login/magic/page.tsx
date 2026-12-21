@@ -61,35 +61,35 @@ function MagicLinkInner() {
     : '';
 
   return (
-    <div className="min-h-screen bg-slate-950 text-white flex flex-col">
+    <div className="min-h-screen bg-lx-canvas text-lx-ink flex flex-col">
       <header className="px-6 py-6 max-w-lg mx-auto w-full flex items-center justify-between gap-3">
-        <Link href="/" className="inline-flex items-center gap-2 font-bold text-lg">
-          <span className="w-8 h-8 rounded-lg bg-sky-700 flex items-center justify-center text-xs">
+        <Link href="/" className="inline-flex items-center gap-2 font-bold text-lg text-lx-ink">
+          <span className="w-8 h-8 rounded-lg bg-lx-accent flex items-center justify-center text-xs text-white">
             LX
           </span>
           {t('brand')}
         </Link>
         <div className="flex items-center gap-3">
-          <LanguageSwitcher variant="dark" />
-          <AuthNav variant="dark" showGetStarted={false} />
+          <LanguageSwitcher variant="light" />
+          <AuthNav variant="light" showGetStarted={false} />
         </div>
       </header>
 
       <main className="flex-1 flex items-start justify-center px-6 pb-16">
-        <div className="w-full max-w-md bg-slate-900 border border-slate-800 rounded-2xl p-8 shadow-xl space-y-6">
+        <div className="w-full max-w-md bg-white dark:bg-lx-surface border border-lx-line rounded-2xl p-8 shadow-xl space-y-6">
           <div>
-            <h1 className="text-2xl font-bold mb-2">{t('magicLink.landingTitle')}</h1>
-            <p className="text-slate-400 text-sm">{t('magicLink.landingSubtitle')}</p>
+            <h1 className="text-2xl font-bold mb-2 text-lx-ink">{t('magicLink.landingTitle')}</h1>
+            <p className="text-lx-ink-muted text-sm">{t('magicLink.landingSubtitle')}</p>
           </div>
 
           {!token ? (
             <div className="space-y-4">
-              <div className="text-sm text-red-200 bg-red-950/50 border border-red-900 rounded-lg px-3 py-2">
+              <div className="text-sm text-rose-700 bg-rose-50 border border-rose-200 dark:text-red-200 dark:bg-red-950/50 dark:border-red-900 rounded-lg px-3 py-2">
                 {t('magicLink.missingToken')}
               </div>
               <Link
                 href="/login"
-                className="inline-block text-sm text-sky-400 underline hover:text-sky-300"
+                className="inline-block text-sm text-lx-accent-ink underline hover:opacity-80"
               >
                 {t('magicLink.backToLogin')}
               </Link>
@@ -97,7 +97,7 @@ function MagicLinkInner() {
           ) : (
             <form onSubmit={(e) => void completeSignIn(e)} className="space-y-4">
               {errorText && (
-                <div className="text-sm text-red-200 bg-red-950/50 border border-red-900 rounded-lg px-3 py-2">
+                <div className="text-sm text-rose-700 bg-rose-50 border border-rose-200 dark:text-red-200 dark:bg-red-950/50 dark:border-red-900 rounded-lg px-3 py-2">
                   {errorText}
                 </div>
               )}
@@ -105,13 +105,13 @@ function MagicLinkInner() {
                 type="submit"
                 disabled={busy}
                 data-testid="magic-link-continue"
-                className="w-full rounded-xl bg-sky-700 px-4 py-3 text-sm font-semibold text-white hover:bg-sky-600 disabled:opacity-50"
+                className="w-full rounded-xl bg-lx-accent px-4 py-3 text-sm font-semibold text-white hover:bg-lx-accent-hover disabled:opacity-50"
               >
                 {busy ? t('magicLink.verifying') : t('magicLink.continueButton')}
               </button>
               <Link
                 href="/login"
-                className="block w-full text-center text-xs text-slate-400 hover:text-sky-400"
+                className="block w-full text-center text-xs text-lx-ink-muted hover:text-lx-accent-ink"
               >
                 {t('magicLink.backToLogin')}
               </Link>

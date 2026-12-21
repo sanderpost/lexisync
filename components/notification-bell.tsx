@@ -117,7 +117,7 @@ export function NotificationBell() {
             ? t('notifications.ui.bellUnread', { count: unread })
             : t('notifications.ui.bell')
         }
-        className="relative inline-flex h-9 w-9 items-center justify-center rounded-md text-slate-700 hover:bg-slate-100 focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-400"
+        className="relative inline-flex h-9 w-9 items-center justify-center rounded-md text-slate-700 hover:bg-slate-100 focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-400 dark:text-slate-200 dark:hover:bg-lx-surface-hover"
         data-testid="notification-bell-button"
       >
         <Bell size={18} aria-hidden="true" />
@@ -136,16 +136,16 @@ export function NotificationBell() {
           id="notification-panel"
           role="region"
           aria-label={t('notifications.ui.title')}
-          className="absolute right-0 top-full z-50 mt-2 w-80 max-w-[calc(100vw-1.5rem)] rounded-lg border border-lx-line bg-white shadow-lg"
+          className="absolute right-0 top-full z-50 mt-2 w-80 max-w-[calc(100vw-1.5rem)] rounded-lg border border-lx-line bg-white shadow-lg dark:bg-lx-surface"
           data-testid="notification-panel"
         >
           <div className="flex items-center justify-between gap-2 border-b border-lx-line px-3 py-2">
-            <h2 className="text-sm font-semibold text-slate-900">{t('notifications.ui.title')}</h2>
+            <h2 className="text-sm font-semibold text-lx-ink">{t('notifications.ui.title')}</h2>
             <button
               type="button"
               onClick={markAllRead}
               disabled={unread === 0}
-              className="rounded text-xs font-medium text-sky-800 hover:underline focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-400 disabled:cursor-not-allowed disabled:text-slate-500 disabled:no-underline"
+              className="rounded text-xs font-medium text-lx-accent-ink hover:underline focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-400 disabled:cursor-not-allowed disabled:text-slate-500 disabled:no-underline"
               data-testid="notification-mark-all"
             >
               {t('notifications.ui.markAllRead')}
@@ -153,22 +153,25 @@ export function NotificationBell() {
           </div>
           <div className="max-h-96 overflow-y-auto">
             {phase === 'loading' && (
-              <p className="px-3 py-4 text-sm text-slate-600" role="status">
+              <p className="px-3 py-4 text-sm text-lx-ink-muted" role="status">
                 {t('notifications.ui.loading')}
               </p>
             )}
             {phase === 'error' && (
-              <p className="px-3 py-4 text-sm text-rose-700" role="alert">
+              <p className="px-3 py-4 text-sm text-rose-700 dark:text-rose-400" role="alert">
                 {t('notifications.ui.loadFailed')}
               </p>
             )}
             {phase === 'ready' && items.length === 0 && (
-              <p className="px-3 py-4 text-sm text-slate-600" data-testid="notification-empty">
+              <p className="px-3 py-4 text-sm text-lx-ink-muted" data-testid="notification-empty">
                 {t('notifications.ui.empty')}
               </p>
             )}
             {phase === 'ready' && items.length > 0 && (
-              <ul className="divide-y divide-slate-100" data-testid="notification-list">
+              <ul
+                className="divide-y divide-slate-100 dark:divide-lx-line"
+                data-testid="notification-list"
+              >
                 {items.map((item) => {
                   const href = item.url ? safeReturnTo(item.url, '') : '';
                   const inner = (
@@ -186,15 +189,17 @@ export function NotificationBell() {
                         <span className="min-w-0">
                           <span
                             className={
-                              'block text-sm text-slate-900 ' +
+                              'block text-sm text-lx-ink ' +
                               (item.readAt ? 'font-normal' : 'font-semibold')
                             }
                           >
                             {item.title}
                           </span>
-                          <span className="block text-xs text-slate-700">{item.body}</span>
+                          <span className="block text-xs text-slate-700 dark:text-slate-300">
+                            {item.body}
+                          </span>
                           <time
-                            className="mt-0.5 block text-xs text-slate-600"
+                            className="mt-0.5 block text-xs text-lx-ink-muted"
                             dateTime={item.createdAt}
                           >
                             {new Date(item.createdAt).toLocaleString()}
@@ -204,7 +209,7 @@ export function NotificationBell() {
                     </>
                   );
                   const cls =
-                    'block w-full px-3 py-2 text-left hover:bg-slate-50 focus:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-sky-400';
+                    'block w-full px-3 py-2 text-left hover:bg-slate-50 focus:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-sky-400 dark:hover:bg-lx-surface-hover';
                   return (
                     <li key={item.id} data-testid="notification-item">
                       {href ? (

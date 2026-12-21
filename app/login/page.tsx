@@ -35,9 +35,12 @@ const PROVIDER_ICONS: Record<Provider, React.ReactNode> = {
 };
 
 const PROVIDER_STYLE: Record<Provider, string> = {
-  google: 'bg-white text-slate-900 border border-slate-200 hover:bg-slate-50',
-  github: 'bg-slate-900 text-white hover:bg-slate-800',
-  microsoft: 'bg-[#2F2F2F] text-white hover:bg-black',
+  google:
+    'bg-white text-slate-900 border border-slate-200 hover:bg-slate-50 dark:bg-lx-surface-subtle dark:text-slate-100 dark:border-lx-line-strong dark:hover:bg-lx-surface-hover',
+  github:
+    'bg-slate-900 text-white border border-slate-800 hover:bg-slate-800 dark:bg-slate-800 dark:border-slate-700 dark:hover:bg-slate-700',
+  microsoft:
+    'bg-[#2F2F2F] text-white border border-slate-700/60 hover:bg-black dark:hover:bg-slate-800',
 };
 
 function LoginInner() {
@@ -207,47 +210,47 @@ function LoginInner() {
   };
 
   return (
-    <div className="min-h-screen bg-slate-950 text-white flex flex-col">
+    <div className="min-h-screen bg-lx-canvas text-lx-ink flex flex-col">
       <header className="px-6 py-6 max-w-lg mx-auto w-full flex items-center justify-between gap-3">
-        <Link href="/" className="inline-flex items-center gap-2 font-bold text-lg">
-          <span className="w-8 h-8 rounded-lg bg-sky-700 flex items-center justify-center text-xs">
+        <Link href="/" className="inline-flex items-center gap-2 font-bold text-lg text-lx-ink">
+          <span className="w-8 h-8 rounded-lg bg-lx-accent flex items-center justify-center text-xs text-white">
             LX
           </span>
           {t('brand')}
         </Link>
         <div className="flex items-center gap-3">
-          <LanguageSwitcher variant="dark" />
-          <AuthNav variant="dark" showGetStarted={false} />
+          <LanguageSwitcher variant="light" />
+          <AuthNav variant="light" showGetStarted={false} />
         </div>
       </header>
 
       <main className="flex-1 flex items-start justify-center px-6 pb-16">
-        <div className="w-full max-w-md bg-slate-900 border border-slate-800 rounded-2xl p-8 shadow-xl">
-          <h1 className="text-2xl font-bold mb-2">
+        <div className="w-full max-w-md bg-white dark:bg-lx-surface border border-lx-line rounded-2xl p-8 shadow-xl">
+          <h1 className="text-2xl font-bold mb-2 text-lx-ink">
             {bootstrap ? t('bootstrapTitle') : t('title')}
           </h1>
-          <p className="text-slate-400 text-sm mb-8">
+          <p className="text-lx-ink-muted text-sm mb-8">
             {bootstrap ? t('bootstrapSubtitle') : t('subtitle')}
           </p>
 
           {(errorMsg || localError) && (
-            <div className="mb-6 text-sm text-red-200 bg-red-950/50 border border-red-900 rounded-lg px-3 py-2">
+            <div className="mb-6 text-sm text-rose-700 bg-rose-50 border border-rose-200 dark:text-red-200 dark:bg-red-950/50 dark:border-red-900 rounded-lg px-3 py-2">
               {localErrorMsg || errorMsg}
             </div>
           )}
 
           {loading ? (
-            <p className="text-slate-400 text-sm">{t('loadingProviders')}</p>
+            <p className="text-lx-ink-muted text-sm">{t('loadingProviders')}</p>
           ) : alreadyIn ? (
-            <p className="text-slate-400 text-sm">{t('alreadyIn')}</p>
+            <p className="text-lx-ink-muted text-sm">{t('alreadyIn')}</p>
           ) : providersError && !localAuth ? (
             <div className="space-y-3 text-sm">
-              <p className="text-red-300">
+              <p className="text-rose-700 dark:text-red-300">
                 {t(providersError.key, { status: providersError.status ?? '' })}
               </p>
               <button
                 type="button"
-                className="text-sky-400 underline"
+                className="text-lx-accent-ink underline"
                 onClick={() => {
                   setLoading(true);
                   setProvidersError(null);
@@ -277,14 +280,14 @@ function LoginInner() {
                 <button
                   type="button"
                   data-testid="break-glass-login"
-                  className="w-full text-center text-sm text-slate-300 underline hover:text-white"
+                  className="w-full text-center text-sm text-lx-ink-muted underline hover:text-lx-ink"
                   onClick={() => setShowPassword(true)}
                 >
                   {t('breakGlassSignIn')}
                 </button>
               )}
               {breakGlass && showPassword && (
-                <p className="text-xs text-slate-400">{t('breakGlassNote')}</p>
+                <p className="text-xs text-lx-ink-muted">{t('breakGlassNote')}</p>
               )}
 
               {(localAuth || (breakGlass && showPassword)) &&
@@ -292,21 +295,21 @@ function LoginInner() {
               !bootstrap &&
               !breakGlass ? (
                 <form onSubmit={(e) => void submitMagicLink(e)} className="space-y-3">
-                  <p className="text-xs text-slate-400">{t('magicLink.hint')}</p>
+                  <p className="text-xs text-lx-ink-muted">{t('magicLink.hint')}</p>
                   {magicSentMsg && (
                     <div
                       data-testid="magic-link-sent"
-                      className="text-sm text-emerald-200 bg-emerald-950/50 border border-emerald-800 rounded-lg px-3 py-2"
+                      className="text-sm text-emerald-800 bg-emerald-50 border border-emerald-200 dark:text-emerald-200 dark:bg-emerald-950/50 dark:border-emerald-800 rounded-lg px-3 py-2"
                     >
                       {magicSentMsg}
                     </div>
                   )}
                   <label className="block text-sm">
-                    <span className="text-slate-400">{t('email')}</span>
+                    <span className="text-lx-ink-muted">{t('email')}</span>
                     <input
                       type="email"
                       required
-                      className="mt-1 w-full rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-sm"
+                      className="mt-1 w-full rounded-lg border border-lx-line-strong bg-white px-3 py-2 text-sm text-lx-ink focus:border-lx-accent focus:outline-none focus:ring-2 focus:ring-lx-accent/30 dark:bg-lx-surface-subtle"
                       value={email}
                       onChange={(e) => setEmail(e.target.value)}
                       autoComplete="username"
@@ -316,13 +319,13 @@ function LoginInner() {
                     type="submit"
                     disabled={localBusy}
                     data-testid="magic-link-submit"
-                    className="w-full rounded-xl bg-sky-700 px-4 py-3 text-sm font-semibold text-white hover:bg-sky-600 disabled:opacity-50"
+                    className="w-full rounded-xl bg-lx-accent px-4 py-3 text-sm font-semibold text-white hover:bg-lx-accent-hover disabled:opacity-50"
                   >
                     {localBusy ? t('magicLink.sending') : t('magicLink.submit')}
                   </button>
                   <button
                     type="button"
-                    className="w-full text-center text-xs text-slate-400 hover:text-sky-400"
+                    className="w-full text-center text-xs text-lx-ink-muted hover:text-lx-accent-ink"
                     onClick={() => {
                       setMagicMode(false);
                       setLocalError('');
@@ -337,9 +340,9 @@ function LoginInner() {
                   <form onSubmit={(e) => void submitLocal(e)} className="space-y-3">
                     {(mode === 'register' || bootstrap) && (
                       <label className="block text-sm">
-                        <span className="text-slate-400">{t('name')}</span>
+                        <span className="text-lx-ink-muted">{t('name')}</span>
                         <input
-                          className="mt-1 w-full rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-sm"
+                          className="mt-1 w-full rounded-lg border border-lx-line-strong bg-white px-3 py-2 text-sm text-lx-ink focus:border-lx-accent focus:outline-none focus:ring-2 focus:ring-lx-accent/30 dark:bg-lx-surface-subtle"
                           value={name}
                           onChange={(e) => setName(e.target.value)}
                           autoComplete="name"
@@ -347,23 +350,23 @@ function LoginInner() {
                       </label>
                     )}
                     <label className="block text-sm">
-                      <span className="text-slate-400">{t('email')}</span>
+                      <span className="text-lx-ink-muted">{t('email')}</span>
                       <input
                         type="email"
                         required
-                        className="mt-1 w-full rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-sm"
+                        className="mt-1 w-full rounded-lg border border-lx-line-strong bg-white px-3 py-2 text-sm text-lx-ink focus:border-lx-accent focus:outline-none focus:ring-2 focus:ring-lx-accent/30 dark:bg-lx-surface-subtle"
                         value={email}
                         onChange={(e) => setEmail(e.target.value)}
                         autoComplete="username"
                       />
                     </label>
                     <label className="block text-sm">
-                      <span className="text-slate-400">{t('password')}</span>
+                      <span className="text-lx-ink-muted">{t('password')}</span>
                       <input
                         type="password"
                         required
                         minLength={8}
-                        className="mt-1 w-full rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-sm"
+                        className="mt-1 w-full rounded-lg border border-lx-line-strong bg-white px-3 py-2 text-sm text-lx-ink focus:border-lx-accent focus:outline-none focus:ring-2 focus:ring-lx-accent/30 dark:bg-lx-surface-subtle"
                         value={password}
                         onChange={(e) => setPassword(e.target.value)}
                         autoComplete={
@@ -374,7 +377,7 @@ function LoginInner() {
                     <button
                       type="submit"
                       disabled={localBusy}
-                      className="w-full rounded-xl bg-sky-700 px-4 py-3 text-sm font-semibold text-white hover:bg-sky-600 disabled:opacity-50"
+                      className="w-full rounded-xl bg-lx-accent px-4 py-3 text-sm font-semibold text-white hover:bg-lx-accent-hover disabled:opacity-50"
                     >
                       {localBusy
                         ? t('working')
@@ -388,7 +391,7 @@ function LoginInner() {
                       <button
                         type="button"
                         data-testid="magic-link-toggle"
-                        className="w-full rounded-xl border border-slate-700 bg-slate-950/60 px-4 py-2.5 text-sm font-medium text-slate-200 hover:border-slate-500 hover:text-white"
+                        className="w-full rounded-xl border border-lx-line-strong bg-lx-surface-subtle px-4 py-2.5 text-sm font-medium text-lx-ink hover:bg-lx-surface-hover"
                         onClick={() => {
                           setMagicMode(true);
                           setLocalError('');
@@ -402,7 +405,7 @@ function LoginInner() {
                       <Link
                         href="/forgot-password"
                         data-testid="forgot-password-link"
-                        className="block w-full text-center text-xs text-slate-400 hover:text-sky-400"
+                        className="block w-full text-center text-xs text-lx-ink-muted hover:text-lx-accent-ink"
                       >
                         {t('forgotPassword')}
                       </Link>
@@ -410,14 +413,14 @@ function LoginInner() {
                     {!bootstrap && publicSignup && (
                       <button
                         type="button"
-                        className="w-full text-center text-xs text-slate-400 hover:text-sky-400"
+                        className="w-full text-center text-xs text-lx-ink-muted hover:text-lx-accent-ink"
                         onClick={() => setMode(mode === 'login' ? 'register' : 'login')}
                       >
                         {mode === 'login' ? t('needAccount') : t('haveAccount')}
                       </button>
                     )}
                     {!bootstrap && !publicSignup && (
-                      <p className="text-xs text-slate-400">{t('adminCreatesAccounts')}</p>
+                      <p className="text-xs text-lx-ink-muted">{t('adminCreatesAccounts')}</p>
                     )}
                   </form>
                 )
@@ -426,10 +429,12 @@ function LoginInner() {
               {(localAuth || (breakGlass && showPassword)) && (providers.length > 0 || oidc) && (
                 <div className="relative py-2">
                   <div className="absolute inset-0 flex items-center">
-                    <div className="w-full border-t border-slate-800" />
+                    <div className="w-full border-t border-lx-line" />
                   </div>
                   <div className="relative flex justify-center text-xs">
-                    <span className="bg-slate-900 px-2 text-slate-400">{t('orOauth')}</span>
+                    <span className="bg-white dark:bg-lx-surface px-2 text-lx-ink-muted">
+                      {t('orOauth')}
+                    </span>
                   </div>
                 </div>
               )}
@@ -440,7 +445,7 @@ function LoginInner() {
                     <a
                       href={`/api/auth/oidc?returnTo=${encodeURIComponent(returnTo)}`}
                       data-testid="oidc-login"
-                      className="flex items-center justify-center gap-3 w-full px-4 py-3 rounded-xl text-sm font-semibold transition bg-sky-700 text-white hover:bg-sky-600"
+                      className="flex items-center justify-center gap-3 w-full px-4 py-3 rounded-xl text-sm font-semibold transition bg-lx-accent text-white hover:bg-lx-accent-hover"
                     >
                       {t('continueOidc', { name: oidc.displayName || t('oidcDefaultName') })}
                     </a>
@@ -462,12 +467,12 @@ function LoginInner() {
               )}
 
               {!localAuth && providers.length === 0 && !oidc && !breakGlass && (
-                <p className="text-sm text-slate-400">{t('noAuthConfigured')}</p>
+                <p className="text-sm text-lx-ink-muted">{t('noAuthConfigured')}</p>
               )}
             </div>
           )}
 
-          <p className="mt-8 text-xs text-slate-400 leading-relaxed">{t('footerNote')}</p>
+          <p className="mt-8 text-xs text-lx-ink-muted leading-relaxed">{t('footerNote')}</p>
         </div>
       </main>
     </div>
@@ -476,7 +481,7 @@ function LoginInner() {
 
 export default function LoginPage() {
   return (
-    <Suspense fallback={<div className="min-h-screen bg-slate-950" />}>
+    <Suspense fallback={<div className="min-h-screen bg-lx-canvas" />}>
       <LoginInner />
     </Suspense>
   );

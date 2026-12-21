@@ -50,24 +50,24 @@ export function ProjectRestorePanel() {
 
   return (
     <section
-      className="mt-6 rounded-xl border border-lx-line bg-white p-4 shadow-sm sm:p-6"
+      className="mt-6 rounded-xl border border-lx-line bg-white p-4 shadow-sm dark:bg-lx-surface sm:p-6"
       aria-labelledby="project-restore-title"
     >
       <h2 id="project-restore-title" className="text-lg font-semibold text-lx-ink">
         {t('projectRestore.title')}
       </h2>
-      <p className="mt-1 text-sm text-slate-600">{t('projectRestore.intro')}</p>
-      <label className="mt-4 block text-sm text-slate-800">
+      <p className="mt-1 text-sm text-lx-ink-muted">{t('projectRestore.intro')}</p>
+      <label className="mt-4 block text-sm text-lx-ink">
         <span className="mb-1 block font-medium">{t('projectRestore.file')}</span>
         <input
           type="file"
           accept=".zip,application/zip"
           data-testid="project-restore-file"
-          className="block w-full text-sm text-slate-700 file:mr-3 file:rounded-lg file:border file:border-slate-300 file:bg-white file:px-3 file:py-2 file:text-sm file:font-medium file:text-slate-800 hover:file:bg-slate-50"
+          className="block w-full text-sm text-lx-ink-muted file:mr-3 file:rounded-lg file:border file:border-lx-line-strong file:bg-white file:px-3 file:py-2 file:text-sm file:font-medium file:text-lx-ink hover:file:bg-slate-50 dark:file:bg-lx-surface-subtle dark:hover:file:bg-lx-surface-hover"
           onChange={(event) => setFile(event.target.files?.[0] ?? null)}
         />
       </label>
-      <label className="mt-4 block text-sm text-slate-800">
+      <label className="mt-4 block text-sm text-lx-ink">
         <span className="mb-1 block font-medium">{t('projectRestore.name')}</span>
         <input
           type="text"
@@ -75,9 +75,9 @@ export function ProjectRestorePanel() {
           maxLength={200}
           onChange={(event) => setName(event.target.value)}
           data-testid="project-restore-name"
-          className="w-full rounded-lg border border-slate-300 px-3 py-2 focus:border-lx-accent focus:outline-none focus:ring-2 focus:ring-lx-accent/30"
+          className="w-full rounded-lg border border-lx-line-strong bg-white px-3 py-2 text-lx-ink focus:border-lx-accent focus:outline-none focus:ring-2 focus:ring-lx-accent/30 dark:bg-lx-surface-subtle"
         />
-        <span className="mt-1 block text-xs text-slate-600">{t('projectRestore.nameHint')}</span>
+        <span className="mt-1 block text-xs text-lx-ink-muted">{t('projectRestore.nameHint')}</span>
       </label>
       <button
         type="button"
@@ -88,12 +88,12 @@ export function ProjectRestorePanel() {
         {busy ? t('projectRestore.restoring') : t('projectRestore.restore')}
       </button>
       {error && (
-        <p role="alert" className="mt-3 text-sm text-rose-700">
+        <p role="alert" className="mt-3 text-sm text-rose-700 dark:text-rose-400">
           {error}
         </p>
       )}
       {done && (
-        <div role="status" className="mt-3 text-sm text-slate-800">
+        <div role="status" className="mt-3 text-sm text-lx-ink">
           <p>
             {t('projectRestore.done', {
               name: done.name,
@@ -103,12 +103,12 @@ export function ProjectRestorePanel() {
             })}
           </p>
           {done.warnings.map((warning) => (
-            <p key={warning} className="text-amber-700">
+            <p key={warning} className="text-amber-700 dark:text-amber-300">
               {warning}
             </p>
           ))}
           <a
-            className="mt-2 inline-block font-semibold text-lx-accent"
+            className="mt-2 inline-block font-semibold text-lx-accent-ink hover:underline"
             href={`/projects/${done.projectId}`}
           >
             {t('projectRestore.open')}

@@ -37,13 +37,13 @@ export function ProjectBackupPanel({ projectId }: { projectId: string }) {
 
   return (
     <section
-      className="mt-6 rounded-xl border border-lx-line bg-white p-4 shadow-sm sm:p-6"
+      className="mt-6 rounded-xl border border-lx-line bg-white p-4 shadow-sm dark:bg-lx-surface sm:p-6"
       aria-labelledby="project-backup-title"
     >
       <h2 id="project-backup-title" className="text-lg font-semibold text-lx-ink">
         {t('projectBackup.title')}
       </h2>
-      <p className="mt-1 text-sm text-slate-600">{t('projectBackup.intro')}</p>
+      <p className="mt-1 text-sm text-lx-ink-muted">{t('projectBackup.intro')}</p>
       <button
         type="button"
         disabled={busy}
@@ -54,7 +54,7 @@ export function ProjectBackupPanel({ projectId }: { projectId: string }) {
         {busy ? t('projectBackup.downloading') : t('projectBackup.download')}
       </button>
       {error && (
-        <p role="alert" className="mt-3 text-sm text-rose-700">
+        <p role="alert" className="mt-3 text-sm text-rose-700 dark:text-rose-400">
           {error}
         </p>
       )}

@@ -3,15 +3,54 @@
 @tailwind utilities;
 
 :root {
+  color-scheme: light;
   /* Shared brand tokens — marketing + dashboard */
   --lx-ink: #0f172a;
   --lx-ink-muted: #475569;
   --lx-canvas: #f4f1ea;
   --lx-surface: #fffcf7;
+  --lx-surface-subtle: #f8fafc;
+  --lx-surface-hover: #f1f5f9;
   --lx-line: #e7e2d8;
+  --lx-line-strong: #cbd5e1;
   --lx-accent: #0369a1;
+  --lx-accent-hover: #075985;
+  --lx-accent-ink: #0369a1;
   --lx-accent-soft: #e0f2fe;
   --lx-sidebar: #0f172a;
+  --lx-overlay: rgb(15 23 42 / 0.5);
+  --lx-danger: #be123c;
+  --lx-danger-soft: #fff1f2;
+  --lx-success: #047857;
+  --lx-success-soft: #ecfdf5;
+  --lx-warn: #b45309;
+  --lx-warn-soft: #fffbeb;
+  --foreground: var(--lx-ink);
+  --background: var(--lx-canvas);
+}
+
+html.dark {
+  color-scheme: dark;
+  --lx-ink: #f1f5f9;
+  --lx-ink-muted: #94a3b8;
+  --lx-canvas: #0b1120;
+  --lx-surface: #111827;
+  --lx-surface-subtle: #1e293b;
+  --lx-surface-hover: #263548;
+  --lx-line: #263244;
+  --lx-line-strong: #3b4b63;
+  --lx-accent: #0284c7;
+  --lx-accent-hover: #0369a1;
+  --lx-accent-ink: #38bdf8;
+  --lx-accent-soft: rgb(14 165 233 / 0.16);
+  --lx-sidebar: #090e1a;
+  --lx-overlay: rgb(2 6 23 / 0.72);
+  --lx-danger: #fb7185;
+  --lx-danger-soft: rgb(225 29 72 / 0.16);
+  --lx-success: #34d399;
+  --lx-success-soft: rgb(16 185 129 / 0.16);
+  --lx-warn: #fbbf24;
+  --lx-warn-soft: rgb(245 158 11 / 0.16);
   --foreground: var(--lx-ink);
   --background: var(--lx-canvas);
 }
@@ -22,6 +61,29 @@ body {
   font-feature-settings:
     'ss01' on,
     'cv11' on;
+}
+
+html.dark {
+  scrollbar-color: #334155 #0b1120;
+}
+
+html.dark ::-webkit-scrollbar {
+  width: 10px;
+  height: 10px;
+}
+
+html.dark ::-webkit-scrollbar-track {
+  background: #0b1120;
+}
+
+html.dark ::-webkit-scrollbar-thumb {
+  background: #334155;
+  border-radius: 9999px;
+  border: 2px solid #0b1120;
+}
+
+html.dark ::-webkit-scrollbar-thumb:hover {
+  background: #475569;
 }
 
 /* Soft paper grain for marketing surfaces */
@@ -35,4 +97,10 @@ body {
     linear-gradient(to bottom, rgb(15 23 42 / 0.04) 1px, transparent 1px);
   background-size: 48px 48px;
   mask-image: radial-gradient(ellipse 80% 70% at 50% 0%, black 20%, transparent 75%);
+}
+
+html.dark .lx-grid-fade {
+  background-image:
+    linear-gradient(to right, rgb(248 250 252 / 0.05) 1px, transparent 1px),
+    linear-gradient(to bottom, rgb(248 250 252 / 0.05) 1px, transparent 1px);
 }

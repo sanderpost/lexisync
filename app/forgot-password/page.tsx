@@ -26,27 +26,27 @@ export default function ForgotPasswordPage() {
   }
 
   return (
-    <main className="flex min-h-screen items-center justify-center bg-slate-950 px-4 text-slate-100">
-      <div className="w-full max-w-sm rounded-2xl border border-slate-800 bg-slate-900 p-6">
+    <main className="flex min-h-screen items-center justify-center bg-lx-canvas px-4 text-lx-ink">
+      <div className="w-full max-w-sm rounded-2xl border border-lx-line bg-white p-6 shadow-xl dark:bg-lx-surface">
         <div className="flex items-start justify-between gap-3">
-          <h1 className="text-lg font-semibold">{t('forgot.title')}</h1>
-          <LanguageSwitcher variant="dark" />
+          <h1 className="text-lg font-semibold text-lx-ink">{t('forgot.title')}</h1>
+          <LanguageSwitcher variant="light" />
         </div>
         {done ? (
-          <p role="status" data-testid="forgot-done" className="mt-3 text-sm text-slate-300">
+          <p role="status" data-testid="forgot-done" className="mt-3 text-sm text-lx-ink-muted">
             {t('forgot.sent')}
           </p>
         ) : (
           <form onSubmit={(e) => void submit(e)} className="mt-4 space-y-3">
-            <p className="text-sm text-slate-400">{t('forgot.intro')}</p>
+            <p className="text-sm text-lx-ink-muted">{t('forgot.intro')}</p>
             <label className="block text-sm">
-              <span className="text-slate-400">{t('email')}</span>
+              <span className="text-lx-ink-muted">{t('email')}</span>
               <input
                 type="email"
                 required
                 data-testid="forgot-email"
                 autoComplete="username"
-                className="mt-1 w-full rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-sm"
+                className="mt-1 w-full rounded-lg border border-lx-line-strong bg-white px-3 py-2 text-sm text-lx-ink focus:border-lx-accent focus:outline-none focus:ring-2 focus:ring-lx-accent/30 dark:bg-lx-surface-subtle"
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
               />
@@ -55,14 +55,17 @@ export default function ForgotPasswordPage() {
               type="submit"
               data-testid="forgot-submit"
               disabled={busy}
-              className="w-full rounded-xl bg-sky-700 px-4 py-3 text-sm font-semibold text-white hover:bg-sky-600 disabled:opacity-50"
+              className="w-full rounded-xl bg-lx-accent px-4 py-3 text-sm font-semibold text-white hover:bg-lx-accent-hover disabled:opacity-50"
             >
               {busy ? t('working') : t('forgot.submit')}
             </button>
           </form>
         )}
-        <p className="mt-4 text-xs text-slate-400">{t('forgot.noEmail')}</p>
-        <Link href="/login" className="mt-2 inline-block text-xs text-sky-400 hover:underline">
+        <p className="mt-4 text-xs text-lx-ink-muted">{t('forgot.noEmail')}</p>
+        <Link
+          href="/login"
+          className="mt-2 inline-block text-xs text-lx-accent-ink hover:underline"
+        >
           {t('forgot.back')}
         </Link>
       </div>

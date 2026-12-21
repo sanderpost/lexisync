@@ -77,26 +77,30 @@ function InviteInner() {
   }
 
   const loginHref = '/login?returnTo=' + encodeURIComponent('/invite?token=' + token);
-  const link = 'mt-4 inline-block text-sm text-sky-400 hover:underline';
+  const link = 'mt-4 inline-block text-sm text-lx-accent-ink hover:underline';
   const button =
-    'w-full rounded-xl bg-sky-700 px-4 py-3 text-sm font-semibold text-white hover:bg-sky-800 disabled:opacity-50';
+    'w-full rounded-xl bg-lx-accent px-4 py-3 text-sm font-semibold text-white hover:bg-lx-accent-hover disabled:opacity-50';
 
   return (
-    <main className="flex min-h-screen items-center justify-center bg-slate-950 px-4 text-slate-100">
-      <div className="w-full max-w-sm rounded-2xl border border-slate-800 bg-slate-900 p-6">
+    <main className="flex min-h-screen items-center justify-center bg-lx-canvas px-4 text-lx-ink">
+      <div className="w-full max-w-sm rounded-2xl border border-lx-line bg-white p-6 shadow-xl dark:bg-lx-surface">
         <div className="flex items-start justify-between gap-3">
-          <h1 className="text-lg font-semibold" data-testid="invite-title">
+          <h1 className="text-lg font-semibold text-lx-ink" data-testid="invite-title">
             {preview ? t('invite.title', { org: preview.organization }) : t('brand')}
           </h1>
-          <LanguageSwitcher variant="dark" />
+          <LanguageSwitcher variant="light" />
         </div>
 
         {invalid ? (
-          <p role="alert" data-testid="invite-invalid" className="mt-3 text-sm text-red-300">
+          <p
+            role="alert"
+            data-testid="invite-invalid"
+            className="mt-3 text-sm text-rose-700 dark:text-red-300"
+          >
             {t('invite.invalid')}
           </p>
         ) : !preview || me === null ? (
-          <p role="status" className="mt-3 text-sm text-slate-300">
+          <p role="status" className="mt-3 text-sm text-lx-ink-muted">
             {t('invite.loading')}
           </p>
         ) : (
@@ -107,17 +111,21 @@ function InviteInner() {
                 role: t('invite.role.' + preview.role),
               })}
             </p>
-            <p className="text-slate-300">{t('invite.forEmail', { email: preview.email })}</p>
+            <p className="text-lx-ink-muted">{t('invite.forEmail', { email: preview.email })}</p>
 
             {error && (
-              <p role="alert" data-testid="invite-error" className="text-red-300">
+              <p
+                role="alert"
+                data-testid="invite-error"
+                className="text-rose-700 dark:text-red-300"
+              >
                 {errorText(error)}
               </p>
             )}
 
             {me === preview.email ? (
               <>
-                <p className="text-slate-300">{t('invite.signedInAs', { email: me })}</p>
+                <p className="text-lx-ink-muted">{t('invite.signedInAs', { email: me })}</p>
                 <button
                   type="button"
                   disabled={busy}
@@ -130,7 +138,11 @@ function InviteInner() {
               </>
             ) : me ? (
               <>
-                <p role="alert" data-testid="invite-mismatch" className="text-amber-300">
+                <p
+                  role="alert"
+                  data-testid="invite-mismatch"
+                  className="text-amber-700 dark:text-amber-300"
+                >
                   {t('invite.mismatch', { email: preview.email, other: me })}
                 </p>
                 <button type="button" onClick={() => void signOut()} className={button}>
@@ -139,7 +151,7 @@ function InviteInner() {
               </>
             ) : preview.accountExists || !preview.localAuth ? (
               <>
-                <p className="text-slate-300">
+                <p className="text-lx-ink-muted">
                   {preview.accountExists
                     ? t('invite.accountExists')
                     : t('invite.noLocalAuth', { email: preview.email })}
@@ -147,7 +159,7 @@ function InviteInner() {
                 <Link
                   href={loginHref}
                   data-testid="invite-signin"
-                  className="block w-full rounded-xl bg-sky-700 px-4 py-3 text-center text-sm font-semibold text-white hover:bg-sky-800"
+                  className="block w-full rounded-xl bg-lx-accent px-4 py-3 text-center text-sm font-semibold text-white hover:bg-lx-accent-hover"
                 >
                   {t('invite.signInToAccept')}
                 </Link>
@@ -162,28 +174,28 @@ function InviteInner() {
               >
                 <h2 className="font-semibold">{t('invite.createTitle')}</h2>
                 <label className="block">
-                  <span className="text-slate-300">{t('email')}</span>
+                  <span className="text-lx-ink-muted">{t('email')}</span>
                   <input
                     type="email"
                     readOnly
                     value={preview.email}
                     autoComplete="email"
-                    className="mt-1 w-full rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-sm text-slate-300"
+                    className="mt-1 w-full rounded-lg border border-lx-line-strong bg-lx-surface-subtle px-3 py-2 text-sm text-lx-ink-muted"
                   />
                 </label>
                 <label className="block">
-                  <span className="text-slate-300">{t('name')}</span>
+                  <span className="text-lx-ink-muted">{t('name')}</span>
                   <input
                     type="text"
                     value={name}
                     data-testid="invite-name"
                     autoComplete="name"
                     onChange={(e) => setName(e.target.value)}
-                    className="mt-1 w-full rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-sm"
+                    className="mt-1 w-full rounded-lg border border-lx-line-strong bg-white px-3 py-2 text-sm text-lx-ink focus:border-lx-accent focus:outline-none focus:ring-2 focus:ring-lx-accent/30 dark:bg-lx-surface-subtle"
                   />
                 </label>
                 <label className="block">
-                  <span className="text-slate-300">{t('password')}</span>
+                  <span className="text-lx-ink-muted">{t('password')}</span>
                   <input
                     type="password"
                     required
@@ -192,7 +204,7 @@ function InviteInner() {
                     data-testid="invite-password"
                     autoComplete="new-password"
                     onChange={(e) => setPassword(e.target.value)}
-                    className="mt-1 w-full rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-sm"
+                    className="mt-1 w-full rounded-lg border border-lx-line-strong bg-white px-3 py-2 text-sm text-lx-ink focus:border-lx-accent focus:outline-none focus:ring-2 focus:ring-lx-accent/30 dark:bg-lx-surface-subtle"
                   />
                 </label>
                 <button

@@ -41,50 +41,58 @@ function ResetInner() {
   }
 
   return (
-    <main className="flex min-h-screen items-center justify-center bg-slate-950 px-4 text-slate-100">
-      <div className="w-full max-w-sm rounded-2xl border border-slate-800 bg-slate-900 p-6">
+    <main className="flex min-h-screen items-center justify-center bg-lx-canvas px-4 text-lx-ink">
+      <div className="w-full max-w-sm rounded-2xl border border-lx-line bg-white p-6 shadow-xl dark:bg-lx-surface">
         <div className="flex items-start justify-between gap-3">
-          <h1 className="text-lg font-semibold">{t('reset.title')}</h1>
-          <LanguageSwitcher variant="dark" />
+          <h1 className="text-lg font-semibold text-lx-ink">{t('reset.title')}</h1>
+          <LanguageSwitcher variant="light" />
         </div>
         {done ? (
-          <p role="status" data-testid="reset-done" className="mt-3 text-sm text-emerald-300">
+          <p
+            role="status"
+            data-testid="reset-done"
+            className="mt-3 text-sm text-emerald-700 dark:text-emerald-300"
+          >
             {t('reset.done')}
           </p>
         ) : !token ? (
-          <p role="alert" className="mt-3 text-sm text-red-300">
+          <p role="alert" className="mt-3 text-sm text-rose-700 dark:text-red-300">
             {t('reset.invalidToken')}
           </p>
         ) : (
           <form onSubmit={(e) => void submit(e)} className="mt-4 space-y-3">
             <label className="block text-sm">
-              <span className="text-slate-400">{t('reset.newPassword')}</span>
+              <span className="text-lx-ink-muted">{t('reset.newPassword')}</span>
               <input
                 type="password"
                 required
                 minLength={8}
                 data-testid="reset-password"
                 autoComplete="new-password"
-                className="mt-1 w-full rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-sm"
+                className="mt-1 w-full rounded-lg border border-lx-line-strong bg-white px-3 py-2 text-sm text-lx-ink focus:border-lx-accent focus:outline-none focus:ring-2 focus:ring-lx-accent/30 dark:bg-lx-surface-subtle"
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
               />
             </label>
             <label className="block text-sm">
-              <span className="text-slate-400">{t('reset.confirmPassword')}</span>
+              <span className="text-lx-ink-muted">{t('reset.confirmPassword')}</span>
               <input
                 type="password"
                 required
                 minLength={8}
                 data-testid="reset-confirm"
                 autoComplete="new-password"
-                className="mt-1 w-full rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-sm"
+                className="mt-1 w-full rounded-lg border border-lx-line-strong bg-white px-3 py-2 text-sm text-lx-ink focus:border-lx-accent focus:outline-none focus:ring-2 focus:ring-lx-accent/30 dark:bg-lx-surface-subtle"
                 value={confirm}
                 onChange={(e) => setConfirm(e.target.value)}
               />
             </label>
             {error && (
-              <p role="alert" data-testid="reset-error" className="text-sm text-red-300">
+              <p
+                role="alert"
+                data-testid="reset-error"
+                className="text-sm text-rose-700 dark:text-red-300"
+              >
                 {t(error)}
               </p>
             )}
@@ -92,13 +100,16 @@ function ResetInner() {
               type="submit"
               data-testid="reset-submit"
               disabled={busy}
-              className="w-full rounded-xl bg-sky-700 px-4 py-3 text-sm font-semibold text-white hover:bg-sky-600 disabled:opacity-50"
+              className="w-full rounded-xl bg-lx-accent px-4 py-3 text-sm font-semibold text-white hover:bg-lx-accent-hover disabled:opacity-50"
             >
               {busy ? t('working') : t('reset.submit')}
             </button>
           </form>
         )}
-        <Link href="/login" className="mt-4 inline-block text-xs text-sky-400 hover:underline">
+        <Link
+          href="/login"
+          className="mt-4 inline-block text-xs text-lx-accent-ink hover:underline"
+        >
           {t('reset.toLogin')}
         </Link>
       </div>
