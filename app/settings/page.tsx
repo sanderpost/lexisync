@@ -5,7 +5,13 @@ import { loadAccess } from '@/lib/authz';
 import { DashboardShell } from '@/components/dashboard-shell';
 import { SettingsView } from '@/components/settings-view';
 
-export default async function SettingsPage() {
+export default async function SettingsPage({
+  searchParams,
+}: {
+  searchParams?: Promise<{ section?: string | string[] }>;
+}) {
+  const sp = (await searchParams) ?? {};
+  const initialSection = typeof sp.section === 'string' ? sp.section : undefined;
   const session = await getSession();
   if (!session.isLoggedIn || !session.userId) {
     redirect('/login?returnTo=/settings');
@@ -45,6 +51,7 @@ export default async function SettingsPage() {
         orgName={org.name}
         slug={org.slug}
         canManageOrg={access?.can('org.manage') ?? false}
+        initialSection={initialSection}
       />
     </DashboardShell>
   );

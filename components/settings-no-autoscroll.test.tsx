@@ -42,6 +42,7 @@ describe('Settings panels do not auto-scroll on mount', () => {
     'language-multiselect.tsx',
     'language-review-required.tsx',
     'review-queue-threshold.tsx',
+    'settings/settings-layout.tsx',
   ];
 
   it.each(panels)('%s only uses autoFocus inside dialogs and never scrolls', (file) => {

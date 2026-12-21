@@ -41,7 +41,7 @@ test.describe('accessibility (axe, WCAG A/AA)', () => {
   test('two-factor setup shows a QR code (P2-08)', async ({ page }) => {
     // Opens the QR step and checks it under the enforcing axe rules.
     // Retried after a WebKit shard timed out while installing Playwright.
-    await page.goto('/settings');
+    await page.goto('/settings?section=security');
     await expect(page.getByTestId('totp-start')).toBeVisible();
     await page.getByTestId('totp-start').click();
     await expect(page.getByTestId('totp-qr')).toBeVisible();
@@ -51,7 +51,7 @@ test.describe('accessibility (axe, WCAG A/AA)', () => {
   });
 
   test('account settings, with the members panel', async ({ page }) => {
-    await page.goto('/settings');
+    await page.goto('/settings?section=members');
     await expect(page.getByRole('heading').first()).toBeVisible();
     await expect(page.getByTestId('member-row').first()).toBeVisible();
     await expectNoSeriousViolations(page);
@@ -80,7 +80,7 @@ test.describe('accessibility (axe, WCAG A/AA)', () => {
   });
 
   test('members panel with a sent invitation and a pending list (P2-01)', async ({ page }) => {
-    await page.goto('/settings');
+    await page.goto('/settings?section=members');
     await expect(page.getByTestId('member-row').first()).toBeVisible();
     await page.getByTestId('invite-email').fill('axe-' + Date.now() + '@lexisync.test');
     await page.getByTestId('invite-submit').click();
