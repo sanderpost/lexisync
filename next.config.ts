@@ -10,7 +10,7 @@ const securityHeaders = [
   // Permissions policy — disable APIs the SaaS doesn't need.
   {
     key: 'Permissions-Policy',
-    value: 'camera=(), microphone=(), geolocation=(), interest-cohort=()',
+    value: 'camera=(), microphone=(), geolocation=()',
   },
   // Clickjacking: nothing in the app is meant to be embedded (frame-ancestors 'none' in the CSP too).
   { key: 'X-Frame-Options', value: 'DENY' },

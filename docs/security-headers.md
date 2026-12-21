@@ -9,7 +9,7 @@ The app sets these headers on every response of the app host (not on the CDN hos
 | X-Content-Type-Options | `nosniff` | `next.config.ts` |
 | Referrer-Policy | `strict-origin-when-cross-origin` | `next.config.ts` |
 | X-Frame-Options | `DENY` | `next.config.ts` |
-| Permissions-Policy | camera, microphone, geolocation, interest-cohort off | `next.config.ts` |
+| Permissions-Policy | camera, microphone, geolocation off | `next.config.ts` |
 
 ## Content-Security-Policy
 

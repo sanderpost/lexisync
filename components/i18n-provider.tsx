@@ -150,7 +150,11 @@ export function I18nInit({
   const resolvedCdnUrl = (cdnUrl || `${resolvedApiUrl}/cdn`).replace(/\/$/, '');
   const resolvedVersion = version || 'production';
   const resolvedReferenceLng = (referenceLng || sourceLanguage || 'en').toLowerCase();
-  const [lng, setLngState] = useState<string>(() => detectLng(SUPPORTED_LANGS.map((l) => l.code)));
+  const [lng, setLngState] = useState<string>(
+    // BUG-01: start from the server-rendered default so the first client render
+    // matches SSR (React #418); the mount effect below applies the saved/browser language.
+    () => SUPPORTED_LANGS[0]?.code || 'en',
+  );
   const [languages, setLanguages] = useState<LangOption[]>(SUPPORTED_LANGS);
   // Build a synchronous stub i18next instance so useTranslation() consumers
   // always find an I18nextProvider in the tree — even during SSR/SSG before
@@ -160,7 +164,7 @@ export function I18nInit({
   const [i18nInstance, setI18nInstance] = useState<I18n>(() => {
     const stub = i18next.createInstance();
     void stub.init({
-      lng: detectLng(SUPPORTED_LANGS.map((l) => l.code)),
+      lng: SUPPORTED_LANGS[0]?.code || 'en',
       fallbackLng: 'en',
       ...BUNDLED,
       defaultNS: 'common',

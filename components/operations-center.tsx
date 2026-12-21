@@ -160,9 +160,13 @@ export function OperationsCenter({ mode = 'fab' }: { mode?: 'fab' | 'bell' } = {
   // instead of a stale snapshot.
   const hasActive = useMemo(() => jobs.some((j) => isActiveStatus(j.status)), [jobs]);
   const inFlight = useRef(false);
+  // BUG-01: a 4xx (auth/params) will not fix itself by retrying; stop polling
+  // instead of spamming the console. Resumes on the next mount / page load.
+  const haltedRef = useRef(false);
+  const [halted, setHalted] = useState(false);
 
   const fetchJobs = useCallback(async () => {
-    if (inFlight.current) return;
+    if (inFlight.current || haltedRef.current) return;
     inFlight.current = true;
     try {
       const params = new URLSearchParams({
@@ -172,6 +176,10 @@ export function OperationsCenter({ mode = 'fab' }: { mode?: 'fab' | 'bell' } = {
       });
       const res = await fetch(`/api/intelligence?${params.toString()}`);
       if (!res.ok) {
+        if (res.status >= 400 && res.status < 500 && res.status !== 429) {
+          haltedRef.current = true;
+          setHalted(true);
+        }
         const body = (await res.json().catch(() => ({}))) as { error?: string };
         setError(body.error || t('ops.fetchFailed', { defaultValue: 'Could not load operations' }));
         return;
@@ -187,7 +195,7 @@ export function OperationsCenter({ mode = 'fab' }: { mode?: 'fab' | 'bell' } = {
   }, [t]);
 
   useEffect(() => {
-    if (hidden) return undefined;
+    if (hidden || halted) return undefined;
     // Initial fetch (no delay) so the FAB pops in with the right count
     // right after the layout mounts.
     void fetchJobs();
@@ -196,7 +204,7 @@ export function OperationsCenter({ mode = 'fab' }: { mode?: 'fab' | 'bell' } = {
       hasActive ? POLL_ACTIVE_MS : POLL_IDLE_MS,
     );
     return () => window.clearInterval(interval);
-  }, [hidden, hasActive, fetchJobs]);
+  }, [hidden, halted, hasActive, fetchJobs]);
 
   useEffect(() => {
     if (typeof document === 'undefined') return undefined;
