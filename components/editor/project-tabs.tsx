@@ -262,6 +262,40 @@ export function ProjectTabsNav({
 }
 
 /**
+ * UI-08: single source of truth for the project tab bar container so the tabs sit at
+ * pixel-identical left padding, height, border and spacing on every project route
+ * (Translations editor and Quality / Intelligence / Releases / CDN & audit / Settings / Import / Memory).
+ */
+export const PROJECT_TAB_BAR_CLASS =
+  'flex h-10 min-w-0 shrink-0 items-center gap-2 border-b border-lx-line bg-white px-3 text-sm sm:px-4 dark:bg-lx-surface';
+export const PROJECT_TAB_BAR_NAV_CLASS = 'flex h-full min-w-0 flex-1 items-stretch';
+
+/**
+ * Shared project tab bar: tabs on the left (with More/Meer overflow), optional right-side
+ * actions slot (used by the Translations editor controls).
+ */
+export function ProjectTabBar({
+  projectId,
+  active,
+  actions,
+  testId = 'project-tab-header',
+}: {
+  projectId: string;
+  active: ProjectTab | null;
+  actions?: ReactNode;
+  testId?: string;
+}) {
+  return (
+    <div data-testid={testId} data-project-tab-bar="" className={PROJECT_TAB_BAR_CLASS}>
+      <div data-testid={testId + '-nav'} className={PROJECT_TAB_BAR_NAV_CLASS}>
+        <ProjectTabsNav projectId={projectId} active={active} />
+      </div>
+      {actions}
+    </div>
+  );
+}
+
+/**
  * Full-width single-row project tab header rendered directly below the top navbar
  * on project pages (Quality, Intelligence, Releases, CDN & audit, Settings, Import, Memory).
  */
@@ -275,13 +309,5 @@ export function ProjectTabHeader({
   active: ProjectTab | null;
   children?: ReactNode;
 }) {
-  return (
-    <div
-      data-testid="project-tab-header"
-      className="flex h-10 min-w-0 shrink-0 items-center gap-2 border-b border-lx-line bg-white px-3 text-sm sm:px-4 dark:bg-lx-surface"
-    >
-      <ProjectTabsNav projectId={projectId} active={active} />
-      {children}
-    </div>
-  );
+  return <ProjectTabBar projectId={projectId} active={active} actions={children} />;
 }

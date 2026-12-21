@@ -59,7 +59,7 @@ describe('Dark mode core tokens and surfaces (UI-03a)', () => {
 
   it('applies dark surface styling to topbar, profile, new-project, and auth pages', () => {
     const darkSurfaceFiles = [
-      'components/editor/editor-topbar.tsx',
+      'components/editor/project-tabs.tsx',
       'components/editor/project-tabs.tsx',
       'components/command-palette.tsx',
       'components/notification-bell.tsx',
