@@ -67,7 +67,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
       <head>
         <script nonce={nonce} dangerouslySetInnerHTML={{ __html: THEME_INIT_SCRIPT }} />
       </head>
-      <body className="antialiased min-h-screen">
+      <body className="antialiased min-h-screen bg-lx-canvas text-lx-ink">
         <ThemeSync />
         <I18nInit
           projectId={process.env.NEXT_PUBLIC_LEXISYNC_PROJECT_ID}

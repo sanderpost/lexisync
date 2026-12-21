@@ -338,7 +338,7 @@ export function LanguageSwitcher({
     variant === 'dark'
       ? 'bg-slate-900/80 text-slate-100 border-slate-600 hover:border-slate-400 focus:ring-sky-500/40'
       : variant === 'light'
-        ? 'bg-white text-slate-800 border-slate-300 hover:border-sky-300 focus:ring-sky-500/30'
+        ? 'bg-white text-slate-800 border-slate-300 hover:border-sky-300 focus:ring-sky-500/30 dark:bg-lx-surface-subtle dark:text-slate-100 dark:border-lx-line-strong dark:hover:border-sky-500'
         : 'bg-white/10 dark:bg-slate-900/70 text-current border-current/25 hover:border-current/50 backdrop-blur-sm focus:ring-sky-500/30';
 
   return (
@@ -351,7 +351,11 @@ export function LanguageSwitcher({
         aria-label={t('common:lang.switch')}
       >
         {languages.map((l) => (
-          <option key={l.code} value={l.code} className="text-slate-900 bg-white">
+          <option
+            key={l.code}
+            value={l.code}
+            className="bg-white text-slate-900 dark:bg-slate-900 dark:text-slate-100"
+          >
             {l.name || l.code}
           </option>
         ))}
