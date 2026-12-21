@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { cleanup, render, screen } from '@testing-library/react';
+import { cleanup, render, screen, within } from '@testing-library/react';
 import React from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
@@ -30,21 +30,32 @@ function renderBar() {
   );
 }
 
-describe('EditorTopBar layout (UI-06)', () => {
-  it('lets the breadcrumb/tabs group shrink while actions never shrink', () => {
+describe('EditorTopBar layout (UI-06 / NAV-03)', () => {
+  it('renders project tabs without redundant breadcrumb while actions never shrink', () => {
     renderBar();
+    expect(screen.queryByTestId('editor-project-name')).toBeNull();
     expect(screen.getByTestId('editor-topbar').className).toMatch(/\bmin-w-0\b/);
-    const nav = screen.getByTestId('editor-topbar-nav').className;
-    expect(nav).toMatch(/\bmin-w-0\b/);
-    expect(nav).toMatch(/\boverflow-hidden\b/);
+    const nav = screen.getByTestId('editor-topbar-nav');
+    expect(nav.className).toMatch(/\bmin-w-0\b/);
+    expect(nav.className).toMatch(/\bflex-1\b/);
+    expect(within(nav).getAllByRole('link')).toHaveLength(6);
+    expect(screen.getByTestId('project-tab-link-translations').getAttribute('aria-current')).toBe(
+      'page',
+    );
+    expect(screen.getByTestId('project-tab-link-settings').getAttribute('href')).toBe(
+      '/projects/p1/settings',
+    );
     expect(screen.getByTestId('editor-topbar-actions').className).toMatch(/\bshrink-0\b/);
+    expect(screen.getByTestId('editor-topbar-actions').className).toMatch(/\bwhitespace-nowrap\b/);
     for (const id of [
       'editor-add-key',
       'editor-v2-publish',
       'editor-v2-publish-approved',
       'toggle-panel',
     ]) {
-      expect(screen.getByTestId(id).className).toMatch(/\bshrink-0\b/);
+      const el = screen.getByTestId(id);
+      expect(el.className).toMatch(/\bshrink-0\b/);
+      expect(el.className).toMatch(/\bwhitespace-nowrap\b/);
     }
   });
 

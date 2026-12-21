@@ -4,12 +4,12 @@ import { projectTabHref, type ProjectTab } from '@/lib/editor-v2/project-routes'
 import { loadProjectPage, projectLanguageCodes } from './load-project';
 
 /**
- * ED-22: one project section (quality / intelligence / releases / cdn) as its
+ * ED-22 / NAV-03: one project section (quality / intelligence / releases / cdn) as its
  * own route.
  */
 export async function renderProjectTab(
   projectId: string,
-  tab: Exclude<ProjectTab, 'translations'>,
+  tab: Exclude<ProjectTab, 'translations' | 'settings'>,
 ) {
   const ctx = await loadProjectPage(projectId, projectTabHref(projectId, tab));
   const languages =

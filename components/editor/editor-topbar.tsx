@@ -4,15 +4,14 @@ import type { ReactNode } from 'react';
 import { useEditorT } from './use-editor-t';
 import { withChord } from '@/lib/editor-v2/i18n/format';
 import { publishCountsText } from '@/lib/editor-v2/i18n/format';
-import { ProjectBreadcrumbTabs } from './project-tabs';
+import { ProjectTabsNav } from './project-tabs';
 
 /**
- * Compact Editor v2 top bar (ED-1): breadcrumb + project route tabs (ED-22),
- * language progress chips (search lives in the sidebar, ED-23), Weergave (ED-5) and publish.
+ * Compact Editor v2 top bar (ED-1 / NAV-03): full-width project tabs with responsive
+ * More/Meer overflow, language progress chips, View popover, and Publish controls.
  */
 export function EditorTopBar({
   projectId,
-  projectName,
   chips,
   viewButton,
   onAddKey,
@@ -23,7 +22,7 @@ export function EditorTopBar({
   onTogglePanel,
 }: {
   projectId: string;
-  projectName: string;
+  projectName?: string;
   chips?: ReactNode;
   viewButton?: ReactNode;
   /** ED-21: open the Add key dialog (Alt+N). */
@@ -39,16 +38,15 @@ export function EditorTopBar({
   return (
     <div
       data-testid="editor-topbar"
-      className="flex h-10 min-w-0 shrink-0 items-center gap-2 overflow-hidden border-b border-lx-line bg-white px-2 text-sm dark:bg-lx-surface"
+      className="flex h-10 min-w-0 shrink-0 items-center gap-2 border-b border-lx-line bg-white px-2 text-sm sm:px-3 dark:bg-lx-surface"
     >
-      <div data-testid="editor-topbar-nav" className="min-w-0 shrink overflow-hidden">
-        <ProjectBreadcrumbTabs
-          projectId={projectId}
-          projectName={projectName}
-          active="translations"
-        />
+      <div data-testid="editor-topbar-nav" className="flex h-full min-w-0 flex-1 items-stretch">
+        <ProjectTabsNav projectId={projectId} active="translations" />
       </div>
-      <div className="flex min-w-0 items-center gap-1 overflow-hidden" data-testid="progress-chips">
+      <div
+        className="hidden min-w-0 shrink items-center gap-1 overflow-hidden lg:flex"
+        data-testid="progress-chips"
+      >
         {chips}
       </div>
       <div

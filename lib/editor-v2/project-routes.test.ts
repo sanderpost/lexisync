@@ -15,6 +15,7 @@ describe('project routes (ED-22)', () => {
       '/projects/p1/intelligence',
       '/projects/p1/releases',
       '/projects/p1/cdn',
+      '/projects/p1/settings',
     ]);
     expect(projectTabHref('a b', 'cdn')).toBe('/projects/a%20b/cdn');
   });
@@ -28,7 +29,8 @@ describe('project routes (ED-22)', () => {
       projectId: 'a b',
       tab: 'releases',
     });
-    expect(parseProjectPath('/projects/p1/settings')).toEqual({ projectId: 'p1', tab: null });
+    expect(parseProjectPath('/projects/p1/settings')).toEqual({ projectId: 'p1', tab: 'settings' });
+    expect(parseProjectPath('/projects/p1/import')).toEqual({ projectId: 'p1', tab: null });
     expect(parseProjectPath('/projects/p1/translations')).toEqual({ projectId: 'p1', tab: null });
     expect(parseProjectPath('/projects/new')).toBeNull();
     expect(parseProjectPath('/projects')).toBeNull();
@@ -38,6 +40,7 @@ describe('project routes (ED-22)', () => {
 
   it('knows the project tabs', () => {
     expect(isProjectTab('quality')).toBe(true);
+    expect(isProjectTab('settings')).toBe(true);
     expect(isProjectTab('stats')).toBe(false);
     expect(isProjectTab(3)).toBe(false);
   });

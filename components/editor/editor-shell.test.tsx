@@ -96,7 +96,10 @@ describe('EditorShell (ED-1)', () => {
     expect(screen.getByTestId('editor-v2-panel').style.width).toBe('360px');
     expect(screen.getByTestId('editor-topbar')).toBeTruthy();
     expect(screen.getByTestId('save-state').textContent).toBe('Alles opgeslagen');
-    expect(screen.getByTestId('editor-project-name').textContent).toBe('My App');
+    expect(screen.queryByTestId('editor-project-name')).toBeNull();
+    expect(screen.getByTestId('project-tab-link-translations').getAttribute('aria-current')).toBe(
+      'page',
+    );
     const tabs = within(screen.getByTestId('editor-v2-panel')).getAllByRole('tab');
     expect(tabs.map((t) => t.textContent)).toEqual(['Context', 'Assist', 'Historie', 'Reacties']);
   });
@@ -303,10 +306,11 @@ describe('EditorShell (ED-1)', () => {
       '/projects/p1/intelligence',
       '/projects/p1/releases',
       '/projects/p1/cdn',
+      '/projects/p1/settings',
     ]);
     expect(links[0].getAttribute('aria-current')).toBe('page');
     expect(screen.queryByTestId('editor-more')).toBeNull();
-    expect(screen.queryByText('Meer')).toBeNull();
+    expect(screen.queryByTestId('project-tabs-more')).toBeNull();
   });
 
   it('never renders a v1 view for an old ?view= URL (ED-22)', async () => {
