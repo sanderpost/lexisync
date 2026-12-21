@@ -1445,9 +1445,9 @@ const LanguageRow = memo(function LanguageRow({
           : selected
             ? 'bg-sky-50 dark:bg-sky-950/40'
             : isSource
-              ? 'bg-slate-50 dark:bg-lx-surface-subtle/60'
+              ? 'bg-slate-50 dark:bg-slate-800/60'
               : 'bg-white dark:bg-lx-surface'
-      } ${row.kind === 'outside' ? 'opacity-75' : ''} border-b border-b-slate-100 last:border-b-0 dark:border-b-lx-line/60`}
+      } ${row.kind === 'outside' ? 'opacity-75' : ''} border-b border-b-slate-100 last:border-b-0 dark:border-b-lx-line`}
     >
       <div role="gridcell" aria-colindex={2}>
         {view.chrome && (

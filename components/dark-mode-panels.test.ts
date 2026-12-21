@@ -42,6 +42,46 @@ describe('Dark mode project tabs, org settings, and platform admin (UI-03c)', ()
     }
   });
 
+  it('pairs opacity-modified light surfaces (bg-white/NN, bg-slate-50/NN, bg-gray-50/NN) with a dark: background', () => {
+    const files = [...walkTsx('app'), ...walkTsx('components')];
+    for (const file of files) {
+      const lines = readProjectFile(file).split('\n');
+      lines.forEach((line, idx) => {
+        if (/(?<![\w:-])bg-(?:white|slate-50|gray-50)\/\d+(?![\w/-])/.test(line)) {
+          expect(
+            line,
+            file + ':' + (idx + 1) + ' has opacity-modified light bg without dark:bg-',
+          ).toMatch(/dark:bg-/);
+        }
+      });
+    }
+  });
+
+  it('never applies an opacity modifier to var()-based lx surface/line tokens (Tailwind emits no CSS for them)', () => {
+    const files = [...walkTsx('app'), ...walkTsx('components')];
+    for (const file of files) {
+      const src = readProjectFile(file);
+      expect(src, file + ' uses lx-surface*/lx-line* with an opacity modifier').not.toMatch(
+        /\blx-(?:surface(?:-subtle|-hover)?|line(?:-strong)?)\/\d+/,
+      );
+    }
+  });
+
+  it('gives the dashboard topbar an opaque dark surface and lx-line border', () => {
+    const src = readProjectFile('components/dashboard-shell.tsx');
+    const header = src.match(/<header\s+className="([^"]+)"/);
+    expect(header?.[1]).toContain('dark:bg-lx-surface');
+    expect(header?.[1]).toMatch(/\bborder-lx-line\b/);
+  });
+
+  it('opens the external Docs nav link in a new tab everywhere (UI-05)', () => {
+    const src = readProjectFile('components/dashboard-shell.tsx');
+    expect(src).toMatch(/href: docsSiteUrl\(\),[\s\S]{0,120}external: true/);
+    const spreads =
+      src.match(/item\.external \? \{ target: '_blank', rel: 'noopener noreferrer' \}/g) ?? [];
+    expect(spreads.length).toBe(3);
+  });
+
   it('applies dark-mode styling across project tabs, org settings, and platform admin', () => {
     const panelFiles = [
       'components/project-quality-panel.tsx',

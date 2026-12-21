@@ -281,7 +281,7 @@ export function OperationsCenter({ mode = 'fab' }: { mode?: 'fab' | 'bell' } = {
           className="pointer-events-auto w-[min(28rem,calc(100vw-2rem))] max-h-[50vh] overflow-y-auto rounded-xl border border-slate-200 bg-white shadow-2xl ring-1 ring-slate-900/5 dark:border-lx-line dark:bg-lx-surface dark:ring-white/5"
           data-testid="ops-drawer"
         >
-          <header className="sticky top-0 z-10 flex items-center justify-between gap-2 border-b border-slate-200 bg-white/95 px-4 py-3 backdrop-blur dark:border-lx-line dark:bg-lx-surface/95">
+          <header className="sticky top-0 z-10 flex items-center justify-between gap-2 border-b border-slate-200 bg-white/95 px-4 py-3 backdrop-blur dark:border-lx-line dark:bg-lx-surface">
             <div>
               <h2 className="text-sm font-semibold text-lx-ink">
                 {t('ops.drawerTitle', { defaultValue: 'Operations center' })}
@@ -482,7 +482,7 @@ export function OperationsCenter({ mode = 'fab' }: { mode?: 'fab' | 'bell' } = {
           </span>
           <span
             aria-hidden="true"
-            className="inline-flex h-5 min-w-[1.25rem] items-center justify-center rounded-full bg-white/15 dark:bg-lx-surface/15 px-1.5 text-[11px] font-semibold"
+            className="inline-flex h-5 min-w-[1.25rem] items-center justify-center rounded-full bg-white/15 dark:bg-slate-700/60 px-1.5 text-[11px] font-semibold"
           >
             {badgeCount}
           </span>
