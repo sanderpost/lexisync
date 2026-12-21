@@ -31,6 +31,7 @@ export default async function HomePage() {
   return (
     <DashboardShell
       orgName={org.name}
+      orgSlug={org.slug}
       userName={user?.name || user?.email || session.email}
       isPlatformAdmin={isPlatformAdmin}
     >

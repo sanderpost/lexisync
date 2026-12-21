@@ -15,7 +15,7 @@ export default async function TasksPage() {
     prisma.user.findUnique({ where: { id: session.userId }, select: { name: true, email: true } }),
     prisma.organization.findUnique({
       where: { id: session.organizationId },
-      select: { name: true },
+      select: { name: true, slug: true },
     }),
   ]);
   if (!user || !org) redirect('/login');
@@ -26,6 +26,7 @@ export default async function TasksPage() {
   return (
     <DashboardShell
       orgName={org.name}
+      orgSlug={org.slug}
       userName={user.name || user.email}
       isPlatformAdmin={isPlatformAdmin}
     >

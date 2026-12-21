@@ -40,6 +40,7 @@ export async function loadProjectPage(projectId: string, returnTo: string) {
     project,
     shell: {
       orgName: org.name,
+      orgSlug: org.slug,
       userName: user?.name || user?.email || session.email,
       isPlatformAdmin,
     },

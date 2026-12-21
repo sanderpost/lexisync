@@ -2,6 +2,15 @@ import { NextResponse } from 'next/server';
 import prisma from '@/lib/prisma';
 import { forbidden, requireSessionAccess } from '@/lib/authz';
 import { getLimits, isUnlimited, limitMessage } from '@/lib/limits';
+import { validateOrgSlug } from '@/lib/org-slug';
+
+const SLUG_ERROR_MESSAGES = {
+  required: 'Organization slug is required.',
+  too_short: 'Organization slug must be at least 2 characters.',
+  too_long: 'Organization slug must be at most 63 characters.',
+  invalid_format:
+    'Organization slug may only contain lowercase letters, numbers, and single hyphens.',
+} as const;
 
 export async function GET() {
   const auth = await requireSessionAccess('read');
@@ -49,17 +58,53 @@ export async function PATCH(req: Request) {
     if (!auth.access.can('org.manage')) return forbidden();
     data.name = body.name.trim();
   }
+  if (body.slug !== undefined) {
+    if (!auth.access.can('org.manage')) return forbidden();
+    const check = validateOrgSlug(body.slug);
+    if (!check.ok) {
+      return NextResponse.json(
+        { error: SLUG_ERROR_MESSAGES[check.code], code: 'slug_' + check.code },
+        { status: 400 },
+      );
+    }
+    const taken = await prisma.organization.findFirst({
+      where: { slug: check.slug, id: { not: orgId } },
+      select: { id: true },
+    });
+    if (taken) {
+      return NextResponse.json(
+        { error: 'This organization slug is already in use.', code: 'slug_taken' },
+        { status: 409 },
+      );
+    }
+    data.slug = check.slug;
+  }
 
-  const org = await prisma.organization.update({
-    where: { id: orgId },
-    data,
-  });
+  try {
+    const org = await prisma.organization.update({
+      where: { id: orgId },
+      data,
+    });
 
-  return NextResponse.json({
-    ...org,
-    apiKey: org.apiKeyPreview,
-    publicApiKey: org.publicApiKey ? org.publicApiKeyPreview : null,
-  });
+    return NextResponse.json({
+      ...org,
+      apiKey: org.apiKeyPreview,
+      publicApiKey: org.publicApiKey ? org.publicApiKeyPreview : null,
+    });
+  } catch (err) {
+    if (
+      err &&
+      typeof err === 'object' &&
+      'code' in err &&
+      (err as { code?: unknown }).code === 'P2002'
+    ) {
+      return NextResponse.json(
+        { error: 'This organization slug is already in use.', code: 'slug_taken' },
+        { status: 409 },
+      );
+    }
+    throw err;
+  }
 }
 
 export async function POST(req: Request) {

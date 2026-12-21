@@ -131,14 +131,15 @@ export async function getOrganizationByKey(apiKey: string): Promise<AuthOrg | nu
 }
 
 export async function createOrganization(name: string) {
-  const { slugify } = await import('@/lib/utils');
-  const baseSlug = slugify(name) || 'org';
-  let slug = baseSlug;
-  let n = 0;
-  while (await prisma.organization.findUnique({ where: { slug } })) {
-    n += 1;
-    slug = `${baseSlug}-${n}`;
-  }
+  const { generateUniqueOrgSlug } = await import('@/lib/org-slug');
+  const slug = await generateUniqueOrgSlug(name, async (candidate) =>
+    Boolean(
+      await prisma.organization.findUnique({
+        where: { slug: candidate },
+        select: { id: true },
+      }),
+    ),
+  );
 
   const apiKey = generateApiKey('sk');
   const publicApiKey = generateApiKey('pub');

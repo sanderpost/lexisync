@@ -31,6 +31,7 @@ import { useEditorT } from '@/components/editor/use-editor-t';
 export function DashboardShell({
   children,
   orgName,
+  orgSlug,
   userName,
   isPlatformAdmin = false,
   commandPaletteSlot = null,
@@ -39,6 +40,7 @@ export function DashboardShell({
 }: {
   children: React.ReactNode;
   orgName: string;
+  orgSlug?: string;
   userName?: string;
   isPlatformAdmin?: boolean;
   commandPaletteSlot?: React.ReactNode;
@@ -348,9 +350,14 @@ export function DashboardShell({
             <Menu size={20} />
           </button>
 
-          {/* Command palette slot */}
-          <div className="min-w-0 flex-1" data-testid="command-palette-slot">
-            {commandPaletteSlot ?? <CommandPalette />}
+          {/* Command palette slot (compact GitHub-style trigger) */}
+          <div
+            className="ml-auto flex min-w-0 items-center justify-end sm:flex-none"
+            data-testid="command-palette-slot"
+          >
+            {commandPaletteSlot ?? (
+              <CommandPalette orgSlug={orgSlug} isPlatformAdmin={isPlatformAdmin} />
+            )}
           </div>
 
           {/* Readiness badge slot */}
