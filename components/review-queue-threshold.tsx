@@ -62,17 +62,17 @@ export function ReviewQueueThreshold({
     <section
       data-testid="review-queue-threshold"
       aria-labelledby="review-queue-threshold-title"
-      className="mt-6 rounded-xl border border-lx-line bg-white p-4 sm:p-6"
+      className="mt-6 rounded-xl border border-lx-line bg-white dark:bg-lx-surface p-4 sm:p-6"
     >
       <h2 id="review-queue-threshold-title" className="font-semibold text-lx-ink">
         {t('notifications.threshold.title')}
       </h2>
-      <p className="mt-1 text-sm text-slate-600">
+      <p className="mt-1 text-sm text-slate-600 dark:text-slate-300">
         {t('notifications.threshold.hint', { default: DEFAULT_REVIEW_QUEUE_THRESHOLD })}
       </p>
       <div className="mt-4 flex flex-wrap items-end gap-3">
         <label className="block">
-          <span className="block text-sm font-medium text-slate-700">
+          <span className="block text-sm font-medium text-slate-700 dark:text-slate-200">
             {t('notifications.threshold.label')}
           </span>
           <input
@@ -85,7 +85,7 @@ export function ReviewQueueThreshold({
               setText(e.target.value);
               setFeedback('');
             }}
-            className="mt-1 block w-40 rounded-lg border border-slate-300 px-3 py-2 text-sm outline-none focus:border-sky-400 focus:ring-2 focus:ring-lx-accent-soft"
+            className="mt-1 block w-40 rounded-lg border border-slate-300 dark:border-lx-line-strong px-3 py-2 text-sm outline-none focus:border-sky-400 focus:ring-2 focus:ring-lx-accent-soft"
           />
         </label>
         <button
@@ -98,12 +98,16 @@ export function ReviewQueueThreshold({
         </button>
       </div>
       {feedback === 'saved' && (
-        <p role="status" aria-live="polite" className="mt-3 text-sm text-emerald-700">
+        <p
+          role="status"
+          aria-live="polite"
+          className="mt-3 text-sm text-emerald-700 dark:text-emerald-300"
+        >
           {t('notifications.threshold.saved')}
         </p>
       )}
       {(feedback === 'saveFailed' || feedback === 'invalid') && (
-        <p role="alert" className="mt-3 text-sm text-red-700">
+        <p role="alert" className="mt-3 text-sm text-red-700 dark:text-red-300">
           {feedback === 'invalid'
             ? t('notifications.threshold.invalid', { max: MAX_REVIEW_QUEUE_THRESHOLD })
             : t('notifications.threshold.saveFailed')}

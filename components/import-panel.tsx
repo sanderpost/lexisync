@@ -75,7 +75,7 @@ export function ImportPanel({ projectId, canImport }: { projectId: string; canIm
 
   if (!canImport) {
     return (
-      <p role="status" className="text-sm text-slate-700">
+      <p role="status" className="text-sm text-slate-700 dark:text-slate-200">
         {t('importFile.forbidden')}
       </p>
     );
@@ -167,11 +167,13 @@ export function ImportPanel({ projectId, canImport }: { projectId: string; canIm
 
   return (
     <div className="mx-auto max-w-3xl">
-      <h1 className="text-xl font-semibold text-slate-900">{t('importFile.title')}</h1>
-      <p className="mt-1 text-sm text-slate-600">{t('importFile.intro')}</p>
+      <h1 className="text-xl font-semibold text-slate-900 dark:text-lx-ink">
+        {t('importFile.title')}
+      </h1>
+      <p className="mt-1 text-sm text-slate-600 dark:text-slate-300">{t('importFile.intro')}</p>
 
       <form onSubmit={(event) => void read(event)} className="mt-6 flex flex-wrap items-end gap-3">
-        <label className="text-sm text-slate-800">
+        <label className="text-sm text-slate-800 dark:text-lx-ink">
           <span className="mb-1 block font-medium">{t('importFile.file')}</span>
           <input
             type="file"
@@ -190,20 +192,25 @@ export function ImportPanel({ projectId, canImport }: { projectId: string; canIm
       </form>
 
       {error && (
-        <p role="alert" className="mt-3 text-sm text-rose-700">
+        <p role="alert" className="mt-3 text-sm text-rose-700 dark:text-rose-300">
           {error}
         </p>
       )}
 
       {parsed && (
         <section className="mt-6" aria-labelledby="import-detected">
-          <h2 id="import-detected" className="text-sm font-semibold text-slate-900">
+          <h2
+            id="import-detected"
+            className="text-sm font-semibold text-slate-900 dark:text-lx-ink"
+          >
             {detected}
           </h2>
           {parsed.files.some((item) => item.warnings.length > 0) && (
             <div className="mt-2">
-              <h3 className="text-sm font-medium text-slate-800">{t('importFile.warnings')}</h3>
-              <ul className="mt-1 list-disc pl-5 text-sm text-slate-700">
+              <h3 className="text-sm font-medium text-slate-800 dark:text-lx-ink">
+                {t('importFile.warnings')}
+              </h3>
+              <ul className="mt-1 list-disc pl-5 text-sm text-slate-700 dark:text-slate-200">
                 {parsed.files.flatMap((item) =>
                   item.warnings
                     .slice(0, 8)
@@ -215,16 +222,18 @@ export function ImportPanel({ projectId, canImport }: { projectId: string; canIm
             </div>
           )}
           {entries.length === 0 ? (
-            <p className="mt-2 text-sm text-slate-700">{t('importFile.empty')}</p>
+            <p className="mt-2 text-sm text-slate-700 dark:text-slate-200">
+              {t('importFile.empty')}
+            </p>
           ) : (
             <div className="mt-3 flex flex-wrap items-end gap-3">
               {needsLanguage && (
-                <label className="text-sm text-slate-800">
+                <label className="text-sm text-slate-800 dark:text-lx-ink">
                   <span className="mb-1 block font-medium">{t('importFile.language')}</span>
                   <input
                     value={language}
                     onChange={(event) => setLanguage(event.target.value)}
-                    className="rounded border border-slate-300 px-2 py-1"
+                    className="rounded border border-slate-300 dark:border-lx-line-strong px-2 py-1"
                     data-testid="import-language"
                   />
                 </label>
@@ -233,7 +242,7 @@ export function ImportPanel({ projectId, canImport }: { projectId: string; canIm
                 type="button"
                 disabled={busy !== null || (needsLanguage && !language.trim())}
                 onClick={() => void compare()}
-                className="rounded-lg border border-slate-300 px-4 py-2 text-sm font-semibold text-slate-900 disabled:opacity-40"
+                className="rounded-lg border border-slate-300 dark:border-lx-line-strong px-4 py-2 text-sm font-semibold text-slate-900 dark:text-lx-ink disabled:opacity-40"
               >
                 {busy === 'preview' ? t('importFile.previewing') : t('importFile.preview')}
               </button>
@@ -244,13 +253,13 @@ export function ImportPanel({ projectId, canImport }: { projectId: string; canIm
 
       {preview && (
         <section className="mt-6" aria-labelledby="import-preview">
-          <h2 id="import-preview" className="text-sm font-semibold text-slate-900">
+          <h2 id="import-preview" className="text-sm font-semibold text-slate-900 dark:text-lx-ink">
             {t('importFile.counts', preview.counts)}
           </h2>
           <table className="mt-3 w-full text-left text-sm">
             <caption className="sr-only">{t('importFile.sample')}</caption>
             <thead>
-              <tr className="border-b border-slate-200 text-slate-600">
+              <tr className="border-b border-slate-200 dark:border-lx-line text-slate-600 dark:text-slate-300">
                 <th scope="col" className="py-1 pr-2 font-medium">
                   {t('importFile.columnKey')}
                 </th>
@@ -266,21 +275,23 @@ export function ImportPanel({ projectId, canImport }: { projectId: string; canIm
               {preview.rows.slice(0, 8).map((row) => (
                 <tr
                   key={`${row.namespace}:${row.key}:${row.language}`}
-                  className="border-b border-slate-100"
+                  className="border-b border-slate-100 dark:border-lx-line"
                 >
-                  <th scope="row" className="py-1 pr-2 font-normal text-slate-900">
+                  <th scope="row" className="py-1 pr-2 font-normal text-slate-900 dark:text-lx-ink">
                     {row.namespace}:{row.key}
-                    <span className="ml-2 text-slate-600">{row.language}</span>
+                    <span className="ml-2 text-slate-600 dark:text-slate-300">{row.language}</span>
                   </th>
-                  <td className="py-1 pr-2 text-slate-700">{t(STATE_KEY[row.state])}</td>
-                  <td className="py-1 text-slate-700">{row.value}</td>
+                  <td className="py-1 pr-2 text-slate-700 dark:text-slate-200">
+                    {t(STATE_KEY[row.state])}
+                  </td>
+                  <td className="py-1 text-slate-700 dark:text-slate-200">{row.value}</td>
                 </tr>
               ))}
             </tbody>
           </table>
 
           <fieldset className="mt-4" disabled={busy !== null || Boolean(applied)}>
-            <legend className="text-sm font-medium text-slate-900">
+            <legend className="text-sm font-medium text-slate-900 dark:text-lx-ink">
               {t('importFile.strategy')}
             </legend>
             {(
@@ -290,7 +301,10 @@ export function ImportPanel({ projectId, canImport }: { projectId: string; canIm
                 ['skip', 'importFile.skip'],
               ] as const
             ).map(([value, key]) => (
-              <label key={value} className="mt-1 flex items-center gap-2 text-sm text-slate-800">
+              <label
+                key={value}
+                className="mt-1 flex items-center gap-2 text-sm text-slate-800 dark:text-lx-ink"
+              >
                 <input
                   type="radio"
                   name="import-strategy"
@@ -304,14 +318,19 @@ export function ImportPanel({ projectId, canImport }: { projectId: string; canIm
           </fieldset>
 
           <fieldset className="mt-4" disabled={busy !== null || Boolean(applied)}>
-            <legend className="text-sm font-medium text-slate-900">{t('importFile.status')}</legend>
+            <legend className="text-sm font-medium text-slate-900 dark:text-lx-ink">
+              {t('importFile.status')}
+            </legend>
             {(
               [
                 ['active', 'importFile.active'],
                 ['draft', 'importFile.draft'],
               ] as const
             ).map(([value, key]) => (
-              <label key={value} className="mt-1 flex items-center gap-2 text-sm text-slate-800">
+              <label
+                key={value}
+                className="mt-1 flex items-center gap-2 text-sm text-slate-800 dark:text-lx-ink"
+              >
                 <input
                   type="radio"
                   name="import-status"
@@ -335,7 +354,7 @@ export function ImportPanel({ projectId, canImport }: { projectId: string; canIm
             </button>
           )}
           {applied && (
-            <p className="mt-4 text-sm text-slate-800" role="status">
+            <p className="mt-4 text-sm text-slate-800 dark:text-lx-ink" role="status">
               {t('importFile.applied', applied)}
             </p>
           )}
@@ -344,13 +363,13 @@ export function ImportPanel({ projectId, canImport }: { projectId: string; canIm
               type="button"
               disabled={busy !== null}
               onClick={() => void undo()}
-              className="mt-3 rounded-lg border border-slate-300 px-4 py-2 text-sm font-semibold text-slate-900 disabled:opacity-40"
+              className="mt-3 rounded-lg border border-slate-300 dark:border-lx-line-strong px-4 py-2 text-sm font-semibold text-slate-900 dark:text-lx-ink disabled:opacity-40"
             >
               {busy === 'undo' ? t('importFile.undoing') : t('importFile.undo')}
             </button>
           )}
           {undone && (
-            <p className="mt-3 text-sm text-slate-800" role="status">
+            <p className="mt-3 text-sm text-slate-800 dark:text-lx-ink" role="status">
               {t('importFile.undone')}
             </p>
           )}

@@ -90,12 +90,12 @@ const JOB_TYPES = [
   ['bulk', 'Bulk translate all'],
 ] as const;
 const STATUS_COLOR: Record<string, string> = {
-  queued: 'bg-slate-100 text-slate-700',
-  running: 'bg-sky-50 text-sky-800',
-  completed: 'bg-emerald-50 text-emerald-800',
-  partial: 'bg-amber-50 text-amber-900',
-  failed: 'bg-red-50 text-red-700',
-  cancelled: 'bg-slate-100 text-slate-600',
+  queued: 'bg-slate-100 dark:bg-lx-surface-subtle text-slate-700 dark:text-slate-200',
+  running: 'bg-sky-50 dark:bg-sky-950/40 text-sky-800 dark:text-sky-300',
+  completed: 'bg-emerald-50 dark:bg-emerald-950/40 text-emerald-800 dark:text-emerald-300',
+  partial: 'bg-amber-50 dark:bg-amber-950/40 text-amber-900 dark:text-amber-200',
+  failed: 'bg-red-50 dark:bg-red-950/40 text-red-700 dark:text-red-300',
+  cancelled: 'bg-slate-100 dark:bg-lx-surface-subtle text-slate-600 dark:text-slate-300',
 };
 
 type SubTab = 'policy' | 'style' | 'glossary' | 'jobs';
@@ -594,10 +594,10 @@ export function ProjectIntelligencePanel({
     <div className="space-y-6">
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
-          <h2 className="text-lg font-semibold text-slate-900">
+          <h2 className="text-lg font-semibold text-slate-900 dark:text-lx-ink">
             {t('intel.title', { defaultValue: 'AI translate intelligence' })}
           </h2>
-          <p className="text-sm text-slate-500">
+          <p className="text-sm text-slate-500 dark:text-slate-400">
             {t('intel.subtitle', {
               defaultValue:
                 'Auto-translate policy, style guide, glossary, and job visibility. All AI writes still flow through the translate job engine.',
@@ -609,7 +609,7 @@ export function ProjectIntelligencePanel({
             type="button"
             disabled={busy}
             onClick={() => void drainOutbox()}
-            className="rounded-lg border border-slate-200 px-3 py-2 text-sm text-slate-700 disabled:opacity-40"
+            className="rounded-lg border border-slate-200 dark:border-lx-line px-3 py-2 text-sm text-slate-700 dark:text-slate-200 disabled:opacity-40"
             title={t('intel.drainHelp', {
               defaultValue: 'Advance queued translate.segment events without waiting for cron',
             })}
@@ -620,7 +620,7 @@ export function ProjectIntelligencePanel({
             type="button"
             disabled={busy}
             onClick={() => void refresh()}
-            className="rounded-lg border border-slate-200 px-3 py-2 text-sm text-slate-700 disabled:opacity-40"
+            className="rounded-lg border border-slate-200 dark:border-lx-line px-3 py-2 text-sm text-slate-700 dark:text-slate-200 disabled:opacity-40"
           >
             {t('intel.refresh', { defaultValue: 'Refresh' })}
           </button>
@@ -628,10 +628,14 @@ export function ProjectIntelligencePanel({
       </div>
 
       {(msg || error) && (
-        <p className={`text-sm ${error ? 'text-red-600' : 'text-emerald-700'}`}>{error || msg}</p>
+        <p
+          className={`text-sm ${error ? 'text-red-600 dark:text-red-300' : 'text-emerald-700 dark:text-emerald-300'}`}
+        >
+          {error || msg}
+        </p>
       )}
 
-      <div className="flex gap-2 border-b border-slate-200 overflow-x-auto">
+      <div className="flex gap-2 border-b border-slate-200 dark:border-lx-line overflow-x-auto">
         {tabs.map(([id, label]) => (
           <button
             key={id}
@@ -639,8 +643,8 @@ export function ProjectIntelligencePanel({
             onClick={() => setSub(id)}
             className={`shrink-0 border-b-2 px-3 py-2 text-sm font-medium -mb-px ${
               sub === id
-                ? 'border-sky-600 text-sky-700'
-                : 'border-transparent text-slate-500 hover:text-slate-800'
+                ? 'border-sky-600 text-sky-700 dark:text-sky-300'
+                : 'border-transparent text-slate-500 dark:text-slate-400 hover:text-slate-800 dark:hover:text-lx-ink'
             }`}
           >
             {label}
@@ -650,12 +654,12 @@ export function ProjectIntelligencePanel({
 
       {/* ── Policy ─────────────────────────────────────────────────────── */}
       {sub === 'policy' && policy && (
-        <section className="rounded-xl border border-slate-200 bg-white p-4 sm:p-6 space-y-6">
+        <section className="rounded-xl border border-slate-200 dark:border-lx-line bg-white dark:bg-lx-surface p-4 sm:p-6 space-y-6">
           <div>
-            <h3 className="font-semibold text-slate-900">
+            <h3 className="font-semibold text-slate-900 dark:text-lx-ink">
               {t('intel.policyTitle', { defaultValue: 'Auto-translate policy' })}
             </h3>
-            <p className="text-sm text-slate-500">
+            <p className="text-sm text-slate-500 dark:text-slate-400">
               {t('intel.policySub', {
                 defaultValue:
                   'Default is OFF — existing projects are unaffected. Enabling this drives the translate job engine for missing / stale targets.',
@@ -663,7 +667,7 @@ export function ProjectIntelligencePanel({
             </p>
           </div>
 
-          <label className="flex items-center gap-3 text-sm text-slate-800">
+          <label className="flex items-center gap-3 text-sm text-slate-800 dark:text-lx-ink">
             <input
               type="checkbox"
               checked={policy.enabled}
@@ -674,7 +678,9 @@ export function ProjectIntelligencePanel({
             </span>
             <span
               className={`rounded px-2 py-0.5 text-[11px] font-medium ${
-                policy.enabled ? 'bg-emerald-50 text-emerald-800' : 'bg-slate-100 text-slate-600'
+                policy.enabled
+                  ? 'bg-emerald-50 dark:bg-emerald-950/40 text-emerald-800 dark:text-emerald-300'
+                  : 'bg-slate-100 dark:bg-lx-surface-subtle text-slate-600 dark:text-slate-300'
               }`}
             >
               {policy.enabled
@@ -684,10 +690,10 @@ export function ProjectIntelligencePanel({
           </label>
 
           <div className="grid gap-4 sm:grid-cols-2">
-            <label className="text-sm text-slate-700">
+            <label className="text-sm text-slate-700 dark:text-slate-200">
               {t('intel.onSourceWrite', { defaultValue: 'On source write' })}
               <select
-                className="mt-1 block w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
+                className="mt-1 block w-full rounded-lg border border-slate-300 dark:border-lx-line-strong px-3 py-2 text-sm"
                 value={policy.onSourceWrite}
                 onChange={(e) =>
                   patchPolicy(
@@ -703,10 +709,10 @@ export function ProjectIntelligencePanel({
                 ))}
               </select>
             </label>
-            <label className="text-sm text-slate-700">
+            <label className="text-sm text-slate-700 dark:text-slate-200">
               {t('intel.writeMode', { defaultValue: 'Write mode' })}
               <select
-                className="mt-1 block w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
+                className="mt-1 block w-full rounded-lg border border-slate-300 dark:border-lx-line-strong px-3 py-2 text-sm"
                 value={policy.writeMode}
                 onChange={(e) =>
                   patchPolicy('writeMode', e.target.value as AutoTranslatePolicy['writeMode'])
@@ -720,7 +726,7 @@ export function ProjectIntelligencePanel({
           </div>
 
           <div>
-            <div className="mb-2 text-sm font-medium text-slate-800">
+            <div className="mb-2 text-sm font-medium text-slate-800 dark:text-lx-ink">
               {t('intel.modes', { defaultValue: 'Job modes' })}
             </div>
             <div className="flex flex-wrap gap-2">
@@ -737,8 +743,8 @@ export function ProjectIntelligencePanel({
                     key={key}
                     className={`cursor-pointer rounded-lg border px-3 py-1.5 text-xs font-medium ${
                       on
-                        ? 'border-sky-300 bg-sky-50 text-sky-900'
-                        : 'border-slate-200 text-slate-600'
+                        ? 'border-sky-300 dark:border-sky-800/60 bg-sky-50 dark:bg-sky-950/40 text-sky-900 dark:text-sky-200'
+                        : 'border-slate-200 dark:border-lx-line text-slate-600 dark:text-slate-300'
                     }`}
                   >
                     <input
@@ -755,10 +761,10 @@ export function ProjectIntelligencePanel({
           </div>
 
           <div className="grid gap-4 sm:grid-cols-2">
-            <label className="text-sm text-slate-700">
+            <label className="text-sm text-slate-700 dark:text-slate-200">
               {t('intel.preferTM', { defaultValue: 'Prefer translation memory' })}
               <select
-                className="mt-1 block w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
+                className="mt-1 block w-full rounded-lg border border-slate-300 dark:border-lx-line-strong px-3 py-2 text-sm"
                 value={policy.preferTranslationMemory ? 'yes' : 'no'}
                 onChange={(e) => patchPolicy('preferTranslationMemory', e.target.value === 'yes')}
               >
@@ -766,10 +772,10 @@ export function ProjectIntelligencePanel({
                 <option value="no">no</option>
               </select>
             </label>
-            <label className="text-sm text-slate-700">
+            <label className="text-sm text-slate-700 dark:text-slate-200">
               {t('intel.tmExact', { defaultValue: 'TM exact lookup' })}
               <select
-                className="mt-1 block w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
+                className="mt-1 block w-full rounded-lg border border-slate-300 dark:border-lx-line-strong px-3 py-2 text-sm"
                 value={policy.tm.exact ? 'yes' : 'no'}
                 onChange={(e) => patchTm('exact', e.target.value === 'yes')}
               >
@@ -777,10 +783,10 @@ export function ProjectIntelligencePanel({
                 <option value="no">no</option>
               </select>
             </label>
-            <label className="text-sm text-slate-700">
+            <label className="text-sm text-slate-700 dark:text-slate-200">
               {t('intel.tmNormalized', { defaultValue: 'TM normalized lookup' })}
               <select
-                className="mt-1 block w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
+                className="mt-1 block w-full rounded-lg border border-slate-300 dark:border-lx-line-strong px-3 py-2 text-sm"
                 value={policy.tm.normalized ? 'yes' : 'no'}
                 onChange={(e) => patchTm('normalized', e.target.value === 'yes')}
               >
@@ -788,12 +794,12 @@ export function ProjectIntelligencePanel({
                 <option value="no">no</option>
               </select>
             </label>
-            <label className="text-sm text-slate-700">
+            <label className="text-sm text-slate-700 dark:text-slate-200">
               {t('intel.maxKeys', { defaultValue: 'Max keys per job' })}
               <input
                 type="number"
                 min={1}
-                className="mt-1 block w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
+                className="mt-1 block w-full rounded-lg border border-slate-300 dark:border-lx-line-strong px-3 py-2 text-sm"
                 value={policy.maxKeysPerJob}
                 onChange={(e) => {
                   const n = Number(e.target.value);
@@ -804,20 +810,25 @@ export function ProjectIntelligencePanel({
           </div>
 
           <div>
-            <div className="text-sm font-medium text-slate-800">{ta('mt.orderTitle')}</div>
-            <p className="mt-1 text-sm text-slate-600">{ta('mt.orderHelp')}</p>
+            <div className="text-sm font-medium text-slate-800 dark:text-lx-ink">
+              {ta('mt.orderTitle')}
+            </div>
+            <p className="mt-1 text-sm text-slate-600 dark:text-slate-300">{ta('mt.orderHelp')}</p>
             <ol className="mt-3 space-y-2">
               {resolveProviderOrder({
                 provider: policy.provider,
                 fallbackProviders: policy.fallbackProviders,
                 providerOrder: policy.providerOrder ?? [],
               } as AutoTranslateConfig).map((id, index, order) => (
-                <li key={id} className="flex flex-wrap items-center gap-2 text-sm text-slate-800">
-                  <span className="w-5 text-slate-600">{index + 1}.</span>
+                <li
+                  key={id}
+                  className="flex flex-wrap items-center gap-2 text-sm text-slate-800 dark:text-lx-ink"
+                >
+                  <span className="w-5 text-slate-600 dark:text-slate-300">{index + 1}.</span>
                   <span className="min-w-32 flex-1">{providerName(id)}</span>
                   <button
                     type="button"
-                    className="rounded border border-slate-300 px-2 py-1 text-xs text-slate-700 disabled:opacity-40"
+                    className="rounded border border-slate-300 dark:border-lx-line-strong px-2 py-1 text-xs text-slate-700 dark:text-slate-200 disabled:opacity-40"
                     aria-label={ta('mt.moveUp', { provider: providerName(id) })}
                     disabled={index === 0}
                     onClick={() => applyOrder(moveProvider(order, id, -1))}
@@ -826,7 +837,7 @@ export function ProjectIntelligencePanel({
                   </button>
                   <button
                     type="button"
-                    className="rounded border border-slate-300 px-2 py-1 text-xs text-slate-700 disabled:opacity-40"
+                    className="rounded border border-slate-300 dark:border-lx-line-strong px-2 py-1 text-xs text-slate-700 dark:text-slate-200 disabled:opacity-40"
                     aria-label={ta('mt.moveDown', { provider: providerName(id) })}
                     disabled={index === order.length - 1}
                     onClick={() => applyOrder(moveProvider(order, id, 1))}
@@ -835,7 +846,7 @@ export function ProjectIntelligencePanel({
                   </button>
                   <button
                     type="button"
-                    className="rounded border border-slate-300 px-2 py-1 text-xs text-slate-700 disabled:opacity-40"
+                    className="rounded border border-slate-300 dark:border-lx-line-strong px-2 py-1 text-xs text-slate-700 dark:text-slate-200 disabled:opacity-40"
                     aria-label={ta('mt.remove', { provider: providerName(id) })}
                     disabled={order.length <= 1}
                     onClick={() => applyOrder(removeProvider(order, id))}
@@ -857,7 +868,7 @@ export function ProjectIntelligencePanel({
                 <button
                   key={id}
                   type="button"
-                  className="rounded border border-slate-300 px-2 py-1 text-xs text-slate-700"
+                  className="rounded border border-slate-300 dark:border-lx-line-strong px-2 py-1 text-xs text-slate-700 dark:text-slate-200"
                   onClick={() =>
                     applyOrder(
                       addProvider(
@@ -890,12 +901,12 @@ export function ProjectIntelligencePanel({
 
       {/* ── Style guide ────────────────────────────────────────────────── */}
       {sub === 'style' && styleGuide && (
-        <section className="rounded-xl border border-slate-200 bg-white p-4 sm:p-6 space-y-6">
+        <section className="rounded-xl border border-slate-200 dark:border-lx-line bg-white dark:bg-lx-surface p-4 sm:p-6 space-y-6">
           <div>
-            <h3 className="font-semibold text-slate-900">
+            <h3 className="font-semibold text-slate-900 dark:text-lx-ink">
               {t('intel.styleTitle', { defaultValue: 'Project style guide' })}
             </h3>
-            <p className="text-sm text-slate-500">
+            <p className="text-sm text-slate-500 dark:text-slate-400">
               {t('intel.styleSub', {
                 defaultValue:
                   'Tone and constraints baked into every translate-job prompt. Defaults are safe to keep.',
@@ -904,28 +915,28 @@ export function ProjectIntelligencePanel({
           </div>
 
           <div className="grid gap-4 sm:grid-cols-2">
-            <label className="text-sm text-slate-700">
+            <label className="text-sm text-slate-700 dark:text-slate-200">
               {t('intel.tone', { defaultValue: 'Tone' })}
               <input
-                className="mt-1 block w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
+                className="mt-1 block w-full rounded-lg border border-slate-300 dark:border-lx-line-strong px-3 py-2 text-sm"
                 value={styleGuide.tone}
                 onChange={(e) => patchStyle('tone', e.target.value)}
                 placeholder="neutral"
               />
             </label>
-            <label className="text-sm text-slate-700">
+            <label className="text-sm text-slate-700 dark:text-slate-200">
               {t('intel.formality', { defaultValue: 'Formality' })}
               <input
-                className="mt-1 block w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
+                className="mt-1 block w-full rounded-lg border border-slate-300 dark:border-lx-line-strong px-3 py-2 text-sm"
                 value={styleGuide.formality}
                 onChange={(e) => patchStyle('formality', e.target.value)}
                 placeholder="formal"
               />
             </label>
-            <label className="text-sm text-slate-700">
+            <label className="text-sm text-slate-700 dark:text-slate-200">
               {t('intel.capitalization', { defaultValue: 'Capitalization' })}
               <input
-                className="mt-1 block w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
+                className="mt-1 block w-full rounded-lg border border-slate-300 dark:border-lx-line-strong px-3 py-2 text-sm"
                 value={styleGuide.capitalization}
                 onChange={(e) => patchStyle('capitalization', e.target.value)}
                 placeholder="sentence"
@@ -934,20 +945,20 @@ export function ProjectIntelligencePanel({
           </div>
 
           <div>
-            <div className="mb-2 text-sm font-medium text-slate-800">
+            <div className="mb-2 text-sm font-medium text-slate-800 dark:text-lx-ink">
               {t('intel.uiRules', { defaultValue: 'UI rules' })}
             </div>
             <div className="flex flex-wrap gap-2">
               {styleGuide.uiRules.map((r, idx) => (
                 <span
                   key={`${idx}-${r}`}
-                  className="inline-flex items-center gap-2 rounded-lg border border-slate-200 bg-slate-50 px-2 py-1 text-xs"
+                  className="inline-flex items-center gap-2 rounded-lg border border-slate-200 dark:border-lx-line bg-slate-50 dark:bg-lx-surface-subtle px-2 py-1 text-xs"
                 >
                   {r}
                   <button
                     type="button"
                     onClick={() => removeUiRule(idx)}
-                    className="text-slate-500 hover:text-red-600"
+                    className="text-slate-500 dark:text-slate-400 hover:text-red-600 dark:hover:text-red-300"
                     aria-label="remove"
                   >
                     ×
@@ -955,14 +966,14 @@ export function ProjectIntelligencePanel({
                 </span>
               ))}
               {!styleGuide.uiRules.length && (
-                <span className="text-xs text-slate-500">
+                <span className="text-xs text-slate-500 dark:text-slate-400">
                   {t('intel.uiRulesEmpty', { defaultValue: 'No UI rules yet.' })}
                 </span>
               )}
             </div>
             <div className="mt-2 flex gap-2">
               <input
-                className="flex-1 rounded-lg border border-slate-300 px-3 py-2 text-sm"
+                className="flex-1 rounded-lg border border-slate-300 dark:border-lx-line-strong px-3 py-2 text-sm"
                 value={uiRuleInput}
                 onChange={(e) => setUiRuleInput(e.target.value)}
                 onKeyDown={(e) => {
@@ -979,18 +990,18 @@ export function ProjectIntelligencePanel({
                 type="button"
                 disabled={!uiRuleInput.trim()}
                 onClick={addUiRule}
-                className="rounded-lg border border-slate-300 px-3 py-2 text-sm disabled:opacity-40"
+                className="rounded-lg border border-slate-300 dark:border-lx-line-strong px-3 py-2 text-sm disabled:opacity-40"
               >
                 {t('intel.add', { defaultValue: 'Add' })}
               </button>
             </div>
           </div>
 
-          <label className="block text-sm text-slate-700">
+          <label className="block text-sm text-slate-700 dark:text-slate-200">
             {t('intel.customNotes', { defaultValue: 'Custom notes' })}
             <textarea
               rows={4}
-              className="mt-1 block w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
+              className="mt-1 block w-full rounded-lg border border-slate-300 dark:border-lx-line-strong px-3 py-2 text-sm"
               value={styleGuide.customNotes}
               onChange={(e) => patchStyle('customNotes', e.target.value)}
               placeholder={t('intel.customNotesPh', {
@@ -1012,12 +1023,12 @@ export function ProjectIntelligencePanel({
 
       {/* ── Glossary ───────────────────────────────────────────────────── */}
       {sub === 'glossary' && (
-        <section className="rounded-xl border border-slate-200 bg-white p-4 sm:p-6 space-y-6">
+        <section className="rounded-xl border border-slate-200 dark:border-lx-line bg-white dark:bg-lx-surface p-4 sm:p-6 space-y-6">
           <div>
-            <h3 className="font-semibold text-slate-900">
+            <h3 className="font-semibold text-slate-900 dark:text-lx-ink">
               {t('intel.glossaryTitle', { defaultValue: 'Project glossary' })}
             </h3>
-            <p className="text-sm text-slate-500">
+            <p className="text-sm text-slate-500 dark:text-slate-400">
               {t('intel.glossarySub', {
                 defaultValue:
                   'Forced wording in AI translations. required = must appear, preferred = soft guidance, forbidden = banned.',
@@ -1025,30 +1036,30 @@ export function ProjectIntelligencePanel({
             </p>
           </div>
 
-          <div className="grid gap-3 rounded-lg border border-slate-100 bg-slate-50 p-3 sm:grid-cols-2">
-            <label className="text-xs text-slate-500">
+          <div className="grid gap-3 rounded-lg border border-slate-100 dark:border-lx-line bg-slate-50 dark:bg-lx-surface-subtle p-3 sm:grid-cols-2">
+            <label className="text-xs text-slate-500 dark:text-slate-400">
               {t('intel.termSource', { defaultValue: 'Source term' })}
               <input
-                className="mt-1 block w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
+                className="mt-1 block w-full rounded-lg border border-slate-300 dark:border-lx-line-strong px-3 py-2 text-sm"
                 value={termDraft.sourceTerm}
                 onChange={(e) => setTermDraft((d) => ({ ...d, sourceTerm: e.target.value }))}
                 placeholder="Checkout"
               />
             </label>
-            <label className="text-xs text-slate-500">
+            <label className="text-xs text-slate-500 dark:text-slate-400">
               {t('intel.termTarget', { defaultValue: 'Target term' })}
               <input
-                className="mt-1 block w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
+                className="mt-1 block w-full rounded-lg border border-slate-300 dark:border-lx-line-strong px-3 py-2 text-sm"
                 value={termDraft.targetTerm}
                 onChange={(e) => setTermDraft((d) => ({ ...d, targetTerm: e.target.value }))}
                 placeholder="Afrekenen"
                 disabled={termDraft.kind === 'forbidden'}
               />
             </label>
-            <label className="text-xs text-slate-500">
+            <label className="text-xs text-slate-500 dark:text-slate-400">
               {t('intel.termKind', { defaultValue: 'Kind' })}
               <select
-                className="mt-1 block w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
+                className="mt-1 block w-full rounded-lg border border-slate-300 dark:border-lx-line-strong px-3 py-2 text-sm"
                 value={termDraft.kind}
                 onChange={(e) =>
                   setTermDraft((d) => ({
@@ -1064,10 +1075,10 @@ export function ProjectIntelligencePanel({
                 ))}
               </select>
             </label>
-            <label className="text-xs text-slate-500">
+            <label className="text-xs text-slate-500 dark:text-slate-400">
               {t('intel.termLang', { defaultValue: 'Target language (blank = all)' })}
               <input
-                className="mt-1 block w-full rounded-lg border border-slate-300 px-3 py-2 font-mono text-sm"
+                className="mt-1 block w-full rounded-lg border border-slate-300 dark:border-lx-line-strong px-3 py-2 font-mono text-sm"
                 value={termDraft.languageCode}
                 onChange={(e) => setTermDraft((d) => ({ ...d, languageCode: e.target.value }))}
                 placeholder="nl"
@@ -1079,7 +1090,7 @@ export function ProjectIntelligencePanel({
                 ))}
               </datalist>
             </label>
-            <label className="flex items-center gap-2 text-xs text-slate-500">
+            <label className="flex items-center gap-2 text-xs text-slate-500 dark:text-slate-400">
               <input
                 type="checkbox"
                 checked={termDraft.caseSensitive}
@@ -1087,10 +1098,10 @@ export function ProjectIntelligencePanel({
               />
               {t('intel.termCaseSensitive', { defaultValue: 'Case-sensitive' })}
             </label>
-            <label className="text-xs text-slate-500">
+            <label className="text-xs text-slate-500 dark:text-slate-400">
               {t('intel.termNotes', { defaultValue: 'Notes (optional)' })}
               <input
-                className="mt-1 block w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
+                className="mt-1 block w-full rounded-lg border border-slate-300 dark:border-lx-line-strong px-3 py-2 text-sm"
                 value={termDraft.notes}
                 onChange={(e) => setTermDraft((d) => ({ ...d, notes: e.target.value }))}
                 placeholder={t('intel.termNotesPh', { defaultValue: 'Internal product name' })}
@@ -1109,7 +1120,7 @@ export function ProjectIntelligencePanel({
           </div>
 
           {!terms.length ? (
-            <p className="text-sm text-slate-500">
+            <p className="text-sm text-slate-500 dark:text-slate-400">
               {t('intel.glossaryEmpty', {
                 defaultValue: 'No glossary terms yet. Add the first one above.',
               })}
@@ -1117,7 +1128,7 @@ export function ProjectIntelligencePanel({
           ) : (
             <div className="overflow-x-auto">
               <table className="w-full min-w-[40rem] text-sm">
-                <thead className="text-left text-slate-500">
+                <thead className="text-left text-slate-500 dark:text-slate-400">
                   <tr>
                     <th className="pb-2 font-medium">
                       {t('intel.col.source', { defaultValue: 'Source' })}
@@ -1141,19 +1152,21 @@ export function ProjectIntelligencePanel({
                 </thead>
                 <tbody>
                   {terms.map((term) => (
-                    <tr key={term.id} className="border-t border-slate-100">
+                    <tr key={term.id} className="border-t border-slate-100 dark:border-lx-line">
                       <td className="py-2 font-mono text-xs">{term.sourceTerm}</td>
                       <td className="py-2 font-mono text-xs">
-                        {term.targetTerm || <span className="text-slate-600">—</span>}
+                        {term.targetTerm || (
+                          <span className="text-slate-600 dark:text-slate-300">—</span>
+                        )}
                       </td>
                       <td className="py-2">
                         <span
                           className={`rounded px-1.5 py-0.5 text-[11px] font-medium ${
                             term.kind === 'required'
-                              ? 'bg-emerald-50 text-emerald-800'
+                              ? 'bg-emerald-50 dark:bg-emerald-950/40 text-emerald-800 dark:text-emerald-300'
                               : term.kind === 'forbidden'
-                                ? 'bg-red-50 text-red-700'
-                                : 'bg-slate-100 text-slate-700'
+                                ? 'bg-red-50 dark:bg-red-950/40 text-red-700 dark:text-red-300'
+                                : 'bg-slate-100 dark:bg-lx-surface-subtle text-slate-700 dark:text-slate-200'
                           }`}
                         >
                           {term.kind}
@@ -1166,7 +1179,7 @@ export function ProjectIntelligencePanel({
                           type="button"
                           disabled={busy}
                           onClick={() => void deleteTerm(term.id)}
-                          className="rounded border border-red-200 px-2 py-0.5 text-[11px] text-red-700"
+                          className="rounded border border-red-200 dark:border-red-800/60 px-2 py-0.5 text-[11px] text-red-700 dark:text-red-300"
                         >
                           {t('intel.delete', { defaultValue: 'Delete' })}
                         </button>
@@ -1182,13 +1195,13 @@ export function ProjectIntelligencePanel({
 
       {/* ── Jobs ───────────────────────────────────────────────────────── */}
       {sub === 'jobs' && (
-        <section className="rounded-xl border border-slate-200 bg-white p-4 sm:p-6 space-y-6">
+        <section className="rounded-xl border border-slate-200 dark:border-lx-line bg-white dark:bg-lx-surface p-4 sm:p-6 space-y-6">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div>
-              <h3 className="font-semibold text-slate-900">
+              <h3 className="font-semibold text-slate-900 dark:text-lx-ink">
                 {t('intel.jobsTitle', { defaultValue: 'Translate jobs' })}
               </h3>
-              <p className="text-sm text-slate-500">
+              <p className="text-sm text-slate-500 dark:text-slate-400">
                 {t('intel.jobsSub', {
                   defaultValue:
                     'Every AI write goes through a job. Start, cancel, retry quarantined items, and drain the outbox manually.',
@@ -1215,7 +1228,7 @@ export function ProjectIntelligencePanel({
               {Object.entries(statusCounts).map(([s, n]) => (
                 <span
                   key={s}
-                  className={`rounded px-2 py-0.5 font-medium ${STATUS_COLOR[s] || 'bg-slate-100 text-slate-600'}`}
+                  className={`rounded px-2 py-0.5 font-medium ${STATUS_COLOR[s] || 'bg-slate-100 dark:bg-lx-surface-subtle text-slate-600 dark:text-slate-300'}`}
                 >
                   {s}: {n}
                 </span>
@@ -1224,7 +1237,7 @@ export function ProjectIntelligencePanel({
           )}
 
           {!jobs.length ? (
-            <p className="text-sm text-slate-500">
+            <p className="text-sm text-slate-500 dark:text-slate-400">
               {t('intel.jobsEmpty', {
                 defaultValue: 'No jobs yet. Start one above to translate missing or stale targets.',
               })}
@@ -1232,7 +1245,7 @@ export function ProjectIntelligencePanel({
           ) : (
             <div className="overflow-x-auto">
               <table className="w-full min-w-[44rem] text-sm">
-                <thead className="text-left text-slate-500">
+                <thead className="text-left text-slate-500 dark:text-slate-400">
                   <tr>
                     <th className="pb-2 font-medium">
                       {t('intel.col.when', { defaultValue: 'When' })}
@@ -1256,11 +1269,16 @@ export function ProjectIntelligencePanel({
                 </thead>
                 <tbody>
                   {jobs.map((j) => {
-                    const color = STATUS_COLOR[j.status] || 'bg-slate-100 text-slate-600';
+                    const color =
+                      STATUS_COLOR[j.status] ||
+                      'bg-slate-100 dark:bg-lx-surface-subtle text-slate-600 dark:text-slate-300';
                     const pct = j.itemCount > 0 ? Math.round((j.doneCount / j.itemCount) * 100) : 0;
                     return (
-                      <tr key={j.id} className="border-t border-slate-100 align-top">
-                        <td className="whitespace-nowrap py-2 text-xs text-slate-600">
+                      <tr
+                        key={j.id}
+                        className="border-t border-slate-100 dark:border-lx-line align-top"
+                      >
+                        <td className="whitespace-nowrap py-2 text-xs text-slate-600 dark:text-slate-300">
                           {new Date(j.createdAt).toLocaleString()}
                         </td>
                         <td className="py-2 font-mono text-xs">{j.type}</td>
@@ -1271,7 +1289,7 @@ export function ProjectIntelligencePanel({
                             {j.status}
                           </span>
                           {j.error && (
-                            <div className="mt-1 max-w-[12rem] text-[10px] text-red-600">
+                            <div className="mt-1 max-w-[12rem] text-[10px] text-red-600 dark:text-red-300">
                               {j.error}
                             </div>
                           )}
@@ -1284,13 +1302,15 @@ export function ProjectIntelligencePanel({
                             {j.doneCount}/{j.itemCount} ({pct}%)
                           </div>
                           {(j.tmHitCount > 0 || j.quarantinedCount > 0) && (
-                            <div className="mt-0.5 text-[10px] text-slate-500">
+                            <div className="mt-0.5 text-[10px] text-slate-500 dark:text-slate-400">
                               {j.tmHitCount > 0 && <span className="mr-2">TM {j.tmHitCount}</span>}
                               {j.failedCount > 0 && (
-                                <span className="mr-2 text-red-600">failed {j.failedCount}</span>
+                                <span className="mr-2 text-red-600 dark:text-red-300">
+                                  failed {j.failedCount}
+                                </span>
                               )}
                               {j.quarantinedCount > 0 && (
-                                <span className="text-amber-700">
+                                <span className="text-amber-700 dark:text-amber-300">
                                   quarantined {j.quarantinedCount}
                                 </span>
                               )}
@@ -1314,7 +1334,7 @@ export function ProjectIntelligencePanel({
                                   setItemsCursor(null);
                                 }
                               }}
-                              className="rounded border border-slate-200 px-2 py-0.5 text-[11px] text-slate-700"
+                              className="rounded border border-slate-200 dark:border-lx-line px-2 py-0.5 text-[11px] text-slate-700 dark:text-slate-200"
                             >
                               {expandedJob === j.id
                                 ? t('intel.hide', { defaultValue: 'Hide' })
@@ -1325,7 +1345,7 @@ export function ProjectIntelligencePanel({
                                 type="button"
                                 disabled={busy}
                                 onClick={() => void cancelJob(j.id)}
-                                className="rounded border border-red-200 bg-red-50 px-2 py-0.5 text-[11px] text-red-800"
+                                className="rounded border border-red-200 dark:border-red-800/60 bg-red-50 dark:bg-red-950/40 px-2 py-0.5 text-[11px] text-red-800 dark:text-red-300"
                               >
                                 {t('intel.cancel', { defaultValue: 'Cancel' })}
                               </button>
@@ -1335,7 +1355,7 @@ export function ProjectIntelligencePanel({
                                 type="button"
                                 disabled={busy}
                                 onClick={() => void retryQuarantined(j.id)}
-                                className="rounded border border-amber-200 bg-amber-50 px-2 py-0.5 text-[11px] text-amber-900"
+                                className="rounded border border-amber-200 dark:border-amber-800/60 bg-amber-50 dark:bg-amber-950/40 px-2 py-0.5 text-[11px] text-amber-900 dark:text-amber-200"
                               >
                                 {t('intel.retryQuarantined', {
                                   defaultValue: 'Retry quarantined',
@@ -1358,7 +1378,7 @@ export function ProjectIntelligencePanel({
                 type="button"
                 disabled={busy || jobsLoadingMore}
                 onClick={() => void loadMoreJobs()}
-                className="rounded-lg border border-slate-300 px-4 py-2 text-sm disabled:opacity-40"
+                className="rounded-lg border border-slate-300 dark:border-lx-line-strong px-4 py-2 text-sm disabled:opacity-40"
               >
                 {jobsLoadingMore
                   ? t('intel.loading', { defaultValue: 'Loading…' })
@@ -1368,9 +1388,9 @@ export function ProjectIntelligencePanel({
           )}
 
           {expandedJob && (
-            <div className="rounded-lg border border-slate-100 bg-slate-50 p-3">
+            <div className="rounded-lg border border-slate-100 dark:border-lx-line bg-slate-50 dark:bg-lx-surface-subtle p-3">
               <div className="mb-2 flex items-center justify-between">
-                <h4 className="text-sm font-semibold text-slate-800">
+                <h4 className="text-sm font-semibold text-slate-800 dark:text-lx-ink">
                   {t('intel.jobDetailTitle', { defaultValue: 'Job items' })}
                 </h4>
                 <button
@@ -1379,17 +1399,17 @@ export function ProjectIntelligencePanel({
                     setExpandedJob(null);
                     setJobDetail(null);
                   }}
-                  className="text-xs text-slate-500 hover:text-slate-800"
+                  className="text-xs text-slate-500 dark:text-slate-400 hover:text-slate-800 dark:hover:text-lx-ink"
                 >
                   {t('intel.close', { defaultValue: 'Close' })}
                 </button>
               </div>
               {jobDetailLoading ? (
-                <p className="text-xs text-slate-500">
+                <p className="text-xs text-slate-500 dark:text-slate-400">
                   {t('intel.loading', { defaultValue: 'Loading…' })}
                 </p>
               ) : !jobDetail || !jobDetail.items.length ? (
-                <p className="text-xs text-slate-500">
+                <p className="text-xs text-slate-500 dark:text-slate-400">
                   {t('intel.noItems', { defaultValue: 'No items in this job.' })}
                 </p>
               ) : (
@@ -1398,7 +1418,7 @@ export function ProjectIntelligencePanel({
                     {Object.entries(jobDetail.statusCounts).map(([s, n]) => (
                       <span
                         key={s}
-                        className={`rounded px-1.5 py-0.5 font-medium ${STATUS_COLOR[s] || 'bg-slate-100 text-slate-600'}`}
+                        className={`rounded px-1.5 py-0.5 font-medium ${STATUS_COLOR[s] || 'bg-slate-100 dark:bg-lx-surface-subtle text-slate-600 dark:text-slate-300'}`}
                       >
                         {s}: {n}
                       </span>
@@ -1406,7 +1426,7 @@ export function ProjectIntelligencePanel({
                   </div>
                   <div className="max-h-72 overflow-y-auto">
                     <table className="w-full text-xs">
-                      <thead className="text-left text-slate-500">
+                      <thead className="text-left text-slate-500 dark:text-slate-400">
                         <tr>
                           <th className="pb-1 font-medium">
                             {t('intel.col.status', { defaultValue: 'Status' })}
@@ -1424,10 +1444,10 @@ export function ProjectIntelligencePanel({
                       </thead>
                       <tbody>
                         {jobDetail.items.slice(0, 200).map((it) => (
-                          <tr key={it.id} className="border-t border-slate-100">
+                          <tr key={it.id} className="border-t border-slate-100 dark:border-lx-line">
                             <td className="py-1">
                               <span
-                                className={`rounded px-1 py-0.5 text-[10px] ${STATUS_COLOR[it.status] || 'bg-slate-100 text-slate-600'}`}
+                                className={`rounded px-1 py-0.5 text-[10px] ${STATUS_COLOR[it.status] || 'bg-slate-100 dark:bg-lx-surface-subtle text-slate-600 dark:text-slate-300'}`}
                               >
                                 {it.status}
                               </span>
@@ -1437,7 +1457,7 @@ export function ProjectIntelligencePanel({
                               {it.sourceText}
                             </td>
                             <td
-                              className="max-w-xs truncate py-1 text-red-700"
+                              className="max-w-xs truncate py-1 text-red-700 dark:text-red-300"
                               title={it.lastError || ''}
                             >
                               {it.lastError || ''}
@@ -1453,7 +1473,7 @@ export function ProjectIntelligencePanel({
                         type="button"
                         disabled={itemsLoadingMore}
                         onClick={() => void loadMoreItems()}
-                        className="rounded border border-slate-300 px-3 py-1 text-[11px] disabled:opacity-40"
+                        className="rounded border border-slate-300 dark:border-lx-line-strong px-3 py-1 text-[11px] disabled:opacity-40"
                       >
                         {itemsLoadingMore
                           ? t('intel.loading', { defaultValue: 'Loading…' })

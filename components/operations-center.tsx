@@ -324,7 +324,9 @@ export function OperationsCenter({ mode = 'fab' }: { mode?: 'fab' | 'bell' } = {
                 job.itemCount > 0
                   ? Math.min(100, Math.max(0, Math.round((job.doneCount / job.itemCount) * 100)))
                   : 0;
-              const color = STATUS_COLOR[job.status] || 'bg-slate-100 text-slate-600';
+              const color =
+                STATUS_COLOR[job.status] ||
+                'bg-slate-100 dark:bg-lx-surface-subtle text-slate-600 dark:text-slate-300';
               const canCancel = ownedSet.has(job.id) && isActiveStatus(job.status);
               const isCancelling = cancellingId === job.id;
               return (
@@ -358,7 +360,7 @@ export function OperationsCenter({ mode = 'fab' }: { mode?: 'fab' | 'bell' } = {
                           {job.projectName || job.projectId}
                         </span>
                       </div>
-                      <div className="mt-1 flex flex-wrap items-center gap-1.5 text-[11px] text-slate-500">
+                      <div className="mt-1 flex flex-wrap items-center gap-1.5 text-[11px] text-slate-500 dark:text-slate-400">
                         <span className="font-mono">{job.type}</span>
                         <span aria-hidden="true">·</span>
                         <span className={`rounded px-1.5 py-0.5 font-medium ${color}`}>
@@ -389,17 +391,17 @@ export function OperationsCenter({ mode = 'fab' }: { mode?: 'fab' | 'bell' } = {
                         done: job.doneCount,
                         total: job.itemCount,
                       })}
-                      className="h-1.5 flex-1 overflow-hidden rounded-full bg-slate-100"
+                      className="h-1.5 flex-1 overflow-hidden rounded-full bg-slate-100 dark:bg-lx-surface-subtle"
                     >
                       <div
                         className="h-full bg-sky-500 transition-[width] duration-300"
                         style={{ width: `${pct}%` }}
                       />
                     </div>
-                    <span className="w-10 shrink-0 text-right font-mono text-[11px] text-slate-600">
+                    <span className="w-10 shrink-0 text-right font-mono text-[11px] text-slate-600 dark:text-slate-300">
                       {pct}%
                     </span>
-                    <span className="w-16 shrink-0 text-right font-mono text-[11px] text-slate-500">
+                    <span className="w-16 shrink-0 text-right font-mono text-[11px] text-slate-500 dark:text-slate-400">
                       <EtaCell job={job} />
                     </span>
                   </div>
@@ -417,7 +419,7 @@ export function OperationsCenter({ mode = 'fab' }: { mode?: 'fab' | 'bell' } = {
                           : t('ops.cancel', { defaultValue: 'Cancel' })}
                       </button>
                     ) : (
-                      <span className="text-[11px] text-slate-600">
+                      <span className="text-[11px] text-slate-600 dark:text-slate-300">
                         {ownedSet.has(job.id)
                           ? t('ops.readOnly', {
                               defaultValue: 'Read-only',
@@ -480,7 +482,7 @@ export function OperationsCenter({ mode = 'fab' }: { mode?: 'fab' | 'bell' } = {
           </span>
           <span
             aria-hidden="true"
-            className="inline-flex h-5 min-w-[1.25rem] items-center justify-center rounded-full bg-white/15 px-1.5 text-[11px] font-semibold"
+            className="inline-flex h-5 min-w-[1.25rem] items-center justify-center rounded-full bg-white/15 dark:bg-lx-surface/15 px-1.5 text-[11px] font-semibold"
           >
             {badgeCount}
           </span>

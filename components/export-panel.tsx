@@ -63,20 +63,20 @@ export function ExportPanel({
 
   return (
     <section
-      className="mx-auto mt-10 max-w-3xl border-t border-slate-200 pt-6"
+      className="mx-auto mt-10 max-w-3xl border-t border-slate-200 dark:border-lx-line pt-6"
       aria-labelledby="export-title"
     >
-      <h2 id="export-title" className="text-xl font-semibold text-slate-900">
+      <h2 id="export-title" className="text-xl font-semibold text-slate-900 dark:text-lx-ink">
         {t('exportFile.title')}
       </h2>
-      <p className="mt-1 text-sm text-slate-600">{t('exportFile.intro')}</p>
+      <p className="mt-1 text-sm text-slate-600 dark:text-slate-300">{t('exportFile.intro')}</p>
 
-      <label className="mt-4 block text-sm text-slate-800">
+      <label className="mt-4 block text-sm text-slate-800 dark:text-lx-ink">
         <span className="mb-1 block font-medium">{t('exportFile.format')}</span>
         <select
           value={format}
           onChange={(event) => setFormat(event.target.value)}
-          className="rounded border border-slate-300 px-2 py-1"
+          className="rounded border border-slate-300 dark:border-lx-line-strong px-2 py-1"
           data-testid="export-format"
         >
           {formats.map((id) => (
@@ -88,11 +88,13 @@ export function ExportPanel({
       </label>
 
       <fieldset className="mt-4">
-        <legend className="text-sm font-medium text-slate-900">{t('exportFile.languages')}</legend>
+        <legend className="text-sm font-medium text-slate-900 dark:text-lx-ink">
+          {t('exportFile.languages')}
+        </legend>
         {languages.map((language) => (
           <label
             key={language.code}
-            className="mt-1 flex items-center gap-2 text-sm text-slate-800"
+            className="mt-1 flex items-center gap-2 text-sm text-slate-800 dark:text-lx-ink"
           >
             <input
               type="checkbox"
@@ -105,9 +107,14 @@ export function ExportPanel({
       </fieldset>
 
       <fieldset className="mt-4">
-        <legend className="text-sm font-medium text-slate-900">{t('exportFile.namespaces')}</legend>
+        <legend className="text-sm font-medium text-slate-900 dark:text-lx-ink">
+          {t('exportFile.namespaces')}
+        </legend>
         {namespaces.map((name) => (
-          <label key={name} className="mt-1 flex items-center gap-2 text-sm text-slate-800">
+          <label
+            key={name}
+            className="mt-1 flex items-center gap-2 text-sm text-slate-800 dark:text-lx-ink"
+          >
             <input
               type="checkbox"
               checked={names.includes(name)}
@@ -118,7 +125,7 @@ export function ExportPanel({
         ))}
       </fieldset>
 
-      <label className="mt-4 flex items-start gap-2 text-sm text-slate-800">
+      <label className="mt-4 flex items-start gap-2 text-sm text-slate-800 dark:text-lx-ink">
         <input
           type="checkbox"
           className="mt-0.5"
@@ -128,11 +135,13 @@ export function ExportPanel({
         />
         <span>
           <span className="font-medium">{t('exportFile.onlyApproved')}</span>
-          <span className="block text-slate-600">{t('exportFile.onlyApprovedHint')}</span>
+          <span className="block text-slate-600 dark:text-slate-300">
+            {t('exportFile.onlyApprovedHint')}
+          </span>
         </span>
       </label>
 
-      <label className="mt-3 flex items-center gap-2 text-sm text-slate-800">
+      <label className="mt-3 flex items-center gap-2 text-sm text-slate-800 dark:text-lx-ink">
         <input
           type="checkbox"
           checked={zip}
@@ -151,7 +160,7 @@ export function ExportPanel({
         {busy ? t('exportFile.downloading') : t('exportFile.download')}
       </button>
       {error && (
-        <p role="alert" className="mt-3 text-sm text-rose-700">
+        <p role="alert" className="mt-3 text-sm text-rose-700 dark:text-rose-300">
           {error}
         </p>
       )}

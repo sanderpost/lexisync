@@ -110,13 +110,13 @@ export function ApiKeysManager({ projectId }: { projectId: string }) {
   const filtered = keys.filter((k) => k.name.toLowerCase().includes(search.toLowerCase()));
 
   return (
-    <section className="mt-8 rounded-xl border border-slate-200 bg-white px-6 py-4">
+    <section className="mt-8 rounded-xl border border-slate-200 dark:border-lx-line bg-white dark:bg-lx-surface px-6 py-4">
       <div className="mb-4 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <div>
-          <h2 className="font-semibold text-slate-900">
+          <h2 className="font-semibold text-slate-900 dark:text-lx-ink">
             {t('apiKeys.title', { defaultValue: 'API keys' })}
           </h2>
-          <p className="mt-1 text-sm text-slate-600">
+          <p className="mt-1 text-sm text-slate-600 dark:text-slate-300">
             {t('apiKeys.subtitle', {
               defaultValue:
                 'Manage keys for this project. Secrets are shown only once at creation.',
@@ -124,7 +124,7 @@ export function ApiKeysManager({ projectId }: { projectId: string }) {
           </p>
           <a
             href={`/projects/${projectId}?tab=intelligence`}
-            className="mt-1 inline-block text-sm text-sky-700 hover:underline"
+            className="mt-1 inline-block text-sm text-sky-700 dark:text-sky-300 hover:underline"
             data-testid="intelligence-tab-link"
           >
             Need auto-translate policies or style guides? Open Intelligence tab →
@@ -139,7 +139,7 @@ export function ApiKeysManager({ projectId }: { projectId: string }) {
               value={search}
               onChange={(e) => setSearch(e.target.value)}
               placeholder="Search by name or scope…"
-              className="h-10 rounded-lg border border-slate-300 px-3 py-2 text-sm"
+              className="h-10 rounded-lg border border-slate-300 dark:border-lx-line-strong px-3 py-2 text-sm"
             />
           )}
           <button
@@ -154,12 +154,15 @@ export function ApiKeysManager({ projectId }: { projectId: string }) {
         </div>
       </div>
 
-      {error && <p className="mb-3 text-sm text-red-700">{error}</p>}
+      {error && <p className="mb-3 text-sm text-red-700 dark:text-red-300">{error}</p>}
 
       {loading ? (
         <div className="space-y-2">
           {Array.from({ length: 6 }).map((_, i) => (
-            <div key={i} className="h-8 animate-pulse rounded bg-slate-100" />
+            <div
+              key={i}
+              className="h-8 animate-pulse rounded bg-slate-100 dark:bg-lx-surface-subtle"
+            />
           ))}
         </div>
       ) : filtered.length === 0 ? (
@@ -170,8 +173,10 @@ export function ApiKeysManager({ projectId }: { projectId: string }) {
           className="py-12 text-center"
         >
           <KeyRound className="mx-auto mb-4 h-10 w-10 text-slate-300" />
-          <h3 className="text-base font-semibold text-slate-900">No API keys yet</h3>
-          <p className="mt-2 text-sm text-slate-600">
+          <h3 className="text-base font-semibold text-slate-900 dark:text-lx-ink">
+            No API keys yet
+          </h3>
+          <p className="mt-2 text-sm text-slate-600 dark:text-slate-300">
             Create a key to authenticate the CLI, SDK, or MCP server. The secret is shown only once.
           </p>
           <button
@@ -187,7 +192,7 @@ export function ApiKeysManager({ projectId }: { projectId: string }) {
         <div className="overflow-x-auto">
           <table data-testid="api-keys-table" className="w-full text-sm">
             <thead>
-              <tr className="border-b border-slate-200 text-left text-xs text-slate-500">
+              <tr className="border-b border-slate-200 dark:border-lx-line text-left text-xs text-slate-500 dark:text-slate-400">
                 <th className="px-2 py-2">{t('apiKeys.col.name', { defaultValue: 'Name' })}</th>
                 <th className="px-2 py-2">{t('apiKeys.col.scopes', { defaultValue: 'Scopes' })}</th>
                 <th className="px-2 py-2">
@@ -210,7 +215,7 @@ export function ApiKeysManager({ projectId }: { projectId: string }) {
                 <tr
                   key={k.id}
                   data-testid="api-keys-row"
-                  className="border-b border-slate-100 hover:bg-slate-50"
+                  className="border-b border-slate-100 dark:border-lx-line hover:bg-slate-50 dark:hover:bg-lx-surface-hover"
                 >
                   <td data-testid="api-key-name" className="px-2 py-2 font-medium">
                     {k.name}
@@ -221,13 +226,13 @@ export function ApiKeysManager({ projectId }: { projectId: string }) {
                         <span
                           key={s}
                           data-testid="scopes-chip"
-                          className="rounded bg-slate-100 px-2 py-0.5 text-xs"
+                          className="rounded bg-slate-100 dark:bg-lx-surface-subtle px-2 py-0.5 text-xs"
                         >
                           {s}
                         </span>
                       ))}
                       {k.scopes.length > 3 && (
-                        <span className="rounded bg-slate-100 px-2 py-0.5 text-xs">
+                        <span className="rounded bg-slate-100 dark:bg-lx-surface-subtle px-2 py-0.5 text-xs">
                           +{k.scopes.length - 3}
                         </span>
                       )}
@@ -236,15 +241,15 @@ export function ApiKeysManager({ projectId }: { projectId: string }) {
                   <td className="px-2 py-2 font-mono text-xs" data-testid="key-preview">
                     {k.keyPreview || '—'}
                   </td>
-                  <td className="px-2 py-2 text-xs text-slate-500">
+                  <td className="px-2 py-2 text-xs text-slate-500 dark:text-slate-400">
                     {new Date(k.createdAt).toLocaleDateString()}
                   </td>
-                  <td className="px-2 py-2 text-xs text-slate-500">
+                  <td className="px-2 py-2 text-xs text-slate-500 dark:text-slate-400">
                     {k.expiresAt
                       ? new Date(k.expiresAt).toLocaleDateString()
                       : t('apiKeys.never', { defaultValue: 'Never' })}
                   </td>
-                  <td className="px-2 py-2 text-xs text-slate-500">
+                  <td className="px-2 py-2 text-xs text-slate-500 dark:text-slate-400">
                     {k.lastUsedAt
                       ? new Date(k.lastUsedAt).toLocaleDateString()
                       : t('apiKeys.never', { defaultValue: 'Never' })}
@@ -255,7 +260,7 @@ export function ApiKeysManager({ projectId }: { projectId: string }) {
                         setRevokeTarget(k);
                         setConfirmRevoke(false);
                       }}
-                      className="text-xs text-rose-600 hover:underline"
+                      className="text-xs text-rose-600 dark:text-rose-300 hover:underline"
                     >
                       Revoke
                     </button>
@@ -274,7 +279,7 @@ export function ApiKeysManager({ projectId }: { projectId: string }) {
             data-testid="create-key-dialog"
             role="dialog"
             aria-modal
-            className="w-full max-w-lg rounded-xl bg-white p-6 shadow-xl"
+            className="w-full max-w-lg rounded-xl bg-white dark:bg-lx-surface p-6 shadow-xl"
           >
             {secret ? (
               <div>
@@ -283,7 +288,7 @@ export function ApiKeysManager({ projectId }: { projectId: string }) {
                 </h3>
                 <div
                   data-testid="secret-display"
-                  className="mt-4 rounded-lg border border-amber-200 bg-amber-50 p-3 font-mono text-sm break-all"
+                  className="mt-4 rounded-lg border border-amber-200 dark:border-amber-800/60 bg-amber-50 dark:bg-amber-950/40 p-3 font-mono text-sm break-all"
                 >
                   {secret}
                 </div>
@@ -291,12 +296,12 @@ export function ApiKeysManager({ projectId }: { projectId: string }) {
                   <button
                     data-testid="copy-secret"
                     onClick={() => navigator.clipboard?.writeText(secret)}
-                    className="rounded-lg border border-slate-200 px-3 py-1.5 text-sm"
+                    className="rounded-lg border border-slate-200 dark:border-lx-line px-3 py-1.5 text-sm"
                   >
                     {t('apiKeys.secret.copy', { defaultValue: 'Copy' })}
                   </button>
                 </div>
-                <p className="mt-3 text-sm text-amber-700">
+                <p className="mt-3 text-sm text-amber-700 dark:text-amber-300">
                   {t('apiKeys.secret.warning', {
                     defaultValue:
                       "This secret is shown only once. Copy it now — you won't be able to see it again.",
@@ -321,18 +326,18 @@ export function ApiKeysManager({ projectId }: { projectId: string }) {
                 </h3>
                 <div className="mt-4 space-y-4">
                   <label className="block">
-                    <span className="block text-sm font-medium text-slate-700">
+                    <span className="block text-sm font-medium text-slate-700 dark:text-slate-200">
                       {t('apiKeys.dialog.name', { defaultValue: 'Name' })}
                     </span>
                     <input
                       value={name}
                       onChange={(e) => setName(e.target.value)}
                       maxLength={64}
-                      className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
+                      className="mt-1 w-full rounded-lg border border-slate-300 dark:border-lx-line-strong px-3 py-2 text-sm"
                     />
                   </label>
                   <div>
-                    <span className="block text-sm font-medium text-slate-700">
+                    <span className="block text-sm font-medium text-slate-700 dark:text-slate-200">
                       {t('apiKeys.dialog.scopes', { defaultValue: 'Scopes' })}
                     </span>
                     <div className="mt-2 grid grid-cols-2 gap-2">
@@ -352,7 +357,7 @@ export function ApiKeysManager({ projectId }: { projectId: string }) {
                       ))}
                     </div>
                     {scopes.length === 0 && (
-                      <p className="mt-1 text-xs text-red-600">
+                      <p className="mt-1 text-xs text-red-600 dark:text-red-300">
                         {t('apiKeys.dialog.scopesRequired', {
                           defaultValue: 'Select at least one scope',
                         })}
@@ -361,13 +366,13 @@ export function ApiKeysManager({ projectId }: { projectId: string }) {
                     <button
                       type="button"
                       onClick={() => setScopes([...SCOPES])}
-                      className="mt-2 text-xs text-sky-700 hover:underline"
+                      className="mt-2 text-xs text-sky-700 dark:text-sky-300 hover:underline"
                     >
                       {t('apiKeys.dialog.selectAll', { defaultValue: 'Select all' })}
                     </button>
                   </div>
                   <div>
-                    <span className="block text-sm font-medium text-slate-700">
+                    <span className="block text-sm font-medium text-slate-700 dark:text-slate-200">
                       {t('apiKeys.dialog.expiration', { defaultValue: 'Expiration' })}
                     </span>
                     <div className="mt-2 flex flex-wrap gap-2">
@@ -376,7 +381,7 @@ export function ApiKeysManager({ projectId }: { projectId: string }) {
                           key={p}
                           data-testid="expiration-preset"
                           onClick={() => setExpiration(p)}
-                          className={`rounded-lg border px-3 py-1.5 text-xs ${expiration === p ? 'border-sky-500 bg-sky-50 text-sky-700' : 'border-slate-200 text-slate-600'}`}
+                          className={`rounded-lg border px-3 py-1.5 text-xs ${expiration === p ? 'border-sky-500 bg-sky-50 dark:bg-sky-950/40 text-sky-700 dark:text-sky-300' : 'border-slate-200 dark:border-lx-line text-slate-600 dark:text-slate-300'}`}
                         >
                           {p === 'never'
                             ? t('apiKeys.never', { defaultValue: 'Never' })
@@ -392,26 +397,26 @@ export function ApiKeysManager({ projectId }: { projectId: string }) {
                         type="date"
                         value={customDate}
                         onChange={(e) => setCustomDate(e.target.value)}
-                        className="mt-2 rounded-lg border border-slate-300 px-3 py-2 text-sm"
+                        className="mt-2 rounded-lg border border-slate-300 dark:border-lx-line-strong px-3 py-2 text-sm"
                       />
                     )}
                   </div>
                   <label className="block">
-                    <span className="block text-sm font-medium text-slate-700">
+                    <span className="block text-sm font-medium text-slate-700 dark:text-slate-200">
                       {t('apiKeys.dialog.description', { defaultValue: 'Description (optional)' })}
                     </span>
                     <textarea
                       value={description}
                       onChange={(e) => setDescription(e.target.value)}
                       maxLength={280}
-                      className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
+                      className="mt-1 w-full rounded-lg border border-slate-300 dark:border-lx-line-strong px-3 py-2 text-sm"
                     />
                   </label>
                 </div>
                 <div className="mt-6 flex justify-end gap-2">
                   <button
                     onClick={() => setCreateOpen(false)}
-                    className="rounded-lg border border-slate-200 px-4 py-2 text-sm text-slate-600"
+                    className="rounded-lg border border-slate-200 dark:border-lx-line px-4 py-2 text-sm text-slate-600 dark:text-slate-300"
                   >
                     {t('projectSettings.cancel', { defaultValue: 'Cancel' })}
                   </button>
@@ -436,12 +441,12 @@ export function ApiKeysManager({ projectId }: { projectId: string }) {
             data-testid="revoke-dialog"
             role="dialog"
             aria-modal
-            className="w-full max-w-md rounded-xl bg-white p-6 shadow-xl"
+            className="w-full max-w-md rounded-xl bg-white dark:bg-lx-surface p-6 shadow-xl"
           >
             <h3 className="text-lg font-semibold">
               {t('apiKeys.revoke.title', { defaultValue: 'Revoke API key?' })}
             </h3>
-            <p className="mt-2 text-sm text-slate-600">
+            <p className="mt-2 text-sm text-slate-600 dark:text-slate-300">
               {t('apiKeys.revoke.body', {
                 defaultValue: `Revoking '${revokeTarget.name}' immediately disables it. This cannot be undone.`,
               })}
@@ -463,7 +468,7 @@ export function ApiKeysManager({ projectId }: { projectId: string }) {
                   setRevokeTarget(null);
                   setConfirmRevoke(false);
                 }}
-                className="rounded-lg border border-slate-200 px-4 py-2 text-sm text-slate-600"
+                className="rounded-lg border border-slate-200 dark:border-lx-line px-4 py-2 text-sm text-slate-600 dark:text-slate-300"
               >
                 Cancel
               </button>

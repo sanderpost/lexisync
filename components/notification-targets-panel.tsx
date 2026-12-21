@@ -178,32 +178,38 @@ export function NotificationTargetsPanel() {
 
   const full = data ? data.targets.length >= data.max : false;
   const input =
-    'mt-1 block w-full rounded-lg border border-slate-300 px-3 py-2 text-sm outline-none focus:border-sky-400 focus:ring-2 focus:ring-lx-accent-soft';
+    'mt-1 block w-full rounded-lg border border-slate-300 dark:border-lx-line-strong px-3 py-2 text-sm outline-none focus:border-sky-400 focus:ring-2 focus:ring-lx-accent-soft';
 
   return (
     <section
       data-testid="notification-targets"
       aria-labelledby="notification-targets-title"
-      className="mt-6 rounded-xl border border-lx-line bg-white p-4 shadow-sm sm:p-6"
+      className="mt-6 rounded-xl border border-lx-line bg-white dark:bg-lx-surface p-4 shadow-sm sm:p-6"
     >
       <h2 id="notification-targets-title" className="mb-1 font-semibold text-lx-ink">
         {t('notifications.targets.title')}
       </h2>
-      <p className="mb-4 text-sm text-slate-600">{t('notifications.targets.intro')}</p>
+      <p className="mb-4 text-sm text-slate-600 dark:text-slate-300">
+        {t('notifications.targets.intro')}
+      </p>
 
       {loadFailed && (
-        <p role="alert" className="text-sm text-red-700">
+        <p role="alert" className="text-sm text-red-700 dark:text-red-300">
           {t('notifications.targets.loadFailed')}
         </p>
       )}
       {!data && !loadFailed && (
-        <p className="text-sm text-slate-600">{t('notifications.targets.loading')}</p>
+        <p className="text-sm text-slate-600 dark:text-slate-300">
+          {t('notifications.targets.loading')}
+        </p>
       )}
 
       {data && (
         <>
           {data.targets.length === 0 ? (
-            <p className="text-sm text-slate-600">{t('notifications.targets.empty')}</p>
+            <p className="text-sm text-slate-600 dark:text-slate-300">
+              {t('notifications.targets.empty')}
+            </p>
           ) : (
             <ul aria-label={t('notifications.targets.list')} className="space-y-3">
               {data.targets.map((target) => (
@@ -215,7 +221,7 @@ export function NotificationTargetsPanel() {
                   <div className="flex flex-wrap items-center justify-between gap-2">
                     <div>
                       <span className="font-medium text-lx-ink">{target.name}</span>{' '}
-                      <span className="text-slate-600">
+                      <span className="text-slate-600 dark:text-slate-300">
                         {t(
                           target.type === 'slack'
                             ? 'notifications.targets.typeSlack'
@@ -225,7 +231,7 @@ export function NotificationTargetsPanel() {
                         {t('notifications.targets.host', { host: target.host })}
                       </span>
                     </div>
-                    <label className="flex items-center gap-2 text-slate-700">
+                    <label className="flex items-center gap-2 text-slate-700 dark:text-slate-200">
                       <input
                         type="checkbox"
                         data-testid={'target-enabled-' + target.id}
@@ -235,12 +241,12 @@ export function NotificationTargetsPanel() {
                       {t('notifications.targets.enabled')}
                     </label>
                   </div>
-                  <p className="mt-1 text-slate-600">
+                  <p className="mt-1 text-slate-600 dark:text-slate-300">
                     {target.events
                       .map((ev) => t('notifications.targets.' + (EVENT_KEYS[ev] ?? 'eventJobDone')))
                       .join(', ')}
                   </p>
-                  <p className="mt-1 text-slate-600">
+                  <p className="mt-1 text-slate-600 dark:text-slate-300">
                     {target.lastDelivery
                       ? target.lastDelivery.ok
                         ? t('notifications.targets.lastOk', { when: when(target.lastDelivery.at) })
@@ -264,7 +270,7 @@ export function NotificationTargetsPanel() {
                     </button>
                     {confirming === target.id ? (
                       <>
-                        <span role="alert" className="self-center text-red-800">
+                        <span role="alert" className="self-center text-red-800 dark:text-red-300">
                           {t('notifications.targets.removeConfirm', { name: target.name })}
                         </span>
                         <button
@@ -288,7 +294,7 @@ export function NotificationTargetsPanel() {
                         type="button"
                         data-testid={'target-remove-' + target.id}
                         onClick={() => setConfirming(target.id)}
-                        className="rounded-lg border border-red-200 px-3 py-1.5 text-sm text-red-800"
+                        className="rounded-lg border border-red-200 dark:border-red-800/60 px-3 py-1.5 text-sm text-red-800 dark:text-red-300"
                       >
                         {t('notifications.targets.remove')}
                       </button>
@@ -304,7 +310,10 @@ export function NotificationTargetsPanel() {
               role={message.kind === 'error' ? 'alert' : 'status'}
               aria-live="polite"
               className={
-                'mt-3 text-sm ' + (message.kind === 'error' ? 'text-red-700' : 'text-emerald-700')
+                'mt-3 text-sm ' +
+                (message.kind === 'error'
+                  ? 'text-red-700 dark:text-red-300'
+                  : 'text-emerald-700 dark:text-emerald-300')
               }
             >
               {message.text}
@@ -313,7 +322,7 @@ export function NotificationTargetsPanel() {
 
           <form onSubmit={add} className="mt-5 space-y-3 border-t border-lx-line pt-4">
             <h3 className="text-sm font-semibold text-lx-ink">{t('notifications.targets.add')}</h3>
-            <label className="block text-sm font-medium text-slate-700">
+            <label className="block text-sm font-medium text-slate-700 dark:text-slate-200">
               {t('notifications.targets.type')}
               <select
                 data-testid="target-type"
@@ -325,7 +334,7 @@ export function NotificationTargetsPanel() {
                 <option value="teams">{t('notifications.targets.typeTeams')}</option>
               </select>
             </label>
-            <label className="block text-sm font-medium text-slate-700">
+            <label className="block text-sm font-medium text-slate-700 dark:text-slate-200">
               {t('notifications.targets.name')}
               <input
                 data-testid="target-name"
@@ -337,7 +346,7 @@ export function NotificationTargetsPanel() {
               />
             </label>
             <div>
-              <label className="block text-sm font-medium text-slate-700">
+              <label className="block text-sm font-medium text-slate-700 dark:text-slate-200">
                 {t('notifications.targets.url')}
                 <input
                   data-testid="target-url"
@@ -350,7 +359,7 @@ export function NotificationTargetsPanel() {
                   className={input}
                 />
               </label>
-              <p id="target-url-help" className="mt-1 text-xs text-slate-600">
+              <p id="target-url-help" className="mt-1 text-xs text-slate-600 dark:text-slate-300">
                 {t(
                   type === 'slack'
                     ? 'notifications.targets.urlHelpSlack'
@@ -360,12 +369,15 @@ export function NotificationTargetsPanel() {
               </p>
             </div>
             <fieldset>
-              <legend className="text-sm font-medium text-slate-700">
+              <legend className="text-sm font-medium text-slate-700 dark:text-slate-200">
                 {t('notifications.targets.events')}
               </legend>
               <div className="mt-1 flex flex-wrap gap-x-4 gap-y-1">
                 {data.events.map((ev) => (
-                  <label key={ev} className="flex items-center gap-2 text-sm text-slate-700">
+                  <label
+                    key={ev}
+                    className="flex items-center gap-2 text-sm text-slate-700 dark:text-slate-200"
+                  >
                     <input
                       type="checkbox"
                       data-testid={'target-event-' + ev}
@@ -390,7 +402,7 @@ export function NotificationTargetsPanel() {
               {busy ? t('notifications.targets.submitting') : t('notifications.targets.submit')}
             </button>
             {full && (
-              <p className="text-sm text-slate-600">
+              <p className="text-sm text-slate-600 dark:text-slate-300">
                 {t('notifications.targets.errors.limit_reached')}
               </p>
             )}

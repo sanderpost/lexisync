@@ -463,7 +463,7 @@ export function ProjectQualityPanel({
           <h2 id="quality-heading" className="text-lg font-semibold text-lx-ink">
             {t('quality.title', { defaultValue: 'Quality & review' })}
           </h2>
-          <p className="text-sm text-slate-500">
+          <p className="text-sm text-slate-500 dark:text-slate-400">
             {t('quality.subtitle', {
               defaultValue:
                 'Deterministic checks, review-lite, publication gates, bulk actions, and webhooks.',
@@ -485,7 +485,7 @@ export function ProjectQualityPanel({
             type="button"
             disabled={busy}
             onClick={() => void runCheck('production')}
-            className="rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-800 disabled:opacity-40"
+            className="rounded-lg border border-slate-300 dark:border-lx-line-strong bg-white dark:bg-lx-surface px-3 py-2 text-sm text-slate-800 dark:text-lx-ink disabled:opacity-40"
           >
             {t('quality.checkProduction', { defaultValue: 'Check as production' })}
           </button>
@@ -493,7 +493,7 @@ export function ProjectQualityPanel({
             type="button"
             disabled={busy}
             onClick={() => void refresh()}
-            className="rounded-lg border border-lx-line px-3 py-2 text-sm text-slate-700"
+            className="rounded-lg border border-lx-line px-3 py-2 text-sm text-slate-700 dark:text-slate-200"
           >
             {t('quality.refresh', { defaultValue: 'Refresh' })}
           </button>
@@ -501,15 +501,19 @@ export function ProjectQualityPanel({
       </div>
 
       {(msg || error) && (
-        <p className={`text-sm ${error ? 'text-red-600' : 'text-emerald-700'}`}>{error || msg}</p>
+        <p
+          className={`text-sm ${error ? 'text-red-600 dark:text-red-300' : 'text-emerald-700 dark:text-emerald-300'}`}
+        >
+          {error || msg}
+        </p>
       )}
 
       {checkReport && (
         <div
           className={`rounded-xl border p-4 text-sm ${
             checkReport.ready
-              ? 'border-emerald-200 bg-emerald-50 text-emerald-900'
-              : 'border-amber-200 bg-amber-50 text-amber-950'
+              ? 'border-emerald-200 dark:border-emerald-800/60 bg-emerald-50 dark:bg-emerald-950/40 text-emerald-900 dark:text-emerald-200'
+              : 'border-amber-200 dark:border-amber-800/60 bg-amber-50 dark:bg-amber-950/40 text-amber-950'
           }`}
         >
           <div className="font-medium">
@@ -543,7 +547,7 @@ export function ProjectQualityPanel({
             className={`shrink-0 border-b-2 px-3 py-2 text-sm font-medium -mb-px ${
               sub === id
                 ? 'border-lx-accent text-lx-accent'
-                : 'border-transparent text-slate-500 hover:text-slate-800'
+                : 'border-transparent text-slate-500 dark:text-slate-400 hover:text-slate-800 dark:hover:text-lx-ink'
             }`}
           >
             {label}
@@ -554,13 +558,13 @@ export function ProjectQualityPanel({
       {/* ── Readiness ── */}
       {sub === 'status' && (
         <div className="space-y-6">
-          <section className="rounded-xl border border-lx-line bg-white p-4 sm:p-6">
+          <section className="rounded-xl border border-lx-line bg-white dark:bg-lx-surface p-4 sm:p-6">
             <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
               <div>
                 <h3 className="font-semibold text-lx-ink">
                   {t('quality.readinessTitle', { defaultValue: 'Per-language readiness' })}
                 </h3>
-                <p className="text-sm text-slate-500">
+                <p className="text-sm text-slate-500 dark:text-slate-400">
                   {status
                     ? t('quality.refLang', {
                         defaultValue: 'Reference: {{lng}} · overall {{ready}}',
@@ -572,13 +576,13 @@ export function ProjectQualityPanel({
               </div>
             </div>
             {!status ? (
-              <p className="text-sm text-slate-500">
+              <p className="text-sm text-slate-500 dark:text-slate-400">
                 {t('quality.loading', { defaultValue: 'Loading…' })}
               </p>
             ) : (
               <div className="overflow-x-auto">
                 <table className="w-full min-w-[40rem] text-sm">
-                  <thead className="text-left text-slate-500">
+                  <thead className="text-left text-slate-500 dark:text-slate-400">
                     <tr>
                       <th className="pb-2 font-medium">
                         {t('quality.col.lang', { defaultValue: 'Language' })}
@@ -605,11 +609,14 @@ export function ProjectQualityPanel({
                   </thead>
                   <tbody>
                     {status.languages.map((l) => (
-                      <tr key={l.language} className="border-t border-slate-100">
+                      <tr
+                        key={l.language}
+                        className="border-t border-slate-100 dark:border-lx-line"
+                      >
                         <td className="py-2 font-mono text-xs">
                           {l.language}
                           {l.isReference ? (
-                            <span className="ml-1 rounded bg-slate-100 px-1 text-[10px] text-lx-ink-muted">
+                            <span className="ml-1 rounded bg-slate-100 dark:bg-lx-surface-subtle px-1 text-[10px] text-lx-ink-muted">
                               ref
                             </span>
                           ) : null}
@@ -625,8 +632,8 @@ export function ProjectQualityPanel({
                           <span
                             className={`rounded px-1.5 py-0.5 text-[11px] font-medium ${
                               l.ready
-                                ? 'bg-emerald-50 text-emerald-800'
-                                : 'bg-amber-50 text-amber-900'
+                                ? 'bg-emerald-50 dark:bg-emerald-950/40 text-emerald-800 dark:text-emerald-300'
+                                : 'bg-amber-50 dark:bg-amber-950/40 text-amber-900 dark:text-amber-200'
                             }`}
                           >
                             {l.ready ? 'ready' : 'blocked'}
@@ -640,20 +647,20 @@ export function ProjectQualityPanel({
             )}
           </section>
 
-          <section className="rounded-xl border border-lx-line bg-white p-4 sm:p-6">
+          <section className="rounded-xl border border-lx-line bg-white dark:bg-lx-surface p-4 sm:p-6">
             <h3 className="mb-1 font-semibold text-lx-ink">
               {t('quality.bulkTitle', { defaultValue: 'Bulk operations' })}
             </h3>
-            <p className="mb-4 text-sm text-slate-500">
+            <p className="mb-4 text-sm text-slate-500 dark:text-slate-400">
               {t('quality.bulkSub', {
                 defaultValue: 'Apply review actions to filtered sets (max 500).',
               })}
             </p>
             <div className="flex flex-wrap items-end gap-3">
-              <label className="text-xs text-slate-500">
+              <label className="text-xs text-slate-500 dark:text-slate-400">
                 {t('quality.filterLang', { defaultValue: 'Language' })}
                 <select
-                  className="mt-1 block rounded-lg border border-slate-300 px-2 py-2 text-sm"
+                  className="mt-1 block rounded-lg border border-slate-300 dark:border-lx-line-strong px-2 py-2 text-sm"
                   value={bulkLang}
                   onChange={(e) => setBulkLang(e.target.value)}
                 >
@@ -665,10 +672,10 @@ export function ProjectQualityPanel({
                   ))}
                 </select>
               </label>
-              <label className="text-xs text-slate-500">
+              <label className="text-xs text-slate-500 dark:text-slate-400">
                 {t('quality.filterOrigin', { defaultValue: 'Origin' })}
                 <select
-                  className="mt-1 block rounded-lg border border-slate-300 px-2 py-2 text-sm"
+                  className="mt-1 block rounded-lg border border-slate-300 dark:border-lx-line-strong px-2 py-2 text-sm"
                   value={bulkOrigin}
                   onChange={(e) => setBulkOrigin(e.target.value)}
                 >
@@ -692,7 +699,7 @@ export function ProjectQualityPanel({
                 type="button"
                 disabled={busy}
                 onClick={() => void bulk('reject')}
-                className="rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-800 disabled:opacity-40"
+                className="rounded-lg border border-red-200 dark:border-red-800/60 bg-red-50 dark:bg-red-950/40 px-3 py-2 text-sm text-red-800 dark:text-red-300 disabled:opacity-40"
               >
                 {t('quality.bulkReject', { defaultValue: 'Reject matching' })}
               </button>
@@ -700,7 +707,7 @@ export function ProjectQualityPanel({
                 type="button"
                 disabled={busy}
                 onClick={() => void bulk('reopen')}
-                className="rounded-lg border border-slate-300 px-3 py-2 text-sm text-slate-800 disabled:opacity-40"
+                className="rounded-lg border border-slate-300 dark:border-lx-line-strong px-3 py-2 text-sm text-slate-800 dark:text-lx-ink disabled:opacity-40"
               >
                 {t('quality.bulkReopen', { defaultValue: 'Reopen matching' })}
               </button>
@@ -711,12 +718,12 @@ export function ProjectQualityPanel({
 
       {/* ── Issues ── */}
       {sub === 'issues' && (
-        <section className="rounded-xl border border-lx-line bg-white p-4 sm:p-6">
+        <section className="rounded-xl border border-lx-line bg-white dark:bg-lx-surface p-4 sm:p-6">
           <div className="mb-4 flex flex-wrap items-end gap-3">
-            <label className="text-xs text-slate-500">
+            <label className="text-xs text-slate-500 dark:text-slate-400">
               Status
               <select
-                className="mt-1 block rounded-lg border border-slate-300 px-2 py-2 text-sm"
+                className="mt-1 block rounded-lg border border-slate-300 dark:border-lx-line-strong px-2 py-2 text-sm"
                 value={issueFilters.status}
                 onChange={(e) => setIssueFilters((f) => ({ ...f, status: e.target.value }))}
               >
@@ -726,10 +733,10 @@ export function ProjectQualityPanel({
                 <option value="all">all</option>
               </select>
             </label>
-            <label className="text-xs text-slate-500">
+            <label className="text-xs text-slate-500 dark:text-slate-400">
               Severity
               <select
-                className="mt-1 block rounded-lg border border-slate-300 px-2 py-2 text-sm"
+                className="mt-1 block rounded-lg border border-slate-300 dark:border-lx-line-strong px-2 py-2 text-sm"
                 value={issueFilters.severity}
                 onChange={(e) => setIssueFilters((f) => ({ ...f, severity: e.target.value }))}
               >
@@ -739,10 +746,10 @@ export function ProjectQualityPanel({
                 <option value="info">info</option>
               </select>
             </label>
-            <label className="text-xs text-slate-500">
+            <label className="text-xs text-slate-500 dark:text-slate-400">
               Language
               <select
-                className="mt-1 block rounded-lg border border-slate-300 px-2 py-2 text-sm"
+                className="mt-1 block rounded-lg border border-slate-300 dark:border-lx-line-strong px-2 py-2 text-sm"
                 value={issueFilters.language}
                 onChange={(e) => setIssueFilters((f) => ({ ...f, language: e.target.value }))}
               >
@@ -754,10 +761,10 @@ export function ProjectQualityPanel({
                 ))}
               </select>
             </label>
-            <label className="text-xs text-slate-500">
+            <label className="text-xs text-slate-500 dark:text-slate-400">
               Code
               <select
-                className="mt-1 block rounded-lg border border-slate-300 px-2 py-2 text-sm"
+                className="mt-1 block rounded-lg border border-slate-300 dark:border-lx-line-strong px-2 py-2 text-sm"
                 value={issueFilters.code}
                 onChange={(e) => setIssueFilters((f) => ({ ...f, code: e.target.value }))}
               >
@@ -773,20 +780,20 @@ export function ProjectQualityPanel({
               type="button"
               disabled={busy}
               onClick={() => void loadIssues()}
-              className="rounded-lg border border-slate-300 px-3 py-2 text-sm"
+              className="rounded-lg border border-slate-300 dark:border-lx-line-strong px-3 py-2 text-sm"
             >
               {t('quality.applyFilters', { defaultValue: 'Apply filters' })}
             </button>
           </div>
 
           {!issues.length ? (
-            <p className="text-sm text-slate-500">
+            <p className="text-sm text-slate-500 dark:text-slate-400">
               {t('quality.noIssues', { defaultValue: 'No issues match. Run check to refresh.' })}
             </p>
           ) : (
             <div className="overflow-x-auto">
               <table className="w-full min-w-[48rem] text-sm">
-                <thead className="text-left text-slate-500">
+                <thead className="text-left text-slate-500 dark:text-slate-400">
                   <tr>
                     <th className="pb-2 font-medium">Sev</th>
                     <th className="pb-2 font-medium">Code</th>
@@ -798,15 +805,18 @@ export function ProjectQualityPanel({
                 </thead>
                 <tbody>
                   {issues.map((i) => (
-                    <tr key={i.id} className="border-t border-slate-100 align-top">
+                    <tr
+                      key={i.id}
+                      className="border-t border-slate-100 dark:border-lx-line align-top"
+                    >
                       <td className="py-2">
                         <span
                           className={`rounded px-1.5 py-0.5 text-[11px] font-medium ${
                             i.severity === 'error'
-                              ? 'bg-red-50 text-red-700'
+                              ? 'bg-red-50 dark:bg-red-950/40 text-red-700 dark:text-red-300'
                               : i.severity === 'warning'
-                                ? 'bg-amber-50 text-amber-800'
-                                : 'bg-slate-100 text-lx-ink-muted'
+                                ? 'bg-amber-50 dark:bg-amber-950/40 text-amber-800 dark:text-amber-300'
+                                : 'bg-slate-100 dark:bg-lx-surface-subtle text-lx-ink-muted'
                           }`}
                         >
                           {i.severity}
@@ -836,7 +846,7 @@ export function ProjectQualityPanel({
                                     languageCode: i.languageCode,
                                   })
                                 }
-                                className="rounded border border-emerald-200 bg-emerald-50 px-2 py-0.5 text-[11px] text-emerald-900"
+                                className="rounded border border-emerald-200 dark:border-emerald-800/60 bg-emerald-50 dark:bg-emerald-950/40 px-2 py-0.5 text-[11px] text-emerald-900 dark:text-emerald-200"
                               >
                                 Approve
                               </button>
@@ -849,7 +859,7 @@ export function ProjectQualityPanel({
                                     languageCode: i.languageCode,
                                   })
                                 }
-                                className="rounded border border-red-200 bg-red-50 px-2 py-0.5 text-[11px] text-red-800"
+                                className="rounded border border-red-200 dark:border-red-800/60 bg-red-50 dark:bg-red-950/40 px-2 py-0.5 text-[11px] text-red-800 dark:text-red-300"
                               >
                                 Reject
                               </button>
@@ -861,7 +871,7 @@ export function ProjectQualityPanel({
                                 type="button"
                                 disabled={busy}
                                 onClick={() => void setIssueStatus(i.id, 'resolved')}
-                                className="rounded border border-lx-line px-2 py-0.5 text-[11px] text-slate-700"
+                                className="rounded border border-lx-line px-2 py-0.5 text-[11px] text-slate-700 dark:text-slate-200"
                               >
                                 Resolve
                               </button>
@@ -869,7 +879,7 @@ export function ProjectQualityPanel({
                                 type="button"
                                 disabled={busy}
                                 onClick={() => void setIssueStatus(i.id, 'ignored')}
-                                className="rounded border border-lx-line px-2 py-0.5 text-[11px] text-slate-500"
+                                className="rounded border border-lx-line px-2 py-0.5 text-[11px] text-slate-500 dark:text-slate-400"
                               >
                                 Ignore
                               </button>
@@ -880,7 +890,7 @@ export function ProjectQualityPanel({
                               type="button"
                               disabled={busy}
                               onClick={() => void setIssueStatus(i.id, 'open')}
-                              className="rounded border border-lx-line px-2 py-0.5 text-[11px] text-slate-700"
+                              className="rounded border border-lx-line px-2 py-0.5 text-[11px] text-slate-700 dark:text-slate-200"
                             >
                               Reopen issue
                             </button>
@@ -899,7 +909,7 @@ export function ProjectQualityPanel({
                 type="button"
                 disabled={busy || issuesLoadingMore}
                 onClick={() => void loadMoreIssues()}
-                className="rounded-lg border border-slate-300 px-4 py-2 text-sm disabled:opacity-40"
+                className="rounded-lg border border-slate-300 dark:border-lx-line-strong px-4 py-2 text-sm disabled:opacity-40"
               >
                 {issuesLoadingMore
                   ? t('quality.loading', { defaultValue: 'Loading…' })
@@ -912,20 +922,20 @@ export function ProjectQualityPanel({
 
       {/* ── Diff ── */}
       {sub === 'diff' && (
-        <section className="rounded-xl border border-lx-line bg-white p-4 sm:p-6">
+        <section className="rounded-xl border border-lx-line bg-white dark:bg-lx-surface p-4 sm:p-6">
           <h3 className="mb-1 font-semibold text-lx-ink">
             {t('quality.diffTitle', { defaultValue: 'Working copy vs published' })}
           </h3>
-          <p className="mb-4 text-sm text-slate-500">
+          <p className="mb-4 text-sm text-slate-500 dark:text-slate-400">
             {t('quality.diffSub', {
               defaultValue: 'Shows keys added, removed, or changed since a CDN version tag.',
             })}
           </p>
           <div className="mb-4 flex flex-wrap items-end gap-3">
-            <label className="text-xs text-slate-500">
+            <label className="text-xs text-slate-500 dark:text-slate-400">
               {t('quality.sinceVersion', { defaultValue: 'Since version' })}
               <input
-                className="mt-1 block rounded-lg border border-slate-300 px-3 py-2 font-mono text-sm"
+                className="mt-1 block rounded-lg border border-slate-300 dark:border-lx-line-strong px-3 py-2 font-mono text-sm"
                 value={diffSince}
                 onChange={(e) => setDiffSince(e.target.value)}
                 placeholder="production"
@@ -935,7 +945,7 @@ export function ProjectQualityPanel({
               type="button"
               disabled={busy}
               onClick={() => void runDiff()}
-              className="rounded-lg bg-lx-ink px-4 py-2 text-sm font-medium text-white disabled:opacity-40"
+              className="rounded-lg bg-lx-accent hover:bg-lx-accent-hover px-4 py-2 text-sm font-medium text-white disabled:opacity-40"
             >
               {t('quality.runDiff', { defaultValue: 'Diff' })}
             </button>
@@ -943,13 +953,13 @@ export function ProjectQualityPanel({
           {diff && (
             <div className="space-y-4">
               <div className="flex flex-wrap gap-3 text-sm">
-                <span className="rounded-lg bg-emerald-50 px-3 py-1 text-emerald-800">
+                <span className="rounded-lg bg-emerald-50 dark:bg-emerald-950/40 px-3 py-1 text-emerald-800 dark:text-emerald-300">
                   +{diff.counts.added} added
                 </span>
-                <span className="rounded-lg bg-amber-50 px-3 py-1 text-amber-900">
+                <span className="rounded-lg bg-amber-50 dark:bg-amber-950/40 px-3 py-1 text-amber-900 dark:text-amber-200">
                   ~{diff.counts.changed} changed
                 </span>
-                <span className="rounded-lg bg-red-50 px-3 py-1 text-red-800">
+                <span className="rounded-lg bg-red-50 dark:bg-red-950/40 px-3 py-1 text-red-800 dark:text-red-300">
                   −{diff.counts.removed} removed
                 </span>
               </div>
@@ -957,7 +967,7 @@ export function ProjectQualityPanel({
                 {diff.changed.slice(0, 80).map((c, idx) => (
                   <div
                     key={`c${idx}`}
-                    className="rounded border border-amber-100 bg-amber-50/50 px-2 py-1"
+                    className="rounded border border-amber-100 dark:border-amber-800/60 bg-amber-50/50 dark:bg-amber-950/40 px-2 py-1"
                   >
                     ~ {c.namespace}/{c.identifier} @{c.languageCode}
                   </div>
@@ -965,7 +975,7 @@ export function ProjectQualityPanel({
                 {diff.added.slice(0, 40).map((a, idx) => (
                   <div
                     key={`a${idx}`}
-                    className="rounded border border-emerald-100 bg-emerald-50/50 px-2 py-1"
+                    className="rounded border border-emerald-100 dark:border-emerald-800/60 bg-emerald-50/50 dark:bg-emerald-950/40 px-2 py-1"
                   >
                     + {a.namespace}/{a.identifier} @{a.languageCode}
                   </div>
@@ -973,7 +983,7 @@ export function ProjectQualityPanel({
                 {diff.removed.slice(0, 40).map((r, idx) => (
                   <div
                     key={`r${idx}`}
-                    className="rounded border border-red-100 bg-red-50/50 px-2 py-1"
+                    className="rounded border border-red-100 dark:border-red-800/60 bg-red-50/50 dark:bg-red-950/40 px-2 py-1"
                   >
                     − {r.namespace}/{r.identifier} @{r.languageCode}
                   </div>
@@ -986,12 +996,12 @@ export function ProjectQualityPanel({
 
       {/* ── Policy ── */}
       {sub === 'policy' && config && (
-        <section className="rounded-xl border border-lx-line bg-white p-4 sm:p-6 space-y-6">
+        <section className="rounded-xl border border-lx-line bg-white dark:bg-lx-surface p-4 sm:p-6 space-y-6">
           <div>
             <h3 className="font-semibold text-lx-ink">
               {t('quality.policyTitle', { defaultValue: 'Publication & review policy' })}
             </h3>
-            <p className="text-sm text-slate-500">
+            <p className="text-sm text-slate-500 dark:text-slate-400">
               {t('quality.policySub', {
                 defaultValue:
                   'Controls what blocks Publish and when approval is required. Default review mode is off.',
@@ -1000,7 +1010,7 @@ export function ProjectQualityPanel({
           </div>
 
           <div>
-            <div className="mb-2 text-sm font-medium text-slate-800">
+            <div className="mb-2 text-sm font-medium text-slate-800 dark:text-lx-ink">
               {t('quality.blockOn', { defaultValue: 'Block publish on' })}
             </div>
             <div className="flex flex-wrap gap-2">
@@ -1011,7 +1021,7 @@ export function ProjectQualityPanel({
                     key={code}
                     className={`cursor-pointer rounded-lg border px-2 py-1.5 text-xs font-mono ${
                       on
-                        ? 'border-sky-300 bg-sky-50 text-sky-900'
+                        ? 'border-sky-300 dark:border-sky-800/60 bg-sky-50 dark:bg-sky-950/40 text-sky-900 dark:text-sky-200'
                         : 'border-lx-line text-lx-ink-muted'
                     }`}
                   >
@@ -1038,10 +1048,10 @@ export function ProjectQualityPanel({
           </div>
 
           <div className="grid gap-4 sm:grid-cols-2">
-            <label className="text-sm text-slate-700">
+            <label className="text-sm text-slate-700 dark:text-slate-200">
               {t('quality.reviewMode', { defaultValue: 'Review mode' })}
               <select
-                className="mt-1 block w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
+                className="mt-1 block w-full rounded-lg border border-slate-300 dark:border-lx-line-strong px-3 py-2 text-sm"
                 value={config.review?.mode || 'off'}
                 onChange={(e) => {
                   setConfigDirty(true);
@@ -1062,10 +1072,10 @@ export function ProjectQualityPanel({
                 ))}
               </select>
             </label>
-            <label className="text-sm text-slate-700">
+            <label className="text-sm text-slate-700 dark:text-slate-200">
               {t('quality.selectedLangs', { defaultValue: 'Selected languages (mode=selected)' })}
               <input
-                className="mt-1 block w-full rounded-lg border border-slate-300 px-3 py-2 font-mono text-sm"
+                className="mt-1 block w-full rounded-lg border border-slate-300 dark:border-lx-line-strong px-3 py-2 font-mono text-sm"
                 value={(config.review?.languages || []).join(', ')}
                 onChange={(e) => {
                   setConfigDirty(true);
@@ -1078,10 +1088,10 @@ export function ProjectQualityPanel({
                 placeholder="nl, de, fr"
               />
             </label>
-            <label className="text-sm text-slate-700">
+            <label className="text-sm text-slate-700 dark:text-slate-200">
               AI-generated
               <select
-                className="mt-1 block w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
+                className="mt-1 block w-full rounded-lg border border-slate-300 dark:border-lx-line-strong px-3 py-2 text-sm"
                 value={config.review?.aiGenerated || 'required'}
                 onChange={(e) => {
                   setConfigDirty(true);
@@ -1095,10 +1105,10 @@ export function ProjectQualityPanel({
                 <option value="off">off</option>
               </select>
             </label>
-            <label className="text-sm text-slate-700">
+            <label className="text-sm text-slate-700 dark:text-slate-200">
               Human-edited
               <select
-                className="mt-1 block w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
+                className="mt-1 block w-full rounded-lg border border-slate-300 dark:border-lx-line-strong px-3 py-2 text-sm"
                 value={config.review?.humanEdited || 'optional'}
                 onChange={(e) => {
                   setConfigDirty(true);

@@ -126,13 +126,13 @@ export function OnboardingWizard({ step }: { step: number }) {
   }
 
   return (
-    <div className="min-h-screen bg-slate-50 flex flex-col">
-      <header className="bg-white border-b border-lx-line px-6 py-4">
+    <div className="min-h-screen bg-slate-50 dark:bg-lx-surface-subtle flex flex-col">
+      <header className="bg-white dark:bg-lx-surface border-b border-lx-line px-6 py-4">
         <div className="max-w-2xl mx-auto flex items-center justify-between">
           <Link href="/" className="font-bold text-lx-ink">
             LexiSync
           </Link>
-          <span className="text-sm text-slate-500">
+          <span className="text-sm text-slate-500 dark:text-slate-400">
             Step {step} of {STEPS.length}
           </span>
         </div>
@@ -148,7 +148,7 @@ export function OnboardingWizard({ step }: { step: number }) {
 
       <main className="flex-1 max-w-2xl mx-auto w-full px-6 py-12">
         {error && (
-          <div className="mb-6 p-4 bg-red-50 text-red-700 rounded-lg text-sm border border-red-100">
+          <div className="mb-6 p-4 bg-red-50 dark:bg-red-950/40 text-red-700 dark:text-red-300 rounded-lg text-sm border border-red-100 dark:border-red-800/60">
             {error}
           </div>
         )}
@@ -167,7 +167,7 @@ export function OnboardingWizard({ step }: { step: number }) {
             </label>
             <input
               id="onboarding-org-name"
-              className="w-full border border-slate-300 rounded-lg px-4 py-3 mb-2"
+              className="w-full border border-slate-300 dark:border-lx-line-strong rounded-lg px-4 py-3 mb-2"
               placeholder="Acme Inc."
               value={orgName}
               onChange={(e) => setOrgName(e.target.value)}
@@ -206,7 +206,11 @@ export function OnboardingWizard({ step }: { step: number }) {
           </>
         )}
 
-        {step === 3 && <p className="text-slate-500 text-sm">Redirecting to project setup…</p>}
+        {step === 3 && (
+          <p className="text-slate-500 dark:text-slate-400 text-sm">
+            Redirecting to project setup…
+          </p>
+        )}
 
         {step === 4 && (
           <>
@@ -219,7 +223,7 @@ export function OnboardingWizard({ step }: { step: number }) {
             </label>
             <input
               id="onboarding-project-name"
-              className="w-full border border-slate-300 rounded-lg px-4 py-3 mb-2"
+              className="w-full border border-slate-300 dark:border-lx-line-strong rounded-lg px-4 py-3 mb-2"
               value={projectName}
               onChange={(e) => setProjectName(e.target.value)}
               aria-describedby="onboarding-project-hint"
@@ -244,7 +248,7 @@ export function OnboardingWizard({ step }: { step: number }) {
             <p className="text-lx-ink-muted mb-6">
               {`Authenticate the CLI with lexisync auth <url> after creating a project key.`}
             </p>
-            <pre className="bg-slate-100 p-4 rounded-lg text-sm mb-8 overflow-x-auto">{`npm install -g lexisync
+            <pre className="bg-slate-100 dark:bg-lx-surface-subtle p-4 rounded-lg text-sm mb-8 overflow-x-auto">{`npm install -g lexisync
 # or: npx lexisync sync -p <projectId> -f ./locales/en.json -l en
 lexisync sync -p <projectId> -f ./locales/en.json -l en`}</pre>
             <button

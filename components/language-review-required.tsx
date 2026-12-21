@@ -45,7 +45,7 @@ export function LanguageReviewRequired({
 
   return (
     <section aria-labelledby={titleId} data-testid={`review-required-${code}`}>
-      <label className="flex items-start gap-2 text-sm text-slate-700">
+      <label className="flex items-start gap-2 text-sm text-slate-700 dark:text-slate-200">
         <input
           type="checkbox"
           className="mt-0.5"
@@ -56,13 +56,13 @@ export function LanguageReviewRequired({
         />
         <span>
           <span id={titleId}>{t('languages.reviewRequired')}</span>
-          <span id={hintId} className="block text-xs text-slate-600">
+          <span id={hintId} className="block text-xs text-slate-600 dark:text-slate-300">
             {t('languages.reviewRequiredHint')}
           </span>
         </span>
       </label>
       {failed && (
-        <p role="alert" className="mt-1 text-xs text-rose-700">
+        <p role="alert" className="mt-1 text-xs text-rose-700 dark:text-rose-300">
           {t('languages.reviewRequiredFailed')}
         </p>
       )}

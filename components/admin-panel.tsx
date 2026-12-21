@@ -57,9 +57,11 @@ type Overview = {
 
 function Stat({ label, value }: { label: string; value: string | number }) {
   return (
-    <div className="bg-white border border-slate-200 rounded-xl p-4">
-      <p className="text-xs font-medium text-slate-600 uppercase tracking-wide">{label}</p>
-      <p className="text-2xl font-bold text-slate-900 mt-1">{value}</p>
+    <div className="bg-white dark:bg-lx-surface border border-slate-200 dark:border-lx-line rounded-xl p-4">
+      <p className="text-xs font-medium text-slate-600 dark:text-slate-300 uppercase tracking-wide">
+        {label}
+      </p>
+      <p className="text-2xl font-bold text-slate-900 dark:text-lx-ink mt-1">{value}</p>
     </div>
   );
 }
@@ -255,8 +257,8 @@ export function AdminPanel({
   if (error && !data) {
     return (
       <div className="p-4 sm:p-6 lg:p-8">
-        <p className="mb-4 text-red-600">{error}</p>
-        <Link href="/dashboard" className="text-sm text-sky-700">
+        <p className="mb-4 text-red-600 dark:text-red-300">{error}</p>
+        <Link href="/dashboard" className="text-sm text-sky-700 dark:text-sky-300">
           ← Dashboard
         </Link>
       </div>
@@ -265,7 +267,7 @@ export function AdminPanel({
 
   if (!data) {
     return (
-      <div className="p-4 text-slate-600 sm:p-6 lg:p-8">
+      <div className="p-4 text-slate-600 dark:text-slate-300 sm:p-6 lg:p-8">
         {t('admin.loading', { defaultValue: 'Loading admin…' })}
       </div>
     );
@@ -484,13 +486,13 @@ export function AdminPanel({
   return (
     <div className="mx-auto w-full max-w-6xl p-4 sm:p-6 lg:p-8">
       <div className="mb-6">
-        <Link href="/dashboard" className="text-sm text-sky-700">
+        <Link href="/dashboard" className="text-sm text-sky-700 dark:text-sky-300">
           ← {t('admin.backToDashboard', { defaultValue: 'Dashboard' })}
         </Link>
-        <h1 className="mt-2 text-2xl font-bold text-slate-900 sm:text-3xl">
+        <h1 className="mt-2 text-2xl font-bold text-slate-900 dark:text-lx-ink sm:text-3xl">
           {t('admin.title', { defaultValue: 'Platform admin' })}
         </h1>
-        <p className="mt-1 text-sm text-slate-600">
+        <p className="mt-1 text-sm text-slate-600 dark:text-slate-300">
           {t('admin.header.signedInAs', {
             defaultValue: 'Signed in as {{email}} · root operator',
             email: data.admin.email,
@@ -498,9 +500,9 @@ export function AdminPanel({
         </p>
       </div>
 
-      {error && <p className="mb-4 text-sm text-red-600">{error}</p>}
+      {error && <p className="mb-4 text-sm text-red-600 dark:text-red-300">{error}</p>}
 
-      <div className="-mx-1 mb-6 flex gap-1 overflow-x-auto border-b border-slate-200 px-1 sm:gap-2">
+      <div className="-mx-1 mb-6 flex gap-1 overflow-x-auto border-b border-slate-200 dark:border-lx-line px-1 sm:gap-2">
         {(
           [
             ['stats', t('admin.tabs.overview', { defaultValue: 'Overview' })],
@@ -526,8 +528,8 @@ export function AdminPanel({
             }}
             className={`-mb-px shrink-0 px-3 py-2 text-sm font-medium border-b-2 sm:px-4 ${
               tab === id
-                ? 'border-sky-600 text-sky-700'
-                : 'border-transparent text-slate-600 hover:text-slate-800'
+                ? 'border-sky-600 text-sky-700 dark:text-sky-300'
+                : 'border-transparent text-slate-600 dark:text-slate-300 hover:text-slate-800 dark:hover:text-lx-ink'
             }`}
           >
             {label}
@@ -587,12 +589,12 @@ export function AdminPanel({
             />
           </div>
 
-          <section className="rounded-xl border border-slate-200 bg-white p-4 sm:p-6">
-            <h2 className="mb-3 font-semibold text-slate-900">
+          <section className="rounded-xl border border-slate-200 dark:border-lx-line bg-white dark:bg-lx-surface p-4 sm:p-6">
+            <h2 className="mb-3 font-semibold text-slate-900 dark:text-lx-ink">
               {t('admin.cdn.title', { defaultValue: 'CDN downloads (14 days)' })}
             </h2>
             {data.cdnByDay.length === 0 ? (
-              <p className="text-sm text-slate-600">
+              <p className="text-sm text-slate-600 dark:text-slate-300">
                 {t('admin.cdn.empty', { defaultValue: 'No CDN traffic yet.' })}
               </p>
             ) : (
@@ -602,10 +604,10 @@ export function AdminPanel({
                   const pct = Math.round((d.hits / max) * 100);
                   return (
                     <div key={d.day} className="flex items-center gap-3 text-sm">
-                      <span className="w-24 shrink-0 font-mono text-xs text-slate-600">
+                      <span className="w-24 shrink-0 font-mono text-xs text-slate-600 dark:text-slate-300">
                         {d.day}
                       </span>
-                      <div className="h-2 min-w-0 flex-1 overflow-hidden rounded-full bg-slate-100">
+                      <div className="h-2 min-w-0 flex-1 overflow-hidden rounded-full bg-slate-100 dark:bg-lx-surface-subtle">
                         <div className="h-full bg-sky-500" style={{ width: `${pct}%` }} />
                       </div>
                       <span className="w-16 shrink-0 text-right font-medium">{d.hits}</span>
@@ -620,11 +622,11 @@ export function AdminPanel({
 
       {tab === 'users' && (
         <>
-          <div className="mb-4 rounded-xl border border-slate-200 bg-white p-4">
-            <h3 className="text-sm font-semibold text-slate-900">
+          <div className="mb-4 rounded-xl border border-slate-200 dark:border-lx-line bg-white dark:bg-lx-surface p-4">
+            <h3 className="text-sm font-semibold text-slate-900 dark:text-lx-ink">
               {t('admin.users.createTitle', { defaultValue: 'Create local account' })}
             </h3>
-            <p className="mt-1 text-xs text-slate-600">
+            <p className="mt-1 text-xs text-slate-600 dark:text-slate-300">
               {t('admin.users.createHelp', {
                 defaultValue:
                   'Self-host without OIDC: create email/password users. They get Pro features by default.',
@@ -632,25 +634,25 @@ export function AdminPanel({
             </p>
             <div className="mt-3 grid gap-2 sm:grid-cols-2">
               <input
-                className="rounded-lg border border-slate-300 px-3 py-2 text-sm"
+                className="rounded-lg border border-slate-300 dark:border-lx-line-strong px-3 py-2 text-sm"
                 placeholder="Email"
                 value={createUserEmail}
                 onChange={(e) => setCreateUserEmail(e.target.value)}
               />
               <input
                 type="password"
-                className="rounded-lg border border-slate-300 px-3 py-2 text-sm"
+                className="rounded-lg border border-slate-300 dark:border-lx-line-strong px-3 py-2 text-sm"
                 placeholder="Password (min 8)"
                 value={createUserPassword}
                 onChange={(e) => setCreateUserPassword(e.target.value)}
               />
               <input
-                className="rounded-lg border border-slate-300 px-3 py-2 text-sm"
+                className="rounded-lg border border-slate-300 dark:border-lx-line-strong px-3 py-2 text-sm"
                 placeholder="Name (optional)"
                 value={createUserName}
                 onChange={(e) => setCreateUserName(e.target.value)}
               />
-              <label className="flex items-center gap-2 text-sm text-slate-700">
+              <label className="flex items-center gap-2 text-sm text-slate-700 dark:text-slate-200">
                 <input
                   type="checkbox"
                   checked={createUserAdmin}
@@ -669,12 +671,14 @@ export function AdminPanel({
                 ? t('admin.users.creating', { defaultValue: 'Creating…' })
                 : t('admin.users.create', { defaultValue: 'Create user' })}
             </button>
-            {createUserMsg && <p className="mt-2 text-sm text-slate-600">{createUserMsg}</p>}
+            {createUserMsg && (
+              <p className="mt-2 text-sm text-slate-600 dark:text-slate-300">{createUserMsg}</p>
+            )}
           </div>
 
-          <div className="overflow-x-auto rounded-xl border border-slate-200 bg-white">
+          <div className="overflow-x-auto rounded-xl border border-slate-200 dark:border-lx-line bg-white dark:bg-lx-surface">
             <table className="w-full min-w-[40rem] text-sm">
-              <thead className="bg-slate-50 text-left text-slate-600">
+              <thead className="bg-slate-50 dark:bg-lx-surface-subtle text-left text-slate-600 dark:text-slate-300">
                 <tr>
                   <th className="px-3 py-3 font-medium sm:px-4">
                     {t('admin.users.col.user', { defaultValue: 'User' })}
@@ -698,12 +702,19 @@ export function AdminPanel({
               </thead>
               <tbody>
                 {data.users.map((u) => (
-                  <tr key={u.id} className="align-top border-t border-slate-100">
+                  <tr
+                    key={u.id}
+                    className="align-top border-t border-slate-100 dark:border-lx-line"
+                  >
                     <td className="px-3 py-3 sm:px-4">
-                      <div className="font-medium text-slate-900">{u.name || '—'}</div>
-                      <div className="break-all text-xs text-slate-600">{u.email}</div>
+                      <div className="font-medium text-slate-900 dark:text-lx-ink">
+                        {u.name || '—'}
+                      </div>
+                      <div className="break-all text-xs text-slate-600 dark:text-slate-300">
+                        {u.email}
+                      </div>
                       {u.isPlatformAdmin && (
-                        <span className="mt-1 inline-block rounded bg-violet-100 px-1.5 py-0.5 text-[10px] uppercase tracking-wide text-violet-700">
+                        <span className="mt-1 inline-block rounded bg-violet-100 dark:bg-violet-950/40 px-1.5 py-0.5 text-[10px] uppercase tracking-wide text-violet-700 dark:text-violet-300">
                           {t('admin.users.platformAdmin', { defaultValue: 'platform admin' })}
                         </span>
                       )}
@@ -712,13 +723,14 @@ export function AdminPanel({
                     <td className="px-3 py-3 text-xs sm:px-4">
                       {u.orgs.map((o) => (
                         <div key={o.id}>
-                          {o.name} <span className="text-slate-600">({o.role})</span>
+                          {o.name}{' '}
+                          <span className="text-slate-600 dark:text-slate-300">({o.role})</span>
                         </div>
                       ))}
                     </td>
                     <td className="px-3 py-3 sm:px-4">
                       <div>{u.loginCount}</div>
-                      <div className="text-xs text-slate-600">
+                      <div className="text-xs text-slate-600 dark:text-slate-300">
                         {u.lastLoginAt
                           ? new Date(u.lastLoginAt).toLocaleString()
                           : t('admin.users.never', { defaultValue: 'never' })}
@@ -726,11 +738,11 @@ export function AdminPanel({
                     </td>
                     <td className="px-3 py-3 sm:px-4">
                       {u.disabled ? (
-                        <span className="font-medium text-red-600">
+                        <span className="font-medium text-red-600 dark:text-red-300">
                           {t('admin.users.disabled', { defaultValue: 'Disabled' })}
                         </span>
                       ) : (
-                        <span className="text-emerald-600">
+                        <span className="text-emerald-600 dark:text-emerald-300">
                           {t('admin.users.active', { defaultValue: 'Active' })}
                         </span>
                       )}
@@ -742,7 +754,7 @@ export function AdminPanel({
                             type="button"
                             disabled={busy !== null}
                             onClick={() => void act(u.id, 'enable')}
-                            className="rounded border border-emerald-200 bg-emerald-50 px-2 py-1 text-xs text-emerald-700"
+                            className="rounded border border-emerald-200 dark:border-emerald-800/60 bg-emerald-50 dark:bg-emerald-950/40 px-2 py-1 text-xs text-emerald-700 dark:text-emerald-300"
                           >
                             {t('admin.users.enable', { defaultValue: 'Enable' })}
                           </button>
@@ -751,7 +763,7 @@ export function AdminPanel({
                             type="button"
                             disabled={busy !== null || u.id === data.admin.id}
                             onClick={() => void act(u.id, 'disable')}
-                            className="rounded border border-amber-200 bg-amber-50 px-2 py-1 text-xs text-amber-800 disabled:opacity-40"
+                            className="rounded border border-amber-200 dark:border-amber-800/60 bg-amber-50 dark:bg-amber-950/40 px-2 py-1 text-xs text-amber-800 dark:text-amber-300 disabled:opacity-40"
                           >
                             {t('admin.users.disable', { defaultValue: 'Disable' })}
                           </button>
@@ -762,7 +774,7 @@ export function AdminPanel({
                             data-testid="admin-reset-link"
                             disabled={busy !== null}
                             onClick={() => void makeResetLink(u.id, u.email)}
-                            className="rounded border border-sky-200 bg-sky-50 px-2 py-1 text-xs text-sky-800 disabled:opacity-40"
+                            className="rounded border border-sky-200 dark:border-sky-800/60 bg-sky-50 dark:bg-sky-950/40 px-2 py-1 text-xs text-sky-800 dark:text-sky-300 disabled:opacity-40"
                           >
                             {t('admin.users.resetLink', { defaultValue: 'Resetlink' })}
                           </button>
@@ -775,7 +787,7 @@ export function AdminPanel({
                             setDeleteEmail('');
                             setDeleteError('');
                           }}
-                          className="rounded border border-red-200 bg-red-50 px-2 py-1 text-xs text-red-700 disabled:opacity-40"
+                          className="rounded border border-red-200 dark:border-red-800/60 bg-red-50 dark:bg-red-950/40 px-2 py-1 text-xs text-red-700 dark:text-red-300 disabled:opacity-40"
                         >
                           {t('admin.users.remove', { defaultValue: 'Remove' })}
                         </button>
@@ -792,9 +804,9 @@ export function AdminPanel({
       {tab === 'users' && resetLink && (
         <div
           data-testid="admin-reset-result"
-          className="mb-4 rounded-xl border border-sky-200 bg-sky-50 p-4 text-sm"
+          className="mb-4 rounded-xl border border-sky-200 dark:border-sky-800/60 bg-sky-50 dark:bg-sky-950/40 p-4 text-sm"
         >
-          <p className="font-medium text-slate-900">
+          <p className="font-medium text-slate-900 dark:text-lx-ink">
             {t('admin.users.resetLinkFor', {
               defaultValue: 'Resetlink voor {{email}} (60 minuten geldig, eenmalig te gebruiken)',
               email: resetLink.email,
@@ -807,7 +819,7 @@ export function AdminPanel({
               aria-label={t('admin.users.resetLink', { defaultValue: 'Resetlink' })}
               value={resetLink.url}
               onFocus={(e) => e.currentTarget.select()}
-              className="min-w-[16rem] flex-1 rounded border border-slate-300 bg-white px-2 py-1 font-mono text-xs"
+              className="min-w-[16rem] flex-1 rounded border border-slate-300 dark:border-lx-line-strong bg-white dark:bg-lx-surface px-2 py-1 font-mono text-xs"
             />
             <button
               type="button"
@@ -815,7 +827,7 @@ export function AdminPanel({
               onClick={() => {
                 void navigator.clipboard?.writeText(resetLink.url).then(() => setResetCopied(true));
               }}
-              className="rounded border border-slate-300 bg-white px-2 py-1 text-xs"
+              className="rounded border border-slate-300 dark:border-lx-line-strong bg-white dark:bg-lx-surface px-2 py-1 text-xs"
             >
               {resetCopied
                 ? t('admin.users.resetCopied', { defaultValue: 'Gekopieerd' })
@@ -824,12 +836,12 @@ export function AdminPanel({
             <button
               type="button"
               onClick={() => setResetLink(null)}
-              className="rounded border border-slate-300 bg-white px-2 py-1 text-xs"
+              className="rounded border border-slate-300 dark:border-lx-line-strong bg-white dark:bg-lx-surface px-2 py-1 text-xs"
             >
               {t('admin.users.resetClose', { defaultValue: 'Sluiten' })}
             </button>
           </div>
-          <p className="mt-1 text-xs text-slate-600">
+          <p className="mt-1 text-xs text-slate-600 dark:text-slate-300">
             {t('admin.users.resetExpires', {
               defaultValue: 'Geldig tot {{time}}',
               time: new Date(resetLink.expiresAt).toLocaleString('nl-NL'),
@@ -839,9 +851,9 @@ export function AdminPanel({
       )}
 
       {tab === 'orgs' && (
-        <div className="overflow-x-auto rounded-xl border border-slate-200 bg-white">
+        <div className="overflow-x-auto rounded-xl border border-slate-200 dark:border-lx-line bg-white dark:bg-lx-surface">
           <table className="w-full min-w-[36rem] text-sm">
-            <thead className="bg-slate-50 text-left text-slate-600">
+            <thead className="bg-slate-50 dark:bg-lx-surface-subtle text-left text-slate-600 dark:text-slate-300">
               <tr>
                 <th className="px-3 py-3 font-medium sm:px-4">
                   {t('admin.orgs.col.org', { defaultValue: 'Organization' })}
@@ -859,14 +871,16 @@ export function AdminPanel({
             </thead>
             <tbody>
               {data.organizations.map((o) => (
-                <tr key={o.id} className="border-t border-slate-100">
+                <tr key={o.id} className="border-t border-slate-100 dark:border-lx-line">
                   <td className="px-3 py-3 sm:px-4">
                     <div className="font-medium">{o.name}</div>
-                    <div className="font-mono text-xs text-slate-600">{o.slug}</div>
+                    <div className="font-mono text-xs text-slate-600 dark:text-slate-300">
+                      {o.slug}
+                    </div>
                   </td>
                   <td className="px-3 py-3 sm:px-4">{o._count.projects}</td>
                   <td className="px-3 py-3 sm:px-4">{o._count.memberships}</td>
-                  <td className="px-3 py-3 text-xs text-slate-600 sm:px-4">
+                  <td className="px-3 py-3 text-xs text-slate-600 dark:text-slate-300 sm:px-4">
                     {new Date(o.createdAt).toLocaleDateString()}
                   </td>
                 </tr>
@@ -877,12 +891,12 @@ export function AdminPanel({
       )}
 
       {tab === 'ai' && (
-        <div className="max-w-xl space-y-4 rounded-xl border border-slate-200 bg-white p-5">
+        <div className="max-w-xl space-y-4 rounded-xl border border-slate-200 dark:border-lx-line bg-white dark:bg-lx-surface p-5">
           <div>
-            <h2 className="text-base font-semibold text-slate-900">
+            <h2 className="text-base font-semibold text-slate-900 dark:text-lx-ink">
               {t('admin.ai.title', { defaultValue: 'AI settings' })}
             </h2>
-            <p className="mt-1 text-sm text-slate-600">
+            <p className="mt-1 text-sm text-slate-600 dark:text-slate-300">
               {t('admin.ai.help', {
                 defaultValue:
                   'Bring your own key for any OpenAI-compatible endpoint. AI translate runs when it is enabled here and stays within the per-request limits below.',
@@ -892,29 +906,29 @@ export function AdminPanel({
           {aiSettings && (
             <div className="space-y-3">
               <label className="block text-sm">
-                <span className="font-medium text-slate-700">
+                <span className="font-medium text-slate-700 dark:text-slate-200">
                   {t('admin.ai.model', { defaultValue: 'Model id' })}
                 </span>
                 <input
-                  className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 font-mono text-sm"
+                  className="mt-1 w-full rounded-lg border border-slate-300 dark:border-lx-line-strong px-3 py-2 font-mono text-sm"
                   value={aiSettings.model}
                   onChange={(e) => setAiSettings({ ...aiSettings, model: e.target.value })}
                   placeholder="gpt-4.1-nano"
                 />
               </label>
               <label className="block text-sm">
-                <span className="font-medium text-slate-700">
+                <span className="font-medium text-slate-700 dark:text-slate-200">
                   {t('admin.ai.baseUrl', {
                     defaultValue: 'OpenAI-compatible base URL',
                   })}
                 </span>
                 <input
-                  className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 font-mono text-sm"
+                  className="mt-1 w-full rounded-lg border border-slate-300 dark:border-lx-line-strong px-3 py-2 font-mono text-sm"
                   value={aiSettings.baseUrl}
                   onChange={(e) => setAiSettings({ ...aiSettings, baseUrl: e.target.value })}
                   placeholder="https://api.openai.com/v1"
                 />
-                <span className="mt-1 block text-xs text-slate-600">
+                <span className="mt-1 block text-xs text-slate-600 dark:text-slate-300">
                   {t('admin.ai.baseUrlHintCompat', {
                     defaultValue:
                       'Must be OpenAI REST-compatible (/v1). Works with OpenAI, Azure OpenAI (compatible) and any other OpenAI-compatible endpoint.',
@@ -922,13 +936,13 @@ export function AdminPanel({
                 </span>
               </label>
               <label className="block text-sm">
-                <span className="font-medium text-slate-700">
+                <span className="font-medium text-slate-700 dark:text-slate-200">
                   {t('admin.ai.apiKey', { defaultValue: 'API key (BYOK)' })}
                 </span>
                 <input
                   type="password"
                   autoComplete="off"
-                  className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 font-mono text-sm"
+                  className="mt-1 w-full rounded-lg border border-slate-300 dark:border-lx-line-strong px-3 py-2 font-mono text-sm"
                   value={aiApiKeyDraft}
                   onChange={(e) => setAiApiKeyDraft(e.target.value)}
                   placeholder={
@@ -937,7 +951,7 @@ export function AdminPanel({
                       : 'sk-…'
                   }
                 />
-                <span className="mt-1 block text-xs text-slate-600">
+                <span className="mt-1 block text-xs text-slate-600 dark:text-slate-300">
                   {aiSettings.apiKeyConfigured
                     ? t('admin.ai.apiKeyStored', {
                         defaultValue: 'A key is stored (encrypted). Leave blank to keep it.',
@@ -950,13 +964,13 @@ export function AdminPanel({
               </label>
               <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                 <label className="block text-sm">
-                  <span className="font-medium text-slate-700">
+                  <span className="font-medium text-slate-700 dark:text-slate-200">
                     {t('admin.ai.maxKeys', { defaultValue: 'Max keys per request' })}
                   </span>
                   <input
                     type="number"
                     min={1}
-                    className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 font-mono text-sm"
+                    className="mt-1 w-full rounded-lg border border-slate-300 dark:border-lx-line-strong px-3 py-2 font-mono text-sm"
                     value={aiSettings.maxKeysPerRequest}
                     onChange={(e) =>
                       setAiSettings({ ...aiSettings, maxKeysPerRequest: Number(e.target.value) })
@@ -964,13 +978,13 @@ export function AdminPanel({
                   />
                 </label>
                 <label className="block text-sm">
-                  <span className="font-medium text-slate-700">
+                  <span className="font-medium text-slate-700 dark:text-slate-200">
                     {t('admin.ai.charLimit', { defaultValue: 'Max characters per request' })}
                   </span>
                   <input
                     type="number"
                     min={1000}
-                    className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 font-mono text-sm"
+                    className="mt-1 w-full rounded-lg border border-slate-300 dark:border-lx-line-strong px-3 py-2 font-mono text-sm"
                     value={aiSettings.charBudgetPerRequest}
                     onChange={(e) =>
                       setAiSettings({
@@ -1008,33 +1022,37 @@ export function AdminPanel({
                   type="button"
                   disabled={aiBusy}
                   onClick={() => void loadAiSettings()}
-                  className="rounded-lg border border-slate-200 px-4 py-2 text-sm text-slate-600"
+                  className="rounded-lg border border-slate-200 dark:border-lx-line px-4 py-2 text-sm text-slate-600 dark:text-slate-300"
                 >
                   {t('admin.ai.reload', { defaultValue: 'Reload' })}
                 </button>
               </div>
-              {aiMsg && <p className="text-sm text-slate-600">{aiMsg}</p>}
+              {aiMsg && <p className="text-sm text-slate-600 dark:text-slate-300">{aiMsg}</p>}
             </div>
           )}
         </div>
       )}
 
       {tab === 'ai' && (
-        <div className="mt-4 max-w-xl space-y-4 rounded-xl border border-slate-200 bg-white p-5">
+        <div className="mt-4 max-w-xl space-y-4 rounded-xl border border-slate-200 dark:border-lx-line bg-white dark:bg-lx-surface p-5">
           <div>
-            <h2 className="text-base font-semibold text-slate-900">{ta('mt.adminTitle')}</h2>
-            <p className="mt-1 text-sm text-slate-600">{ta('mt.adminHelp')}</p>
+            <h2 className="text-base font-semibold text-slate-900 dark:text-lx-ink">
+              {ta('mt.adminTitle')}
+            </h2>
+            <p className="mt-1 text-sm text-slate-600 dark:text-slate-300">{ta('mt.adminHelp')}</p>
           </div>
           {mtKeys && !mtKeys.canEdit && (
-            <p className="text-sm text-slate-700">{ta('mt.readOnly')}</p>
+            <p className="text-sm text-slate-700 dark:text-slate-200">{ta('mt.readOnly')}</p>
           )}
           <label className="block text-sm">
-            <span className="font-medium text-slate-700">{ta('mt.deeplKey')}</span>
+            <span className="font-medium text-slate-700 dark:text-slate-200">
+              {ta('mt.deeplKey')}
+            </span>
             <input
               type="password"
               autoComplete="off"
               disabled={!mtKeys?.canEdit || mtBusy}
-              className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 font-mono text-sm disabled:bg-slate-50"
+              className="mt-1 w-full rounded-lg border border-slate-300 dark:border-lx-line-strong px-3 py-2 font-mono text-sm disabled:bg-slate-50 dark:disabled:bg-lx-surface-subtle"
               value={deeplDraft}
               onChange={(e) => setDeeplDraft(e.target.value)}
               placeholder={
@@ -1043,12 +1061,14 @@ export function AdminPanel({
                   : ta('mt.keyPlaceholder')
               }
             />
-            <span className="mt-1 block text-xs text-slate-600">
+            <span className="mt-1 block text-xs text-slate-600 dark:text-slate-300">
               {keyHint(mtKeys?.providers.deepl)}
             </span>
-            <span className="mt-1 block text-xs text-slate-600">{ta('mt.deeplHint')}</span>
+            <span className="mt-1 block text-xs text-slate-600 dark:text-slate-300">
+              {ta('mt.deeplHint')}
+            </span>
             {mtKeys?.providers.deepl.configured && mtKeys.canEdit && (
-              <label className="mt-2 flex items-center gap-2 text-xs text-slate-700">
+              <label className="mt-2 flex items-center gap-2 text-xs text-slate-700 dark:text-slate-200">
                 <input
                   type="checkbox"
                   checked={clearDeepl}
@@ -1059,12 +1079,14 @@ export function AdminPanel({
             )}
           </label>
           <label className="block text-sm">
-            <span className="font-medium text-slate-700">{ta('mt.googleKey')}</span>
+            <span className="font-medium text-slate-700 dark:text-slate-200">
+              {ta('mt.googleKey')}
+            </span>
             <input
               type="password"
               autoComplete="off"
               disabled={!mtKeys?.canEdit || mtBusy}
-              className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 font-mono text-sm disabled:bg-slate-50"
+              className="mt-1 w-full rounded-lg border border-slate-300 dark:border-lx-line-strong px-3 py-2 font-mono text-sm disabled:bg-slate-50 dark:disabled:bg-lx-surface-subtle"
               value={googleDraft}
               onChange={(e) => setGoogleDraft(e.target.value)}
               placeholder={
@@ -1073,12 +1095,14 @@ export function AdminPanel({
                   : ta('mt.keyPlaceholder')
               }
             />
-            <span className="mt-1 block text-xs text-slate-600">
+            <span className="mt-1 block text-xs text-slate-600 dark:text-slate-300">
               {keyHint(mtKeys?.providers.google)}
             </span>
-            <span className="mt-1 block text-xs text-slate-600">{ta('mt.googleHint')}</span>
+            <span className="mt-1 block text-xs text-slate-600 dark:text-slate-300">
+              {ta('mt.googleHint')}
+            </span>
             {mtKeys?.providers.google.configured && mtKeys.canEdit && (
-              <label className="mt-2 flex items-center gap-2 text-xs text-slate-700">
+              <label className="mt-2 flex items-center gap-2 text-xs text-slate-700 dark:text-slate-200">
                 <input
                   type="checkbox"
                   checked={clearGoogle}
@@ -1098,22 +1122,26 @@ export function AdminPanel({
               {mtBusy ? ta('mt.saving') : ta('mt.save')}
             </button>
           )}
-          {mtMsg && <p className="text-sm text-slate-600">{mtMsg}</p>}
+          {mtMsg && <p className="text-sm text-slate-600 dark:text-slate-300">{mtMsg}</p>}
         </div>
       )}
 
       {tab === 'smtp' && (
         <div className="space-y-6">
-          <div className="max-w-xl space-y-4 rounded-xl border border-slate-200 bg-white p-4 sm:p-6">
+          <div className="max-w-xl space-y-4 rounded-xl border border-slate-200 dark:border-lx-line bg-white dark:bg-lx-surface p-4 sm:p-6">
             <div>
-              <h2 className="font-semibold text-slate-900">{ta('adminSmtp.title')}</h2>
-              <p className="mt-1 text-xs text-slate-600">{ta('adminSmtp.subtitle')}</p>
+              <h2 className="font-semibold text-slate-900 dark:text-lx-ink">
+                {ta('adminSmtp.title')}
+              </h2>
+              <p className="mt-1 text-xs text-slate-600 dark:text-slate-300">
+                {ta('adminSmtp.subtitle')}
+              </p>
             </div>
             {!smtpSettings ? (
-              <p className="text-sm text-slate-500">{ta('working')}</p>
+              <p className="text-sm text-slate-500 dark:text-slate-400">{ta('working')}</p>
             ) : (
               <div className="space-y-4">
-                <div className="rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 text-xs text-slate-700">
+                <div className="rounded-lg border border-slate-200 dark:border-lx-line bg-slate-50 dark:bg-lx-surface-subtle px-3 py-2 text-xs text-slate-700 dark:text-slate-200">
                   <span className="font-medium">{ta('adminSmtp.activeSource')}: </span>
                   {smtpSettings.source === 'db'
                     ? ta('adminSmtp.sourceDb')
@@ -1121,7 +1149,7 @@ export function AdminPanel({
                       ? ta('adminSmtp.sourceEnv')
                       : ta('adminSmtp.sourceNone')}
                 </div>
-                <label className="flex items-center gap-2 text-sm text-slate-800">
+                <label className="flex items-center gap-2 text-sm text-slate-800 dark:text-lx-ink">
                   <input
                     type="checkbox"
                     checked={smtpSettings.enabled}
@@ -1131,25 +1159,31 @@ export function AdminPanel({
                   />
                   {ta('adminSmtp.enabled')}
                 </label>
-                <p className="text-xs text-slate-500">{ta('adminSmtp.envFallbackNote')}</p>
+                <p className="text-xs text-slate-500 dark:text-slate-400">
+                  {ta('adminSmtp.envFallbackNote')}
+                </p>
                 <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
                   <label className="block text-sm sm:col-span-2">
-                    <span className="font-medium text-slate-700">{ta('adminSmtp.host')}</span>
+                    <span className="font-medium text-slate-700 dark:text-slate-200">
+                      {ta('adminSmtp.host')}
+                    </span>
                     <input
                       type="text"
-                      className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
+                      className="mt-1 w-full rounded-lg border border-slate-300 dark:border-lx-line-strong px-3 py-2 text-sm"
                       value={smtpSettings.host}
                       onChange={(e) => setSmtpSettings({ ...smtpSettings, host: e.target.value })}
                       placeholder="smtp.example.com"
                     />
                   </label>
                   <label className="block text-sm">
-                    <span className="font-medium text-slate-700">{ta('adminSmtp.port')}</span>
+                    <span className="font-medium text-slate-700 dark:text-slate-200">
+                      {ta('adminSmtp.port')}
+                    </span>
                     <input
                       type="number"
                       min={1}
                       max={65535}
-                      className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
+                      className="mt-1 w-full rounded-lg border border-slate-300 dark:border-lx-line-strong px-3 py-2 text-sm"
                       value={smtpSettings.port}
                       onChange={(e) =>
                         setSmtpSettings({
@@ -1161,9 +1195,11 @@ export function AdminPanel({
                   </label>
                 </div>
                 <label className="block text-sm">
-                  <span className="font-medium text-slate-700">{ta('adminSmtp.tlsMode')}</span>
+                  <span className="font-medium text-slate-700 dark:text-slate-200">
+                    {ta('adminSmtp.tlsMode')}
+                  </span>
                   <select
-                    className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm"
+                    className="mt-1 w-full rounded-lg border border-slate-300 dark:border-lx-line-strong bg-white dark:bg-lx-surface px-3 py-2 text-sm"
                     value={smtpSettings.tlsMode}
                     onChange={(e) =>
                       setSmtpSettings({
@@ -1178,42 +1214,48 @@ export function AdminPanel({
                   </select>
                 </label>
                 <label className="block text-sm">
-                  <span className="font-medium text-slate-700">{ta('adminSmtp.from')}</span>
+                  <span className="font-medium text-slate-700 dark:text-slate-200">
+                    {ta('adminSmtp.from')}
+                  </span>
                   <input
                     type="text"
-                    className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
+                    className="mt-1 w-full rounded-lg border border-slate-300 dark:border-lx-line-strong px-3 py-2 text-sm"
                     value={smtpSettings.from}
                     onChange={(e) => setSmtpSettings({ ...smtpSettings, from: e.target.value })}
                     placeholder="LexiSync <noreply@example.com>"
                   />
                 </label>
                 <label className="block text-sm">
-                  <span className="font-medium text-slate-700">{ta('adminSmtp.username')}</span>
+                  <span className="font-medium text-slate-700 dark:text-slate-200">
+                    {ta('adminSmtp.username')}
+                  </span>
                   <input
                     type="text"
                     autoComplete="off"
-                    className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
+                    className="mt-1 w-full rounded-lg border border-slate-300 dark:border-lx-line-strong px-3 py-2 text-sm"
                     value={smtpSettings.username}
                     onChange={(e) => setSmtpSettings({ ...smtpSettings, username: e.target.value })}
                   />
                 </label>
                 <label className="block text-sm">
-                  <span className="font-medium text-slate-700">{ta('adminSmtp.password')}</span>
+                  <span className="font-medium text-slate-700 dark:text-slate-200">
+                    {ta('adminSmtp.password')}
+                  </span>
                   <input
                     type="password"
                     autoComplete="new-password"
-                    className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 font-mono text-sm"
+                    className="mt-1 w-full rounded-lg border border-slate-300 dark:border-lx-line-strong px-3 py-2 font-mono text-sm"
                     value={smtpPasswordDraft}
                     onChange={(e) => setSmtpPasswordDraft(e.target.value)}
                     placeholder={smtpSettings.hasPassword ? '••••••••' : ''}
                   />
-                  <span className="mt-1 block text-xs text-slate-600">
+                  <span className="mt-1 block text-xs text-slate-600 dark:text-slate-300">
                     {smtpSettings.hasPassword
                       ? ta('adminSmtp.passwordSavedHint')
                       : ta('adminSmtp.passwordBlankHint')}
                   </span>
                   {smtpSettings.hasPassword && (
-                    <label className="mt-2 flex items-center gap-2 text-xs text-slate-700">
+                    <label className="mt-2 flex items-center gap-2 text-xs text-slate-700 dark:text-slate-200">
                       <input
                         type="checkbox"
                         checked={smtpClearPassword}
@@ -1231,18 +1273,22 @@ export function AdminPanel({
                 >
                   {smtpBusy ? ta('adminSmtp.saving') : ta('adminSmtp.save')}
                 </button>
-                {smtpMsg && <p className="text-sm text-slate-600">{smtpMsg}</p>}
+                {smtpMsg && <p className="text-sm text-slate-600 dark:text-slate-300">{smtpMsg}</p>}
               </div>
             )}
           </div>
 
-          <div className="max-w-xl space-y-3 rounded-xl border border-slate-200 bg-white p-4 sm:p-6">
-            <h3 className="font-semibold text-slate-900">{ta('adminSmtp.testHeading')}</h3>
+          <div className="max-w-xl space-y-3 rounded-xl border border-slate-200 dark:border-lx-line bg-white dark:bg-lx-surface p-4 sm:p-6">
+            <h3 className="font-semibold text-slate-900 dark:text-lx-ink">
+              {ta('adminSmtp.testHeading')}
+            </h3>
             <label className="block text-sm">
-              <span className="font-medium text-slate-700">{ta('adminSmtp.testTo')}</span>
+              <span className="font-medium text-slate-700 dark:text-slate-200">
+                {ta('adminSmtp.testTo')}
+              </span>
               <input
                 type="email"
-                className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
+                className="mt-1 w-full rounded-lg border border-slate-300 dark:border-lx-line-strong px-3 py-2 text-sm"
                 value={smtpTestTo}
                 onChange={(e) => setSmtpTestTo(e.target.value)}
                 placeholder="admin@example.com"
@@ -1252,19 +1298,21 @@ export function AdminPanel({
               type="button"
               disabled={smtpTestBusy}
               onClick={() => void sendSmtpTestEmail()}
-              className="rounded-lg border border-slate-300 bg-white px-4 py-2 text-sm font-semibold text-slate-800 hover:bg-slate-50 disabled:opacity-50"
+              className="rounded-lg border border-slate-300 dark:border-lx-line-strong bg-white dark:bg-lx-surface px-4 py-2 text-sm font-semibold text-slate-800 dark:text-lx-ink hover:bg-slate-50 dark:hover:bg-lx-surface-hover disabled:opacity-50"
             >
               {smtpTestBusy ? ta('adminSmtp.sendingTest') : ta('adminSmtp.sendTest')}
             </button>
-            {smtpTestMsg && <p className="text-sm text-slate-600">{smtpTestMsg}</p>}
+            {smtpTestMsg && (
+              <p className="text-sm text-slate-600 dark:text-slate-300">{smtpTestMsg}</p>
+            )}
           </div>
         </div>
       )}
 
       {tab === 'audit' && (
-        <div className="overflow-x-auto rounded-xl border border-slate-200 bg-white">
+        <div className="overflow-x-auto rounded-xl border border-slate-200 dark:border-lx-line bg-white dark:bg-lx-surface">
           <table className="w-full min-w-[44rem] text-sm">
-            <thead className="bg-slate-50 text-left text-slate-600">
+            <thead className="bg-slate-50 dark:bg-lx-surface-subtle text-left text-slate-600 dark:text-slate-300">
               <tr>
                 <th className="px-3 py-3 font-medium sm:px-4">
                   {t('admin.audit.col.when', { defaultValue: 'When' })}
@@ -1286,7 +1334,10 @@ export function AdminPanel({
             <tbody>
               {(data.auditLogs || []).length === 0 ? (
                 <tr>
-                  <td colSpan={5} className="px-4 py-8 text-center text-slate-600">
+                  <td
+                    colSpan={5}
+                    className="px-4 py-8 text-center text-slate-600 dark:text-slate-300"
+                  >
                     {t('admin.audit.empty', { defaultValue: 'No audit events yet.' })}
                   </td>
                 </tr>
@@ -1301,12 +1352,15 @@ export function AdminPanel({
                         .join(', ')
                     : null;
                   return (
-                    <tr key={e.id} className="border-t border-slate-100 align-top">
+                    <tr
+                      key={e.id}
+                      className="border-t border-slate-100 dark:border-lx-line align-top"
+                    >
                       <td className="whitespace-nowrap px-3 py-2 text-xs sm:px-4">
                         {new Date(e.createdAt).toLocaleString()}
                       </td>
                       <td className="px-3 py-2 sm:px-4">
-                        <code className="rounded bg-slate-100 px-1.5 py-0.5 text-xs text-slate-800">
+                        <code className="rounded bg-slate-100 dark:bg-lx-surface-subtle px-1.5 py-0.5 text-xs text-slate-800 dark:text-lx-ink">
                           {e.action}
                         </code>
                       </td>
@@ -1316,18 +1370,18 @@ export function AdminPanel({
                       <td className="break-all px-3 py-2 text-xs sm:px-4">
                         <div>{e.targetEmail || e.targetName || '—'}</div>
                         {e.targetName && e.targetEmail && (
-                          <div className="text-slate-600">{e.targetName}</div>
+                          <div className="text-slate-600 dark:text-slate-300">{e.targetName}</div>
                         )}
                       </td>
-                      <td className="px-3 py-2 font-mono text-xs text-slate-600 sm:px-4">
+                      <td className="px-3 py-2 font-mono text-xs text-slate-600 dark:text-slate-300 sm:px-4">
                         <div>{e.ip || '—'}</div>
                         {provider && (
-                          <div className="text-slate-600">
+                          <div className="text-slate-600 dark:text-slate-300">
                             {t('admin.audit.provider', { defaultValue: 'provider' })}: {provider}
                           </div>
                         )}
                         {deletedOrgs && (
-                          <div className="text-slate-600">
+                          <div className="text-slate-600 dark:text-slate-300">
                             {t('admin.audit.orgsWiped', { defaultValue: 'orgs wiped' })}:{' '}
                             {deletedOrgs}
                           </div>
@@ -1349,18 +1403,21 @@ export function AdminPanel({
             role="dialog"
             aria-modal="true"
             aria-labelledby="admin-delete-title"
-            className="w-full max-w-md rounded-xl border border-red-200 bg-white p-5 shadow-xl"
+            className="w-full max-w-md rounded-xl border border-red-200 dark:border-red-800/60 bg-white dark:bg-lx-surface p-5 shadow-xl"
           >
-            <h2 id="admin-delete-title" className="text-lg font-semibold text-red-800">
+            <h2
+              id="admin-delete-title"
+              className="text-lg font-semibold text-red-800 dark:text-red-300"
+            >
               {t('admin.delete.title', { defaultValue: 'Permanently delete user' })}
             </h2>
-            <p className="mt-2 text-sm text-slate-600">
+            <p className="mt-2 text-sm text-slate-600 dark:text-slate-300">
               {t('admin.delete.body', {
                 defaultValue:
                   'This wipes the account and sole-owned orgs (GDPR hard delete). Type the user\u2019s email to confirm:',
               })}
             </p>
-            <p className="mt-2 break-all font-mono text-sm font-medium text-slate-900">
+            <p className="mt-2 break-all font-mono text-sm font-medium text-slate-900 dark:text-lx-ink">
               {deleteTarget.email}
             </p>
             <input
@@ -1377,9 +1434,11 @@ export function AdminPanel({
               placeholder={t('admin.delete.placeholder', { defaultValue: 'Type email to confirm' })}
               value={deleteEmail}
               onChange={(e) => setDeleteEmail(e.target.value)}
-              className="mt-3 w-full rounded-lg border border-slate-300 px-3 py-2 font-mono text-sm outline-none focus:border-red-400 focus:ring-2 focus:ring-red-200"
+              className="mt-3 w-full rounded-lg border border-slate-300 dark:border-lx-line-strong px-3 py-2 font-mono text-sm outline-none focus:border-red-400 focus:ring-2 focus:ring-red-200"
             />
-            {deleteError && <p className="mt-2 text-sm text-red-600">{deleteError}</p>}
+            {deleteError && (
+              <p className="mt-2 text-sm text-red-600 dark:text-red-300">{deleteError}</p>
+            )}
             <div className="mt-4 flex flex-wrap gap-2">
               <button
                 type="button"
@@ -1402,7 +1461,7 @@ export function AdminPanel({
                   setDeleteEmail('');
                   setDeleteError('');
                 }}
-                className="rounded-lg border border-slate-200 px-4 py-2 text-sm text-slate-600"
+                className="rounded-lg border border-slate-200 dark:border-lx-line px-4 py-2 text-sm text-slate-600 dark:text-slate-300"
               >
                 {t('admin.delete.cancel', { defaultValue: 'Cancel' })}
               </button>

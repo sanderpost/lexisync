@@ -40,25 +40,30 @@ export function CdnStatsSection({ insights }: { insights: Insights | null }) {
   const { t } = useTranslation('dashboard');
   return (
     <div className="space-y-8">
-      <section className="bg-white border border-lx-line rounded-xl p-6">
+      <section className="bg-white dark:bg-lx-surface border border-lx-line rounded-xl p-6">
         <h2 className="font-semibold text-lx-ink mb-1">CDN downloads (last 30 days)</h2>
-        <p className="text-sm text-slate-500 mb-4">
-          Successful GETs on <code className="text-xs bg-slate-100 px-1 rounded">/api/cdn/…</code>{' '}
+        <p className="text-sm text-slate-500 dark:text-slate-400 mb-4">
+          Successful GETs on{' '}
+          <code className="text-xs bg-slate-100 dark:bg-lx-surface-subtle px-1 rounded">
+            /api/cdn/…
+          </code>{' '}
           per version.
         </p>
         {!insights ? (
-          <p className="text-slate-600 text-sm">Loading…</p>
+          <p className="text-slate-600 dark:text-slate-300 text-sm">Loading…</p>
         ) : (
           <>
             <p className="text-3xl font-bold text-lx-ink mb-4">
               {insights.cdn.totalHits.toLocaleString()}{' '}
-              <span className="text-base font-medium text-slate-500">hits</span>
+              <span className="text-base font-medium text-slate-500 dark:text-slate-400">hits</span>
             </p>
             {insights.cdn.versions.length === 0 ? (
-              <p className="text-sm text-slate-500">No CDN traffic recorded yet.</p>
+              <p className="text-sm text-slate-500 dark:text-slate-400">
+                No CDN traffic recorded yet.
+              </p>
             ) : (
               <table className="w-full text-sm">
-                <thead className="text-left text-slate-500">
+                <thead className="text-left text-slate-500 dark:text-slate-400">
                   <tr>
                     <th className="pb-2 font-medium">
                       {t('editor.col.version', { defaultValue: 'Version' })}
@@ -69,10 +74,10 @@ export function CdnStatsSection({ insights }: { insights: Insights | null }) {
                 </thead>
                 <tbody>
                   {insights.cdn.versions.map((v) => (
-                    <tr key={v.version} className="border-t border-slate-100">
+                    <tr key={v.version} className="border-t border-slate-100 dark:border-lx-line">
                       <td className="py-2 font-mono text-xs">{v.version}</td>
                       <td className="py-2 font-semibold">{v.hits.toLocaleString()}</td>
-                      <td className="py-2 text-xs text-slate-500">
+                      <td className="py-2 text-xs text-slate-500 dark:text-slate-400">
                         {v.days
                           .slice(0, 7)
                           .map((d) => `${d.day}: ${d.hits}`)
@@ -88,17 +93,19 @@ export function CdnStatsSection({ insights }: { insights: Insights | null }) {
         )}
       </section>
 
-      <section className="bg-white border border-lx-line rounded-xl p-6">
+      <section className="bg-white dark:bg-lx-surface border border-lx-line rounded-xl p-6">
         <h2 className="font-semibold text-lx-ink mb-1">Publish audit log</h2>
-        <p className="text-sm text-slate-500 mb-4">Who published which version, and when.</p>
+        <p className="text-sm text-slate-500 dark:text-slate-400 mb-4">
+          Who published which version, and when.
+        </p>
         {!insights?.audit?.length ? (
-          <p className="text-sm text-slate-500">
+          <p className="text-sm text-slate-500 dark:text-slate-400">
             No publishes recorded yet (new audit starts now).
           </p>
         ) : (
           <div className="overflow-x-auto">
             <table className="w-full text-sm">
-              <thead className="text-left text-slate-500">
+              <thead className="text-left text-slate-500 dark:text-slate-400">
                 <tr>
                   <th className="pb-2 font-medium">
                     {t('editor.col.when', { defaultValue: 'When' })}
@@ -117,14 +124,17 @@ export function CdnStatsSection({ insights }: { insights: Insights | null }) {
               </thead>
               <tbody>
                 {insights.audit.map((e) => (
-                  <tr key={e.id} className="border-t border-slate-100 align-top">
+                  <tr
+                    key={e.id}
+                    className="border-t border-slate-100 dark:border-lx-line align-top"
+                  >
                     <td className="py-2 text-xs text-lx-ink-muted whitespace-nowrap">
                       {new Date(e.createdAt).toLocaleString()}
                     </td>
                     <td className="py-2 font-mono text-xs">{e.version}</td>
                     <td className="py-2">
                       <div className="font-medium">{e.userName || '—'}</div>
-                      <div className="text-xs text-slate-500">
+                      <div className="text-xs text-slate-500 dark:text-slate-400">
                         {e.userEmail || e.userId || t('editor.apiKey', { defaultValue: 'API key' })}
                       </div>
                     </td>
