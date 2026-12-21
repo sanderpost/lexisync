@@ -14,7 +14,7 @@ test.describe('notification preferences', () => {
   test('a switched-off channel stays off after a reload', async ({ page }) => {
     await signIn(page, OWNER.email, OWNER.password);
     await page.waitForURL((url) => !url.pathname.startsWith('/login'));
-    await page.goto('/settings');
+    await page.goto('/settings?section=notifications');
     const box = page.getByTestId('pref-job_done-email');
     await expect(box).toBeVisible();
     await expect(box).toBeChecked();

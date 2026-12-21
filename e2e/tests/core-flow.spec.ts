@@ -98,7 +98,7 @@ test.describe('core flow (P1-04)', () => {
     expect(projectId).toBeTruthy();
 
     // Add German as another language in project settings.
-    await page.goto(`/projects/${projectId}/settings`);
+    await page.goto(`/projects/${projectId}/settings?section=languages`);
     await expect(page.getByTestId('manage-languages-card')).toBeVisible();
     const langSearch = page
       .getByTestId('manage-languages-card')

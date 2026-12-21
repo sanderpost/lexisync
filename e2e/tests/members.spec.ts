@@ -37,7 +37,7 @@ test.describe('team invitations (P2-01)', () => {
     await page.waitForURL((url) => !url.pathname.startsWith('/login'));
 
     // Invite through Settings > Members.
-    await page.goto('/settings');
+    await page.goto('/settings?section=members');
     await expect(page.getByTestId('members-panel')).toBeVisible();
     await expect(page.getByTestId('member-row').first()).toBeVisible();
     await page.getByTestId('invite-email').fill(email);
@@ -70,7 +70,7 @@ test.describe('team invitations (P2-01)', () => {
     await again.close();
 
     // The owner sees the new member, changes the role, and the change sticks.
-    await page.goto('/settings');
+    await page.goto('/settings?section=members');
     const row = page.getByTestId('member-row').filter({ hasText: email });
     await expect(row).toBeVisible();
     await expect(page.getByTestId('pending-list').getByText(email)).toHaveCount(0);

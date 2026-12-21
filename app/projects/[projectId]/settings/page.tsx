@@ -9,9 +9,13 @@ import { twoFactorGatePath } from '@/lib/two-factor-gate';
 
 export default async function ProjectSettingsPage({
   params,
+  searchParams,
 }: {
   params: Promise<{ projectId: string }>;
+  searchParams?: Promise<{ section?: string | string[] }>;
 }) {
+  const sp = (await searchParams) ?? {};
+  const initialSection = typeof sp.section === 'string' ? sp.section : undefined;
   const { projectId } = await params;
   const session = await getSession();
   if (!session.isLoggedIn || !session.userId) {
@@ -54,6 +58,7 @@ export default async function ProjectSettingsPage({
         languageCount={project._count.languages}
         reviewQueueThreshold={project.reviewQueueThreshold}
         canManageProject={access?.can('project.manage') ?? false}
+        initialSection={initialSection}
         languages={project.languages.map((l) => ({
           code: l.code,
           name: l.name || l.code,

@@ -44,13 +44,13 @@ const props = {
 
 describe('project backup in Project Settings', () => {
   it('shows the Download backup card to project managers', async () => {
-    render(<ProjectSettingsView {...props} canManageProject />);
+    render(<ProjectSettingsView {...props} canManageProject initialSection="backup" />);
     await act(async () => {});
     expect(screen.getByTestId('project-backup-download')).toBeTruthy();
   });
 
   it('hides it without project.manage', async () => {
-    render(<ProjectSettingsView {...props} />);
+    render(<ProjectSettingsView {...props} initialSection="backup" />);
     await act(async () => {});
     expect(screen.queryByTestId('project-backup-download')).toBeNull();
   });
