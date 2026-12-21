@@ -181,7 +181,6 @@ export function ApiKeysManager({ projectId }: { projectId: string }) {
           </p>
           <button
             data-testid="api-keys-empty-cta"
-            autoFocus
             onClick={() => setCreateOpen(true)}
             className="mt-4 h-10 rounded-lg bg-sky-700 px-4 py-2 text-sm font-semibold text-white hover:bg-sky-600"
           >
