@@ -106,7 +106,7 @@ export function SettingsLayout(props: {
         <div className="lg:hidden">
           <label
             htmlFor={selectId}
-            className="mb-1 block text-xs font-medium text-slate-500 dark:text-slate-400"
+            className="mb-1 block text-xs font-medium text-slate-600 dark:text-slate-400"
           >
             {props.mobileLabel}
           </label>
@@ -143,7 +143,7 @@ export function SettingsLayout(props: {
               className={gi > 0 ? 'mt-3 border-t border-lx-line pt-3' : ''}
             >
               {g.name && (
-                <p className="mb-1 px-3 text-xs font-semibold text-slate-500 dark:text-slate-400">
+                <p className="mb-1 px-3 text-xs font-semibold text-slate-600 dark:text-slate-400">
                   {g.name}
                 </p>
               )}
@@ -170,7 +170,7 @@ export function SettingsLayout(props: {
                             : 'text-slate-700 hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-slate-800')
                         }
                       >
-                        <span className="flex h-4 w-4 shrink-0 items-center justify-center text-slate-500 dark:text-slate-400">
+                        <span className="flex h-4 w-4 shrink-0 items-center justify-center text-slate-600 dark:text-slate-400">
                           {s.icon}
                         </span>
                         {s.label}
