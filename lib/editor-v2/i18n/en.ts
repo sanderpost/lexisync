@@ -6,7 +6,6 @@
  * interpolation uses `{{name}}`.
  */
 export const en = {
-  breadcrumbProjects: 'Projects',
   searchPlaceholder: 'Search keys, text',
   searchLabel: 'Search',
   view: 'View',
@@ -45,6 +44,8 @@ export const en = {
   published: 'Published as “{{version}}”',
   publishFailed: 'Publishing failed',
   projectTabsLabel: 'Project sections',
+  projectTabsMore: 'More',
+  projectTabsMoreLabel: 'More project sections',
   sidebarLabel: 'Filters',
   namespaces: 'Namespaces',
   allNamespaces: 'All namespaces',
@@ -397,6 +398,7 @@ export const en = {
     intelligence: 'Intelligence',
     releases: 'Releases',
     cdn: 'CDN & audit',
+    settings: 'Settings',
   },
   projectNav: {
     filter: 'Filter projects',
@@ -530,7 +532,6 @@ export const en = {
       'Verify: open the tag URL in a new tab — you should see JSON immediately after publish.',
   },
   editorRegion: 'Editor',
-  breadcrumbLabel: 'Breadcrumb',
   tasks: {
     title: 'My tasks',
     intro: 'Work assigned to you, with the deadline and how far along it is.',

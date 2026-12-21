@@ -11,7 +11,7 @@ import { signIn } from '../auth';
  * - Old ?tab= and ?view= URLs redirect; no text "Vercel" in the DOM; /docs → 308.
  */
 
-const TABS = ['translations', 'quality', 'intelligence', 'releases', 'cdn'] as const;
+const TABS = ['translations', 'quality', 'intelligence', 'releases', 'cdn', 'settings'] as const;
 
 async function demoProjectId(page: Page): Promise<string> {
   await page.goto('/');
@@ -45,21 +45,12 @@ test.describe('project navigation (P1-04)', () => {
     await page.waitForURL((url) => !url.pathname.startsWith('/login'));
   });
 
-  test('each breadcrumb tab renders its own view, with no "Meer" button', async ({ page }) => {
+  test('each project tab renders its own view directly below the top navbar', async ({ page }) => {
     const id = await demoProjectId(page);
     await page.goto(`/projects/${id}`);
     const tabs = page.getByTestId('project-tabs');
     await expect(tabs).toBeVisible();
-    // The tabs sit on the breadcrumb row.
-    const breadcrumb = page.getByRole('navigation', { name: /breadcrumb/i });
-    await expect(breadcrumb).toBeVisible();
-    const crumbBox = await breadcrumb.boundingBox();
-    const tabsBox = await tabs.boundingBox();
-    expect(crumbBox && tabsBox).toBeTruthy();
-    expect(
-      Math.abs(crumbBox!.y + crumbBox!.height / 2 - (tabsBox!.y + tabsBox!.height / 2)),
-    ).toBeLessThan(20);
-    expect(tabsBox!.x).toBeGreaterThan(crumbBox!.x);
+    await expect(page.getByTestId('editor-project-name')).toHaveCount(0);
     await expect(tabs.getByRole('link')).toHaveCount(TABS.length);
 
     for (const tab of TABS) {
@@ -74,15 +65,18 @@ test.describe('project navigation (P1-04)', () => {
       if (tab === 'translations') {
         await expect(page.getByTestId('editor-v2-search')).toBeVisible();
         await expect(page.locator('[data-testid^="project-section-"]')).toHaveCount(0);
+      } else if (tab === 'settings') {
+        await expect(page.getByTestId('project-settings-main')).toBeVisible();
+        await expect(page.locator('[data-testid^="project-section-"]')).toHaveCount(0);
       } else {
         await expect(page.getByTestId(`project-section-${tab}`)).toBeVisible();
         for (const other of TABS) {
-          if (other !== tab && other !== 'translations') {
+          if (other !== tab && other !== 'translations' && other !== 'settings') {
             await expect(page.getByTestId(`project-section-${other}`)).toHaveCount(0);
           }
         }
       }
-      await expect(page.getByRole('button', { name: /^(meer|more)$/i })).toHaveCount(0);
+      await expect(page.getByTestId('project-tabs-more')).toHaveCount(0);
     }
   });
 

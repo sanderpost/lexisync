@@ -1,15 +1,17 @@
 /**
- * ED-22: project sections as real App Router routes (Editor v2).
+ * ED-22 / NAV-03: project sections as real App Router routes.
  *
- *   /projects/[id]               Vertalingen (the v2 editor)
- *   /projects/[id]/quality       Kwaliteit
+ *   /projects/[id]               Translations (the v2 editor)
+ *   /projects/[id]/quality       Quality
  *   /projects/[id]/intelligence  Intelligence
  *   /projects/[id]/releases      Releases
  *   /projects/[id]/cdn           CDN & audit
+ *   /projects/[id]/settings      Settings
  *
  * The old `?view=` (v2 "Meer" menu) and v1 `?tab=` URLs redirect here.
  */
-export type ProjectTab = 'translations' | 'quality' | 'intelligence' | 'releases' | 'cdn';
+export type ProjectTab =
+  'translations' | 'quality' | 'intelligence' | 'releases' | 'cdn' | 'settings';
 
 export const PROJECT_TABS: readonly ProjectTab[] = [
   'translations',
@@ -17,6 +19,7 @@ export const PROJECT_TABS: readonly ProjectTab[] = [
   'intelligence',
   'releases',
   'cdn',
+  'settings',
 ];
 
 export function isProjectTab(v: unknown): v is ProjectTab {
@@ -30,7 +33,7 @@ export function projectTabHref(projectId: string, tab: ProjectTab): string {
 
 /**
  * Which project and section a pathname belongs to. `tab` is null for other
- * project pages (e.g. settings); null overall outside /projects/[id].
+ * project sub-pages (e.g. import, memory); null overall outside /projects/[id].
  */
 export function parseProjectPath(
   pathname: string,
@@ -57,8 +60,8 @@ function toSearchParams(params: Params): URLSearchParams {
 /**
  * Redirect target for an old `/projects/[id]?view=…` (v2 "Meer") or
  * `?tab=…` (v1) URL, or null when there is nothing to redirect. Unknown
- * values land on Vertalingen. `view`, `tab` and the v1-only `cols` param are
- * dropped (v2 keeps visible languages in Weergave); other params are kept.
+ * values land on Translations. `view`, `tab` and the v1-only `cols` param are
+ * dropped (v2 keeps visible languages in View); other params are kept.
  */
 export function legacyTabRedirect(projectId: string, params: Params): string | null {
   const p = toSearchParams(params);

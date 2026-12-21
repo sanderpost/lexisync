@@ -4,6 +4,7 @@ import { getSession } from '@/lib/session';
 import { loadAccess } from '@/lib/authz';
 import { DashboardShell } from '@/components/dashboard-shell';
 import { TmGlossaryPanel } from '@/components/tm-glossary-panel';
+import { ProjectTabHeader } from '@/components/editor/project-tabs';
 import { twoFactorGatePath } from '@/lib/two-factor-gate';
 
 export default async function ProjectMemoryPage({
@@ -44,7 +45,15 @@ export default async function ProjectMemoryPage({
       projectName={project.name}
       isPlatformAdmin={isPlatformAdmin}
     >
-      <TmGlossaryPanel projectId={project.id} canImport={access?.can('project.manage') ?? false} />
+      <div className="flex min-h-0 flex-col">
+        <ProjectTabHeader projectId={project.id} projectName={project.name} active={null} />
+        <div className="p-4 sm:p-6">
+          <TmGlossaryPanel
+            projectId={project.id}
+            canImport={access?.can('project.manage') ?? false}
+          />
+        </div>
+      </div>
     </DashboardShell>
   );
 }

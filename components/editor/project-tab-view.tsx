@@ -8,8 +8,7 @@ import { type ProjectTab } from '@/lib/editor-v2/project-routes';
 import { ProjectTabHeader } from './project-tabs';
 
 /**
- * ED-22: a project section route (Editor v2). Each section renders its own
- * standalone panel; the v1 catalog editor uses the same panels for its tabs.
+ * ED-22 / NAV-03: a project section route (Quality, Intelligence, Releases, CDN & audit).
  */
 export function ProjectTabView({
   projectId,
@@ -19,7 +18,7 @@ export function ProjectTabView({
 }: {
   projectId: string;
   projectName: string;
-  tab: Exclude<ProjectTab, 'translations'>;
+  tab: Exclude<ProjectTab, 'translations' | 'settings'>;
   languages: string[];
 }) {
   return (

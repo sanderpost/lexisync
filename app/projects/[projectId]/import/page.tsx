@@ -6,6 +6,7 @@ import { DashboardShell } from '@/components/dashboard-shell';
 import { ImportPanel } from '@/components/import-panel';
 import { ExportPanel } from '@/components/export-panel';
 import { ProjectBackupPanel } from '@/components/project-backup-panel';
+import { ProjectTabHeader } from '@/components/editor/project-tabs';
 import { listFormats } from '@/lib/formats';
 import { twoFactorGatePath } from '@/lib/two-factor-gate';
 
@@ -52,17 +53,22 @@ export default async function ProjectImportPage({
       projectName={project.name}
       isPlatformAdmin={isPlatformAdmin}
     >
-      <ImportPanel projectId={project.id} canImport={access?.can('keys.write') ?? false} />
-      <ExportPanel
-        projectId={project.id}
-        formats={listFormats()}
-        languages={project.languages.map((language) => ({
-          code: language.code,
-          name: language.name || language.code,
-        }))}
-        namespaces={project.namespaces.map((namespace) => namespace.name)}
-      />
-      {access?.can('project.manage') && <ProjectBackupPanel projectId={project.id} />}
+      <div className="flex min-h-0 flex-col">
+        <ProjectTabHeader projectId={project.id} projectName={project.name} active={null} />
+        <div className="space-y-6 p-4 sm:p-6">
+          <ImportPanel projectId={project.id} canImport={access?.can('keys.write') ?? false} />
+          <ExportPanel
+            projectId={project.id}
+            formats={listFormats()}
+            languages={project.languages.map((language) => ({
+              code: language.code,
+              name: language.name || language.code,
+            }))}
+            namespaces={project.namespaces.map((namespace) => namespace.name)}
+          />
+          {access?.can('project.manage') && <ProjectBackupPanel projectId={project.id} />}
+        </div>
+      </div>
     </DashboardShell>
   );
 }

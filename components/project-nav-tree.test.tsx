@@ -62,6 +62,7 @@ describe('ProjectNavTree (ED-24)', () => {
       ['Intelligence', '/projects/p1/intelligence'],
       ['Releases', '/projects/p1/releases'],
       ['CDN & audit', '/projects/p1/cdn'],
+      ['Instellingen', '/projects/p1/settings'],
     ]);
     expect(links[1].getAttribute('aria-current')).toBe('page');
     expect(links.filter((l) => l.getAttribute('aria-current'))).toHaveLength(1);

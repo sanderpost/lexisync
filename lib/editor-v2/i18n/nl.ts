@@ -9,7 +9,6 @@ import type { EditorCopyShape } from './shape';
 import type { en } from './en';
 
 export const nl: EditorCopyShape<typeof en> = {
-  breadcrumbProjects: 'Projecten',
   searchPlaceholder: 'Zoek keys, tekst',
   searchLabel: 'Zoeken',
   view: 'Weergave',
@@ -48,6 +47,8 @@ export const nl: EditorCopyShape<typeof en> = {
   published: 'Gepubliceerd als “{{version}}”',
   publishFailed: 'Publiceren mislukt',
   projectTabsLabel: 'Projectonderdelen',
+  projectTabsMore: 'Meer',
+  projectTabsMoreLabel: 'Meer projectonderdelen',
   sidebarLabel: 'Filters',
   namespaces: 'Namespaces',
   allNamespaces: 'Alle namespaces',
@@ -402,6 +403,7 @@ export const nl: EditorCopyShape<typeof en> = {
     intelligence: 'Intelligence',
     releases: 'Releases',
     cdn: 'CDN & audit',
+    settings: 'Instellingen',
   },
   projectNav: {
     filter: 'Filter projecten',
@@ -543,7 +545,6 @@ export const nl: EditorCopyShape<typeof en> = {
       'Controleer: open de tag-URL in een nieuw tabblad — direct na het publiceren zie je JSON.',
   },
   editorRegion: 'Editor',
-  breadcrumbLabel: 'Kruimelpad',
   tasks: {
     title: 'Mijn taken',
     intro: 'Werk dat aan jou is toegewezen, met de deadline en hoe ver het is.',
