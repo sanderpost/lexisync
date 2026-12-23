@@ -32,6 +32,7 @@ export default defineConfig({
       'scripts/action-e2e-seed.test.mjs',
       'scripts/oidc-keycloak-e2e.test.mjs',
       'packages/lexisync-react/src/**/*.test.ts',
+      'packages/lexisync-mcp/**/*.test.ts',
     ],
     exclude: ['node_modules', '.next', 'dist', 'examples'],
     setupFiles: ['lib/editor-v2/test/setup-i18n.ts'],

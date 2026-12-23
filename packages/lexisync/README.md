@@ -50,6 +50,9 @@ Config is stored in `~/.lexisync/config.json`. The server URL comes from `LEXISY
 
 See the docs at [https://lexisync.app](https://lexisync.app).
 
+Several app releases at once (OTAP): see [Source Releases](../../docs/source-releases.md)
+(`lexisync release …`, `lexisync sync --release <name>`, backend `release` and `preview` options).
+
 **CDN (no auth):**
 
 ```
@@ -72,6 +75,9 @@ lexisync pull -p <id> -n <ns> -l <lng> [-v latest|production] -o <file> [--forma
 lexisync pull -p <id> --format po -o ./locales/{lng}.po
 lexisync publish -p <id> -v <version>   Snapshot working copy → CDN
 lexisync versions -p <id>               List published versions
+lexisync release create <name> -p <id>  Register a source release [--from <release>] [--no-freeze-previous]
+lexisync release list -p <id>           List source releases
+lexisync release freeze <name> -p <id>  Freeze a source release and pin its values
 ```
 
 Global flags (where supported): `--api-url`, `--api-key` / env `LEXISYNC_API_KEY`.
