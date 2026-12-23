@@ -101,7 +101,7 @@ const fake: Any = {
   publishEvent: { create: async () => ({}) },
   publishedCatalog: {
     upsert: async ({ where, create, update }: Any) => {
-      const k = where.projectId_version_languageCode_namespace;
+      const k = where.projectId_version_variantSlug_languageCode_namespace;
       const hit = state.catalogs.find(
         (c) =>
           c.projectId === k.projectId &&

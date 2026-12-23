@@ -10,9 +10,9 @@ export async function recordCdnHit(projectId: string, version: string) {
   const day = utcDay();
   await prisma.cdnDownloadDaily.upsert({
     where: {
-      projectId_version_day: { projectId, version, day },
+      projectId_version_variantSlug_day: { projectId, version, variantSlug: '', day },
     },
-    create: { projectId, version, day, hits: 1 },
+    create: { projectId, version, variantSlug: '', day, hits: 1 },
     update: { hits: { increment: 1 } },
   });
 }

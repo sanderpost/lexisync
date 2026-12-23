@@ -108,9 +108,10 @@ export async function publishProjectVersion(
 
       await prisma.publishedCatalog.upsert({
         where: {
-          projectId_version_languageCode_namespace: {
+          projectId_version_variantSlug_languageCode_namespace: {
             projectId,
             version,
+            variantSlug: '',
             languageCode: lang,
             namespace: ns.name,
           },
@@ -193,9 +194,10 @@ export async function getPublishedNamespace(
 ): Promise<ResourceMap | null> {
   const row = await prisma.publishedCatalog.findUnique({
     where: {
-      projectId_version_languageCode_namespace: {
+      projectId_version_variantSlug_languageCode_namespace: {
         projectId,
         version,
+        variantSlug: '',
         languageCode,
         namespace,
       },

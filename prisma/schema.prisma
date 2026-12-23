@@ -307,6 +307,8 @@ model Project {
   importBatches        ImportBatch[]
   /// SR-01: source releases (OTAP foundation).
   sourceReleases       SourceRelease[]
+  /// VAR-01: composable variants (Base is the implicit variant with slug "").
+  variants             Variant[]
 
   @@index([organizationId])
 }
@@ -361,6 +363,8 @@ model Key {
   taskKeys             TaskKey[]
   sourceReleaseKeys    SourceReleaseKey[]
   sourceReleasePins    SourceReleasePin[]
+  /// VAR-01: sparse per-variant overrides.
+  variantOverrides     VariantOverride[]
   createdAt            DateTime              @default(now())
   updatedAt            DateTime              @updatedAt
 
@@ -433,8 +437,10 @@ model PublishedCatalog {
   contentHash  String?
   bytes        Int      @default(0)
   publishedAt  DateTime @default(now())
+  /// VAR-01: variant slug of this published slice ("" = Base).
+  variantSlug  String   @default("")
 
-  @@unique([projectId, version, languageCode, namespace])
+  @@unique([projectId, version, variantSlug, languageCode, namespace])
   @@index([projectId, version])
 }
 
@@ -451,6 +457,8 @@ model PublishEvent {
   languages  String[] @default([])
   namespaces String[] @default([])
   slices     Int      @default(0)
+  /// VAR-01: variant slug this publish targeted ("" = Base).
+  variantSlug String  @default("")
   createdAt  DateTime @default(now())
 
   @@index([projectId, createdAt])
@@ -465,9 +473,11 @@ model CdnDownloadDaily {
   version   String
   day       DateTime @db.Date
   hits      Int      @default(0)
+  /// VAR-01: variant slug of the served bundle ("" = Base).
+  variantSlug String @default("")
   updatedAt DateTime @updatedAt
 
-  @@unique([projectId, version, day])
+  @@unique([projectId, version, variantSlug, day])
   @@index([projectId, day])
 }
 
@@ -576,9 +586,12 @@ model PublicationManifest {
   /// SR-01: source release this manifest was published from (null for legacy publishes).
   releaseId      String?
   release        SourceRelease?             @relation(fields: [releaseId], references: [id], onDelete: SetNull)
+  /// VAR-01: variant this manifest was published for ("" = Base).
+  variantSlug    String                     @default("")
 
   @@index([projectId, version, createdAt])
   @@index([projectId, releaseId, createdAt])
+  @@index([projectId, version, variantSlug, createdAt])
   @@index([projectId, status])
 }
 
@@ -794,9 +807,13 @@ model TranslateJob {
   createdAt         DateTime           @default(now())
   updatedAt         DateTime           @updatedAt
   items             TranslateJobItem[]
+  /// VAR-01: variant this job translates for (null = Base).
+  variantId         String?
+  variant           Variant?           @relation(fields: [variantId], references: [id], onDelete: SetNull)
 
   @@index([projectId, status, createdAt])
   @@index([organizationId, status, createdAt])
+  @@index([projectId, variantId])
 }
 
 /// TranslateJobItem (Phase 3) — one (key × target language) row inside a job.
@@ -1105,4 +1122,100 @@ model SourceReleasePin {
 
   @@id([releaseId, keyId, languageCode])
   @@index([releaseId, languageCode])
+}
+
+// ── VAR-01: Composable Variants ─────────────────────────────────────────────
+/// VAR-01: a composable variant of a project's translations. The implicit Base
+/// variant has no row and is represented by variantSlug "". Slug format
+/// ([a-z0-9][a-z0-9-]{0,63}) and max hierarchy depth (Base -> parent -> child)
+/// are validated in application code (VAR-02).
+model Variant {
+  id                     String                @id @default(cuid())
+  projectId              String
+  project                Project               @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  slug                   String
+  name                   String
+  parentId               String?
+  parent                 Variant?              @relation("VariantHierarchy", fields: [parentId], references: [id], onDelete: SetNull)
+  children               Variant[]             @relation("VariantHierarchy")
+  terminologyInstruction String?               @db.Text
+  archivedAt             DateTime?
+  createdAt              DateTime              @default(now())
+  updatedAt              DateTime              @updatedAt
+  glossaryTerms          VariantGlossaryTerm[]
+  overrides              VariantOverride[]
+  translateJobs          TranslateJob[]
+
+  @@unique([projectId, slug])
+  @@index([projectId, archivedAt])
+}
+
+/// VAR-01: variant-specific glossary term, same shape as GlossaryTerm.
+model VariantGlossaryTerm {
+  id            String   @id @default(cuid())
+  variantId     String
+  variant       Variant  @relation(fields: [variantId], references: [id], onDelete: Cascade)
+  sourceTerm    String
+  /// BCP-47; null = applies to every target language.
+  languageCode  String?
+  /// null for forbidden terms.
+  targetTerm    String?
+  /// required | preferred | forbidden
+  kind          String
+  caseSensitive Boolean  @default(false)
+  notes         String?  @db.Text
+  enabled       Boolean  @default(true)
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+
+  @@unique([variantId, sourceTerm, languageCode])
+  @@index([variantId, languageCode])
+  @@index([variantId, enabled])
+}
+
+/// VAR-01: sparse override — only (keyId, languageCode) pairs whose value differs
+/// from the inherited value for this variant.
+model VariantOverride {
+  id                     String                    @id @default(cuid())
+  variantId              String
+  variant                Variant                   @relation(fields: [variantId], references: [id], onDelete: Cascade)
+  keyId                  String
+  key                    Key                       @relation(fields: [keyId], references: [id], onDelete: Cascade)
+  languageCode           String
+  value                  String                    @db.Text
+  /// draft | active
+  contentStatus          String                    @default("draft")
+  /// unreviewed | approved | rejected
+  reviewStatus           String                    @default("unreviewed")
+  /// human | ai | import
+  origin                 String                    @default("human")
+  stale                  Boolean                   @default(false)
+  /// Base TranslationRevision.id this override was based on (when known)
+  basedOnBaseRevisionId  String?
+  currentRevisionId      String?
+  createdAt              DateTime                  @default(now())
+  updatedAt              DateTime                  @updatedAt
+  revisions              VariantOverrideRevision[]
+
+  @@unique([variantId, keyId, languageCode])
+  @@index([variantId, stale])
+  @@index([keyId, languageCode])
+}
+
+/// VAR-01: append-only history of a VariantOverride (matches TranslationRevision conventions).
+model VariantOverrideRevision {
+  id                    String          @id @default(cuid())
+  overrideId            String
+  override              VariantOverride @relation(fields: [overrideId], references: [id], onDelete: Cascade)
+  value                 String          @db.Text
+  contentStatus         String
+  reviewStatus          String
+  origin                String          @default("human") // human | ai | import
+  actorUserId           String?
+  actorEmail            String?
+  /// Base TranslationRevision.id this override value was based on (when known)
+  basedOnBaseRevisionId String?
+  createdAt             DateTime        @default(now())
+
+  @@index([overrideId, createdAt])
 }

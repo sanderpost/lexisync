@@ -100,6 +100,7 @@ instances.
 | `20261216010000_add_oidc_identity` | Additive (`OidcIdentity`); no tokens stored, no existing row rewritten |
 | `20261221000000_add_magic_link_tokens` | Additive (`MagicLinkToken`); only SHA-256 token hashes stored, no existing row rewritten |
 | `20261223212000_add_source_releases` | Additive (`SourceRelease`, `SourceReleaseKey`, `SourceReleasePin`, nullable `PublicationManifest.releaseId`); no backfill, no runtime behavior change yet (SR-01) |
+| `20261223233000_add_composable_variants` | Additive (`Variant`, `VariantGlossaryTerm`, `VariantOverride`, `VariantOverrideRevision`, nullable `TranslateJob.variantId`, `variantSlug` default `''` on `PublicationManifest`, `PublishedCatalog`, `PublishEvent`, `CdnDownloadDaily`); `PublishedCatalog` and `CdnDownloadDaily` unique keys expand to include `variantSlug`, existing rows get `''` (Base); no backfill, no runtime behavior change yet (VAR-01) |
 
 ### Uploads above 10 MB (#203)
 
