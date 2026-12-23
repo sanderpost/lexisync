@@ -299,10 +299,21 @@ export async function undoImport(opts: {
           batch.entries.filter((entry) => entry.createdKey).map((e) => e.keyId),
         );
         let count = 0;
+        // VAR-06: Base values restored/removed by the undo mark variant overrides stale.
+        const variantEdits: { keyId: string; languageCode: string; isSourceLanguage: boolean }[] =
+          [];
+        const undoReferenceLng = batch.project.referenceLng || 'en';
         for (const entry of batch.entries) {
           if (createdKeys.has(entry.keyId)) continue;
           if (entry.createdTranslation && entry.translationId) {
-            await tx.translation.deleteMany({ where: { id: entry.translationId } });
+            const removed = await tx.translation.deleteMany({ where: { id: entry.translationId } });
+            if ((removed?.count ?? 1) > 0) {
+              variantEdits.push({
+                keyId: entry.keyId,
+                languageCode: entry.languageCode,
+                isSourceLanguage: entry.languageCode === undoReferenceLng,
+              });
+            }
             count += 1;
           } else if (entry.previousRevisionId && entry.translationId) {
             const revision = await tx.translationRevision.findUnique({
@@ -310,6 +321,21 @@ export async function undoImport(opts: {
               select: { value: true },
             });
             if (!revision) throw new Error('The previous revision is missing');
+            // Partial Prisma mocks in unit tests may lack findUnique; then assume changed.
+            const currentRow =
+              typeof tx.translation.findUnique === 'function'
+                ? await tx.translation.findUnique({
+                    where: { id: entry.translationId },
+                    select: { value: true },
+                  })
+                : null;
+            if (!currentRow || currentRow.value !== revision.value) {
+              variantEdits.push({
+                keyId: entry.keyId,
+                languageCode: entry.languageCode,
+                isSourceLanguage: entry.languageCode === undoReferenceLng,
+              });
+            }
             await tx.translation.updateMany({
               where: { id: entry.translationId },
               data: {
@@ -349,6 +375,10 @@ export async function undoImport(opts: {
               data: { stale: false },
             });
           }
+        }
+        if (variantEdits.length) {
+          const { markVariantOverridesStaleForBaseEdits } = await import('@/lib/variant-quality');
+          await markVariantOverridesStaleForBaseEdits(tx, opts.projectId, variantEdits);
         }
         for (const keyId of createdKeys) {
           await tx.key.deleteMany({ where: { id: keyId } });

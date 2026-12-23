@@ -95,11 +95,29 @@ async function handle(req: NextRequest) {
       if (!ns) throw new Error('namespace_not_found');
       const key = await prisma.key.findFirst({ where: { namespaceId: ns.id, identifier } });
       if (!key) throw new Error('key_not_found');
+      // VAR-06: capture the previous Base value to detect real changes.
+      const previous = await prisma.translation.findUnique({
+        where: { keyId_languageCode: { keyId: key.id, languageCode: lang } },
+        select: { value: true },
+      });
       const row = await prisma.translation.upsert({
         where: { keyId_languageCode: { keyId: key.id, languageCode: lang } },
         update: { value },
         create: { keyId: key.id, languageCode: lang, value },
       });
+      if (previous && previous.value !== value) {
+        const project = await prisma.project.findUnique({
+          where: { id: projectId },
+          select: { referenceLng: true },
+        });
+        const { markVariantOverridesStaleOnBaseEdit } = await import('@/lib/variant-quality');
+        await markVariantOverridesStaleOnBaseEdit(prisma, {
+          projectId,
+          keyId: key.id,
+          languageCode: lang,
+          isSourceLanguage: lang === (project?.referenceLng || 'en'),
+        });
+      }
       if (release) {
         try {
           const attached = await attachKeysToReleaseAndNewerOpen(projectId, release, [key.id]);

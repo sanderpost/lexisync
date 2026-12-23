@@ -315,6 +315,19 @@ export async function writeTranslationValue(
       },
     });
 
+    // VAR-06: a changed Base value marks dependent variant overrides stale.
+    // Skipped for same-value rewrites (e.g. revision backfill). Fast path
+    // returns immediately for projects without variants / partial mocks.
+    if (!existing || existing.value !== value) {
+      const { markVariantOverridesStaleOnBaseEdit } = await import('@/lib/variant-quality');
+      await markVariantOverridesStaleOnBaseEdit(tx, {
+        projectId: input.projectId,
+        keyId: input.keyId,
+        languageCode,
+        isSourceLanguage: isSource,
+      });
+    }
+
     // Resolve open stale issues for this key+lang when target updated
     if (!isSource) {
       await tx.qualityIssue.updateMany({
