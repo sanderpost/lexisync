@@ -813,4 +813,186 @@ program
     console.log(token);
   });
 
+// ─── SR-02: source releases ────────────────────────────────────────────────
+
+/** Flatten nested locale JSON into dotted identifiers (arrays keep their index). */
+function flattenLocaleKeys(value, prefix, out) {
+  if (value && typeof value === 'object') {
+    for (const [k, v] of Object.entries(value)) {
+      flattenLocaleKeys(v, prefix ? `${prefix}.${k}` : k, out);
+    }
+    return out;
+  }
+  if (prefix) out.push(prefix);
+  return out;
+}
+
+function localeNamespace(filePath) {
+  const stem = path.basename(filePath).replace(/\.json$/i, '');
+  // en.json / nl-NL.json are language files: keys live in the default namespace.
+  return /^[a-z]{2,3}(-[a-z0-9]+)?$/i.test(stem) ? 'common' : stem;
+}
+
+/**
+ * Read { namespace, identifier } pairs from a locale JSON file, a directory of
+ * <namespace>.json files, or a JSON array of key refs.
+ */
+function readKeysFrom(target) {
+  const abs = path.resolve(target);
+  if (!fs.existsSync(abs)) throw new Error(`--keys-from: ${target} does not exist`);
+  const seen = new Set();
+  const out = [];
+  const add = (namespace, identifier) => {
+    const k = `${namespace}\u0000${identifier}`;
+    if (seen.has(k)) return;
+    seen.add(k);
+    out.push({ namespace, identifier });
+  };
+  const readFile = (filePath, namespace) => {
+    const data = JSON.parse(fs.readFileSync(filePath, 'utf8'));
+    if (Array.isArray(data)) {
+      for (const item of data) {
+        if (item && typeof item === 'object' && typeof item.identifier === 'string') {
+          add(typeof item.namespace === 'string' ? item.namespace : namespace, item.identifier);
+        } else if (typeof item === 'string') {
+          add(namespace, item);
+        }
+      }
+      return;
+    }
+    for (const id of flattenLocaleKeys(data, '', [])) add(namespace, id);
+  };
+  if (fs.statSync(abs).isDirectory()) {
+    for (const name of fs.readdirSync(abs).sort()) {
+      if (!name.toLowerCase().endsWith('.json')) continue;
+      const filePath = path.join(abs, name);
+      if (!fs.statSync(filePath).isFile()) continue;
+      readFile(filePath, localeNamespace(filePath));
+    }
+  } else {
+    readFile(abs, localeNamespace(abs));
+  }
+  return out;
+}
+
+function releaseError(err) {
+  const e = err.response?.data?.error;
+  const msg = e && typeof e === 'object' ? `${e.message} (${e.code})` : e || err.message;
+  console.error(`Error: ${msg}`);
+  process.exitCode = 1;
+}
+
+const releaseCmd = program
+  .command('release')
+  .description('Manage source releases (named source versions with their own key manifest)');
+
+releaseCmd
+  .command('create')
+  .description(
+    'Register a source release (idempotent); freezes the previous open release by default',
+  )
+  .argument('<name>', 'Release name / CDN version tag (e.g. 2.14.0, next)')
+  .option('-p, --project <id>', 'Project ID')
+  .option('--from <basedOn>', 'Copy the key manifest from this release')
+  .option('--no-freeze-previous', 'Do not freeze the previous open release')
+  .option(
+    '--keys-from <path>',
+    'Seed keys from a locale JSON file or a directory of <namespace>.json files',
+  )
+  .option('--json', 'Print JSON')
+  .action(async (name, options) => {
+    const projectId = options.project || projectIdOrDie();
+    try {
+      const body = { name, createdBy: 'cli' };
+      if (options.from) body.basedOn = options.from;
+      if (options.freezePrevious === false) body.freezePrevious = false;
+      if (options.keysFrom) body.keys = readKeysFrom(options.keysFrom);
+      const res = await axios.post(
+        `${apiBase()}/api/v1/projects/${encodeURIComponent(projectId)}/releases`,
+        body,
+        { headers: authHeaders() },
+      );
+      const data = res.data?.data || res.data;
+      if (options.json) {
+        console.log(JSON.stringify(data, null, 2));
+        return;
+      }
+      const r = data.release;
+      console.log(
+        `${data.created ? 'Created' : 'Exists'} release ${r.name} (${r.status}), ${r.keyCount} keys`,
+      );
+      if (data.keys?.missing?.length) {
+        console.error(`Warning: ${data.keys.missing.length} key(s) not found in the project`);
+      }
+      if (data.frozenPrevious) {
+        console.log(
+          `Froze previous release ${data.frozenPrevious.name} (${data.frozenPrevious.pinCount} pins from ${data.frozenPrevious.pinSource})`,
+        );
+      }
+    } catch (err) {
+      releaseError(err);
+    }
+  });
+
+releaseCmd
+  .command('list')
+  .description('List source releases')
+  .option('-p, --project <id>', 'Project ID')
+  .option('--json', 'Print JSON')
+  .action(async (options) => {
+    const projectId = options.project || projectIdOrDie();
+    try {
+      const res = await axios.get(
+        `${apiBase()}/api/v1/projects/${encodeURIComponent(projectId)}/releases`,
+        { headers: authHeaders() },
+      );
+      const data = res.data?.data || res.data;
+      if (options.json) {
+        console.log(JSON.stringify(data, null, 2));
+        return;
+      }
+      if (!data.releases?.length) {
+        console.log('No source releases.');
+        return;
+      }
+      for (const r of data.releases) {
+        console.log(
+          `${r.name.padEnd(16)} ${r.status.padEnd(8)} keys ${String(r.keyCount).padStart(5)}  pins ${String(r.pinCount).padStart(5)}  created ${r.createdAt}`,
+        );
+      }
+    } catch (err) {
+      releaseError(err);
+    }
+  });
+
+releaseCmd
+  .command('freeze')
+  .description('Freeze a source release and pin its values')
+  .argument('<name>', 'Release name')
+  .option('-p, --project <id>', 'Project ID')
+  .option('--json', 'Print JSON')
+  .action(async (name, options) => {
+    const projectId = options.project || projectIdOrDie();
+    try {
+      const res = await axios.post(
+        `${apiBase()}/api/v1/projects/${encodeURIComponent(projectId)}/releases/${encodeURIComponent(name)}/freeze`,
+        {},
+        { headers: authHeaders() },
+      );
+      const data = res.data?.data || res.data;
+      if (options.json) {
+        console.log(JSON.stringify(data, null, 2));
+        return;
+      }
+      const r = data.release;
+      console.log(
+        data.changed
+          ? `Froze release ${r.name} (${r.pinCount} pins from ${data.pinSource})`
+          : `Release ${r.name} is already ${r.status}`,
+      );
+    } catch (err) {
+      releaseError(err);
+    }
+  });
+
 program.parse(process.argv);
