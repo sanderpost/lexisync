@@ -106,6 +106,9 @@ jobs:
           npm run build -w lexisync-react
           npm run build -w lexisync-mcp
 
+      - name: Build example app (basic-app against built lexisync-react)
+        run: npm run build:web -w lexisync-example-basic
+
       - name: Pack (verify tarball)
         run: |
           set -euo pipefail
