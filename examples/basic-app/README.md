@@ -52,4 +52,4 @@ CDN shape (after publish):
 | Package          | Role                                          |
 | ---------------- | --------------------------------------------- |
 | `lexisync`       | CLI + i18next backend + CDN client            |
-| `lexisync-react` | `<LexiSyncProvider>` / `useT` / `useLexiSync` |
+| `lexisync-react` | `createLexiSyncI18n()` + `react-i18next` `<I18nextProvider>` |
