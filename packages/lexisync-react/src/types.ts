@@ -28,4 +28,11 @@ export type LexiSyncConfig = {
   release?: string;
   /** Alias of `release`. */
   saveMissingRelease?: string;
+
+  /**
+   * SR-05: when true and `version` is a named source release (not `latest`), read the
+   * working copy scoped to that release's key manifest (CDN preview route).
+   * Default false; ignored for `version: 'latest'`.
+   */
+  preview?: boolean;
 };

@@ -19,6 +19,11 @@ const { getTranslations, resolveApiUrl, upsertTranslation } = require('./client'
  *   keys pushed by saveMissing are added to (plus newer open releases). Independent of
  *   `version`, so a dev app can read `latest` and still target e.g. release "2.15.0".
  *
+ * Source release preview (SR-05):
+ *   backend.preview — when true and version is a named release (not "latest"), read the
+ *   working copy scoped to that release's key manifest via
+ *   /cdn/{projectId}/{version}/preview/{lng}/{ns}. Ignored for version "latest".
+ *
  * @example
  * import LexiSyncBackend from 'lexisync';
  * i18next.use(LexiSyncBackend).init({
@@ -69,7 +74,7 @@ class LexiSyncBackend {
   }
 
   read(language, namespace, callback) {
-    const { projectId, apiUrl, cdnUrl, version } = this.options;
+    const { projectId, apiUrl, cdnUrl, version, preview } = this.options;
     if (!projectId) {
       callback(new Error('LexiSync backend: projectId is required'), null);
       return;
@@ -82,6 +87,7 @@ class LexiSyncBackend {
       namespace,
       language,
       version: version || 'latest',
+      preview: preview === true,
     })
       .then((data) => callback(null, data))
       .catch((err) => callback(err, null));

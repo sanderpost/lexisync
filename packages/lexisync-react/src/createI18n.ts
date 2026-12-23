@@ -55,6 +55,7 @@ export async function createLexiSyncI18n(config: LexiSyncConfig): Promise<I18nIn
       ...(cfg.release || cfg.saveMissingRelease
         ? { release: cfg.release || cfg.saveMissingRelease }
         : {}),
+      ...(cfg.preview === true ? { preview: true } : {}),
     },
     saveMissing: cfg.saveMissing,
     saveMissingTo: 'current',
