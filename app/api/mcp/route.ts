@@ -4,6 +4,31 @@ import { authenticateRequest } from '@/lib/api';
 import { handleMcpHttpRequest } from '@/packages/lexisync-mcp/src/http';
 import { publishProjectVersion } from '@/lib/catalog';
 import { qualityStatusSummaryFast } from '@/lib/quality';
+import {
+  assertOpenRelease,
+  attachKeysToReleaseAndNewerOpen,
+  createOrEnsureRelease,
+  freezeRelease,
+  listReleases,
+  optionalReleaseName,
+  SourceReleaseError,
+} from '@/lib/source-releases';
+
+/** SR-06: surface SourceReleaseError code + HTTP status in the MCP error message. */
+function releaseError(err: unknown): never {
+  if (err instanceof SourceReleaseError) {
+    throw new Error(err.code + ' (' + err.status + '): ' + err.message);
+  }
+  throw err;
+}
+
+async function requireOrgProject(orgId: string, projectId: string) {
+  const project = await prisma.project.findFirst({
+    where: { id: projectId, organizationId: orgId },
+  });
+  if (!project) throw new Error('project_not_found');
+  return project;
+}
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -52,9 +77,20 @@ async function handle(req: NextRequest) {
       }
       return out;
     },
-    setTranslation: async (projectId, nsName, identifier, lang, value) => {
+    setTranslation: async (projectId, nsName, identifier, lang, value, releaseParam) => {
       // P2-02: the key acts as the member who made it: their languages and role.
       if (!auth.org.access.can('translate', lang)) throw new Error('forbidden');
+      // SR-06: optional release targeting, same rules as the SR-03 push endpoints.
+      let release: string | undefined;
+      if (releaseParam !== undefined) {
+        await requireOrgProject(orgId, projectId);
+        try {
+          release = optionalReleaseName(releaseParam);
+          if (release) await assertOpenRelease(projectId, release);
+        } catch (e) {
+          releaseError(e);
+        }
+      }
       const ns = await prisma.namespace.findFirst({ where: { projectId, name: nsName } });
       if (!ns) throw new Error('namespace_not_found');
       const key = await prisma.key.findFirst({ where: { namespaceId: ns.id, identifier } });
@@ -64,6 +100,14 @@ async function handle(req: NextRequest) {
         update: { value },
         create: { keyId: key.id, languageCode: lang, value },
       });
+      if (release) {
+        try {
+          const attached = await attachKeysToReleaseAndNewerOpen(projectId, release, [key.id]);
+          return { ...row, release, releaseTargets: attached.releases };
+        } catch (e) {
+          releaseError(e);
+        }
+      }
       return row;
     },
     publish: async (projectId, version, langs) => {
@@ -83,6 +127,39 @@ async function handle(req: NextRequest) {
     getJobStatus: async (projectId, jobId) => {
       const job = await prisma.translateJob.findFirst({ where: { id: jobId, projectId } });
       return job;
+    },
+    // SR-06: source releases. Same permission as the v1 release write routes (publish).
+    createRelease: async (projectId, input) => {
+      if (!auth.org.access.can('publish')) throw new Error('forbidden');
+      await requireOrgProject(orgId, projectId);
+      try {
+        const result = await createOrEnsureRelease({
+          projectId,
+          name: input.name,
+          basedOn: input.basedOn ?? null,
+          keys: input.keys,
+          freezePrevious: input.freezePrevious,
+          createdBy: 'mcp',
+        });
+        return { projectId, ...result };
+      } catch (e) {
+        releaseError(e);
+      }
+    },
+    listReleases: async (projectId) => {
+      await requireOrgProject(orgId, projectId);
+      const releases = await listReleases(projectId);
+      return { projectId, releases };
+    },
+    freezeRelease: async (projectId, name) => {
+      if (!auth.org.access.can('publish')) throw new Error('forbidden');
+      await requireOrgProject(orgId, projectId);
+      try {
+        const result = await freezeRelease(projectId, name);
+        return { projectId, ...result };
+      } catch (e) {
+        releaseError(e);
+      }
     },
   });
 }

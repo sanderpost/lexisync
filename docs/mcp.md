@@ -29,7 +29,7 @@ Pass the key via `x-api-key` / `Authorization: Bearer` (HTTP) or
 
 ## Tools
 
-The server registers 11 tools (all over HTTP). Each requires the `mcp` scope
+The server registers 14 tools (all over HTTP). Each requires the `mcp` scope
 on the API key, as described above.
 
 | Tool | Description | Arguments | Required scope |
@@ -45,6 +45,12 @@ on the API key, as described above.
 | `list_issues` | List quality issues | `projectId`, optional `status`, `severity`, `language`, `limit` | `mcp` |
 | `trigger_translate` | Trigger translation for missing/stale keys | `projectId`, optional `mode`, `targetLanguages[]`, `namespace` | `mcp` |
 | `get_job_status` | Status of a translation job | `projectId`, `jobId` | `mcp` |
+| `create_release` | Register a source release (idempotent; freezes the previous open release by default) | `projectId`, `name`, optional `basedOn`, `keys[]`, `freezePrevious` | `mcp` |
+| `list_releases` | List source releases (newest first) | `projectId` | `mcp` |
+| `freeze_release` | Freeze a source release and pin its values | `projectId`, `name` | `mcp` |
+
+`set_translation` also accepts an optional `release`: the key is added to that open source
+release and newer open releases. See [source-releases.md](./source-releases.md).
 
 ## Typecheck / build
 

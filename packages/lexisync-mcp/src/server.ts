@@ -19,6 +19,8 @@ export type LexiSyncMcpContext = {
     identifier: string,
     lang: string,
     value: string,
+    /** SR-06: optional open source release the key is added to (plus newer open releases). */
+    release?: string,
   ) => Promise<any>;
   publish?: (
     projectId: string,
@@ -36,6 +38,20 @@ export type LexiSyncMcpContext = {
     opts: { mode?: string; targetLanguages?: string[]; namespace?: string },
   ) => Promise<any>;
   getJobStatus?: (projectId: string, jobId: string) => Promise<any>;
+  /** SR-06: register a source release (POST /api/v1/projects/:id/releases semantics). */
+  createRelease?: (
+    projectId: string,
+    input: {
+      name: string;
+      basedOn?: string;
+      keys?: Array<string | { namespace: string; identifier: string }>;
+      freezePrevious?: boolean;
+    },
+  ) => Promise<any>;
+  /** SR-06: list source releases, newest first (GET /api/v1/projects/:id/releases). */
+  listReleases?: (projectId: string) => Promise<any>;
+  /** SR-06: freeze a source release and pin its values (POST .../releases/:name/freeze). */
+  freezeRelease?: (projectId: string, name: string) => Promise<any>;
 };
 
 export function createLexiSyncMcpServer(ctx: LexiSyncMcpContext): McpServer {
@@ -119,9 +135,17 @@ export function createLexiSyncMcpServer(ctx: LexiSyncMcpContext): McpServer {
         identifier: z.string(),
         lang: z.string(),
         value: z.string(),
+        release: z
+          .string()
+          .optional()
+          .describe('Optional open source release to add the key to (plus newer open releases).'),
       },
-      async ({ projectId, namespace, identifier, lang, value }) =>
-        run(() => fn(projectId, namespace, identifier, lang, value)),
+      async ({ projectId, namespace, identifier, lang, value, release }) =>
+        run(() =>
+          release === undefined
+            ? fn(projectId, namespace, identifier, lang, value)
+            : fn(projectId, namespace, identifier, lang, value, release),
+        ),
     );
   }
 
@@ -191,6 +215,56 @@ export function createLexiSyncMcpServer(ctx: LexiSyncMcpContext): McpServer {
       'Get status of a translation job.',
       { projectId: z.string(), jobId: z.string() },
       async ({ projectId, jobId }) => run(() => fn(projectId, jobId)),
+    );
+  }
+
+  if (ctx.createRelease) {
+    const fn = ctx.createRelease;
+    server.tool(
+      'create_release',
+      'Register a source release (idempotent on name). By default freezes the previous open release.',
+      {
+        projectId: z.string(),
+        name: z.string().describe('Release name / CDN version tag, e.g. 2.15.0'),
+        basedOn: z.string().optional().describe('Copy the key manifest from this release.'),
+        keys: z
+          .array(z.union([z.string(), z.object({ namespace: z.string(), identifier: z.string() })]))
+          .optional()
+          .describe('Seed the key manifest from these key ids or { namespace, identifier }.'),
+        freezePrevious: z
+          .boolean()
+          .optional()
+          .describe('Freeze the previous open release (default true).'),
+      },
+      async ({ projectId, name, basedOn, keys, freezePrevious }) =>
+        run(() =>
+          fn(projectId, {
+            name,
+            ...(basedOn !== undefined ? { basedOn } : {}),
+            ...(keys !== undefined ? { keys } : {}),
+            ...(freezePrevious !== undefined ? { freezePrevious } : {}),
+          }),
+        ),
+    );
+  }
+
+  if (ctx.listReleases) {
+    const fn = ctx.listReleases;
+    server.tool(
+      'list_releases',
+      'List source releases of a project (newest first).',
+      { projectId: z.string() },
+      async ({ projectId }) => run(() => fn(projectId)),
+    );
+  }
+
+  if (ctx.freezeRelease) {
+    const fn = ctx.freezeRelease;
+    server.tool(
+      'freeze_release',
+      'Freeze a source release and pin its values (idempotent).',
+      { projectId: z.string(), name: z.string().describe('Release name, e.g. 2.14.0') },
+      async ({ projectId, name }) => run(() => fn(projectId, name)),
     );
   }
 
