@@ -34,7 +34,15 @@ import { parseStyleGuide, styleGuideHash } from './style';
 import { filterGlossaryForLang, type GlossaryInflection } from './glossary';
 import { buildItemContext, buildTranslateSystemExtras } from './context';
 import { lookupTm, bumpTmHitCount, upsertTmFromApproved } from './tm-store';
-import { getProvider } from './providers/registry';
+import { getProvider, OPENAI_COMPATIBLE_PROVIDER_ID } from './providers/registry';
+import {
+  buildVariantItemContext,
+  buildVariantRewriteSystemExtras,
+  checkVariantTranslation,
+  filterVariantGlossaryForLang,
+  mergeVariantGlossaryTerms,
+} from '@/lib/variant-ai';
+import { upsertVariantOverride } from '@/lib/variants';
 import { translateWithProviderOrder } from './mt-order';
 import { redactSecrets } from './provider';
 import { getAiSettings } from '@/lib/ai-settings';
@@ -49,7 +57,7 @@ export type CreateTranslateJobInput = {
   /** Which languages to translate into. undefined = use config.targetLanguages. */
   targetLanguages?: string[];
   /** "auto" | "bulk" | "fill_missing" | "refresh_stale" | "suggest". Default: bulk. */
-  type?: 'auto' | 'bulk' | 'refresh_stale' | 'fill_missing' | 'suggest';
+  type?: 'auto' | 'bulk' | 'refresh_stale' | 'fill_missing' | 'suggest' | 'variant_generate';
   trigger?: 'source_write' | 'sync' | 'api' | 'dashboard' | 'schedule';
   /** Override the parsed AutoTranslateConfig for this job. */
   policyOverride?: Partial<AutoTranslateConfig>;
@@ -466,48 +474,65 @@ export async function processTranslateSegment(
   // Items that survived TM go to the provider batch.
   const providerBatch: typeof items = [];
 
-  // 1 + 2. Try TM first for each item.
-  for (const it of items) {
-    try {
-      const tm = await lookupTm({
-        organizationId: job.organizationId,
-        projectId,
-        sourceLanguage: referenceLng,
-        targetLanguage: it.languageCode,
-        sourceText: it.sourceText,
-      });
-      if (tm.row && tm.match) {
-        await applyTmWrite({
-          item: it,
+  // 1 + 2. Try TM first for each item (Base jobs only — variant_generate rewrites
+  // Base translations using variant terminology and must never read/pollute Base TM).
+  if (job.variantId) {
+    providerBatch.push(...items);
+  } else {
+    for (const it of items) {
+      try {
+        const tm = await lookupTm({
+          organizationId: job.organizationId,
           projectId,
-          referenceLng,
-          jobId: job.id,
-          tmRow: tm.row,
-          match: tm.match,
-          contentStatus,
+          sourceLanguage: referenceLng,
+          targetLanguage: it.languageCode,
+          sourceText: it.sourceText,
         });
-        await bumpTmHitCount(tm.row.id);
-        tmHit += 1;
-        written += 1;
-        continue;
+        if (tm.row && tm.match) {
+          await applyTmWrite({
+            item: it,
+            projectId,
+            referenceLng,
+            jobId: job.id,
+            tmRow: tm.row,
+            match: tm.match,
+            contentStatus,
+          });
+          await bumpTmHitCount(tm.row.id);
+          tmHit += 1;
+          written += 1;
+          continue;
+        }
+        providerBatch.push(it);
+      } catch (e) {
+        // Mark failed; transient → next drain retries. Permanent →
+        // quarantine after we decide via provider heuristic on next pass.
+        const msg = e instanceof Error ? e.message : String(e);
+        await prisma.translateJobItem.update({
+          where: { id: it.id },
+          data: { attempts: { increment: 1 }, lastError: msg },
+        });
+        failed += 1;
       }
-      providerBatch.push(it);
-    } catch (e) {
-      // Mark failed; transient → next drain retries. Permanent →
-      // quarantine after we decide via provider heuristic on next pass.
-      const msg = e instanceof Error ? e.message : String(e);
-      await prisma.translateJobItem.update({
-        where: { id: it.id },
-        data: { attempts: { increment: 1 }, lastError: msg },
-      });
-      failed += 1;
     }
   }
 
   // 3 + 4. Provider batch — large JSON calls (nano + ~128k context).
   // Only the platform toggle and per-request limits (enforced by the
   // provider) gate AI translate.
-  if (providerBatch.length > 0) {
+  if (providerBatch.length > 0 && job.variantId) {
+    const variantResult = await processVariantProviderBatch({
+      jobId: job.id,
+      projectId,
+      variantId: job.variantId,
+      referenceLng,
+      styleGuide,
+      items: providerBatch,
+    });
+    providerCalls += variantResult.providerCalls;
+    written += variantResult.written;
+    quarantined += variantResult.quarantined;
+  } else if (providerBatch.length > 0) {
     const handled = new Set<string>();
     try {
       const groupByLang = new Map<string, typeof items>();
@@ -693,7 +718,7 @@ export async function processTranslateSegment(
 
   // Roll up into the org's TM after a successful provider run for
   // future auto-reuse. Best-effort, doesn't block the segment.
-  if (providerCalls > 0) {
+  if (providerCalls > 0 && !job.variantId) {
     void rollupTmForJob(job.id, projectId, referenceLng);
   }
 
@@ -1151,4 +1176,256 @@ export async function retryQuarantinedItems(jobId: string): Promise<{ retried: n
     idempotencyKey: `translate.segment:${jobId}:retry:${Date.now()}`,
   });
   return { retried: items.length };
+}
+
+/**
+ * Execute one provider batch for a `variant_generate` TranslateJob (`job.variantId != null`).
+ *
+ * - Loads the target variant (plus parent if child) and merges enabled `VariantGlossaryTerm` rows.
+ * - Sends each item's Base translation in `targetLang` (plus `referenceLng` source text in context)
+ *   to the LLM provider with full-sentence grammatical rewrite instructions.
+ * - Validates every response (placeholders, ICU/plurals, markup, glossary compliance with inflection
+ *   tolerance) and quarantines failing items without writing any override.
+ * - Writes passing items via `upsertVariantOverride` as `contentStatus: 'draft'`,
+ *   `reviewStatus: 'unreviewed'`, `origin: 'ai'` — NEVER mutating Base `Translation` rows.
+ */
+async function processVariantProviderBatch(opts: {
+  jobId: string;
+  projectId: string;
+  variantId: string;
+  referenceLng: string;
+  styleGuide: StyleGuide;
+  items: Array<{
+    id: string;
+    keyId: string;
+    languageCode: string;
+    sourceText: string;
+    sourceRevisionId: string | null;
+    attempts: number;
+  }>;
+}): Promise<{ providerCalls: number; written: number; quarantined: number }> {
+  const { jobId, projectId, variantId, referenceLng, styleGuide, items } = opts;
+  let providerCalls = 0;
+  let written = 0;
+  let quarantined = 0;
+
+  const variant = await prisma.variant.findUnique({
+    where: { id: variantId },
+    include: {
+      glossaryTerms: { where: { enabled: true } },
+      parent: {
+        include: {
+          glossaryTerms: { where: { enabled: true } },
+        },
+      },
+    },
+  });
+
+  if (!variant || variant.projectId !== projectId || variant.archivedAt !== null) {
+    const reason =
+      !variant || variant.projectId !== projectId ? 'variant_not_found' : 'variant_archived';
+    for (const it of items) {
+      await prisma.translateJobItem.update({
+        where: { id: it.id },
+        data: {
+          status: 'quarantined',
+          attempts: it.attempts + 1,
+          lastError: reason,
+          quarantineReason: reason,
+        },
+      });
+      quarantined += 1;
+    }
+    return { providerCalls, written, quarantined };
+  }
+
+  const parentTerms =
+    variant.parent && variant.parent.archivedAt === null ? variant.parent.glossaryTerms : [];
+  const mergedGlossary = mergeVariantGlossaryTerms(variant.glossaryTerms, parentTerms);
+
+  const keyIds = [...new Set(items.map((it) => it.keyId))];
+  const [keyRows, sourceRows] = await Promise.all([
+    prisma.key.findMany({
+      where: { id: { in: keyIds } },
+      select: {
+        id: true,
+        identifier: true,
+        description: true,
+        maxLength: true,
+        namespace: { select: { name: true } },
+      },
+    }),
+    prisma.translation.findMany({
+      where: { keyId: { in: keyIds }, languageCode: referenceLng },
+      select: { keyId: true, value: true },
+    }),
+  ]);
+
+  const keyById = new Map(keyRows.map((k) => [k.id, k]));
+  const sourceByKeyId = new Map(sourceRows.map((r) => [r.keyId, r.value]));
+
+  const groupByLang = new Map<string, typeof items>();
+  for (const it of items) {
+    const arr = groupByLang.get(it.languageCode) || [];
+    arr.push(it);
+    groupByLang.set(it.languageCode, arr);
+  }
+
+  const provider = getProvider(OPENAI_COMPATIBLE_PROVIDER_ID);
+
+  for (const [targetLang, group] of groupByLang) {
+    const glossaryTerms = filterVariantGlossaryForLang(mergedGlossary, targetLang);
+    const systemExtras = buildVariantRewriteSystemExtras({
+      variantName: variant.name,
+      variantSlug: variant.slug,
+      targetLang,
+      referenceLng,
+      terminologyInstruction: variant.terminologyInstruction,
+      parentVariantName:
+        variant.parent && variant.parent.archivedAt === null ? variant.parent.name : null,
+      parentTerminologyInstruction:
+        variant.parent && variant.parent.archivedAt === null
+          ? variant.parent.terminologyInstruction
+          : null,
+      styleGuide,
+      glossaryTerms,
+    });
+
+    const batchItems = group.map((it) => {
+      const k = keyById.get(it.keyId);
+      const sourceValue = sourceByKeyId.get(it.keyId) ?? null;
+      return {
+        id: it.id,
+        source: it.sourceText,
+        context: k
+          ? buildVariantItemContext({
+              identifier: k.identifier,
+              namespace: k.namespace?.name,
+              description: k.description,
+              maxLength: k.maxLength,
+              targetLang,
+              referenceLng,
+              sourceValue,
+            })
+          : undefined,
+      };
+    });
+
+    let res;
+    try {
+      res = await provider.translate({
+        items: batchItems,
+        sourceLang: targetLang,
+        targetLang,
+        systemExtras: systemExtras || undefined,
+        glossaryTerms,
+        metadata: {
+          jobId,
+          variantId: variant.id,
+          variantSlug: variant.slug,
+          mode: 'variant_generate',
+        },
+      });
+      providerCalls += 1;
+    } catch (e) {
+      const transient = provider.isTransientError(e);
+      const msg = redactSecrets(e instanceof Error ? e.message : String(e));
+      for (const it of group) {
+        const attempts = it.attempts + 1;
+        if (transient && attempts < 3) {
+          await prisma.translateJobItem.update({
+            where: { id: it.id },
+            data: { attempts, lastError: msg },
+          });
+        } else {
+          await prisma.translateJobItem.update({
+            where: { id: it.id },
+            data: {
+              status: 'quarantined',
+              attempts,
+              lastError: msg,
+              quarantineReason: transient ? 'retry_exhausted' : 'provider_error',
+            },
+          });
+          quarantined += 1;
+        }
+      }
+      continue;
+    }
+
+    const byId = new Map(res.items.map((row) => [row.id, row]));
+    for (const it of group) {
+      const row = byId.get(it.id);
+      if (!row?.text) {
+        await prisma.translateJobItem.update({
+          where: { id: it.id },
+          data: {
+            status: 'quarantined',
+            attempts: it.attempts + 1,
+            lastError: 'provider_returned_no_result',
+            quarantineReason: 'provider_returned_no_result',
+          },
+        });
+        quarantined += 1;
+        continue;
+      }
+
+      const sourceLangText =
+        targetLang === referenceLng
+          ? it.sourceText
+          : (sourceByKeyId.get(it.keyId) ?? it.sourceText);
+      const check = checkVariantTranslation({
+        baseValue: it.sourceText,
+        sourceLangText,
+        resultText: row.text,
+        glossaryTerms,
+      });
+
+      if (check.reason) {
+        await prisma.translateJobItem.update({
+          where: { id: it.id },
+          data: {
+            status: 'quarantined',
+            attempts: it.attempts + 1,
+            lastError: check.reason,
+            quarantineReason: check.reason,
+          },
+        });
+        quarantined += 1;
+        continue;
+      }
+
+      await upsertVariantOverride(projectId, variant.slug, {
+        keyId: it.keyId,
+        languageCode: it.languageCode,
+        value: row.text,
+        contentStatus: 'draft',
+        reviewStatus: 'unreviewed',
+        origin: 'ai',
+      });
+
+      await prisma.translateJobItem.update({
+        where: { id: it.id },
+        data: {
+          status: 'written',
+          resultText: row.text,
+          confidence: row.confidence,
+          provider: res.provider || OPENAI_COMPATIBLE_PROVIDER_ID,
+          model: res.model,
+          provenance: {
+            provider: res.provider || OPENAI_COMPATIBLE_PROVIDER_ID,
+            model: res.model,
+            confidence: row.confidence,
+            variantId: variant.id,
+            variantSlug: variant.slug,
+            contentStatus: 'draft',
+            ...(check.glossaryInflection.length ? { glossaryInflection: true } : {}),
+          } as unknown as Prisma.InputJsonValue,
+        },
+      });
+      written += 1;
+    }
+  }
+
+  return { providerCalls, written, quarantined };
 }
