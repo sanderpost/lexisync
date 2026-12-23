@@ -488,3 +488,69 @@ describe('branch coverage extras', () => {
     expect(legacyUrl).not.toContain('namespace=');
   });
 });
+
+describe('SR-05 preview URL generation', () => {
+  it('preview + named release inserts /preview after the version (app /cdn base)', () => {
+    expect(
+      cdnUrl({
+        apiUrl: 'https://selfhosted.example',
+        projectId: 'p1',
+        version: '2.15.0',
+        language: 'nl',
+        namespace: 'app',
+        preview: true,
+      }),
+    ).toBe('https://selfhosted.example/cdn/p1/2.15.0/preview/nl/app');
+  });
+
+  it('preview + named release inserts /preview on a dedicated CDN host (.json)', () => {
+    expect(
+      cdnUrl({
+        cdnUrl: 'https://cdn.example.com',
+        projectId: 'p1',
+        version: '2.15.0',
+        language: 'en',
+        namespace: 'common',
+        preview: true,
+      }),
+    ).toBe('https://cdn.example.com/p1/2.15.0/preview/en/common.json');
+  });
+
+  it('preview is ignored for version "latest" (and when version is omitted)', () => {
+    expect(
+      cdnUrl({ apiUrl: 'https://x.example', projectId: 'p1', version: 'latest', preview: true }),
+    ).toBe('https://x.example/cdn/p1/latest/en/default');
+    expect(cdnUrl({ apiUrl: 'https://x.example', projectId: 'p1', preview: true })).toBe(
+      'https://x.example/cdn/p1/latest/en/default',
+    );
+  });
+
+  it('preview false or omitted keeps existing URLs', () => {
+    const base = { apiUrl: 'https://x.example', projectId: 'p1', version: '2.15.0' };
+    expect(cdnUrl(base)).toBe('https://x.example/cdn/p1/2.15.0/en/default');
+    expect(cdnUrl({ ...base, preview: false })).toBe('https://x.example/cdn/p1/2.15.0/en/default');
+    expect(cdnUrl({ ...base, preview: 'true' })).toBe('https://x.example/cdn/p1/2.15.0/en/default');
+  });
+
+  it('getTranslations requests the preview URL when preview is true', async () => {
+    const fetchMock = vi.fn(async () => ({
+      ok: true,
+      status: 200,
+      json: async () => ({ a: '1' }),
+      text: async () => '',
+    }));
+    vi.stubGlobal('fetch', fetchMock);
+    await getTranslations({
+      apiUrl: 'https://x.example',
+      projectId: 'p1',
+      namespace: 'common',
+      language: 'en',
+      version: '2.15.0',
+      preview: true,
+    });
+    expect(String(fetchMock.mock.calls[0][0])).toBe(
+      'https://x.example/cdn/p1/2.15.0/preview/en/common',
+    );
+    vi.unstubAllGlobals();
+  });
+});

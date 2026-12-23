@@ -42,16 +42,26 @@ function resolveCdnBase(apiUrl, cdnUrl) {
   return `${resolveApiUrl(apiUrl)}/cdn`;
 }
 
-function cdnUrl({ apiUrl, cdnUrl: cdnBase, projectId, version, language, namespace }) {
+/**
+ * SR-05: preview mode reads the working copy scoped to a named source release:
+ *   {base}/{projectId}/{version}/preview/{lng}/{ns}[.json]
+ * Only when preview is true and version is a named release (not "latest").
+ */
+function usePreview(preview, version) {
+  return preview === true && (version || 'latest') !== 'latest';
+}
+
+function cdnUrl({ apiUrl, cdnUrl: cdnBase, projectId, version, language, namespace, preview }) {
   const root = resolveCdnBase(apiUrl, cdnBase);
   const v = encodeURIComponent(version || 'latest');
+  const previewSeg = usePreview(preview, version) ? '/preview' : '';
   const lng = encodeURIComponent(language || 'en');
   const ns = encodeURIComponent(namespace || 'default');
   if (root.endsWith('/cdn')) {
-    return `${root}/${encodeURIComponent(projectId)}/${v}/${lng}/${ns}`;
+    return `${root}/${encodeURIComponent(projectId)}/${v}${previewSeg}/${lng}/${ns}`;
   }
   // Dedicated CDN host (cdnUrl / LEXISYNC_CDN_URL)
-  return `${root}/${encodeURIComponent(projectId)}/${v}/${lng}/${ns}.json`;
+  return `${root}/${encodeURIComponent(projectId)}/${v}${previewSeg}/${lng}/${ns}.json`;
 }
 
 async function getTranslations({
@@ -61,9 +71,18 @@ async function getTranslations({
   namespace,
   language,
   version,
+  preview,
 }) {
   const ver = version || 'latest';
-  const url = cdnUrl({ apiUrl, cdnUrl: cdnBase, projectId, version: ver, language, namespace });
+  const url = cdnUrl({
+    apiUrl,
+    cdnUrl: cdnBase,
+    projectId,
+    version: ver,
+    language,
+    namespace,
+    preview,
+  });
   const res = await fetch(url);
   if (res.ok) {
     const data = await res.json();

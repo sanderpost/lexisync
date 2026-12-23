@@ -164,3 +164,20 @@ describe('SR-03 release pass-through', () => {
     expect(backendOptions[2]).not.toHaveProperty('release');
   });
 });
+
+describe('SR-05 preview pass-through', () => {
+  it('forwards preview: true to the backend and omits it otherwise', async () => {
+    backendOptions.length = 0;
+    await createLexiSyncI18n({ projectId: 'p', apiUrl: API, version: '2.15.0', preview: true });
+    await createLexiSyncI18n({ projectId: 'p', apiUrl: API, version: '2.15.0', preview: false });
+    await createLexiSyncI18n({ projectId: 'p', apiUrl: API, version: '2.15.0' });
+    expect(backendOptions[0].preview).toBe(true);
+    expect(backendOptions[1]).not.toHaveProperty('preview');
+    expect(backendOptions[2]).not.toHaveProperty('preview');
+  });
+
+  it('keeps preview in the resolved config', () => {
+    expect(resolveConfig({ projectId: 'p', apiUrl: API, preview: true }).preview).toBe(true);
+    expect(resolveConfig({ projectId: 'p', apiUrl: API }).preview).toBeUndefined();
+  });
+});

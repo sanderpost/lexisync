@@ -179,3 +179,41 @@ describe('LexiSyncBackend', () => {
     expect(JSON.parse(fetch.mock.calls[0][1].body)).not.toHaveProperty('release');
   });
 });
+
+describe('SR-05 preview option', () => {
+  beforeEach(() => {
+    vi.stubGlobal('fetch', vi.fn());
+  });
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+  const read = (backend) =>
+    new Promise((resolve, reject) => {
+      const b = new LexiSyncBackend({}, backend);
+      b.read('en', 'common', (err, data) => (err ? reject(err) : resolve(data)));
+    });
+
+  it('preview: true with a named release reads the preview route', async () => {
+    fetch.mockResolvedValueOnce(jsonRes({ a: '1' }));
+    await read({ projectId: 'p1', apiUrl: 'https://x.example', version: '2.15.0', preview: true });
+    expect(String(fetch.mock.calls[0][0])).toBe(
+      'https://x.example/cdn/p1/2.15.0/preview/en/common',
+    );
+  });
+
+  it('preview: true with version "latest" keeps the latest URL', async () => {
+    fetch.mockResolvedValueOnce(jsonRes({ a: '1' }));
+    await read({ projectId: 'p1', apiUrl: 'https://x.example', version: 'latest', preview: true });
+    expect(String(fetch.mock.calls[0][0])).toBe('https://x.example/cdn/p1/latest/en/common');
+  });
+
+  it('preview omitted or false keeps the published URL', async () => {
+    fetch.mockResolvedValueOnce(jsonRes({ a: '1' }));
+    await read({ projectId: 'p1', apiUrl: 'https://x.example', version: '2.15.0' });
+    fetch.mockResolvedValueOnce(jsonRes({ a: '1' }));
+    await read({ projectId: 'p1', apiUrl: 'https://x.example', version: '2.15.0', preview: false });
+    for (const call of fetch.mock.calls) {
+      expect(String(call[0])).toBe('https://x.example/cdn/p1/2.15.0/en/common');
+    }
+  });
+});

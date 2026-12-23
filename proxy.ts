@@ -79,6 +79,26 @@ export function proxy(req: NextRequest) {
     return NextResponse.rewrite(url);
   }
 
+  // SR-05: /{projectId}/{version}/preview/languages
+  const previewLangMatch = pathname.match(/^\/([^/]+)\/([^/]+)\/preview\/languages\/?$/);
+  if (previewLangMatch) {
+    const [, projectId, version] = previewLangMatch;
+    const url = req.nextUrl.clone();
+    url.pathname = `/cdn/${projectId}/${version}/preview/languages`;
+    return NextResponse.rewrite(url);
+  }
+
+  // SR-05: /{projectId}/{version}/preview/{lng}/{ns}.json
+  const previewMatch = pathname.match(
+    /^\/([^/]+)\/([^/]+)\/preview\/([^/]+)\/([^/]+?)(?:\.json)?\/?$/,
+  );
+  if (previewMatch) {
+    const [, projectId, version, lng, ns] = previewMatch;
+    const url = req.nextUrl.clone();
+    url.pathname = `/cdn/${projectId}/${version}/preview/${lng}/${ns}`;
+    return NextResponse.rewrite(url);
+  }
+
   // /{projectId}/{version}/languages
   const langMatch = pathname.match(/^\/([^/]+)\/([^/]+)\/languages\/?$/);
   if (langMatch) {
