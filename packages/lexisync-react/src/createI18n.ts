@@ -56,6 +56,10 @@ export async function createLexiSyncI18n(config: LexiSyncConfig): Promise<I18nIn
         ? { release: cfg.release || cfg.saveMissingRelease }
         : {}),
       ...(cfg.preview === true ? { preview: true } : {}),
+      ...(typeof cfg.variant === 'string' && cfg.variant.trim()
+        ? { variant: cfg.variant.trim() }
+        : {}),
+      ...(typeof cfg.variantFallback === 'boolean' ? { variantFallback: cfg.variantFallback } : {}),
     },
     saveMissing: cfg.saveMissing,
     saveMissingTo: 'current',

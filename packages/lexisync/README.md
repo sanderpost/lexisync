@@ -125,6 +125,36 @@ const LexiSyncBackend = require('lexisync');
 
 Also: `require('lexisync/backend')`, `require('lexisync/client')`.
 
+### Composable variants
+
+Set `variant` to read a published variant bundle (or its preview on Dev/Test):
+
+```js
+backend: {
+  projectId: 'YOUR_PROJECT_ID',
+  apiUrl: 'https://lexisync.example.com',
+  version: '2.15.0', // named version / source release (ignored for "latest")
+  variant: 'tickets', // optional variant slug
+  // variantFallback: false, // default true: a variant 404 falls back once to Base
+  // preview: true,          // Dev/Test: unpublished working copy of that release
+}
+```
+
+| Mode                     | App host (`{apiUrl}/cdn`)                                              | Dedicated CDN host (`cdnUrl`)                                                |
+| ------------------------ | ----------------------------------------------------------------------- | ----------------------------------------------------------------------------- |
+| Published variant        | `/{projectId}/{version}/variants/{variant}/{lng}/{ns}`                   | `/{projectId}/{version}/variants/{variant}/{lng}/{ns}.json`                   |
+| Preview variant          | `/{projectId}/{version}/preview/variants/{variant}/{lng}/{ns}`           | `/{projectId}/{version}/preview/variants/{variant}/{lng}/{ns}.json`           |
+| Variant languages        | `/{projectId}/{version}[/preview]/variants/{variant}/languages`          | `/{projectId}/{version}[/preview]/variants/{variant}/languages`               |
+
+The variant slug is trimmed and URL-encoded; an empty value keeps the Base URLs. When the
+variant bundle returns HTTP 404 (unknown, unpublished or archived variant), the backend
+retries once against the matching Base URL (same preview mode) unless
+`variantFallback: false`. Other errors (500, 429, network failures) never fall back.
+
+The HTTP client (`lexisync/client`) accepts `variant` / `variantFallback` on `cdnUrl` and
+`getTranslations`, and exports `cdnLanguagesUrl` and `getCdnLanguages` for the languages
+listing with the same fallback.
+
 ## HTTP client (AI / automation)
 
 ```js

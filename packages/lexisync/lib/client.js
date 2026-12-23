@@ -51,17 +51,61 @@ function usePreview(preview, version) {
   return preview === true && (version || 'latest') !== 'latest';
 }
 
-function cdnUrl({ apiUrl, cdnUrl: cdnBase, projectId, version, language, namespace, preview }) {
+/**
+ * VAR-04: composable variants. A variant slug is trimmed; empty/whitespace-only is ignored.
+ * Like preview, a variant only applies to named versions (ignored for version "latest").
+ *   {base}/{projectId}/{version}[/preview]/variants/{variant}/{lng}/{ns}[.json]
+ *   {base}/{projectId}/{version}[/preview]/variants/{variant}/languages
+ */
+function normalizeVariant(variant) {
+  return typeof variant === 'string' ? variant.trim() : '';
+}
+
+function useVariant(variant, version) {
+  return normalizeVariant(variant) !== '' && (version || 'latest') !== 'latest';
+}
+
+function cdnPrefix(apiUrl, cdnBase, projectId, version, preview, variant) {
   const root = resolveCdnBase(apiUrl, cdnBase);
   const v = encodeURIComponent(version || 'latest');
   const previewSeg = usePreview(preview, version) ? '/preview' : '';
+  const variantSeg = useVariant(variant, version)
+    ? `/variants/${encodeURIComponent(normalizeVariant(variant))}`
+    : '';
+  return {
+    root,
+    prefix: `${root}/${encodeURIComponent(projectId)}/${v}${previewSeg}${variantSeg}`,
+  };
+}
+
+function cdnUrl({
+  apiUrl,
+  cdnUrl: cdnBase,
+  projectId,
+  version,
+  language,
+  namespace,
+  preview,
+  variant,
+}) {
+  const { root, prefix } = cdnPrefix(apiUrl, cdnBase, projectId, version, preview, variant);
   const lng = encodeURIComponent(language || 'en');
   const ns = encodeURIComponent(namespace || 'default');
   if (root.endsWith('/cdn')) {
-    return `${root}/${encodeURIComponent(projectId)}/${v}${previewSeg}/${lng}/${ns}`;
+    return `${prefix}/${lng}/${ns}`;
   }
   // Dedicated CDN host (cdnUrl / LEXISYNC_CDN_URL)
-  return `${root}/${encodeURIComponent(projectId)}/${v}${previewSeg}/${lng}/${ns}.json`;
+  return `${prefix}/${lng}/${ns}.json`;
+}
+
+/**
+ * Languages listing URL. Both the app host and the dedicated CDN host serve
+ * `.../languages` (the CDN host is rewritten by proxy.ts to the app route, which reads the
+ * stored `_languages.json`); `/_languages.json` is not a public route.
+ */
+function cdnLanguagesUrl({ apiUrl, cdnUrl: cdnBase, projectId, version, preview, variant }) {
+  const { prefix } = cdnPrefix(apiUrl, cdnBase, projectId, version, preview, variant);
+  return `${prefix}/languages`;
 }
 
 async function getTranslations({
@@ -72,9 +116,11 @@ async function getTranslations({
   language,
   version,
   preview,
+  variant,
+  variantFallback,
 }) {
   const ver = version || 'latest';
-  const url = cdnUrl({
+  const opts = {
     apiUrl,
     cdnUrl: cdnBase,
     projectId,
@@ -82,8 +128,17 @@ async function getTranslations({
     language,
     namespace,
     preview,
-  });
+  };
+  const withVariant = useVariant(variant, ver);
+  const url = cdnUrl({ ...opts, variant });
   const res = await fetch(url);
+
+  // VAR-04: unknown / unpublished / archived variant → 404 → retry once against Base
+  // (same preview mode). Only on HTTP 404, and only when variantFallback !== false.
+  if (withVariant && res.status === 404 && variantFallback !== false) {
+    return getTranslations({ ...opts, variant: undefined, variantFallback });
+  }
+
   if (res.ok) {
     const data = await res.json();
     if (data && typeof data === 'object' && !Array.isArray(data) && !data.error) {
@@ -109,6 +164,32 @@ async function getTranslations({
 
   const text = await res.text();
   throw new Error(text || `GET catalog failed (${res.status})`);
+}
+
+/**
+ * VAR-04: fetch the CDN languages listing for a version (optionally preview / variant),
+ * with the same one-time 404 → Base fallback as getTranslations.
+ */
+async function getCdnLanguages({
+  apiUrl,
+  cdnUrl: cdnBase,
+  projectId,
+  version,
+  preview,
+  variant,
+  variantFallback,
+}) {
+  const ver = version || 'latest';
+  const opts = { apiUrl, cdnUrl: cdnBase, projectId, version: ver, preview };
+  const res = await fetch(cdnLanguagesUrl({ ...opts, variant }));
+  if (useVariant(variant, ver) && res.status === 404 && variantFallback !== false) {
+    return getCdnLanguages({ ...opts, variantFallback });
+  }
+  if (!res.ok) {
+    const text = await res.text();
+    throw new Error(text || `GET languages failed (${res.status})`);
+  }
+  return res.json();
 }
 
 async function postSync({ apiUrl, apiKey, projectId, languageCode, data }) {
@@ -271,7 +352,9 @@ module.exports = {
   resolveCdnBase,
   rowsToResource,
   cdnUrl,
+  cdnLanguagesUrl,
   getTranslations,
+  getCdnLanguages,
   postSync,
   upsertTranslation,
   publishVersion,

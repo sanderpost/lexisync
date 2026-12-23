@@ -181,3 +181,39 @@ describe('SR-05 preview pass-through', () => {
     expect(resolveConfig({ projectId: 'p', apiUrl: API }).preview).toBeUndefined();
   });
 });
+
+describe('VAR-04 variant pass-through', () => {
+  it('forwards variant (trimmed) and variantFallback to the backend, omits when unset', async () => {
+    backendOptions.length = 0;
+    await createLexiSyncI18n({
+      projectId: 'p',
+      apiUrl: API,
+      version: '2.15.0',
+      variant: ' tickets ',
+      variantFallback: false,
+    });
+    await createLexiSyncI18n({ projectId: 'p', apiUrl: API, version: '2.15.0', variant: 'acme' });
+    await createLexiSyncI18n({
+      projectId: 'p',
+      apiUrl: API,
+      version: '2.15.0',
+      variant: '   ',
+      variantFallback: true,
+    });
+    await createLexiSyncI18n({ projectId: 'p', apiUrl: API, version: '2.15.0' });
+    expect(backendOptions[0].variant).toBe('tickets');
+    expect(backendOptions[0].variantFallback).toBe(false);
+    expect(backendOptions[1].variant).toBe('acme');
+    expect(backendOptions[1]).not.toHaveProperty('variantFallback');
+    expect(backendOptions[2]).not.toHaveProperty('variant');
+    expect(backendOptions[2].variantFallback).toBe(true);
+    expect(backendOptions[3]).not.toHaveProperty('variant');
+    expect(backendOptions[3]).not.toHaveProperty('variantFallback');
+  });
+
+  it('keeps variant options in the resolved config', () => {
+    const c = resolveConfig({ projectId: 'p', apiUrl: API, variant: 'tickets' });
+    expect(c.variant).toBe('tickets');
+    expect(resolveConfig({ projectId: 'p', apiUrl: API }).variant).toBeUndefined();
+  });
+});

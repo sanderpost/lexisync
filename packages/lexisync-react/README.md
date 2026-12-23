@@ -62,6 +62,26 @@ CDN URL shape after publish:
 # or, with a dedicated CDN host: {cdnUrl}/{projectId}/{version}/{lng}/{namespace}.json
 ```
 
+### Composable variants
+
+```tsx
+<LexiSyncProvider
+  projectId="…"
+  apiUrl="https://lexisync.example.com"
+  version="2.15.0"
+  variant="tickets" // optional; loads .../{version}/variants/tickets/{lng}/{ns}
+  // variantFallback={false} // default true: variant 404 falls back once to Base
+  // preview                 // Dev/Test preview of the release, also with variant
+>
+  <Copy />
+</LexiSyncProvider>
+```
+
+`variant` is trimmed; an empty value keeps Base. It is ignored for `version: "latest"`.
+By default, an HTTP 404 from the variant bundle (unknown, unpublished or archived variant)
+falls back once to Base; set `variantFallback: false` to surface the 404. Other errors do
+not fall back.
+
 ## Tests
 
 ```bash

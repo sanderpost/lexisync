@@ -24,6 +24,14 @@ const { getTranslations, resolveApiUrl, upsertTranslation } = require('./client'
  *   working copy scoped to that release's key manifest via
  *   /cdn/{projectId}/{version}/preview/{lng}/{ns}. Ignored for version "latest".
  *
+ * Composable variants (VAR-04):
+ *   backend.variant — optional variant slug; reads
+ *   /cdn/{projectId}/{version}[/preview]/variants/{variant}/{lng}/{ns}. Ignored for
+ *   version "latest" (the working copy has no published variant bundles).
+ *   backend.variantFallback — when the variant bundle returns HTTP 404 (unknown,
+ *   unpublished or archived variant), retry once against Base (default true). Set false
+ *   to surface the 404. Other errors (500, 429, network) never fall back.
+ *
  * @example
  * import LexiSyncBackend from 'lexisync';
  * i18next.use(LexiSyncBackend).init({
@@ -74,7 +82,7 @@ class LexiSyncBackend {
   }
 
   read(language, namespace, callback) {
-    const { projectId, apiUrl, cdnUrl, version, preview } = this.options;
+    const { projectId, apiUrl, cdnUrl, version, preview, variant, variantFallback } = this.options;
     if (!projectId) {
       callback(new Error('LexiSync backend: projectId is required'), null);
       return;
@@ -88,6 +96,8 @@ class LexiSyncBackend {
       language,
       version: version || 'latest',
       preview: preview === true,
+      variant,
+      variantFallback,
     })
       .then((data) => callback(null, data))
       .catch((err) => callback(err, null));
