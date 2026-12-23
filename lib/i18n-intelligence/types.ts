@@ -86,7 +86,8 @@ export type GlossaryTerm = {
 export type JobStatus = 'queued' | 'running' | 'completed' | 'failed' | 'cancelled' | 'partial';
 
 export type JobTrigger = 'source_write' | 'sync' | 'api' | 'dashboard' | 'schedule';
-export type JobType = 'auto' | 'bulk' | 'refresh_stale' | 'fill_missing' | 'suggest';
+export type JobType =
+  'auto' | 'bulk' | 'refresh_stale' | 'fill_missing' | 'suggest' | 'variant_generate';
 
 export type JobItemStatus =
   | 'pending'

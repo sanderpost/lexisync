@@ -9,6 +9,8 @@ from git tags `vX.Y.Z`. `lexisync-mcp` is versioned and published separately.
 
 ## [Unreleased]
 
+- Composable Variants AI generation (VAR-05): added `lib/variant-ai.ts` with glossary-driven candidate discovery (`findVariantCandidateKeys`, word-boundary + inflection-aware matching, `skipExisting` keeping stale overrides, explicit `keyIds`), full-sentence grammatical rewrite prompts (carrying parent + child `terminologyInstruction` and applicable `VariantGlossaryTerm` rows), and post-generation validation (placeholders, ICU/plurals, markup, and glossary compliance with inflection tolerance). Extended `TranslateJob` (`type: "variant_generate"`, `variantId`) in `lib/i18n-intelligence/jobs.ts` to persist passing rewrites as **draft** `VariantOverride` + `VariantOverrideRevision` (`origin: "ai"`, `reviewStatus: "unreviewed"`, `basedOnBaseRevisionId`) without touching Base translations or Base TM, quarantining validation failures. Exposed `POST /api/v1/projects/:projectId/variants/:slug/generate` with `dryRun: true` preview support, RBAC, and rate limiting.
+
 - SDK variant support (VAR-04): `lexisync` (i18next backend, `cdnUrl`, `getTranslations`) and `lexisync-react` (`LexiSyncConfig`) accept optional `variant` and `variantFallback` (default `true`). A non-empty `variant` on a named version reads `.../{version}[/preview]/variants/{variant}/{lng}/{ns}` (published or preview, app host or dedicated CDN host); empty/whitespace variants and `version: "latest"` keep the Base URLs unchanged. When a variant bundle or variant languages listing returns HTTP 404 (unknown, unpublished or archived variant), the SDK retries once against the matching Base URL unless `variantFallback: false`; other errors never fall back. New client helpers `cdnLanguagesUrl` and `getCdnLanguages` cover the languages listing with the same fallback.
 
 - Composable Variants publish resolution & CDN routes (VAR-03): extended `lib/cdn-paths.ts` and `lib/cdn-storage.ts` with variant storage/URL paths (`cdn/:projectId/:version/variants/:slug/:lng/:ns.json`, `_languages.json`, and immutable hash paths) while keeping Base paths unchanged. `publishWithManifest` (and `POST /api/publish`, `POST /api/v1/projects/:projectId/versions`) now accepts an optional `variants?: string[]` parameter (defaulting to all active variants; zero extra manifests when a project has no variants; 404/400 on unknown/archived slugs), composes `Source Release × Variant` with `child -> parent -> Base` precedence (excluding draft overrides and honoring `onlyApproved`), persists `variantSlug` on `PublicationManifest`, `PublishedCatalog`, and `PublishEvent`, and supports per-variant rollback. Added published and Source Release preview CDN routes under `/cdn/:projectId/:version/variants/:variantSlug/...` and `/cdn/:projectId/:version/preview/variants/:variantSlug/...` (returning 404 on unknown/archived variants, recording `CdnDownloadDaily` with `variantSlug`), plus dedicated CDN-host rewrites in `proxy.ts`.
@@ -497,19 +499,3 @@ lexisync.app is being retired.
   baked in at build time).
 - Docker images are published only for release tags (`X.Y.Z`, `X.Y`, `latest`).
 - Node 24 / npm 11 for development, CI and the image.
-
-### Removed
-- All subscription, billing and plan code: Stripe, pricing page and flag, plan step in
-  onboarding, plan display in dashboard/admin/settings, Billing/Plans docs, `stripe` /
-  `@stripe/stripe-js`, Stripe CSP hosts, and the env vars `FEATURE_PRICING`, `STRIPE_*`,
-  `SELF_HOST_DEFAULT_PLAN`, `FORCE_PRO_FEATURES`.
-- Database: `Organization` billing columns and the `BillingEvent` table (migration
-  `20261201000000_remove_billing`). **Back up before upgrading.**
-
-### Fixed
-- v1 writes go through `writeTranslationValue`; fine-grained scopes; secured internal cleanup
-  route; outbox cron; write rate limits.
-- AI translate 500 caused by `response_format` rejected by some OpenAI-compatible gateways.
-
-### Security
-- `effect` (via Prisma) forced to a patched version; `i18next` ≥ 26.3.4; `cross-spawn` 7.1.2.
