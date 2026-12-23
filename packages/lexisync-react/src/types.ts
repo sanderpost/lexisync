@@ -35,4 +35,16 @@ export type LexiSyncConfig = {
    * Default false; ignored for `version: 'latest'`.
    */
   preview?: boolean;
+
+  /**
+   * VAR-04: optional composable variant slug. Reads the variant bundle
+   * (`.../{version}[/preview]/variants/{variant}/{lng}/{ns}`). Ignored when empty or when
+   * `version` is `latest`.
+   */
+  variant?: string;
+  /**
+   * VAR-04: when the variant bundle returns HTTP 404 (unknown, unpublished or archived
+   * variant), fall back once to Base. Default true; set false to surface the 404.
+   */
+  variantFallback?: boolean;
 };

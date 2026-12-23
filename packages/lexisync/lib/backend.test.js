@@ -217,3 +217,84 @@ describe('SR-05 preview option', () => {
     }
   });
 });
+
+describe('VAR-04 variant options', () => {
+  beforeEach(() => {
+    vi.stubGlobal('fetch', vi.fn());
+  });
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+  const read = (backend) =>
+    new Promise((resolve, reject) => {
+      const b = new LexiSyncBackend({}, backend);
+      b.read('nl', 'app', (err, data) => (err ? reject(err) : resolve(data)));
+    });
+  const urls = () => fetch.mock.calls.map((c) => String(c[0]));
+
+  it('variant reads the published variant bundle (app host + dedicated CDN host)', async () => {
+    fetch.mockResolvedValueOnce(jsonRes({ a: '1' }));
+    await read({
+      projectId: 'p1',
+      apiUrl: 'https://x.example',
+      version: '2.15.0',
+      variant: 'tickets',
+    });
+    fetch.mockResolvedValueOnce(jsonRes({ a: '1' }));
+    await read({
+      projectId: 'p1',
+      cdnUrl: 'https://cdn.example.com',
+      version: '2.15.0',
+      variant: 'tickets',
+    });
+    expect(urls()).toEqual([
+      'https://x.example/cdn/p1/2.15.0/variants/tickets/nl/app',
+      'https://cdn.example.com/p1/2.15.0/variants/tickets/nl/app.json',
+    ]);
+  });
+
+  it('variant + preview: true reads the preview variant bundle', async () => {
+    fetch.mockResolvedValueOnce(jsonRes({ a: '1' }));
+    await read({
+      projectId: 'p1',
+      apiUrl: 'https://x.example',
+      version: '2.15.0',
+      variant: 'tickets',
+      preview: true,
+    });
+    expect(urls()).toEqual(['https://x.example/cdn/p1/2.15.0/preview/variants/tickets/nl/app']);
+  });
+
+  it('variant 404 falls back to Base by default', async () => {
+    fetch.mockResolvedValueOnce(jsonRes({}, 404));
+    fetch.mockResolvedValueOnce(jsonRes({ a: 'base' }));
+    const data = await read({
+      projectId: 'p1',
+      apiUrl: 'https://x.example',
+      version: '2.15.0',
+      variant: 'tickets',
+    });
+    expect(data).toEqual({ a: 'base' });
+    expect(urls()[1]).toBe('https://x.example/cdn/p1/2.15.0/nl/app');
+  });
+
+  it('variantFallback: false surfaces the 404', async () => {
+    fetch.mockResolvedValueOnce(jsonRes('nf', 404));
+    await expect(
+      read({
+        projectId: 'p1',
+        apiUrl: 'https://x.example',
+        version: '2.15.0',
+        variant: 'tickets',
+        variantFallback: false,
+      }),
+    ).rejects.toThrow(/nf/);
+    expect(fetch).toHaveBeenCalledTimes(1);
+  });
+
+  it('empty variant keeps the Base URL', async () => {
+    fetch.mockResolvedValueOnce(jsonRes({ a: '1' }));
+    await read({ projectId: 'p1', apiUrl: 'https://x.example', version: '2.15.0', variant: '  ' });
+    expect(urls()).toEqual(['https://x.example/cdn/p1/2.15.0/nl/app']);
+  });
+});

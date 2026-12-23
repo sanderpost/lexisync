@@ -9,7 +9,9 @@ const {
   resolveCdnBase,
   rowsToResource,
   cdnUrl,
+  cdnLanguagesUrl,
   getTranslations,
+  getCdnLanguages,
   postSync,
   upsertTranslation,
   publishVersion,
@@ -552,5 +554,197 @@ describe('SR-05 preview URL generation', () => {
       'https://x.example/cdn/p1/2.15.0/preview/en/common',
     );
     vi.unstubAllGlobals();
+  });
+});
+
+describe('VAR-04 variant URL generation', () => {
+  const app = { apiUrl: 'https://selfhosted.example', projectId: 'p1', version: '2.15.0' };
+  const cdn = { cdnUrl: 'https://cdn.example.com', projectId: 'p1', version: '2.15.0' };
+  const slice = { language: 'nl', namespace: 'app' };
+
+  it('omitted, empty or whitespace-only variant keeps Base URLs unchanged', () => {
+    for (const variant of [undefined, '', '   ']) {
+      expect(cdnUrl({ ...app, ...slice, variant })).toBe(
+        'https://selfhosted.example/cdn/p1/2.15.0/nl/app',
+      );
+      expect(cdnUrl({ ...cdn, ...slice, variant })).toBe(
+        'https://cdn.example.com/p1/2.15.0/nl/app.json',
+      );
+      expect(cdnUrl({ ...app, ...slice, variant, preview: true })).toBe(
+        'https://selfhosted.example/cdn/p1/2.15.0/preview/nl/app',
+      );
+      expect(cdnLanguagesUrl({ ...app, variant })).toBe(
+        'https://selfhosted.example/cdn/p1/2.15.0/languages',
+      );
+    }
+  });
+
+  it('published variant URLs on the app host and dedicated CDN host (bundle + languages)', () => {
+    expect(cdnUrl({ ...app, ...slice, variant: 'tickets' })).toBe(
+      'https://selfhosted.example/cdn/p1/2.15.0/variants/tickets/nl/app',
+    );
+    expect(cdnUrl({ ...cdn, ...slice, variant: 'tickets' })).toBe(
+      'https://cdn.example.com/p1/2.15.0/variants/tickets/nl/app.json',
+    );
+    expect(cdnLanguagesUrl({ ...app, variant: 'tickets' })).toBe(
+      'https://selfhosted.example/cdn/p1/2.15.0/variants/tickets/languages',
+    );
+    expect(cdnLanguagesUrl({ ...cdn, variant: 'tickets' })).toBe(
+      'https://cdn.example.com/p1/2.15.0/variants/tickets/languages',
+    );
+  });
+
+  it('preview + variant URLs keep the preview segment before /variants', () => {
+    expect(cdnUrl({ ...app, ...slice, variant: 'tickets', preview: true })).toBe(
+      'https://selfhosted.example/cdn/p1/2.15.0/preview/variants/tickets/nl/app',
+    );
+    expect(cdnUrl({ ...cdn, ...slice, variant: 'tickets', preview: true })).toBe(
+      'https://cdn.example.com/p1/2.15.0/preview/variants/tickets/nl/app.json',
+    );
+    expect(cdnLanguagesUrl({ ...app, variant: 'tickets', preview: true })).toBe(
+      'https://selfhosted.example/cdn/p1/2.15.0/preview/variants/tickets/languages',
+    );
+    expect(cdnLanguagesUrl({ ...cdn, variant: 'tickets', preview: true })).toBe(
+      'https://cdn.example.com/p1/2.15.0/preview/variants/tickets/languages',
+    );
+  });
+
+  it('trims and URL-encodes the variant segment', () => {
+    expect(cdnUrl({ ...app, ...slice, variant: '  ac me/x  ' })).toBe(
+      'https://selfhosted.example/cdn/p1/2.15.0/variants/ac%20me%2Fx/nl/app',
+    );
+    expect(cdnLanguagesUrl({ ...cdn, variant: 'a b' })).toBe(
+      'https://cdn.example.com/p1/2.15.0/variants/a%20b/languages',
+    );
+  });
+
+  it('variant is ignored for version "latest" (same convention as preview)', () => {
+    expect(cdnUrl({ ...app, ...slice, version: 'latest', variant: 'tickets' })).toBe(
+      'https://selfhosted.example/cdn/p1/latest/nl/app',
+    );
+    expect(cdnUrl({ ...app, ...slice, version: undefined, variant: 'tickets' })).toBe(
+      'https://selfhosted.example/cdn/p1/latest/nl/app',
+    );
+  });
+
+  it('Base languages URLs are unchanged without a variant (incl. preview)', () => {
+    expect(cdnLanguagesUrl(cdn)).toBe('https://cdn.example.com/p1/2.15.0/languages');
+    expect(cdnLanguagesUrl({ ...app, preview: true })).toBe(
+      'https://selfhosted.example/cdn/p1/2.15.0/preview/languages',
+    );
+  });
+});
+
+describe('VAR-04 variant 404 fallback to Base', () => {
+  afterEach(() => vi.unstubAllGlobals());
+  const base = {
+    apiUrl: 'https://selfhosted.example',
+    projectId: 'p1',
+    namespace: 'app',
+    language: 'nl',
+    version: '2.15.0',
+    variant: 'tickets',
+  };
+  const urls = (fn) => fn.mock.calls.map((c) => String(c[0]));
+
+  it('bundle: 404 on the variant falls back once to Base (fallback omitted = default true)', async () => {
+    const f = mockFetchSequence([jsonRes({ error: 'nf' }, 404), jsonRes({ a: 'base' })]);
+    expect(await getTranslations(base)).toEqual({ a: 'base' });
+    expect(urls(f)).toEqual([
+      'https://selfhosted.example/cdn/p1/2.15.0/variants/tickets/nl/app',
+      'https://selfhosted.example/cdn/p1/2.15.0/nl/app',
+    ]);
+  });
+
+  it('bundle: variantFallback: true falls back, keeping preview mode', async () => {
+    const f = mockFetchSequence([jsonRes({}, 404), jsonRes({ a: 'preview-base' })]);
+    expect(await getTranslations({ ...base, preview: true, variantFallback: true })).toEqual({
+      a: 'preview-base',
+    });
+    expect(urls(f)).toEqual([
+      'https://selfhosted.example/cdn/p1/2.15.0/preview/variants/tickets/nl/app',
+      'https://selfhosted.example/cdn/p1/2.15.0/preview/nl/app',
+    ]);
+  });
+
+  it('bundle: returns the variant bundle when it exists (no Base request)', async () => {
+    const f = mockFetchSequence([jsonRes({ a: 'variant' })]);
+    expect(await getTranslations(base)).toEqual({ a: 'variant' });
+    expect(f).toHaveBeenCalledTimes(1);
+  });
+
+  it('bundle: variantFallback: false surfaces the 404 without falling back', async () => {
+    const f = mockFetchSequence([jsonRes('missing', 404)]);
+    await expect(getTranslations({ ...base, variantFallback: false })).rejects.toThrow(/missing/);
+    expect(f).toHaveBeenCalledTimes(1);
+  });
+
+  it('bundle: non-404 errors (500) do not fall back', async () => {
+    const f = mockFetchSequence([jsonRes('boom', 500)]);
+    await expect(getTranslations(base)).rejects.toThrow(/boom/);
+    expect(f).toHaveBeenCalledTimes(1);
+  });
+
+  it('bundle: network failures do not fall back', async () => {
+    const f = vi.fn(async () => {
+      throw new TypeError('fetch failed');
+    });
+    vi.stubGlobal('fetch', f);
+    await expect(getTranslations(base)).rejects.toThrow(/fetch failed/);
+    expect(f).toHaveBeenCalledTimes(1);
+  });
+
+  it('bundle: Base 404 after fallback surfaces the Base error (no loop)', async () => {
+    const f = mockFetchSequence([jsonRes('nf', 404), jsonRes('base missing', 404)]);
+    await expect(getTranslations(base)).rejects.toThrow(/base missing/);
+    expect(f).toHaveBeenCalledTimes(2);
+  });
+
+  it('languages: 404 on the variant falls back once to Base languages', async () => {
+    const f = mockFetchSequence([jsonRes({}, 404), jsonRes({ languages: ['en', 'nl'] })]);
+    expect(
+      await getCdnLanguages({
+        cdnUrl: 'https://cdn.example.com',
+        projectId: 'p1',
+        version: '2.15.0',
+        variant: 'tickets',
+      }),
+    ).toEqual({ languages: ['en', 'nl'] });
+    expect(urls(f)).toEqual([
+      'https://cdn.example.com/p1/2.15.0/variants/tickets/languages',
+      'https://cdn.example.com/p1/2.15.0/languages',
+    ]);
+  });
+
+  it('languages: preview variant 404 falls back to preview Base languages', async () => {
+    const f = mockFetchSequence([jsonRes({}, 404), jsonRes({ languages: ['en'] })]);
+    await getCdnLanguages({ ...base, preview: true });
+    expect(urls(f)).toEqual([
+      'https://selfhosted.example/cdn/p1/2.15.0/preview/variants/tickets/languages',
+      'https://selfhosted.example/cdn/p1/2.15.0/preview/languages',
+    ]);
+  });
+
+  it('languages: variantFallback: false surfaces the 404', async () => {
+    const f = mockFetchSequence([jsonRes('nf', 404)]);
+    await expect(getCdnLanguages({ ...base, variantFallback: false })).rejects.toThrow(/nf/);
+    expect(f).toHaveBeenCalledTimes(1);
+  });
+
+  it('languages: non-404 errors do not fall back; success returns the variant listing', async () => {
+    const f = mockFetchSequence([jsonRes('boom', 500)]);
+    await expect(getCdnLanguages(base)).rejects.toThrow(/boom/);
+    expect(f).toHaveBeenCalledTimes(1);
+
+    const f2 = mockFetchSequence([jsonRes({ languages: ['de'] })]);
+    expect(await getCdnLanguages(base)).toEqual({ languages: ['de'] });
+    expect(f2).toHaveBeenCalledTimes(1);
+  });
+
+  it('languages: empty error body uses the status in the message', async () => {
+    mockFetchSequence([{ ok: false, status: 503, json: async () => ({}), text: async () => '' }]);
+    await expect(getCdnLanguages({ ...base, variant: undefined })).rejects.toThrow(
+      /GET languages failed \(503\)/,
+    );
   });
 });
