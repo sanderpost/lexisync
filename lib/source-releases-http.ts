@@ -62,3 +62,31 @@ export function decodeReleaseName(raw: string): string {
     return raw;
   }
 }
+
+/**
+ * SR-03: optional `release` from the JSON body or the `?release=` query param (body wins).
+ * undefined when not requested.
+ */
+export function releaseFromRequest(req: Request, body?: Record<string, unknown> | null): unknown {
+  const fromBody = body ? body.release : undefined;
+  if (
+    fromBody !== undefined &&
+    fromBody !== null &&
+    !(typeof fromBody === 'string' && !fromBody.trim())
+  ) {
+    return fromBody;
+  }
+  try {
+    return new URL(req.url).searchParams.get('release') ?? undefined;
+  } catch {
+    return undefined;
+  }
+}
+
+/** SR-03: legacy (non-v1) error shape `{ error: string, code }` for SourceReleaseError. */
+export function legacyReleaseErrorResponse(err: unknown): NextResponse {
+  if (err instanceof SourceReleaseError) {
+    return NextResponse.json({ error: err.message, code: err.code }, { status: err.status });
+  }
+  throw err;
+}

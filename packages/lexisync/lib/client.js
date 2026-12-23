@@ -117,6 +117,7 @@ async function upsertTranslation({
   identifier,
   languageCode,
   value,
+  release,
 }) {
   const base = resolveApiUrl(apiUrl);
   const res = await fetch(`${base}/api/translations`, {
@@ -131,6 +132,7 @@ async function upsertTranslation({
       identifier,
       languageCode,
       value,
+      ...(release ? { release } : {}),
     }),
   });
   if (!res.ok) {

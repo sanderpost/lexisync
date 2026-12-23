@@ -4,6 +4,12 @@ import { accessForKey, forbidden } from '@/lib/access';
 import { requireOrgFromApiKey, hasScope, type AuthOrg } from '@/lib/auth';
 import { utf8Bytes } from '@/lib/limits';
 import { ensureKey, writeTranslationValue } from '@/lib/revisions';
+import {
+  assertOpenRelease,
+  attachKeysToReleaseAndNewerOpen,
+  optionalReleaseName,
+} from '@/lib/source-releases';
+import { legacyReleaseErrorResponse, releaseFromRequest } from '@/lib/source-releases-http';
 
 export async function GET(req: Request) {
   try {
@@ -139,6 +145,15 @@ export async function POST(req: Request) {
       if (!known) return forbidden();
     }
 
+    // SR-03: optional release targeting (body `release` or `?release=`). Validate before mutating.
+    let release: string | undefined;
+    try {
+      release = optionalReleaseName(releaseFromRequest(req, body as Record<string, unknown>));
+      if (release) await assertOpenRelease(projectId, release);
+    } catch (e) {
+      return legacyReleaseErrorResponse(e);
+    }
+
     // Register language if new
     await prisma.projectLanguage.upsert({
       where: { projectId_code: { projectId, code: lng } },
@@ -177,8 +192,19 @@ export async function POST(req: Request) {
       include: { key: true },
     });
 
+    let releaseInfo: Record<string, unknown> | undefined;
+    if (release) {
+      try {
+        const attached = await attachKeysToReleaseAndNewerOpen(projectId, release, [keyId]);
+        releaseInfo = { release, releaseTargets: attached.releases };
+      } catch (e) {
+        return legacyReleaseErrorResponse(e);
+      }
+    }
+
     return NextResponse.json({
       ...translation,
+      ...(releaseInfo ?? {}),
       newKey: isNewKey,
       changed: result.changed,
       revisionId: result.revisionId,

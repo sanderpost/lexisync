@@ -3,6 +3,7 @@ import { resolveConfig, createLexiSyncI18n } from './createI18n';
 
 const readMock = vi.fn();
 const createMock = vi.fn();
+const backendOptions: Record<string, unknown>[] = [];
 
 vi.mock('lexisync', () => {
   class MockBackend {
@@ -14,6 +15,7 @@ vi.mock('lexisync', () => {
     }
     init(_s: unknown, opts: Record<string, unknown> = {}) {
       this.options = { ...this.options, ...opts };
+      backendOptions.push(this.options);
     }
     read(
       lng: string,
@@ -142,5 +144,23 @@ describe('createLexiSyncI18n', () => {
     i18n.t('another_missing', { defaultValue: 'fallback text' });
     await Promise.resolve();
     expect(i18n.isInitialized).toBe(true);
+  });
+});
+
+describe('SR-03 release pass-through', () => {
+  it('keeps release options in resolved config', () => {
+    expect(resolveConfig({ projectId: 'p', apiUrl: API, release: '2.15.0' }).release).toBe(
+      '2.15.0',
+    );
+  });
+
+  it('forwards release / saveMissingRelease to the backend, omits when unset', async () => {
+    backendOptions.length = 0;
+    await createLexiSyncI18n({ projectId: 'p', apiUrl: API, release: '2.15.0' });
+    await createLexiSyncI18n({ projectId: 'p', apiUrl: API, saveMissingRelease: '2.16.0' });
+    await createLexiSyncI18n({ projectId: 'p', apiUrl: API });
+    expect(backendOptions[0].release).toBe('2.15.0');
+    expect(backendOptions[1].release).toBe('2.16.0');
+    expect(backendOptions[2]).not.toHaveProperty('release');
   });
 });

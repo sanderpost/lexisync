@@ -28,6 +28,8 @@ export async function applySyncBatch(
   let updated = 0;
   let revisions = 0;
   let staleMarked = 0;
+  // SR-03: key ids touched by this batch (for optional release targeting).
+  const keyIds = new Set<string>();
 
   // Register languages seen
   const langs = new Set(entries.map((e) => e.languageCode));
@@ -52,6 +54,7 @@ export async function applySyncBatch(
       },
     });
     const { keyId } = await ensureKey(projectId, entry.namespace, entry.identifier);
+    keyIds.add(keyId);
     if (!before) created += 1;
 
     const result = await writeTranslationValue({
@@ -70,7 +73,7 @@ export async function applySyncBatch(
     }
   }
 
-  return { created, updated, total: entries.length, revisions, staleMarked };
+  return { created, updated, total: entries.length, revisions, staleMarked, keyIds: [...keyIds] };
 }
 
 /** Flatten nested JSON like { common: { hello: \"Hi\" } } into sync entries */

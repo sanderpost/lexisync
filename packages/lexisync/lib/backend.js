@@ -14,6 +14,11 @@ const { getTranslations, resolveApiUrl, upsertTranslation } = require('./client'
  *   Must match Project.referenceLng on the platform.
  *   Deprecated alias: backend.sourceLng (same meaning).
  *
+ * Source release targeting (SR-03):
+ *   backend.release (alias: backend.saveMissingRelease) — optional open source release that
+ *   keys pushed by saveMissing are added to (plus newer open releases). Independent of
+ *   `version`, so a dev app can read `latest` and still target e.g. release "2.15.0".
+ *
  * @example
  * import LexiSyncBackend from 'lexisync';
  * i18next.use(LexiSyncBackend).init({
@@ -85,6 +90,7 @@ class LexiSyncBackend {
   /** i18next saveMissing → working copy in the project reference language. */
   create(languages, namespace, key, fallbackValue) {
     const { projectId, apiKey, apiUrl, referenceLng } = this.options;
+    const release = this.options.release || this.options.saveMissingRelease || undefined;
     if (!apiKey || !projectId) return;
 
     const lng = Array.isArray(languages) ? languages[0] : languages;
@@ -100,6 +106,7 @@ class LexiSyncBackend {
       identifier: key,
       languageCode,
       value,
+      release: typeof release === 'string' ? release : undefined,
     }).catch((err) => {
       if (this.services?.logger?.warn) {
         this.services.logger.warn('LexiSync saveMissing failed', err);

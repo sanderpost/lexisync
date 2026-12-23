@@ -5,6 +5,12 @@ import { requireOrgFromApiKey } from '@/lib/auth';
 import { syncEntriesFromFile } from '@/lib/formats/exchange';
 import { applySyncBatch, applySyncKeyMeta, flattenLocaleJson, parseSyncKeyMeta } from '@/lib/sync';
 import { utf8Bytes } from '@/lib/limits';
+import {
+  assertOpenRelease,
+  attachKeysToReleaseAndNewerOpen,
+  optionalReleaseName,
+} from '@/lib/source-releases';
+import { legacyReleaseErrorResponse, releaseFromRequest } from '@/lib/source-releases-http';
 
 export async function POST(req: Request) {
   try {
@@ -55,6 +61,15 @@ export async function POST(req: Request) {
       return NextResponse.json({ error: keyMeta.error }, { status: 400 });
     }
 
+    // SR-03: optional release targeting (body `release` or `?release=`). Validate before mutating.
+    let release: string | undefined;
+    try {
+      release = optionalReleaseName(releaseFromRequest(req, body));
+      if (release) await assertOpenRelease(projectId, release);
+    } catch (e) {
+      return legacyReleaseErrorResponse(e);
+    }
+
     let entries = format ? [] : flattenLocaleJson(payload, languageCode);
     let warnings: { code: string; message: string; path?: string }[] = [];
     let locale: Record<string, string> | undefined;
@@ -73,11 +88,21 @@ export async function POST(req: Request) {
       locale = parsed.locale;
     }
 
-    const result = await applySyncBatch(projectId, entries, { origin: 'sync' });
+    const { keyIds, ...result } = await applySyncBatch(projectId, entries, { origin: 'sync' });
     const metaUpdated = await applySyncKeyMeta(projectId, keyMeta.entries);
+    let releaseInfo: Record<string, unknown> | undefined;
+    if (release) {
+      try {
+        const attached = await attachKeysToReleaseAndNewerOpen(projectId, release, keyIds);
+        releaseInfo = { release, releaseTargets: attached.releases };
+      } catch (e) {
+        return legacyReleaseErrorResponse(e);
+      }
+    }
     return NextResponse.json({
       ok: true,
       ...result,
+      ...(releaseInfo ?? {}),
       ...(warnings.length ? { warnings } : {}),
       ...(locale ? { locale } : {}),
       ...(keyMeta.entries.length ? { metaUpdated } : {}),

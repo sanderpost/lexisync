@@ -15,6 +15,13 @@ import {
   parseKeyMetadata,
   type KeyMetadata,
 } from '@/lib/key-metadata';
+import {
+  assertOpenRelease,
+  attachKeysToReleaseAndNewerOpen,
+  optionalReleaseName,
+  SourceReleaseError,
+} from '@/lib/source-releases';
+import { releaseErrorResponse, releaseFromRequest } from '@/lib/source-releases-http';
 
 export const runtime = 'nodejs';
 
@@ -128,6 +135,7 @@ export async function POST(req: Request, ctx: Ctx) {
           tags?: string[] | null;
         }
     >;
+    release?: unknown;
   };
   try {
     body = await req.json();
@@ -150,6 +158,18 @@ export async function POST(req: Request, ctx: Ctx) {
     });
     if (!meta.ok) return apiError('validation_error', `${item.identifier}: ${meta.error}`);
     if (hasKeyMetadata(meta.value)) metaByIdentifier.set(item.identifier.trim(), meta.value);
+  }
+
+  // SR-03: optional release targeting (body `release` or `?release=`). Validate before mutating.
+  let release: string | undefined;
+  try {
+    release = optionalReleaseName(
+      releaseFromRequest(req, body as unknown as Record<string, unknown>),
+    );
+    if (release) await assertOpenRelease(projectId, release);
+  } catch (e) {
+    if (e instanceof SourceReleaseError) return releaseErrorResponse(e);
+    throw e;
   }
 
   const ns = await ensureNamespace(projectId, namespace);
@@ -211,6 +231,7 @@ export async function POST(req: Request, ctx: Ctx) {
 
   let created = 0;
   let updated = 0;
+  const keyIds: string[] = [];
 
   for (const item of normalized) {
     const existingKey = existingSet.has(item.identifier);
@@ -230,6 +251,7 @@ export async function POST(req: Request, ctx: Ctx) {
       created += 1;
       existingSet.add(item.identifier);
     }
+    keyIds.push(key.id);
 
     if (item.value !== undefined) {
       await writeTranslationValue({
@@ -241,6 +263,27 @@ export async function POST(req: Request, ctx: Ctx) {
         referenceLng: project.referenceLng,
         actor: { userId: null, email: null },
       });
+    }
+  }
+
+  if (release) {
+    try {
+      const attached = await attachKeysToReleaseAndNewerOpen(projectId, release, keyIds);
+      return apiOk(
+        {
+          ok: true,
+          namespace,
+          created,
+          updated,
+          total: created + updated,
+          release,
+          releaseTargets: attached.releases,
+        },
+        { status: 201 },
+      );
+    } catch (e) {
+      if (e instanceof SourceReleaseError) return releaseErrorResponse(e);
+      throw e;
     }
   }
 

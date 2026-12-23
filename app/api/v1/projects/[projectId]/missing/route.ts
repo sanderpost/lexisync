@@ -9,6 +9,13 @@ import {
 } from '@/lib/api';
 import { ensureKey, writeTranslationValue } from '@/lib/revisions';
 import { rateLimit } from '@/lib/rate-limit';
+import {
+  assertOpenRelease,
+  attachKeysToReleaseAndNewerOpen,
+  optionalReleaseName,
+  SourceReleaseError,
+} from '@/lib/source-releases';
+import { releaseErrorResponse, releaseFromRequest } from '@/lib/source-releases-http';
 
 export const runtime = 'nodejs';
 
@@ -33,6 +40,7 @@ export async function POST(req: Request, ctx: Ctx) {
     namespace?: string;
     languageCode?: string;
     keys?: Record<string, string> | string[];
+    release?: unknown;
   };
   try {
     body = await req.json();
@@ -67,6 +75,18 @@ export async function POST(req: Request, ctx: Ctx) {
     return apiError('validation_error', 'keys must be an object or string array');
   }
 
+  // SR-03: optional release targeting (body `release` or `?release=`). Validate before mutating.
+  let release: string | undefined;
+  try {
+    release = optionalReleaseName(
+      releaseFromRequest(req, body as unknown as Record<string, unknown>),
+    );
+    if (release) await assertOpenRelease(projectId, release);
+  } catch (e) {
+    if (e instanceof SourceReleaseError) return releaseErrorResponse(e);
+    throw e;
+  }
+
   const ns = await prisma.namespace.upsert({
     where: { projectId_name: { projectId, name: namespace } },
     create: { projectId, name: namespace },
@@ -86,10 +106,12 @@ export async function POST(req: Request, ctx: Ctx) {
 
   let created = 0;
   let skipped = 0;
+  const keyIds: string[] = [];
 
   for (const [identifier, fallback] of Object.entries(map)) {
     if (!identifier) continue;
     const { keyId } = await ensureKey(projectId, namespace, identifier);
+    keyIds.push(keyId);
     const existing = await prisma.translation.findUnique({
       where: { keyId_languageCode: { keyId, languageCode } },
     });
@@ -107,6 +129,24 @@ export async function POST(req: Request, ctx: Ctx) {
       actor: { userId: null, email: null },
     });
     created += 1;
+  }
+
+  if (release) {
+    try {
+      const attached = await attachKeysToReleaseAndNewerOpen(projectId, release, keyIds);
+      return apiOk({
+        ok: true,
+        namespace,
+        languageCode,
+        created,
+        skipped,
+        release,
+        releaseTargets: attached.releases,
+      });
+    } catch (e) {
+      if (e instanceof SourceReleaseError) return releaseErrorResponse(e);
+      throw e;
+    }
   }
 
   return apiOk({ ok: true, namespace, languageCode, created, skipped });
