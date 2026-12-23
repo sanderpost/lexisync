@@ -2,6 +2,8 @@ import prisma from '@/lib/prisma';
 import { authenticateRequest, apiOk, apiError, corsPreflight, requireProject } from '@/lib/api';
 import { publishWithAudit } from '@/lib/publish-audit';
 import { releaseErrorResponse } from '@/lib/source-releases-http';
+import { variantErrorResponse } from '@/lib/variants-http';
+import { VariantError } from '@/lib/variants';
 
 export const runtime = 'nodejs';
 
@@ -19,7 +21,7 @@ export async function GET(req: Request, ctx: Ctx) {
   if (!project) return apiError('not_found', 'Project not found', 404);
 
   const rows = await prisma.publishedCatalog.findMany({
-    where: { projectId },
+    where: { projectId, variantSlug: '' },
     select: { version: true, languageCode: true, namespace: true, publishedAt: true },
     orderBy: { publishedAt: 'desc' },
   });
@@ -61,7 +63,12 @@ export async function POST(req: Request, ctx: Ctx) {
   const project = await requireProject(auth.org.id, projectId);
   if (!project) return apiError('not_found', 'Project not found', 404);
 
-  let body: { version?: string; languages?: string[]; onlyApproved?: boolean };
+  let body: {
+    version?: string;
+    languages?: string[];
+    onlyApproved?: boolean;
+    variants?: unknown;
+  };
   try {
     body = await req.json();
   } catch {
@@ -73,6 +80,9 @@ export async function POST(req: Request, ctx: Ctx) {
   if (version === 'latest') {
     return apiError('validation_error', 'version "latest" is reserved for the working copy');
   }
+  if (body.variants !== undefined && !Array.isArray(body.variants)) {
+    return apiError('validation_error', 'variants must be an array of slugs');
+  }
 
   let result;
   try {
@@ -81,9 +91,14 @@ export async function POST(req: Request, ctx: Ctx) {
       version,
       { source: 'api', userEmail: null, userName: null, userId: null },
       body.languages,
-      { onlyApproved: body.onlyApproved === true },
+      {
+        onlyApproved: body.onlyApproved === true,
+        variants: body.variants as string[] | undefined,
+      },
     );
   } catch (e) {
+    // VAR-03: unknown/archived variant slugs reject publishing with 404/400.
+    if (e instanceof VariantError) return variantErrorResponse(e);
     // SR-04: archived source releases reject publishing with 409.
     return releaseErrorResponse(e);
   }

@@ -15,13 +15,18 @@ export async function POST(req: Request) {
   }
 
   try {
-    const body = (await req.json()) as { projectId?: string; version?: string };
+    const body = (await req.json()) as {
+      projectId?: string;
+      version?: string;
+      variantSlug?: string;
+    };
     if (!body.projectId || !body.version) {
       return NextResponse.json({ error: 'bad request' }, { status: 400 });
     }
     // Don't count hash: prefix versions as separate if needed — map to base tag when possible
     const version = body.version.startsWith('hash:') ? 'production' : body.version;
-    await recordCdnHit(body.projectId, version);
+    const variantSlug = typeof body.variantSlug === 'string' ? body.variantSlug : '';
+    await recordCdnHit(body.projectId, version, variantSlug);
     return NextResponse.json({ ok: true });
   } catch {
     return NextResponse.json({ error: 'fail' }, { status: 500 });

@@ -102,6 +102,7 @@ export async function putCdnSlice(opts: {
   languageCode: string;
   namespace: string;
   data: Record<string, string>;
+  variantSlug?: string;
 }): Promise<CdnSliceMeta> {
   const body = JSON.stringify(opts.data);
   const contentHash = hashJson(body);
@@ -113,8 +114,15 @@ export async function putCdnSlice(opts: {
     opts.languageCode,
     opts.namespace,
     contentHash,
+    opts.variantSlug,
   );
-  const tagPathname = blobTagPath(opts.projectId, opts.version, opts.languageCode, opts.namespace);
+  const tagPathname = blobTagPath(
+    opts.projectId,
+    opts.version,
+    opts.languageCode,
+    opts.namespace,
+    opts.variantSlug,
+  );
 
   const driver = cdnStorageDriver();
   let hashBlob: { url: string };
@@ -141,9 +149,10 @@ export async function putCdnLanguages(opts: {
   projectId: string;
   version: string;
   payload: unknown;
+  variantSlug?: string;
 }) {
   const body = JSON.stringify(opts.payload);
-  const pathname = blobLanguagesPath(opts.projectId, opts.version);
+  const pathname = blobLanguagesPath(opts.projectId, opts.version, opts.variantSlug);
   const driver = cdnStorageDriver();
   const blob = driver === 'fs' ? await putFs(pathname, body) : await putBlob(pathname, body, 0);
   return { url: blob.url, pathname };

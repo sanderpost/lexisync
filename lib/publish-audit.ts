@@ -18,12 +18,13 @@ export async function publishWithAudit(
   version: string,
   actor: PublishActor = {},
   languages?: string[],
-  opts?: { idempotencyKey?: string; onlyApproved?: boolean },
+  opts?: { idempotencyKey?: string; onlyApproved?: boolean; variants?: string[] },
 ): Promise<ManifestPublishResult & { eventId?: string }> {
   return publishWithManifest(projectId, version, actor, languages, {
     idempotencyKey: opts?.idempotencyKey,
     source: actor.source,
     onlyApproved: opts?.onlyApproved,
+    variants: opts?.variants,
   });
 }
 
@@ -44,6 +45,7 @@ export async function listPublishEvents(projectId: string, limit = 50) {
   return rows.map((r) => ({
     id: r.id,
     version: r.version,
+    variantSlug: r.variantSlug,
     userId: r.userId,
     userEmail: r.userEmail,
     userName: r.userName,
@@ -63,6 +65,7 @@ export async function listManifests(projectId: string, limit = 30) {
     select: {
       id: true,
       version: true,
+      variantSlug: true,
       status: true,
       source: true,
       languages: true,

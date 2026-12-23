@@ -20,6 +20,21 @@ describe('blob paths', () => {
     );
     expect(blobLanguagesPath('p1', 'production')).toBe('cdn/p1/production/_languages.json');
   });
+
+  it('builds variant tag / hash / languages paths while keeping Base unchanged', () => {
+    expect(blobTagPath('p1', 'production', 'en', 'common', '')).toBe(
+      'cdn/p1/production/en/common.json',
+    );
+    expect(blobTagPath('p1', 'production', 'en', 'common', 'tickets')).toBe(
+      'cdn/p1/production/variants/tickets/en/common.json',
+    );
+    expect(blobHashPath('p1', 'production', 'en', 'common', 'abc123', 'tickets')).toBe(
+      'cdn/p1/immutable/abc123/variants/tickets/en/common.json',
+    );
+    expect(blobLanguagesPath('p1', 'production', 'tickets')).toBe(
+      'cdn/p1/production/variants/tickets/_languages.json',
+    );
+  });
 });
 
 describe('public URLs', () => {
@@ -62,6 +77,15 @@ describe('public URLs', () => {
     );
     expect(appCdnLanguagesUrl('p1', 'production')).toBe(
       'https://cdn.example.com/p1/production/languages',
+    );
+    expect(appCdnSliceUrl('p1', 'production', 'nl', 'common', { variantSlug: 'acme' })).toBe(
+      'https://cdn.example.com/p1/production/variants/acme/nl/common.json',
+    );
+    expect(
+      appCdnSliceUrl('p1', 'production', 'nl', 'common', { hash: 'deadbeef', variantSlug: 'acme' }),
+    ).toBe('https://cdn.example.com/p1/immutable/deadbeef/variants/acme/nl/common.json');
+    expect(appCdnLanguagesUrl('p1', 'production', 'acme')).toBe(
+      'https://cdn.example.com/p1/production/variants/acme/languages',
     );
   });
 });

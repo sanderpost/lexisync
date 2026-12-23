@@ -9,6 +9,7 @@ import { validateProject } from '@/lib/quality';
 import { dispatchWebhooks } from '@/lib/webhooks';
 import { notifyPublishFailed } from '@/lib/notification-events';
 import { SourceReleaseError } from '@/lib/source-releases';
+import { VariantError } from '@/lib/variants';
 
 function hashKey(parts: string[]): string {
   return createHash('sha256').update(parts.join('|'), 'utf8').digest('hex').slice(0, 40);
@@ -31,7 +32,97 @@ export type ManifestPublishResult = {
   publishedAt?: string;
   /** SR-04: source release this manifest belongs to (null for unregistered version tags). */
   releaseId?: string | null;
+  /** VAR-03: variant slug when this result represents a single variant (e.g. rollback). */
+  variantSlug?: string;
+  /** VAR-03: per-variant publish summaries when variants were published alongside Base. */
+  variants?: VariantPublishSummary[];
 };
+
+export type VariantPublishSummary = {
+  slug: string;
+  manifestId: string;
+  status: string;
+  entryCount: number;
+  overrideCount: number;
+  blobOk: boolean;
+  error?: string;
+  publishedAt?: string;
+};
+
+type PublishVariantTarget = {
+  id: string;
+  slug: string;
+  parentId: string | null;
+  archivedAt: Date | null;
+  parent: { id: string; slug: string; archivedAt: Date | null } | null;
+};
+
+/**
+ * VAR-03: resolve the non-archived variants to publish alongside Base.
+ * - When `requested` is omitted: all non-archived variants of the project (empty = zero extra work).
+ * - When `requested` is provided: validate every slug exists and is not archived (404 / 400).
+ */
+async function resolvePublishVariants(
+  projectId: string,
+  requested?: string[],
+): Promise<PublishVariantTarget[]> {
+  if (requested === undefined) {
+    if (!prisma.variant?.findMany) return [];
+    return prisma.variant.findMany({
+      where: { projectId, archivedAt: null },
+      select: {
+        id: true,
+        slug: true,
+        parentId: true,
+        archivedAt: true,
+        parent: { select: { id: true, slug: true, archivedAt: true } },
+      },
+      orderBy: [{ parentId: 'asc' }, { slug: 'asc' }],
+    });
+  }
+
+  const seen = new Set<string>();
+  const slugs: string[] = [];
+  for (const raw of requested) {
+    if (typeof raw !== 'string' || !raw.trim()) {
+      throw new VariantError('invalid_slug', 'Variant slugs must be non-empty strings', 400);
+    }
+    const s = raw.trim();
+    if (!seen.has(s)) {
+      seen.add(s);
+      slugs.push(s);
+    }
+  }
+  if (slugs.length === 0) return [];
+
+  const rows = await prisma.variant.findMany({
+    where: { projectId, slug: { in: slugs } },
+    select: {
+      id: true,
+      slug: true,
+      parentId: true,
+      archivedAt: true,
+      parent: { select: { id: true, slug: true, archivedAt: true } },
+    },
+  });
+  const bySlug = new Map(rows.map((r) => [r.slug, r]));
+  const ordered: PublishVariantTarget[] = [];
+  for (const slug of slugs) {
+    const row = bySlug.get(slug);
+    if (!row) {
+      throw new VariantError('variant_not_found', `Variant "${slug}" not found`, 404);
+    }
+    if (row.archivedAt !== null) {
+      throw new VariantError(
+        'variant_archived',
+        `Variant "${slug}" is archived and cannot be published`,
+        400,
+      );
+    }
+    ordered.push(row);
+  }
+  return ordered;
+}
 
 type ReleaseScope = { id: string; name: string; status: string; keyIds: Set<string> };
 
@@ -84,6 +175,8 @@ export async function publishWithManifest(
     source?: string;
     /** P2-05: publish approvedRevisionId for target languages. Default publishes the current value. */
     onlyApproved?: boolean;
+    /** VAR-03: explicit variant slugs to publish alongside Base (omitted = all active variants). */
+    variants?: string[];
   },
 ): Promise<ManifestPublishResult> {
   const onlyApproved = opts?.onlyApproved === true;
@@ -133,6 +226,9 @@ export async function publishWithManifest(
   // ── SR-04: Source Release scope (null = unregistered tag, unchanged behavior)
   const release = await releaseScopeFor(projectId, version);
   const releaseId = release?.id ?? null;
+
+  // ── VAR-03: validate/resolve target variants before mutating anything
+  const targetVariants = await resolvePublishVariants(projectId, opts?.variants);
 
   // ── Phase 2 publication gate
   const gate = await validateProject(projectId, {
@@ -422,9 +518,162 @@ export async function publishWithManifest(
     where: { id: manifestId },
   });
 
-  // Collect sample URLs from published catalog
+  // ── VAR-03: publish resolved variant bundles (child -> parent -> Base)
+  let variantSummaries: VariantPublishSummary[] | undefined;
+  if (targetVariants.length > 0 && manifest.status === 'published') {
+    const baseKeyIds = [...new Set(entries.map((e) => e.keyId))];
+    const allVariantIds = new Set<string>();
+    for (const v of targetVariants) {
+      allVariantIds.add(v.id);
+      if (v.parent && v.parent.archivedAt === null) {
+        allVariantIds.add(v.parent.id);
+      }
+    }
+
+    const overrideRows = baseKeyIds.length
+      ? await prisma.variantOverride.findMany({
+          where: {
+            variantId: { in: [...allVariantIds] },
+            keyId: { in: baseKeyIds },
+            contentStatus: 'active',
+            ...(onlyApproved ? { reviewStatus: 'approved' } : {}),
+          },
+          select: {
+            variantId: true,
+            keyId: true,
+            languageCode: true,
+            value: true,
+          },
+        })
+      : [];
+
+    const overrideMap = new Map<string, string>();
+    for (const ov of overrideRows) {
+      overrideMap.set(`${ov.variantId}::${ov.keyId}::${ov.languageCode}`, ov.value);
+    }
+
+    variantSummaries = [];
+    for (const v of targetVariants) {
+      const activeParentId = v.parent && v.parent.archivedAt === null ? v.parent.id : null;
+      let overrideCount = 0;
+      const variantEntries: EntryRow[] = entries.map((e) => {
+        const childVal = overrideMap.get(`${v.id}::${e.keyId}::${e.languageCode}`);
+        if (childVal !== undefined) {
+          overrideCount += 1;
+          return { ...e, value: childVal, valueHash: valueHash(childVal) };
+        }
+        if (activeParentId) {
+          const parentVal = overrideMap.get(`${activeParentId}::${e.keyId}::${e.languageCode}`);
+          if (parentVal !== undefined) {
+            overrideCount += 1;
+            return { ...e, value: parentVal, valueHash: valueHash(parentVal) };
+          }
+        }
+        return e;
+      });
+
+      const variantIdempotencyKey = hashKey(['publish-variant', idempotencyKey, v.slug]);
+      const { vManifestId, vOutboxId } = await prisma.$transaction(async (tx) => {
+        const vManifest = await tx.publicationManifest.upsert({
+          where: { idempotencyKey: variantIdempotencyKey },
+          create: {
+            projectId,
+            version,
+            variantSlug: v.slug,
+            status: 'pending',
+            idempotencyKey: variantIdempotencyKey,
+            actorUserId: actor.userId || null,
+            actorEmail: actor.userEmail || null,
+            actorName: actor.userName || null,
+            source: opts?.source || actor.source || 'dashboard',
+            restoredFromId: opts?.restoredFromId || null,
+            languages: langs,
+            namespaces: nsNames,
+            entryCount: variantEntries.length,
+            releaseId,
+          },
+          update: {
+            status: 'pending',
+            error: null,
+            languages: langs,
+            namespaces: nsNames,
+            entryCount: variantEntries.length,
+            releaseId,
+          },
+        });
+
+        await tx.publicationManifestEntry.deleteMany({ where: { manifestId: vManifest.id } });
+        if (variantEntries.length) {
+          const chunk = 200;
+          for (let i = 0; i < variantEntries.length; i += chunk) {
+            const slice = variantEntries.slice(i, i + chunk);
+            await tx.publicationManifestEntry.createMany({
+              data: slice.map((e) => ({
+                manifestId: vManifest.id,
+                keyId: e.keyId,
+                namespace: e.namespace,
+                identifier: e.identifier,
+                languageCode: e.languageCode,
+                translationRevisionId: e.translationRevisionId,
+                sourceRevisionId: e.sourceRevisionId,
+                value: e.value,
+                valueHash: e.valueHash,
+              })),
+            });
+          }
+        }
+
+        await tx.publishEvent.create({
+          data: {
+            projectId,
+            version,
+            variantSlug: v.slug,
+            userId: actor.userId || null,
+            userEmail: actor.userEmail || null,
+            userName: actor.userName || null,
+            source: opts?.source || actor.source || 'dashboard',
+            languages: langs,
+            namespaces: nsNames,
+            slices: variantEntries.length,
+          },
+        });
+
+        const vOutbox = await enqueueOutbox(
+          {
+            type: 'publish.artifacts',
+            projectId,
+            aggregateType: 'PublicationManifest',
+            aggregateId: vManifest.id,
+            payload: { manifestId: vManifest.id },
+            idempotencyKey: `outbox:publish.artifacts:${vManifest.id}`,
+          },
+          tx,
+        );
+
+        return { vManifestId: vManifest.id, vOutboxId: vOutbox.id };
+      });
+
+      const vProcessed = await processOutboxEvent(vOutboxId);
+      const vManifest = await prisma.publicationManifest.findUniqueOrThrow({
+        where: { id: vManifestId },
+      });
+
+      variantSummaries.push({
+        slug: v.slug,
+        manifestId: vManifest.id,
+        status: vManifest.status,
+        entryCount: vManifest.entryCount,
+        overrideCount,
+        blobOk: vManifest.status === 'published' && vProcessed.ok,
+        error: vManifest.error || (!vProcessed.ok ? vProcessed.error : undefined),
+        publishedAt: vManifest.publishedAt?.toISOString(),
+      });
+    }
+  }
+
+  // Collect sample URLs from published catalog (Base only)
   const samples = await prisma.publishedCatalog.findMany({
-    where: { projectId, version },
+    where: { projectId, version, variantSlug: '' },
     take: 6,
     orderBy: { publishedAt: 'desc' },
   });
@@ -462,6 +711,7 @@ export async function publishWithManifest(
     idempotencyKey,
     publishedAt: manifest.publishedAt?.toISOString(),
     releaseId: manifest.releaseId ?? null,
+    ...(variantSummaries ? { variants: variantSummaries } : {}),
   };
 }
 
@@ -480,6 +730,7 @@ export async function materializeManifestArtifacts(manifestId: string) {
   });
 
   const { projectId, version, entries } = manifest;
+  const variantSlug = manifest.variantSlug || '';
   const bySlice = new Map<string, Record<string, string>>();
   for (const e of entries) {
     const k = `${e.languageCode}::${e.namespace}`;
@@ -496,7 +747,7 @@ export async function materializeManifestArtifacts(manifestId: string) {
     const [languageCode, namespace] = sliceKey.split('::');
     let meta: Awaited<ReturnType<typeof putCdnSlice>> | null = null;
     try {
-      meta = await putCdnSlice({ projectId, version, languageCode, namespace, data });
+      meta = await putCdnSlice({ projectId, version, languageCode, namespace, data, variantSlug });
     } catch (e) {
       blobError = e instanceof Error ? e.message : 'blob failed';
       console.error('[manifest materialize blob]', blobError);
@@ -507,7 +758,7 @@ export async function materializeManifestArtifacts(manifestId: string) {
         projectId_version_variantSlug_languageCode_namespace: {
           projectId,
           version,
-          variantSlug: '',
+          variantSlug,
           languageCode,
           namespace,
         },
@@ -515,6 +766,7 @@ export async function materializeManifestArtifacts(manifestId: string) {
       create: {
         projectId,
         version,
+        variantSlug,
         languageCode,
         namespace,
         data,
@@ -544,9 +796,11 @@ export async function materializeManifestArtifacts(manifestId: string) {
     const langPut = await putCdnLanguages({
       projectId,
       version,
+      variantSlug,
       payload: {
         projectId,
         version,
+        ...(variantSlug ? { variantSlug } : {}),
         referenceLng: ref,
         languages: langCodes.map((code) => ({
           code,
@@ -600,12 +854,14 @@ export async function rollbackToManifest(
   if (!prior.entries.length) throw new Error('Manifest has no entries');
 
   const version = targetVersion || prior.version;
+  const variantSlug = prior.variantSlug || '';
   // SR-04: rollback onto a registered release tag keeps the release link (409 if archived).
   const releaseId = (await releaseScopeFor(prior.projectId, version))?.id ?? null;
   const idempotencyKey = hashKey([
     'rollback',
     prior.projectId,
     version,
+    variantSlug,
     prior.id,
     String(Date.now()),
   ]);
@@ -615,6 +871,7 @@ export async function rollbackToManifest(
       data: {
         projectId: prior.projectId,
         version,
+        variantSlug,
         status: 'pending',
         idempotencyKey,
         actorUserId: actor.userId || null,
@@ -645,6 +902,7 @@ export async function rollbackToManifest(
       data: {
         projectId: prior.projectId,
         version,
+        variantSlug,
         userId: actor.userId || null,
         userEmail: actor.userEmail || null,
         userName: actor.userName || null,
@@ -689,6 +947,7 @@ export async function rollbackToManifest(
     error: manifest.error || (!processed.ok ? processed.error : undefined),
     publishedAt: manifest.publishedAt?.toISOString(),
     releaseId: manifest.releaseId ?? null,
+    ...(manifest.variantSlug ? { variantSlug: manifest.variantSlug } : {}),
   };
 }
 
