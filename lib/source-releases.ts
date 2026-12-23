@@ -419,7 +419,131 @@ export async function listReleases(projectId: string) {
     orderBy: { createdAt: 'desc' },
     select: { id: true },
   });
-  return Promise.all(rows.map((r) => summarize(prisma, r.id)));
+  const summaries = await Promise.all(rows.map((r) => summarize(prisma, r.id)));
+  if (!summaries.length) return [];
+
+  const releaseIds = summaries.map((s) => s.id);
+  const releaseNames = summaries.map((s) => s.name);
+  const manifests = await prisma.publicationManifest.findMany({
+    where: {
+      projectId,
+      status: 'published',
+      OR: [{ releaseId: { in: releaseIds } }, { version: { in: releaseNames } }],
+    },
+    orderBy: [{ publishedAt: 'desc' }, { createdAt: 'desc' }],
+    select: { releaseId: true, version: true, publishedAt: true, createdAt: true },
+  });
+
+  const latestByReleaseId = new Map<string, string>();
+  const latestByVersion = new Map<string, string>();
+  for (const m of manifests) {
+    const ts = (m.publishedAt ?? m.createdAt).toISOString();
+    if (m.releaseId && !latestByReleaseId.has(m.releaseId)) {
+      latestByReleaseId.set(m.releaseId, ts);
+    }
+    if (!latestByVersion.has(m.version)) {
+      latestByVersion.set(m.version, ts);
+    }
+  }
+
+  return summaries.map((s) => ({
+    ...s,
+    latestPublishedAt: latestByReleaseId.get(s.id) ?? latestByVersion.get(s.name) ?? null,
+  }));
+}
+
+export type ListReleasePinsOptions = {
+  search?: string;
+  languageCode?: string;
+  limit?: number;
+  offset?: number;
+};
+
+/**
+ * SR-07: list pins for a release (primarily frozen releases), filterable by search and language.
+ */
+export async function listReleasePins(
+  projectId: string,
+  rawName: string,
+  options: ListReleasePinsOptions = {},
+) {
+  const name = validateReleaseName(rawName);
+  const release = await prisma.sourceRelease.findUnique({
+    where: { projectId_name: { projectId, name } },
+    select: { id: true, name: true, status: true },
+  });
+  if (!release) throw notFound(name);
+
+  const search = typeof options.search === 'string' ? options.search.trim() : '';
+  const languageCode = typeof options.languageCode === 'string' ? options.languageCode.trim() : '';
+  const rawLimit =
+    typeof options.limit === 'number' && Number.isFinite(options.limit)
+      ? Math.floor(options.limit)
+      : 100;
+  const rawOffset =
+    typeof options.offset === 'number' && Number.isFinite(options.offset)
+      ? Math.floor(options.offset)
+      : 0;
+  const limit = Math.min(200, Math.max(1, rawLimit));
+  const offset = Math.max(0, rawOffset);
+
+  const where: NonNullable<Parameters<typeof prisma.sourceReleasePin.findMany>[0]>['where'] = {
+    releaseId: release.id,
+    ...(languageCode ? { languageCode } : {}),
+    ...(search
+      ? {
+          OR: [
+            { value: { contains: search, mode: 'insensitive' } },
+            { key: { identifier: { contains: search, mode: 'insensitive' } } },
+            { key: { namespace: { name: { contains: search, mode: 'insensitive' } } } },
+          ],
+        }
+      : {}),
+  };
+
+  const [total, rows] = await Promise.all([
+    prisma.sourceReleasePin.count({ where }),
+    prisma.sourceReleasePin.findMany({
+      where,
+      orderBy: [
+        { key: { namespace: { name: 'asc' } } },
+        { key: { identifier: 'asc' } },
+        { languageCode: 'asc' },
+      ],
+      take: limit,
+      skip: offset,
+      select: {
+        keyId: true,
+        languageCode: true,
+        value: true,
+        translationRevisionId: true,
+        updatedAt: true,
+        key: {
+          select: {
+            identifier: true,
+            namespace: { select: { name: true } },
+          },
+        },
+      },
+    }),
+  ]);
+
+  return {
+    release: release.name,
+    status: release.status,
+    total,
+    limit,
+    offset,
+    pins: rows.map((p) => ({
+      keyId: p.keyId,
+      namespace: p.key.namespace.name,
+      identifier: p.key.identifier,
+      languageCode: p.languageCode,
+      value: p.value,
+      translationRevisionId: p.translationRevisionId,
+      updatedAt: p.updatedAt.toISOString(),
+    })),
+  };
 }
 
 export async function getReleaseDetail(projectId: string, rawName: string) {
