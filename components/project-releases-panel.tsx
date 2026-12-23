@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import { SourceReleasesPanel } from './source-releases-panel';
 import {
   PublishHint,
   PublishResultBanner,
@@ -463,6 +464,17 @@ export function ProjectReleasesPanel({ projectId }: { projectId: string }) {
       <PublishHint />
       <PublishResultBanner projectId={projectId} lastPublish={lastPublish} />
       <StatusMessage msg={msg} error={error} />
+      <SourceReleasesPanel
+        projectId={projectId}
+        busy={busy}
+        setBusy={setBusy}
+        setMsg={setMsg}
+        setError={setError}
+        onPublished={(body) => {
+          setLastPublish(body);
+          void loadManifests();
+        }}
+      />
       <ReleasesSection releases={releases} busy={busy} />
     </div>
   );
