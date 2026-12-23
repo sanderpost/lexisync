@@ -9,6 +9,8 @@ from git tags `vX.Y.Z`. `lexisync-mcp` is versioned and published separately.
 
 ## [Unreleased]
 
+- Build: aligned the monorepo on Vite 8 (removed the obsolete `vite` ^6.4.4 override; `@vitejs/plugin-react` ^6.4.0 in the example app).
+
 - Project tabs no longer shift when switching between Translations and other project tabs (UI-08): the Translations editor top bar used `px-2 sm:px-3` while every other project route used `px-3 sm:px-4` (a 4px horizontal jump) and wrapped the tabs in an extra flex container; all project routes now render the same shared `ProjectTabBar` (identical height, padding, border and spacing) with the editor controls in a right-side `actions` slot, and `html` reserves a stable scrollbar gutter so moving between the fixed-height editor and scrollable pages causes no scrollbar-width shift.
 
 - Quality readiness now treats keys with no translation row for a configured language as empty: per-language `keys`/`empty` use the full key count, untranslated languages are no longer reported as ready, and Run check / publish gating flag missing rows as `empty_value`.
