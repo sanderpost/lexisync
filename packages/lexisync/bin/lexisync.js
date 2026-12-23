@@ -76,7 +76,15 @@ function pathLanguage(language) {
   return language;
 }
 
-async function syncOneFile({ filePath, language, projectId, format, strictPlurals, apiKey }) {
+async function syncOneFile({
+  filePath,
+  language,
+  projectId,
+  format,
+  strictPlurals,
+  apiKey,
+  release,
+}) {
   const binary = format === 'xlsx';
   const file = fs.readFileSync(filePath);
   const data = format ? undefined : JSON.parse(file.toString('utf8'));
@@ -90,8 +98,9 @@ async function syncOneFile({ filePath, language, projectId, format, strictPlural
           format,
           encoding: binary ? 'base64' : 'utf-8',
           raw: binary ? file.toString('base64') : file.toString('utf8'),
+          ...(release ? { release } : {}),
         }
-      : { projectId, languageCode: language, data },
+      : { projectId, languageCode: language, data, ...(release ? { release } : {}) },
     { headers: { 'x-api-key': apiKey } },
   );
   console.log('Sync complete:', response.data);
@@ -182,6 +191,10 @@ program
     '--strict-plurals',
     'Exit 1 when a CLDR plural form is missing (i18next falls back to _other)',
   )
+  .option(
+    '--release <name>',
+    'Also add the synced keys to this open source release (and newer open releases)',
+  )
   .action(async (options) => {
     const apiKey = config.get('apiKey');
     const projectId = options.project || config.get('projectId');
@@ -229,6 +242,7 @@ program
           format: options.format,
           strictPlurals: options.strictPlurals,
           apiKey,
+          release: options.release,
         });
         if (code) pluralExit = code;
       }

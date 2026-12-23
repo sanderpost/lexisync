@@ -546,3 +546,76 @@ export async function upsertReleasePin(
     updatedAt: row.updatedAt.toISOString(),
   };
 }
+
+/**
+ * SR-03: optional `release` target on key-push endpoints. Returns the validated name, or
+ * undefined when no release was requested (omitted, null or blank) — callers then keep the
+ * pre-SR-03 behavior.
+ */
+export function optionalReleaseName(raw: unknown): string | undefined {
+  if (raw === undefined || raw === null) return undefined;
+  if (typeof raw === 'string' && !raw.trim()) return undefined;
+  return validateReleaseName(raw);
+}
+
+/**
+ * SR-03: fail-fast check that a release exists and is open, so push endpoints can reject
+ * before mutating any keys. 400 invalid name, 404 unknown release, 409 frozen/archived.
+ */
+export async function assertOpenRelease(projectId: string, rawName: string) {
+  const name = validateReleaseName(rawName);
+  const release = await prisma.sourceRelease.findUnique({
+    where: { projectId_name: { projectId, name } },
+  });
+  if (!release) throw notFound(name);
+  if (release.status !== 'open') {
+    throw new SourceReleaseError(
+      'release_not_open',
+      `Release "${name}" is ${release.status}; keys can only be pushed to an open release`,
+      409,
+    );
+  }
+  return release;
+}
+
+/**
+ * SR-03: attach pushed keys to `releaseName` and to every newer (createdAt >= target) open
+ * release of the project. Frozen and archived releases are never touched. Idempotent.
+ */
+export async function attachKeysToReleaseAndNewerOpen(
+  projectId: string,
+  releaseName: string,
+  keyIds: string[],
+) {
+  const name = validateReleaseName(releaseName);
+  const ids = [...new Set(keyIds.filter((id) => typeof id === 'string' && id))];
+  return prisma.$transaction(async (tx) => {
+    const target = await tx.sourceRelease.findUnique({
+      where: { projectId_name: { projectId, name } },
+    });
+    if (!target) throw notFound(name);
+    if (target.status !== 'open') {
+      throw new SourceReleaseError(
+        'release_not_open',
+        `Release "${name}" is ${target.status}; keys can only be pushed to an open release`,
+        409,
+      );
+    }
+    const targets = await tx.sourceRelease.findMany({
+      where: { projectId, status: 'open', createdAt: { gte: target.createdAt } },
+      select: { id: true, name: true },
+      orderBy: { createdAt: 'asc' },
+    });
+    let added = 0;
+    if (ids.length) {
+      for (const r of targets) {
+        const res = await tx.sourceReleaseKey.createMany({
+          data: ids.map((keyId) => ({ releaseId: r.id, keyId })),
+          skipDuplicates: true,
+        });
+        added += res.count;
+      }
+    }
+    return { release: name, releases: targets.map((r) => r.name), keyCount: ids.length, added };
+  });
+}

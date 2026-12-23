@@ -52,6 +52,9 @@ export async function createLexiSyncI18n(config: LexiSyncConfig): Promise<I18nIn
       apiUrl: cfg.apiUrl,
       cdnUrl: cfg.cdnUrl,
       version: cfg.version,
+      ...(cfg.release || cfg.saveMissingRelease
+        ? { release: cfg.release || cfg.saveMissingRelease }
+        : {}),
     },
     saveMissing: cfg.saveMissing,
     saveMissingTo: 'current',

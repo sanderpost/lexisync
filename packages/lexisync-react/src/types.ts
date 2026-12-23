@@ -21,4 +21,11 @@ export type LexiSyncConfig = {
   defaultNS?: string;
   /** Auto-push missing keys to working copy (needs apiKey). */
   saveMissing?: boolean;
+  /**
+   * SR-03: optional open source release that keys pushed by saveMissing are added to
+   * (plus newer open releases). Independent of `version`.
+   */
+  release?: string;
+  /** Alias of `release`. */
+  saveMissingRelease?: string;
 };

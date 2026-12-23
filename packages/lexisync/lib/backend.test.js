@@ -135,4 +135,47 @@ describe('LexiSyncBackend', () => {
     await vi.waitFor(() => expect(fetch).toHaveBeenCalled());
     // no throw
   });
+
+  it('create sends release (or saveMissingRelease) independently of version (SR-03)', async () => {
+    fetch.mockResolvedValue(jsonRes({ ok: true }));
+    const b = new LexiSyncBackend(
+      {},
+      {
+        projectId: 'p',
+        apiKey: 'sk',
+        referenceLng: 'en',
+        apiUrl: 'https://x.example',
+        version: 'latest',
+        release: '2.15.0',
+      },
+    );
+    b.create('en', 'common', 'k', 'v');
+    await vi.waitFor(() => expect(fetch).toHaveBeenCalledTimes(1));
+    expect(JSON.parse(fetch.mock.calls[0][1].body).release).toBe('2.15.0');
+
+    const b2 = new LexiSyncBackend(
+      {},
+      {
+        projectId: 'p',
+        apiKey: 'sk',
+        apiUrl: 'https://x.example',
+        version: 'production',
+        saveMissingRelease: '2.16.0',
+      },
+    );
+    b2.create('en', 'common', 'k', 'v');
+    await vi.waitFor(() => expect(fetch).toHaveBeenCalledTimes(2));
+    expect(JSON.parse(fetch.mock.calls[1][1].body).release).toBe('2.16.0');
+  });
+
+  it('create omits release when not configured (SR-03)', async () => {
+    fetch.mockResolvedValue(jsonRes({ ok: true }));
+    const b = new LexiSyncBackend(
+      {},
+      { projectId: 'p', apiKey: 'sk', apiUrl: 'https://x.example' },
+    );
+    b.create('en', 'common', 'k', 'v');
+    await vi.waitFor(() => expect(fetch).toHaveBeenCalled());
+    expect(JSON.parse(fetch.mock.calls[0][1].body)).not.toHaveProperty('release');
+  });
 });
