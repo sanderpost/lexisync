@@ -1,6 +1,7 @@
 import prisma from '@/lib/prisma';
 import { authenticateRequest, apiOk, apiError, corsPreflight, requireProject } from '@/lib/api';
 import { publishWithAudit } from '@/lib/publish-audit';
+import { releaseErrorResponse } from '@/lib/source-releases-http';
 
 export const runtime = 'nodejs';
 
@@ -73,13 +74,19 @@ export async function POST(req: Request, ctx: Ctx) {
     return apiError('validation_error', 'version "latest" is reserved for the working copy');
   }
 
-  const result = await publishWithAudit(
-    projectId,
-    version,
-    { source: 'api', userEmail: null, userName: null, userId: null },
-    body.languages,
-    { onlyApproved: body.onlyApproved === true },
-  );
+  let result;
+  try {
+    result = await publishWithAudit(
+      projectId,
+      version,
+      { source: 'api', userEmail: null, userName: null, userId: null },
+      body.languages,
+      { onlyApproved: body.onlyApproved === true },
+    );
+  } catch (e) {
+    // SR-04: archived source releases reject publishing with 409.
+    return releaseErrorResponse(e);
+  }
   return apiOk(
     {
       ok: true,

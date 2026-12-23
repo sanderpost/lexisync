@@ -170,6 +170,8 @@ const fakePrisma = {
     },
   },
   qualityIssue: { create: async () => ({}) },
+  // SR-04: no registered source releases in the golden fixture (legacy publish path).
+  sourceRelease: { findUnique: async () => null },
   publicationManifest: {
     findUnique: async ({ where }: { where: { id?: string; idempotencyKey?: string } }) => {
       const m = findManifest(where);
