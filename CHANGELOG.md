@@ -9,6 +9,8 @@ from git tags `vX.Y.Z`. `lexisync-mcp` is versioned and published separately.
 
 ## [Unreleased]
 
+- Database: additive migration `20261223212000_add_source_releases` adds the Source Releases schema (SR-01): `SourceRelease` (per-project unique `name`, `status` open/frozen/archived, optional `basedOn` release), `SourceReleaseKey` (key manifest), `SourceReleasePin` (pinned values for frozen releases/hotfixes), and nullable `PublicationManifest.releaseId`. No backfill and no runtime behavior change yet.
+
 - Example app: `examples/basic-app` React UI now uses the current `lexisync-react` API (`createLexiSyncI18n()` + `react-i18next` `I18nextProvider`/`useTranslation`) instead of the removed `LexiSyncProvider`/`useLexiSync`, and CI (`Test and pack npm packages`) now runs `npm run build:web -w lexisync-example-basic` so the example can't drift again.
 
 - Build: aligned the monorepo on Vite 8 (removed the obsolete `vite` ^6.4.4 override; `@vitejs/plugin-react` ^6.4.0 in the example app).
