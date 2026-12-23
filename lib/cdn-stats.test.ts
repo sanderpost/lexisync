@@ -38,8 +38,8 @@ describe('recordCdnHit', () => {
     const arg = upsert.mock.calls[0][0];
     expect(arg.create.hits).toBe(1);
     expect(arg.update.hits).toEqual({ increment: 1 });
-    expect(arg.where.projectId_version_day.projectId).toBe('proj');
-    expect(arg.where.projectId_version_day.version).toBe('production');
+    expect(arg.where.projectId_version_variantSlug_day.projectId).toBe('proj');
+    expect(arg.where.projectId_version_variantSlug_day.version).toBe('production');
   });
 });
 

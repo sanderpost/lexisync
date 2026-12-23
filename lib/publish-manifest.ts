@@ -504,9 +504,10 @@ export async function materializeManifestArtifacts(manifestId: string) {
 
     await prisma.publishedCatalog.upsert({
       where: {
-        projectId_version_languageCode_namespace: {
+        projectId_version_variantSlug_languageCode_namespace: {
           projectId,
           version,
+          variantSlug: '',
           languageCode,
           namespace,
         },
