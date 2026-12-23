@@ -9,6 +9,8 @@ from git tags `vX.Y.Z`. `lexisync-mcp` is versioned and published separately.
 
 ## [Unreleased]
 
+- Source Releases API & CLI (SR-02): new v1 endpoints `GET/POST /api/v1/projects/:projectId/releases`, `GET .../releases/:name`, `POST .../releases/:name/freeze`, `POST .../releases/:name/keys` and `PUT .../releases/:name/pins` (hotfix pins on frozen releases), backed by `lib/source-releases.ts`. Creating a release is idempotent, seeds its key manifest from all project keys, a `basedOn` release or explicit keys, and by default freezes the previous open release; freezing pins values from the release's latest published manifest, or from the non-draft working copy if it was never published. The CLI gains `lexisync release create <name> [--from <release>] [--no-freeze-previous] [--keys-from <path>]`, `lexisync release list` and `lexisync release freeze <name>`. Publishing and push endpoints are unchanged (SR-03/SR-04).
+
 - Database: additive migration `20261223212000_add_source_releases` adds the Source Releases schema (SR-01): `SourceRelease` (per-project unique `name`, `status` open/frozen/archived, optional `basedOn` release), `SourceReleaseKey` (key manifest), `SourceReleasePin` (pinned values for frozen releases/hotfixes), and nullable `PublicationManifest.releaseId`. No backfill and no runtime behavior change yet.
 
 - Example app: `examples/basic-app` React UI now uses the current `lexisync-react` API (`createLexiSyncI18n()` + `react-i18next` `I18nextProvider`/`useTranslation`) instead of the removed `LexiSyncProvider`/`useLexiSync`, and CI (`Test and pack npm packages`) now runs `npm run build:web -w lexisync-example-basic` so the example can't drift again.
