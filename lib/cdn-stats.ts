@@ -6,13 +6,14 @@ export function utcDay(d = new Date()): Date {
 }
 
 /** Best-effort increment; safe to await on CDN path. */
-export async function recordCdnHit(projectId: string, version: string) {
+export async function recordCdnHit(projectId: string, version: string, variantSlug = '') {
   const day = utcDay();
+  const slug = variantSlug || '';
   await prisma.cdnDownloadDaily.upsert({
     where: {
-      projectId_version_variantSlug_day: { projectId, version, variantSlug: '', day },
+      projectId_version_variantSlug_day: { projectId, version, variantSlug: slug, day },
     },
-    create: { projectId, version, variantSlug: '', day, hits: 1 },
+    create: { projectId, version, variantSlug: slug, day, hits: 1 },
     update: { hits: { increment: 1 } },
   });
 }

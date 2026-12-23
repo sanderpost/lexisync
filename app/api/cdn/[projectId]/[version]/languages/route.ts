@@ -49,7 +49,7 @@ export async function GET(
       }
     } else {
       const rows = await prisma.publishedCatalog.findMany({
-        where: { projectId, version },
+        where: { projectId, version, variantSlug: '' },
         select: { languageCode: true },
         distinct: ['languageCode'],
       });

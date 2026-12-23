@@ -40,6 +40,15 @@ describe('recordCdnHit', () => {
     expect(arg.update.hits).toEqual({ increment: 1 });
     expect(arg.where.projectId_version_variantSlug_day.projectId).toBe('proj');
     expect(arg.where.projectId_version_variantSlug_day.version).toBe('production');
+    expect(arg.where.projectId_version_variantSlug_day.variantSlug).toBe('');
+  });
+
+  it('upserts hit counter with variantSlug', async () => {
+    await recordCdnHit('proj', '2.14.0', 'tickets');
+    expect(upsert).toHaveBeenCalledOnce();
+    const arg = upsert.mock.calls[0][0];
+    expect(arg.where.projectId_version_variantSlug_day.variantSlug).toBe('tickets');
+    expect(arg.create.variantSlug).toBe('tickets');
   });
 });
 

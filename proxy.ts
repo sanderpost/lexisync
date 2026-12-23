@@ -79,6 +79,28 @@ export function proxy(req: NextRequest) {
     return NextResponse.rewrite(url);
   }
 
+  // VAR-03: /{projectId}/{version}/preview/variants/{variantSlug}/languages
+  const previewVariantLangMatch = pathname.match(
+    /^\/([^/]+)\/([^/]+)\/preview\/variants\/([^/]+)\/languages\/?$/,
+  );
+  if (previewVariantLangMatch) {
+    const [, projectId, version, variantSlug] = previewVariantLangMatch;
+    const url = req.nextUrl.clone();
+    url.pathname = `/cdn/${projectId}/${version}/preview/variants/${variantSlug}/languages`;
+    return NextResponse.rewrite(url);
+  }
+
+  // VAR-03: /{projectId}/{version}/preview/variants/{variantSlug}/{lng}/{ns}.json
+  const previewVariantMatch = pathname.match(
+    /^\/([^/]+)\/([^/]+)\/preview\/variants\/([^/]+)\/([^/]+)\/([^/]+?)(?:\.json)?\/?$/,
+  );
+  if (previewVariantMatch) {
+    const [, projectId, version, variantSlug, lng, ns] = previewVariantMatch;
+    const url = req.nextUrl.clone();
+    url.pathname = `/cdn/${projectId}/${version}/preview/variants/${variantSlug}/${lng}/${ns}`;
+    return NextResponse.rewrite(url);
+  }
+
   // SR-05: /{projectId}/{version}/preview/languages
   const previewLangMatch = pathname.match(/^\/([^/]+)\/([^/]+)\/preview\/languages\/?$/);
   if (previewLangMatch) {
@@ -96,6 +118,26 @@ export function proxy(req: NextRequest) {
     const [, projectId, version, lng, ns] = previewMatch;
     const url = req.nextUrl.clone();
     url.pathname = `/cdn/${projectId}/${version}/preview/${lng}/${ns}`;
+    return NextResponse.rewrite(url);
+  }
+
+  // VAR-03: /{projectId}/{version}/variants/{variantSlug}/languages
+  const variantLangMatch = pathname.match(/^\/([^/]+)\/([^/]+)\/variants\/([^/]+)\/languages\/?$/);
+  if (variantLangMatch) {
+    const [, projectId, version, variantSlug] = variantLangMatch;
+    const url = req.nextUrl.clone();
+    url.pathname = `/cdn/${projectId}/${version}/variants/${variantSlug}/languages`;
+    return NextResponse.rewrite(url);
+  }
+
+  // VAR-03: /{projectId}/{version}/variants/{variantSlug}/{lng}/{ns}.json
+  const variantSliceMatch = pathname.match(
+    /^\/([^/]+)\/([^/]+)\/variants\/([^/]+)\/([^/]+)\/([^/]+?)(?:\.json)?\/?$/,
+  );
+  if (variantSliceMatch) {
+    const [, projectId, version, variantSlug, lng, ns] = variantSliceMatch;
+    const url = req.nextUrl.clone();
+    url.pathname = `/cdn/${projectId}/${version}/variants/${variantSlug}/${lng}/${ns}`;
     return NextResponse.rewrite(url);
   }
 

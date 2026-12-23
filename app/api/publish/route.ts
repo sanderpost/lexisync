@@ -12,6 +12,8 @@ import {
 import { drainOutbox } from '@/lib/outbox';
 import { legacyReleaseErrorResponse } from '@/lib/source-releases-http';
 import { SourceReleaseError } from '@/lib/source-releases';
+import { legacyVariantErrorResponse } from '@/lib/variants-http';
+import { VariantError } from '@/lib/variants';
 
 async function actorFromRequest(req: Request, hasApiKey: boolean) {
   const session = await getSession();
@@ -54,12 +56,14 @@ export async function POST(req: Request) {
       manifestId,
       targetVersion,
       onlyApproved,
+      variants,
     } = body as {
       projectId?: string;
       version?: string;
       languages?: string[];
       idempotencyKey?: string;
       onlyApproved?: boolean;
+      variants?: unknown;
       /** publish (default) | rollback | retry_outbox */
       action?: string;
       manifestId?: string;
@@ -132,10 +136,15 @@ export async function POST(req: Request) {
       return NextResponse.json({ error: 'Project not found' }, { status: 404 });
     }
 
+    if (variants !== undefined && !Array.isArray(variants)) {
+      return NextResponse.json({ error: 'variants must be an array of slugs' }, { status: 400 });
+    }
+
     const actor = await actorFromRequest(req, 'scopes' in org);
     const result = await publishWithAudit(projectId, String(version).trim(), actor, languages, {
       idempotencyKey,
       onlyApproved: onlyApproved === true,
+      variants: variants as string[] | undefined,
     });
 
     const { appCdnSliceUrl, appCdnLanguagesUrl, publicCdnBase } = await import('@/lib/cdn-storage');
@@ -153,6 +162,7 @@ export async function POST(req: Request) {
   } catch (e) {
     // SR-04: archived source releases reject publish/rollback with 409.
     if (e instanceof SourceReleaseError) return legacyReleaseErrorResponse(e);
+    if (e instanceof VariantError) return legacyVariantErrorResponse(e);
     console.error(e);
     return NextResponse.json(
       { error: e instanceof Error ? e.message : 'Internal Server Error' },

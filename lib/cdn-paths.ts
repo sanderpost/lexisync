@@ -24,7 +24,16 @@ export function internalAppOrigin(): string {
   ).replace(/\/$/, '');
 }
 
-export function blobTagPath(projectId: string, version: string, lng: string, ns: string) {
+export function blobTagPath(
+  projectId: string,
+  version: string,
+  lng: string,
+  ns: string,
+  variantSlug?: string,
+) {
+  if (variantSlug) {
+    return `cdn/${projectId}/${version}/variants/${variantSlug}/${lng}/${ns}.json`;
+  }
   return `cdn/${projectId}/${version}/${lng}/${ns}.json`;
 }
 
@@ -34,11 +43,18 @@ export function blobHashPath(
   lng: string,
   ns: string,
   hash: string,
+  variantSlug?: string,
 ) {
+  if (variantSlug) {
+    return `cdn/${projectId}/immutable/${hash}/variants/${variantSlug}/${lng}/${ns}.json`;
+  }
   return `cdn/${projectId}/immutable/${hash}/${lng}/${ns}.json`;
 }
 
-export function blobLanguagesPath(projectId: string, version: string) {
+export function blobLanguagesPath(projectId: string, version: string, variantSlug?: string) {
+  if (variantSlug) {
+    return `cdn/${projectId}/${version}/variants/${variantSlug}/_languages.json`;
+  }
   return `cdn/${projectId}/${version}/_languages.json`;
 }
 
@@ -57,15 +73,25 @@ export function appCdnSliceUrl(
   version: string,
   lng: string,
   ns: string,
-  opts?: { hash?: string },
+  opts?: { hash?: string; variantSlug?: string },
 ) {
   const base = publicCdnBase();
+  const variant = opts?.variantSlug;
   if (opts?.hash) {
+    if (variant) {
+      return `${base}/${projectId}/immutable/${opts.hash}/variants/${variant}/${lng}/${ns}.json`;
+    }
     return `${base}/${projectId}/immutable/${opts.hash}/${lng}/${ns}.json`;
+  }
+  if (variant) {
+    return `${base}/${projectId}/${version}/variants/${variant}/${lng}/${ns}.json`;
   }
   return `${base}/${projectId}/${version}/${lng}/${ns}.json`;
 }
 
-export function appCdnLanguagesUrl(projectId: string, version: string) {
+export function appCdnLanguagesUrl(projectId: string, version: string, variantSlug?: string) {
+  if (variantSlug) {
+    return `${publicCdnBase()}/${projectId}/${version}/variants/${variantSlug}/languages`;
+  }
   return `${publicCdnBase()}/${projectId}/${version}/languages`;
 }

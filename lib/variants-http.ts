@@ -37,3 +37,11 @@ export function decodeVariantSlug(raw: string): string {
     return raw;
   }
 }
+
+/** VAR-03: legacy (non-v1) error shape `{ error: string, code }` for VariantError. */
+export function legacyVariantErrorResponse(err: unknown): NextResponse {
+  if (err instanceof VariantError) {
+    return NextResponse.json({ error: err.message, code: err.code }, { status: err.status });
+  }
+  throw err;
+}
