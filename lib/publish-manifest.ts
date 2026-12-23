@@ -8,6 +8,7 @@ import type { PublishActor } from '@/lib/publish-audit';
 import { validateProject } from '@/lib/quality';
 import { dispatchWebhooks } from '@/lib/webhooks';
 import { notifyPublishFailed } from '@/lib/notification-events';
+import { SourceReleaseError } from '@/lib/source-releases';
 
 function hashKey(parts: string[]): string {
   return createHash('sha256').update(parts.join('|'), 'utf8').digest('hex').slice(0, 40);
@@ -28,7 +29,45 @@ export type ManifestPublishResult = {
   idempotencyKey: string;
   eventId?: string;
   publishedAt?: string;
+  /** SR-04: source release this manifest belongs to (null for unregistered version tags). */
+  releaseId?: string | null;
 };
+
+type ReleaseScope = { id: string; name: string; status: string; keyIds: Set<string> };
+
+/**
+ * SR-04: look up the Source Release a version tag belongs to. Null when the tag is not a
+ * registered release (legacy behavior). Archived releases reject publish/rollback with 409.
+ */
+async function releaseScopeFor(projectId: string, version: string): Promise<ReleaseScope | null> {
+  const release = await prisma.sourceRelease.findUnique({
+    where: { projectId_name: { projectId, name: version } },
+    select: { id: true, name: true, status: true },
+  });
+  if (!release) return null;
+  if (release.status === 'archived') {
+    throw new SourceReleaseError(
+      'release_archived',
+      'Release "' + version + '" is archived; it cannot be published or rolled back',
+      409,
+    );
+  }
+  const keys = await prisma.sourceReleaseKey.findMany({
+    where: { releaseId: release.id },
+    select: { keyId: true },
+  });
+  return { ...release, keyIds: new Set(keys.map((k) => k.keyId)) };
+}
+
+/** SR-04: only namespaces that contain at least one key of the release. */
+function releaseNamespaceNames(
+  namespaces: { name: string; keys: { id: string }[] }[],
+  release: ReleaseScope,
+): string[] {
+  return namespaces
+    .filter((ns) => ns.keys.some((k) => release.keyIds.has(k.id)))
+    .map((ns) => ns.name);
+}
 
 /**
  * TX: build PublicationManifest + entries from working copy heads + outbox event.
@@ -87,8 +126,13 @@ export async function publishWithManifest(
       sampleUrls: [],
       idempotencyKey,
       publishedAt: existing.publishedAt?.toISOString(),
+      releaseId: existing.releaseId ?? null,
     };
   }
+
+  // ── SR-04: Source Release scope (null = unregistered tag, unchanged behavior)
+  const release = await releaseScopeFor(projectId, version);
+  const releaseId = release?.id ?? null;
 
   // ── Phase 2 publication gate
   const gate = await validateProject(projectId, {
@@ -97,7 +141,15 @@ export async function publishWithManifest(
     persist: true,
     onlyApproved,
   });
-  if (!gate.ready) {
+  // SR-04: a release only publishes its own keys, so only those keys can block it.
+  // Frozen releases publish pinned values, never the working copy, so working-copy gates
+  // (including later edits made for newer releases) do not apply to them.
+  const blocking =
+    release && release.status !== 'frozen'
+      ? gate.blocking.filter((b) => release.keyIds.has(b.keyId))
+      : gate.blocking;
+  const gateReady = release?.status === 'frozen' ? true : blocking.length === 0;
+  if (!gateReady) {
     void dispatchWebhooks(projectId, 'issue', {
       action: 'publish_blocked',
       version,
@@ -115,9 +167,10 @@ export async function publishWithManifest(
       blobOk: false,
       sampleUrls: [],
       idempotencyKey,
+      releaseId,
       error:
-        `Publication blocked by quality/review gates (${gate.blocking.length} error(s)). ` +
-        `Top: ${gate.blocking
+        `Publication blocked by quality/review gates (${blocking.length} error(s)). ` +
+        `Top: ${blocking
           .slice(0, 5)
           .map((b) => `${b.code}@${b.languageCode}:${b.identifier}`)
           .join('; ')}`,
@@ -154,7 +207,9 @@ export async function publishWithManifest(
   }
   const langs = languages?.length ? languages : [...langSet];
   if (!langs.length) langs.push(referenceLng);
-  const nsNames = namespaces.map((n) => n.name);
+  const nsNames = release
+    ? releaseNamespaceNames(namespaces, release)
+    : namespaces.map((n) => n.name);
 
   type EntryRow = {
     keyId: string;
@@ -188,8 +243,41 @@ export async function publishWithManifest(
     }
   }
 
-  for (const ns of namespaces) {
+  if (release?.status === 'frozen') {
+    // SR-04: frozen releases publish their SourceReleasePin snapshot only.
+    const pins = await prisma.sourceReleasePin.findMany({
+      where: {
+        releaseId: release.id,
+        ...(languages?.length ? { languageCode: { in: languages } } : {}),
+      },
+    });
+    const keyInfo = new Map<string, { namespace: string; identifier: string }>();
+    for (const ns of namespaces) {
+      for (const key of ns.keys) {
+        if (release.keyIds.has(key.id)) {
+          keyInfo.set(key.id, { namespace: ns.name, identifier: key.identifier });
+        }
+      }
+    }
+    for (const pin of pins) {
+      const info = keyInfo.get(pin.keyId);
+      if (!info) continue; // pin for a key outside the release manifest: never published
+      entries.push({
+        keyId: pin.keyId,
+        namespace: info.namespace,
+        identifier: info.identifier,
+        languageCode: pin.languageCode,
+        translationRevisionId: pin.translationRevisionId,
+        sourceRevisionId: null,
+        value: pin.value,
+        valueHash: valueHash(pin.value),
+      });
+    }
+  }
+
+  for (const ns of release?.status === 'frozen' ? [] : namespaces) {
     for (const key of ns.keys) {
+      if (release && !release.keyIds.has(key.id)) continue;
       for (const lang of langs) {
         const hit = key.translations.find((t) => t.languageCode === lang);
         // ED-P1: drafts are not published; the key is omitted (i18next fallback).
@@ -265,6 +353,7 @@ export async function publishWithManifest(
         languages: langs,
         namespaces: nsNames,
         entryCount: entries.length,
+        releaseId,
       },
       update: {
         status: 'pending',
@@ -272,6 +361,7 @@ export async function publishWithManifest(
         languages: langs,
         namespaces: nsNames,
         entryCount: entries.length,
+        releaseId,
       },
     });
 
@@ -347,6 +437,7 @@ export async function publishWithManifest(
       namespaces: manifest.namespaces,
       entryCount: manifest.entryCount,
       restoredFromId: manifest.restoredFromId,
+      releaseId: manifest.releaseId ?? null,
     });
   }
 
@@ -370,6 +461,7 @@ export async function publishWithManifest(
     error: manifest.error || (!processed.ok ? processed.error : undefined),
     idempotencyKey,
     publishedAt: manifest.publishedAt?.toISOString(),
+    releaseId: manifest.releaseId ?? null,
   };
 }
 
@@ -507,6 +599,8 @@ export async function rollbackToManifest(
   if (!prior.entries.length) throw new Error('Manifest has no entries');
 
   const version = targetVersion || prior.version;
+  // SR-04: rollback onto a registered release tag keeps the release link (409 if archived).
+  const releaseId = (await releaseScopeFor(prior.projectId, version))?.id ?? null;
   const idempotencyKey = hashKey([
     'rollback',
     prior.projectId,
@@ -527,6 +621,7 @@ export async function rollbackToManifest(
         actorName: actor.userName || null,
         source: 'rollback',
         restoredFromId: prior.id,
+        releaseId,
         languages: prior.languages,
         namespaces: prior.namespaces,
         entryCount: prior.entries.length,
@@ -592,6 +687,7 @@ export async function rollbackToManifest(
     idempotencyKey,
     error: manifest.error || (!processed.ok ? processed.error : undefined),
     publishedAt: manifest.publishedAt?.toISOString(),
+    releaseId: manifest.releaseId ?? null,
   };
 }
 

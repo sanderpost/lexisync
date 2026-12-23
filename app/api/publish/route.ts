@@ -10,6 +10,8 @@ import {
   rollbackPublish,
 } from '@/lib/publish-audit';
 import { drainOutbox } from '@/lib/outbox';
+import { legacyReleaseErrorResponse } from '@/lib/source-releases-http';
+import { SourceReleaseError } from '@/lib/source-releases';
 
 async function actorFromRequest(req: Request, hasApiKey: boolean) {
   const session = await getSession();
@@ -149,6 +151,8 @@ export async function POST(req: Request) {
       note: 'Published via PublicationManifest + outbox. Retry with same idempotencyKey is safe.',
     });
   } catch (e) {
+    // SR-04: archived source releases reject publish/rollback with 409.
+    if (e instanceof SourceReleaseError) return legacyReleaseErrorResponse(e);
     console.error(e);
     return NextResponse.json(
       { error: e instanceof Error ? e.message : 'Internal Server Error' },
