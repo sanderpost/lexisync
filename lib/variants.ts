@@ -902,6 +902,10 @@ export type ResolvedVariantTranslation = {
   source: ResolvedSource;
   stale: boolean;
   override?: ResolvedVariantOverrideMeta;
+  /** UI-10: value this row would inherit (parent active override, else Base) when source is 'variant'. */
+  inheritedValue?: string | null;
+  /** UI-10: where `inheritedValue` comes from. */
+  inheritedSource?: 'parent' | 'base' | null;
 };
 
 export type ResolveVariantTranslationsOptions = {
@@ -909,6 +913,8 @@ export type ResolveVariantTranslationsOptions = {
   namespace?: string;
   keyIds?: string[];
   includeDrafts?: boolean;
+  /** UI-10: also report the inherited (parent/Base) value behind each own override. */
+  includeInherited?: boolean;
 };
 
 /**
@@ -1041,6 +1047,20 @@ export async function resolveVariantTranslations(
 
   const isEligible = (contentStatus: string) => includeDrafts || contentStatus === 'active';
 
+  const inheritedBehind = (
+    pk: string,
+  ): Pick<ResolvedVariantTranslation, 'inheritedValue' | 'inheritedSource'> => {
+    const parent = parentMap.get(pk);
+    if (parent && activeParent && isEligible(parent.contentStatus)) {
+      return { inheritedValue: parent.value, inheritedSource: 'parent' };
+    }
+    const base = baseMap.get(pk);
+    if (base && isEligible(base.contentStatus)) {
+      return { inheritedValue: base.value, inheritedSource: 'base' };
+    }
+    return { inheritedValue: null, inheritedSource: null };
+  };
+
   const resolved: ResolvedVariantTranslation[] = [];
 
   for (const pk of allPairs) {
@@ -1060,6 +1080,7 @@ export async function resolveVariantTranslations(
         value: child.value,
         source: 'variant',
         stale: child.stale,
+        ...(options?.includeInherited ? inheritedBehind(pk) : {}),
         override: {
           id: child.id,
           variantId: child.variantId,

@@ -284,7 +284,7 @@ API, CDN, SDK and MCP use `variant`. Details: [variants.md](./variants.md).
   are never published. AI generation (`variant_generate`) writes grammatically rewritten
   **draft** overrides from a variant's `terminologyInstruction` and glossary terms. Base edits mark
   dependent overrides **stale**, and the quality endpoint reports stale and missing overrides.
-- **Dashboard:** **Project Settings -> Content variants** to create, edit, archive variants and
+- **Dashboard:** the **Variants** project tab to create, edit, archive variants and
   generate AI drafts; a compact Content variant switcher in the Translations editor shows
   inherited, override, draft and stale rows with **Activate draft** and **Reset to inherited**.
 - **CDN paths:**

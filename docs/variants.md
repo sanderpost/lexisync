@@ -28,7 +28,7 @@ Draft overrides (`contentStatus: "draft"`) are never published to the CDN; when 
 Instead of naive find-and-replace (which breaks articles, gender, cases, and plurals in NL, DE, FR, PL, HU, etc.), Content Variants integrate with LexiSync's AI translation job engine:
 
 - Define a `terminologyInstruction` and `VariantGlossaryTerm` rules (`required`, `preferred`, `forbidden`) on a variant.
-- Trigger `POST /api/v1/projects/:projectId/variants/:slug/generate` (or click **Generate AI drafts** in **Project Settings -> Content variants**):
+- Trigger `POST /api/v1/projects/:projectId/variants/:slug/generate` (or click **Generate AI drafts** in **Variants** project tab -> **Terminology & AI**):
   - Pass `{ "dryRun": true }` first to preview matching candidate keys and language pairs.
   - Run with `{ "dryRun": false }` to start a `TranslateJob` that rewrites whole sentences grammatically while preserving placeholders, tags, and ICU syntax.
   - Generated overrides are written as **`draft`** `VariantOverride` rows (`origin: "ai"`) and **never** modify Base translations. Review and click **Activate draft** in the Translations editor when ready.

@@ -4,6 +4,7 @@ import { ProjectCdnPanel } from '@/components/project-cdn-panel';
 import { ProjectIntelligencePanel } from '@/components/project-intelligence-panel';
 import { ProjectQualityPanel } from '@/components/project-quality-panel';
 import { ProjectReleasesPanel } from '@/components/project-releases-panel';
+import { ProjectVariantsWorkspace } from '@/components/project-variants-workspace';
 import { type ProjectTab } from '@/lib/editor-v2/project-routes';
 import { ProjectTabHeader } from './project-tabs';
 
@@ -31,6 +32,8 @@ export function ProjectTabView({
           <ProjectIntelligencePanel projectId={projectId} languages={languages} />
         ) : tab === 'releases' ? (
           <ProjectReleasesPanel projectId={projectId} />
+        ) : tab === 'variants' ? (
+          <ProjectVariantsWorkspace projectId={projectId} />
         ) : (
           <ProjectCdnPanel projectId={projectId} />
         )}

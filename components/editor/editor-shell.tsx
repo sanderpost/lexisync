@@ -1497,7 +1497,7 @@ function EditorWorkspace({ projectId, userId, access }: ShellProps) {
               onChange={(e) => {
                 const val = e.target.value;
                 if (val === '__manage__') {
-                  window.location.assign('/projects/' + projectId + '/settings?section=variants');
+                  window.location.assign('/projects/' + projectId + '/variants');
                   return;
                 }
                 setActiveVariantSlug(val);

@@ -86,7 +86,7 @@ describe('Dark mode project tabs, org settings, and platform admin (UI-03c)', ()
       'components/project-quality-panel.tsx',
       'components/project-intelligence-panel.tsx',
       'components/project-releases-panel.tsx',
-      'components/content-variants-panel.tsx',
+      'components/project-variants-workspace.tsx',
       'components/project-cdn-panel.tsx',
       'components/project-settings-view.tsx',
       'components/project-webhooks-panel.tsx',

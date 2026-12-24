@@ -83,7 +83,7 @@ function usedKeys(): { literal: Map<string, string>; prefixes: Map<string, strin
     'components/project-nav-tree.tsx',
     'components/publish-notice.tsx',
     'components/source-releases-panel.tsx',
-    'components/content-variants-panel.tsx',
+    'components/project-variants-workspace.tsx',
     'components/my-tasks.tsx',
     'components/quality-issue-copy.ts',
     'lib/editor-v2/i18n/format.ts',

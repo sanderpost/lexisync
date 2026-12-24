@@ -399,6 +399,7 @@ export const nl: EditorCopyShape<typeof en> = {
   },
   projectTabs: {
     translations: 'Vertalingen',
+    variants: 'Varianten',
     quality: 'Kwaliteit',
     intelligence: 'Intelligence',
     releases: 'Releases',
@@ -657,11 +658,7 @@ export const nl: EditorCopyShape<typeof en> = {
     loading: 'Contentvarianten laden…',
     loadFailed: 'Contentvarianten konden niet worden geladen.',
     empty: 'Nog geen contentvarianten.',
-    emptyHint:
-      'Maak een contentvariant aan om terminologie per product of klant te overschrijven zonder Basis-keys te dupliceren.',
-    newVariant: 'Nieuwe contentvariant',
     createTitle: 'Contentvariant aanmaken',
-    editTitle: 'Contentvariant bewerken — {{name}}',
     nameLabel: 'Naam',
     namePlaceholder: 'bijv. Tickets',
     slugLabel: 'Slug (API & CDN)',
@@ -680,7 +677,6 @@ export const nl: EditorCopyShape<typeof en> = {
     savedMsg: 'Contentvariant opgeslagen.',
     createdMsg: 'Contentvariant "{{name}}" aangemaakt.',
     saveFailed: 'Contentvariant kon niet worden opgeslagen.',
-    edit: 'Bewerken',
     archive: 'Archiveren',
     archiving: 'Archiveren…',
     archiveConfirm:
@@ -688,8 +684,6 @@ export const nl: EditorCopyShape<typeof en> = {
     archivedMsg: 'Contentvariant "{{name}}" gearchiveerd.',
     archiveFailed: 'Contentvariant kon niet worden gearchiveerd.',
     parentBadge: 'Bovenliggend: {{slug}}',
-    countsSummary:
-      '{{overrides}} overrides · {{drafts}} concepten · {{stale}} verouderd · {{terms}} regels',
     glossaryTitle: 'Terminologieregels',
     glossaryEmpty: 'Nog geen terminologieregels.',
     glossarySourceLabel: 'Bronterm',
@@ -723,7 +717,6 @@ export const nl: EditorCopyShape<typeof en> = {
     readOnlyHint:
       'Je hebt alleen leesrechten. Vraag een projectbeheerder om contentvarianten te beheren.',
     cancel: 'Annuleren',
-    close: 'Sluiten',
     switcherLabel: 'Contentvariant',
     switcherBase: 'Basis',
     switcherManage: 'Contentvarianten beheren…',
@@ -757,5 +750,35 @@ export const nl: EditorCopyShape<typeof en> = {
     overrideFailed: 'Override kon niet worden bijgewerkt.',
     editorEmpty: 'Geen vertalingen voor het huidige filter.',
     editorShowing: '{{shown}} van {{total}} rijen getoond',
+    newVariantShort: 'Nieuwe variant',
+    emptyExplain:
+      'Contentvarianten houden terminologie of klantspecifieke formuleringen (bijvoorbeeld Tickets of Acme) bij bovenop Basis, zonder keys te dupliceren. Een variant erft van Basis, en een onderliggende variant erft van zijn bovenliggende variant en daarna van Basis (twee lagen).',
+    overviewLabel: 'Overzicht contentvarianten',
+    baseRootHint: 'Standaardvertalingen',
+    pillOverrides: '{{count}} overrides',
+    pillDrafts: '{{count}} concepten',
+    pillStale: '{{count}} verouderd',
+    pillMissing: '{{count}} ontbrekend',
+    pillTerms: '{{count}} regels',
+    subTabOverrides: 'Overrides',
+    subTabTerminology: 'Terminologie & AI',
+    subTabSettings: 'Instellingen & CDN',
+    inheritedBaseLabel: 'Geërfd (Basis)',
+    inheritedParentLabel: 'Geërfd (Bovenliggend)',
+    overrideLabel: 'Variant-override',
+    overridePlaceholder: 'Erft: {{value}}',
+    copy: 'Kopiëren',
+    copied: 'Gekopieerd',
+    slugReadOnlyHint: 'De slug ligt na het aanmaken vast.',
+    parentHasChildrenHint:
+      'Deze variant heeft onderliggende varianten en kan daarom geen bovenliggende variant krijgen.',
+    cdnTitle: 'CDN & SDK',
+    cdnPathLabel: 'CDN-pad',
+    sdkSnippetLabel: 'SDK-optie',
+    dangerTitle: 'Archiveren',
+    archiveHint:
+      'Archiveren verbergt deze contentvariant. De CDN-routes geven 404 na de volgende publicatie.',
+    generateHint:
+      'Bekijk eerst het aantal kandidaten en start daarna de AI-concepttaak. Concepten verschijnen ter controle onder Overrides.',
   },
 };

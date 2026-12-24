@@ -107,7 +107,7 @@ On a test project (not production):
 
 On a test project:
 
-1. In **Project Settings -> Content variants**, create root variant `tickets` and child variant
+1. In the **Variants** project tab, create root variant `tickets` and child variant
    `acme` with parent `tickets`. Add an active override on `tickets` and one on `acme`.
 2. In the Translations editor, select `acme` in the Content variant switcher: inherited rows are
    muted with **Inherited**, overridden rows show **Override**. The switcher does not overflow at

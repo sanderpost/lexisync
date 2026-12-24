@@ -17,6 +17,10 @@ export default async function ProjectSettingsPage({
   const sp = (await searchParams) ?? {};
   const initialSection = typeof sp.section === 'string' ? sp.section : undefined;
   const { projectId } = await params;
+  // UI-10: Content variants moved from Project Settings to their own Variants tab.
+  if (initialSection === 'variants' || initialSection === 'content-variants') {
+    redirect('/projects/' + encodeURIComponent(projectId) + '/variants');
+  }
   const session = await getSession();
   if (!session.isLoggedIn || !session.userId) {
     redirect(`/login?returnTo=/projects/${projectId}/settings`);
