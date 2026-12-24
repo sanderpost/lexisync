@@ -17,7 +17,7 @@ const POLL_MS = 60_000;
  * Polls once a minute while the tab is visible.
  */
 export function NotificationBell() {
-  const { t } = useTranslation('auth');
+  const { t, i18n } = useTranslation('auth');
   const [open, setOpen] = useState(false);
   const [items, setItems] = useState<NotificationItem[]>([]);
   const [unread, setUnread] = useState(0);
@@ -202,7 +202,7 @@ export function NotificationBell() {
                             className="mt-0.5 block text-xs text-lx-ink-muted"
                             dateTime={item.createdAt}
                           >
-                            {new Date(item.createdAt).toLocaleString()}
+                            {new Date(item.createdAt).toLocaleString(i18n?.language || 'en')}
                           </time>
                         </span>
                       </span>

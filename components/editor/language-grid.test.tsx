@@ -578,3 +578,41 @@ describe('LanguageGrid (ED-2)', () => {
     expect(ms).toBeLessThan(1000);
   });
 });
+
+describe('LanguageGrid approve (BUG-04)', () => {
+  const draftKeys = () => [
+    key(
+      'd1',
+      'tickets',
+      { en: 'No tickets', nl: 'Geen tickets' },
+      { meta: { nl: { contentStatus: 'draft' } } },
+    ),
+    key('e1', 'tickets', { en: 'Hi', nl: '' }),
+  ];
+
+  it('R approves a non-empty draft row', async () => {
+    const onReview = vi.fn(async () => true);
+    setup({ onReview, keys: draftKeys() });
+    act(() => row('d1', 'nl').focus());
+    expect(row('d1', 'nl').dataset.status).toBe('draft');
+    await act(async () => {
+      press('R');
+    });
+    expect(onReview).toHaveBeenCalledWith(
+      expect.objectContaining({ id: 'd1' }),
+      'nl',
+      'approve',
+      'Geen tickets',
+    );
+  });
+
+  it('R still refuses an empty row', async () => {
+    const onReview = vi.fn(async () => true);
+    setup({ onReview, keys: draftKeys() });
+    act(() => row('e1', 'nl').focus());
+    await act(async () => {
+      press('R');
+    });
+    expect(onReview).not.toHaveBeenCalled();
+  });
+});

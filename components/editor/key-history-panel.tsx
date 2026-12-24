@@ -68,7 +68,7 @@ export function KeyHistoryPanel({
         <li key={e.id} data-testid="history-entry" data-revision={e.revision} className="text-sm">
           <div className="flex items-center gap-2 text-[11px] text-slate-500 dark:text-slate-400">
             <span className="font-mono">#{e.revision}</span>
-            <span>{e.actorEmail ?? t('historyNoAuthor')}</span>
+            <span>{e.actorEmail ?? t('historySystemAuthor')}</span>
             <span className="rounded bg-slate-100 px-1 dark:bg-lx-surface-subtle">
               {originLabel(t, e.origin)}
             </span>

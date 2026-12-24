@@ -139,7 +139,7 @@ describe('withTag', () => {
 });
 
 describe('planApprove', () => {
-  it('skips error rows and reports them; empty/draft rows are skipped separately', () => {
+  it('skips error rows and reports them; empty rows are skipped separately, drafts are approved (BUG-04)', () => {
     const base = { contentStatus: 'active', source: 'Hi {{name}}', maxLength: null };
     const plan = planApprove([
       { ...base, keyId: 'a', lang: 'nl', value: 'Hoi {{name}}' },
@@ -148,8 +148,8 @@ describe('planApprove', () => {
       { ...base, keyId: 'd', lang: 'nl', value: null },
       { ...base, keyId: 'e', lang: 'nl', value: 'Hoi {{name}}', contentStatus: 'draft' },
     ]);
-    expect(plan.approve.map((r) => r.keyId)).toEqual(['a']);
+    expect(plan.approve.map((r) => r.keyId)).toEqual(['a', 'e']);
     expect(plan.skippedErrors).toBe(1);
-    expect(plan.skippedOther).toBe(3);
+    expect(plan.skippedOther).toBe(2);
   });
 });

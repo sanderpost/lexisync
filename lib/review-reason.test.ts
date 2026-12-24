@@ -8,6 +8,7 @@ const db: any = {
       languageCode: 'nl',
       currentRevisionId: 'r1',
       reviewStatus: 'unreviewed',
+      value: 'Hoi',
     })),
     update: vi.fn(async (a: any) => ({
       id: 't1',

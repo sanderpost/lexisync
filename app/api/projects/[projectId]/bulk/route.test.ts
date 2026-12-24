@@ -61,33 +61,44 @@ beforeEach(() => {
 });
 
 describe('POST /api/projects/:id/bulk (ED-11)', () => {
-  it('approve: only the selected pairs, skipping error rows and drafts, clearing stale', async () => {
+  it('approve: only the selected pairs, skipping error rows, approving drafts (BUG-04), clearing stale', async () => {
     const res = await call({
       action: 'approve',
       pairs: [P('a', 'nl'), P('a', 'de'), P('b', 'nl'), P('a', 'en'), P('zzz', 'nl')],
     });
     const body = await res.json();
     expect(body).toEqual({
-      done: 1,
+      done: 2,
       failed: 0,
       skippedErrors: 1,
-      skipped: 3,
-      pairs: [P('a', 'nl')],
+      skipped: 2,
+      pairs: [P('a', 'nl'), P('b', 'nl')],
     });
     expect(bulkReview).toHaveBeenCalledWith({
       projectId: 'p1',
       action: 'approve',
-      filter: { pairs: [{ keyId: 'a', languageCode: 'nl' }] },
+      filter: {
+        pairs: [
+          { keyId: 'a', languageCode: 'nl' },
+          { keyId: 'b', languageCode: 'nl' },
+        ],
+      },
       actor: { userId: 'u1', email: 'a@b' },
-      limit: 1,
+      limit: 2,
       clearStale: true,
     });
     // Keys are scoped to the project.
     expect(db.key.findMany.mock.calls[0][0].where.namespace).toEqual({ projectId: 'p1' });
   });
 
-  it('approve with nothing approvable does not call bulkReview', async () => {
+  it('BUG-04: bulk approve of a non-empty draft approves it', async () => {
     const body = await (await call({ action: 'approve', pairs: [P('b', 'nl')] })).json();
+    expect(body).toMatchObject({ done: 1, skipped: 0, pairs: [P('b', 'nl')] });
+    expect(bulkReview).toHaveBeenCalledTimes(1);
+  });
+
+  it('approve with nothing approvable does not call bulkReview', async () => {
+    const body = await (await call({ action: 'approve', pairs: [P('c', 'nl')] })).json();
     expect(body).toMatchObject({ done: 0, skipped: 1 });
     expect(bulkReview).not.toHaveBeenCalled();
   });

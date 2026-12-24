@@ -455,6 +455,9 @@ export async function processTranslateSegment(
       ? ('draft' as const)
       : undefined;
   const referenceLng = job.project.referenceLng;
+  // BUG-04: revisions written by this job are attributed to the user who
+  // started it (Historie showed "onbekend"). System jobs keep a null actor.
+  const actor = await jobActor(job.createdById);
 
   // Always pull the next pending batch from the front.
   // Do NOT skip by offset: after a segment writes items they leave `pending`,
@@ -497,6 +500,7 @@ export async function processTranslateSegment(
             tmRow: tm.row,
             match: tm.match,
             contentStatus,
+            actor,
           });
           await bumpTmHitCount(tm.row.id);
           tmHit += 1;
@@ -610,6 +614,7 @@ export async function processTranslateSegment(
             glossaryTermIds: glossaryTerms.map((g) => g.id),
             providerSourceHash: hashSource(it.sourceText),
             contentStatus,
+            actor,
             glossaryInflection: hit.glossaryInflection,
           });
           handled.add(it.id);
@@ -942,6 +947,22 @@ function emptyResult(status: string): ProcessSegmentResult {
   };
 }
 
+type JobActor = { userId: string | null; email: string | null };
+
+/** BUG-04: the user who started the job, for revision attribution. */
+async function jobActor(createdById: string | null | undefined): Promise<JobActor> {
+  if (!createdById) return { userId: null, email: null };
+  try {
+    const user = await prisma.user.findUnique({
+      where: { id: createdById },
+      select: { email: true },
+    });
+    return { userId: createdById, email: user?.email ?? null };
+  } catch {
+    return { userId: createdById, email: null };
+  }
+}
+
 async function applyTmWrite(opts: {
   item: { id: string; languageCode: string; keyId: string; sourceRevisionId: string | null };
   projectId: string;
@@ -950,6 +971,7 @@ async function applyTmWrite(opts: {
   tmRow: { id: string; targetText: string };
   match: 'exact' | 'normalized';
   contentStatus?: 'draft';
+  actor?: JobActor;
 }): Promise<void> {
   const confidence = opts.match === 'exact' ? 'high' : 'medium';
   await writeTranslationValue({
@@ -959,7 +981,7 @@ async function applyTmWrite(opts: {
     value: opts.tmRow.targetText,
     origin: 'memory',
     referenceLng: opts.referenceLng,
-    actor: { userId: null, email: null },
+    actor: opts.actor ?? { userId: null, email: null },
     ...(opts.contentStatus ? { contentStatus: opts.contentStatus } : {}),
     provenance: {
       jobId: opts.jobId,
@@ -996,6 +1018,7 @@ async function applyProviderWrite(opts: {
   contentStatus?: 'draft';
   /** Required terms present only in an inflected form: save, and flag for review. */
   glossaryInflection?: GlossaryInflection[];
+  actor?: JobActor;
 }): Promise<void> {
   await writeTranslationValue({
     projectId: opts.projectId,
@@ -1004,7 +1027,7 @@ async function applyProviderWrite(opts: {
     value: opts.resultText,
     origin: 'ai',
     referenceLng: opts.referenceLng,
-    actor: { userId: null, email: null },
+    actor: opts.actor ?? { userId: null, email: null },
     aiSourceHash: opts.providerSourceHash,
     ...(opts.contentStatus ? { contentStatus: opts.contentStatus } : {}),
     provenance: {

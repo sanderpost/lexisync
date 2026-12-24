@@ -239,3 +239,66 @@ describe('processTranslateSegment for a Draft job', () => {
     ]);
   });
 });
+
+describe('translate job revision actor (BUG-04)', () => {
+  const setup = (createdById: string | null) => {
+    Object.assign(handlers, {
+      translateJob: {
+        findUnique: () => ({
+          id: 'job1',
+          projectId: 'p1',
+          organizationId: 'o1',
+          status: 'queued',
+          startedAt: null,
+          createdById,
+          policySnapshot: { editorDraft: true },
+          project: { referenceLng: 'en', styleGuide: null, autoTranslateConfig: null },
+        }),
+        count: () => 0,
+        update: () => ({}),
+      },
+      organization: { findUniqueOrThrow: () => ({ aiConcurrency: 1 }) },
+      user: { findUnique: () => ({ email: 'admin@lexisync.app' }) },
+      translateJobItem: {
+        findMany: () => [
+          { id: 'i1', keyId: 'k1', languageCode: 'nl', sourceText: 'Save', attempts: 0 },
+          { id: 'i2', keyId: 'k2', languageCode: 'nl', sourceText: 'Open', attempts: 0 },
+        ],
+        update: () => ({}),
+        groupBy: () => [{ status: 'written', _count: { _all: 2 } }],
+      },
+      glossaryTerm: { findMany: () => [] },
+      qualityIssue: { updateMany: () => ({ count: 0 }) },
+      key: { findMany: () => [] },
+    });
+    lookupTm.mockImplementation(async (o: any) =>
+      o.sourceText === 'Save'
+        ? { row: { id: 'tm1', targetText: 'Opslaan' }, match: 'exact' }
+        : { row: null, match: null },
+    );
+    translate.mockResolvedValue({
+      provider: 'ai-gateway',
+      model: 'm',
+      items: [{ id: 'i2', text: 'Openen', confidence: 'medium' }],
+      usage: {},
+    });
+  };
+
+  it('attributes TM and AI revisions to the user who started the job', async () => {
+    setup('u-admin');
+    await processTranslateSegment({ jobId: 'job1', offset: 0, limit: 10 });
+    expect(writeTranslationValue.mock.calls.map((c: any) => [c[0].origin, c[0].actor])).toEqual([
+      ['memory', { userId: 'u-admin', email: 'admin@lexisync.app' }],
+      ['ai', { userId: 'u-admin', email: 'admin@lexisync.app' }],
+    ]);
+  });
+
+  it('keeps a null actor for system jobs without a starter', async () => {
+    setup(null);
+    await processTranslateSegment({ jobId: 'job1', offset: 0, limit: 10 });
+    expect(writeTranslationValue.mock.calls.map((c: any) => c[0].actor)).toEqual([
+      { userId: null, email: null },
+      { userId: null, email: null },
+    ]);
+  });
+});

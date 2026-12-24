@@ -68,6 +68,7 @@ export const nl: EditorCopyShape<typeof en> = {
   historyEmpty: 'Nog geen revisies voor {{lang}}.',
   historyLabel: 'Revisies {{lang}}',
   historyNoAuthor: 'onbekend',
+  historySystemAuthor: 'Systeem',
   historyCurrent: 'Huidige versie',
   historyRestore: 'Herstellen',
   historyRestoreConfirm:
@@ -278,7 +279,6 @@ export const nl: EditorCopyShape<typeof en> = {
     'Niets meer dat aandacht nodig heeft in {{lang}} tussen de geladen keys; scroll om meer te laden.',
   approveBlocked: 'Niet goedgekeurd: {{why}}',
   approveEmpty: 'Niet goedgekeurd: er is nog geen vertaling.',
-  approveDraft: 'Niet goedgekeurd: dit is een concept. Sla eerst op met Enter.',
   approveSource: 'De brontaal hoeft niet gereviewd te worden.',
   approved: 'Goedgekeurd',
   reopened: 'Opnieuw geopend voor review',

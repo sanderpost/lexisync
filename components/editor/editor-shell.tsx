@@ -878,7 +878,7 @@ function EditorWorkspace({ projectId, userId, access }: ShellProps) {
       lang,
       value,
       action === 'approve'
-        ? { reviewStatus: 'approved', stale: false }
+        ? { reviewStatus: 'approved', stale: false, contentStatus: 'active' }
         : action === 'reject'
           ? { reviewStatus: 'rejected' }
           : { reviewStatus: 'unreviewed' },
@@ -1165,7 +1165,7 @@ function EditorWorkspace({ projectId, userId, access }: ShellProps) {
           p.lang,
           value,
           action === 'approve'
-            ? { reviewStatus: 'approved', stale: false }
+            ? { reviewStatus: 'approved', stale: false, contentStatus: 'active' }
             : action === 'reopen'
               ? { reviewStatus: 'unreviewed' }
               : { origin: 'human', reviewStatus: 'unreviewed', contentStatus: 'active' },
