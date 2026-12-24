@@ -60,19 +60,20 @@ describe('computeVisibleTabCount (NAV-03)', () => {
 });
 
 describe('project route tabs (ED-22 / NAV-03)', () => {
-  it('lists all six sections including Settings as links with the active one current (NL)', () => {
+  it('lists all seven sections including Settings as links with the active one current (NL)', () => {
     render(<ProjectTabsNav projectId="p1" active="quality" />);
     const nav = screen.getByRole('navigation', { name: 'Projectonderdelen' });
     const links = within(nav).getAllByRole('link');
     expect(links.map((l) => [l.textContent, l.getAttribute('href')])).toEqual([
       ['Vertalingen', '/projects/p1'],
+      ['Varianten', '/projects/p1/variants'],
       ['Kwaliteit', '/projects/p1/quality'],
       ['Intelligence', '/projects/p1/intelligence'],
       ['Releases', '/projects/p1/releases'],
       ['CDN & audit', '/projects/p1/cdn'],
       ['Instellingen', '/projects/p1/settings'],
     ]);
-    expect(links.filter((l) => l.getAttribute('aria-current') === 'page')).toEqual([links[1]]);
+    expect(links.filter((l) => l.getAttribute('aria-current') === 'page')).toEqual([links[2]]);
     expect(screen.queryByTestId('project-tabs-more')).toBeNull();
   });
 
@@ -83,6 +84,7 @@ describe('project route tabs (ED-22 / NAV-03)', () => {
     const links = within(nav).getAllByRole('link');
     expect(links.map((l) => l.textContent)).toEqual([
       'Translations',
+      'Variants',
       'Quality',
       'Intelligence',
       'Releases',
@@ -99,7 +101,7 @@ describe('project route tabs (ED-22 / NAV-03)', () => {
     expect(screen.queryByTestId('editor-project-name')).toBeNull();
     expect(screen.queryByRole('navigation', { name: /breadcrumb|kruimelpad/i })).toBeNull();
     const links = within(screen.getByTestId('project-tabs')).getAllByRole('link');
-    expect(links).toHaveLength(6);
+    expect(links).toHaveLength(7);
     expect(links.filter((l) => l.getAttribute('aria-current') === 'page')).toHaveLength(0);
   });
 

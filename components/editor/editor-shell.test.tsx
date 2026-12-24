@@ -302,6 +302,7 @@ describe('EditorShell (ED-1)', () => {
     const links = within(tabs).getAllByRole('link');
     expect(links.map((l) => l.getAttribute('href'))).toEqual([
       '/projects/p1',
+      '/projects/p1/variants',
       '/projects/p1/quality',
       '/projects/p1/intelligence',
       '/projects/p1/releases',

@@ -11,7 +11,15 @@ import { signIn } from '../auth';
  * - Old ?tab= and ?view= URLs redirect; no text "Vercel" in the DOM; /docs → 308.
  */
 
-const TABS = ['translations', 'quality', 'intelligence', 'releases', 'cdn', 'settings'] as const;
+const TABS = [
+  'translations',
+  'variants',
+  'quality',
+  'intelligence',
+  'releases',
+  'cdn',
+  'settings',
+] as const;
 
 async function demoProjectId(page: Page): Promise<string> {
   await page.goto('/');

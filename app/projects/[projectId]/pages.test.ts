@@ -26,6 +26,7 @@ import QualityPage from './quality/page';
 import IntelligencePage from './intelligence/page';
 import ReleasesPage from './releases/page';
 import CdnPage from './cdn/page';
+import VariantsPage from './variants/page';
 import { EditorShell } from '@/components/editor/editor-shell';
 import { ProjectTabView } from '@/components/editor/project-tab-view';
 
@@ -62,6 +63,7 @@ describe('project routes (ED-22)', () => {
   });
 
   it.each([
+    ['variants', VariantsPage, []],
     ['quality', QualityPage, ['en', 'nl']],
     ['intelligence', IntelligencePage, ['en', 'nl']],
     ['releases', ReleasesPage, []],

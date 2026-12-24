@@ -38,7 +38,7 @@ describe('EditorTopBar layout (UI-06 / NAV-03)', () => {
     const nav = screen.getByTestId('editor-topbar-nav');
     expect(nav.className).toMatch(/\bmin-w-0\b/);
     expect(nav.className).toMatch(/\bflex-1\b/);
-    expect(within(nav).getAllByRole('link')).toHaveLength(6);
+    expect(within(nav).getAllByRole('link')).toHaveLength(7);
     expect(screen.getByTestId('project-tab-link-translations').getAttribute('aria-current')).toBe(
       'page',
     );

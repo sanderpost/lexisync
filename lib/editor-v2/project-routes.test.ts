@@ -11,6 +11,7 @@ describe('project routes (ED-22)', () => {
   it('builds route hrefs; translations is the project root', () => {
     expect(PROJECT_TABS.map((t) => projectTabHref('p1', t))).toEqual([
       '/projects/p1',
+      '/projects/p1/variants',
       '/projects/p1/quality',
       '/projects/p1/intelligence',
       '/projects/p1/releases',

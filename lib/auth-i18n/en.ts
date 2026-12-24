@@ -125,7 +125,6 @@ export const en = {
     cancel: 'Cancel',
     limit: 'This organization can have at most {{max}} members, including pending invitations.',
     languages: 'Languages',
-    contentVariants: 'Content variants',
     languagesOf: 'Languages of {{name}}',
     languagesSave: 'Save',
     noLanguages: 'None yet',

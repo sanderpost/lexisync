@@ -58,13 +58,14 @@ describe('ProjectNavTree (ED-24)', () => {
     const links = within(group).getAllByRole('link');
     expect(links.map((l) => [l.textContent, l.getAttribute('href')])).toEqual([
       ['Vertalingen', '/projects/p1'],
+      ['Varianten', '/projects/p1/variants'],
       ['Kwaliteit', '/projects/p1/quality'],
       ['Intelligence', '/projects/p1/intelligence'],
       ['Releases', '/projects/p1/releases'],
       ['CDN & audit', '/projects/p1/cdn'],
       ['Instellingen', '/projects/p1/settings'],
     ]);
-    expect(links[1].getAttribute('aria-current')).toBe('page');
+    expect(links[2].getAttribute('aria-current')).toBe('page');
     expect(links.filter((l) => l.getAttribute('aria-current'))).toHaveLength(1);
     expect(screen.queryByTestId('project-nav-filter')).toBeNull();
     expect(screen.queryByTestId('project-nav-all')).toBeNull();

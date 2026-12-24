@@ -2,6 +2,7 @@
  * ED-22 / NAV-03: project sections as real App Router routes.
  *
  *   /projects/[id]               Translations (the v2 editor)
+ *   /projects/[id]/variants      Variants (UI-10: Content variants)
  *   /projects/[id]/quality       Quality
  *   /projects/[id]/intelligence  Intelligence
  *   /projects/[id]/releases      Releases
@@ -11,10 +12,11 @@
  * The old `?view=` (v2 "Meer" menu) and v1 `?tab=` URLs redirect here.
  */
 export type ProjectTab =
-  'translations' | 'quality' | 'intelligence' | 'releases' | 'cdn' | 'settings';
+  'translations' | 'variants' | 'quality' | 'intelligence' | 'releases' | 'cdn' | 'settings';
 
 export const PROJECT_TABS: readonly ProjectTab[] = [
   'translations',
+  'variants',
   'quality',
   'intelligence',
   'releases',

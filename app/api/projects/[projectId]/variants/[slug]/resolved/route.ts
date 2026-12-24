@@ -18,6 +18,7 @@ export async function GET(req: Request, ctx: Ctx) {
   const languageCode = (sp.get('lng') || sp.get('languageCode') || '').trim() || undefined;
   const namespace = sp.get('namespace')?.trim() || undefined;
   const includeDrafts = sp.get('includeDrafts') === 'true';
+  const includeInherited = sp.get('includeInherited') === 'true';
 
   const decoded = decodeVariantSlug(slug);
   try {
@@ -25,6 +26,7 @@ export async function GET(req: Request, ctx: Ctx) {
       languageCode,
       namespace,
       includeDrafts,
+      includeInherited,
     });
     return NextResponse.json({
       projectId,

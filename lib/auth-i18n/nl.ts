@@ -129,7 +129,6 @@ export const nl: AuthCopy = {
     limit:
       'Deze organisatie mag maximaal {{max}} leden hebben, inclusief openstaande uitnodigingen.',
     languages: 'Talen',
-    contentVariants: 'Contentvarianten',
     languagesOf: 'Talen van {{name}}',
     languagesSave: 'Opslaan',
     noLanguages: 'Nog geen',

@@ -12,6 +12,9 @@ type ResolvedEntry = {
   value: string;
   source: 'variant' | 'parent' | 'base';
   stale: boolean;
+  /** UI-10: inherited (parent/Base) value behind an own override (compareInherited). */
+  inheritedValue?: string | null;
+  inheritedSource?: 'parent' | 'base' | null;
   override?: {
     id: string;
     variantId: string;
@@ -39,12 +42,19 @@ export function ContentVariantGrid({
   languages,
   namespaceFilter,
   onBackToBase,
+  compareInherited = false,
+  onChanged,
 }: {
   projectId: string;
   variant: { slug: string; name: string; parentSlug: string | null };
   languages: string[];
   namespaceFilter?: string | null;
-  onBackToBase: () => void;
+  /** Optional: the Variants tab has no Base grid to go back to. */
+  onBackToBase?: () => void;
+  /** UI-10: show Inherited (Base / Parent) next to the variant override. */
+  compareInherited?: boolean;
+  /** Called after an override is saved, activated or reset. */
+  onChanged?: () => void;
 }) {
   const t = useEditorT();
   const [loading, setLoading] = useState(true);
@@ -63,6 +73,7 @@ export function ContentVariantGrid({
     setError('');
     try {
       const resolvedParams = new URLSearchParams({ includeDrafts: 'true' });
+      if (compareInherited) resolvedParams.set('includeInherited', 'true');
       if (namespaceFilter) resolvedParams.set('namespace', namespaceFilter);
       if (langFilter) resolvedParams.set('lng', langFilter);
       const qualityParams = new URLSearchParams();
@@ -89,7 +100,7 @@ export function ContentVariantGrid({
     } finally {
       setLoading(false);
     }
-  }, [projectId, variant.slug, namespaceFilter, langFilter, t]);
+  }, [projectId, variant.slug, namespaceFilter, langFilter, compareInherited, t]);
 
   useEffect(() => {
     void load();
@@ -173,6 +184,7 @@ export function ContentVariantGrid({
         delete next[rowId];
         return next;
       });
+      onChanged?.();
       setFeedback(
         row.override?.contentStatus === 'draft' && contentStatus === 'active'
           ? t('contentVariants.overrideActivated')
@@ -206,6 +218,7 @@ export function ContentVariantGrid({
         delete next[rowId];
         return next;
       });
+      onChanged?.();
       setFeedback(t('contentVariants.overrideReset'));
       await load();
     } catch (e) {
@@ -247,18 +260,22 @@ export function ContentVariantGrid({
             </span>
           )}
           <Link
-            href={`/projects/${projectId}/settings?section=variants`}
+            href={
+              '/projects/' + projectId + '/variants?variant=' + encodeURIComponent(variant.slug)
+            }
             className="rounded border border-lx-line bg-white px-2 py-1 text-slate-700 hover:bg-slate-100 dark:bg-lx-surface dark:text-slate-200 dark:hover:bg-lx-surface-hover"
           >
             {t('contentVariants.editorManageLink')}
           </Link>
-          <button
-            type="button"
-            onClick={onBackToBase}
-            className="rounded border border-lx-line bg-white px-2 py-1 text-slate-700 hover:bg-slate-100 dark:bg-lx-surface dark:text-slate-200 dark:hover:bg-lx-surface-hover"
-          >
-            {t('contentVariants.editorBackToBase')}
-          </button>
+          {onBackToBase && (
+            <button
+              type="button"
+              onClick={onBackToBase}
+              className="rounded border border-lx-line bg-white px-2 py-1 text-slate-700 hover:bg-slate-100 dark:bg-lx-surface dark:text-slate-200 dark:hover:bg-lx-surface-hover"
+            >
+              {t('contentVariants.editorBackToBase')}
+            </button>
+          )}
         </div>
       </div>
 
@@ -424,18 +441,65 @@ export function ContentVariantGrid({
                       )}
                     </div>
                   </div>
-                  <textarea
-                    rows={2}
-                    value={currentValue}
-                    onChange={(e) =>
-                      setDraftValues((prev) => ({ ...prev, [rowId]: e.target.value }))
-                    }
-                    className={
-                      inherited
-                        ? 'w-full rounded-lg border border-lx-line bg-white px-3 py-1.5 text-sm text-slate-600 dark:bg-lx-surface dark:text-slate-300'
-                        : 'w-full rounded-lg border border-lx-line bg-white px-3 py-1.5 text-sm text-lx-ink dark:bg-lx-canvas'
-                    }
-                  />
+                  {compareInherited && (
+                    <div className="grid min-w-0 gap-3 md:grid-cols-2">
+                      <div className="min-w-0">
+                        <span className="mb-1 block text-[11px] font-medium uppercase tracking-wide text-slate-500 dark:text-slate-400">
+                          {(inherited ? row.source === 'parent' : row.inheritedSource === 'parent')
+                            ? t('contentVariants.inheritedParentLabel')
+                            : t('contentVariants.inheritedBaseLabel')}
+                        </span>
+                        <p
+                          data-testid={
+                            'variant-inherited-' +
+                            row.namespace +
+                            '-' +
+                            row.key +
+                            '-' +
+                            row.languageCode
+                          }
+                          className="min-h-[3.25rem] whitespace-pre-wrap break-words rounded-lg border border-lx-line bg-slate-50 px-3 py-1.5 text-sm text-slate-600 dark:bg-lx-canvas dark:text-slate-300"
+                        >
+                          {inherited ? row.value : (row.inheritedValue ?? '—')}
+                        </p>
+                      </div>
+                      <div className="min-w-0">
+                        <span className="mb-1 block text-[11px] font-medium uppercase tracking-wide text-slate-500 dark:text-slate-400">
+                          {t('contentVariants.overrideLabel')}
+                        </span>
+                        <textarea
+                          rows={2}
+                          aria-label={t('contentVariants.overrideLabel')}
+                          value={inherited && !(rowId in draftValues) ? '' : currentValue}
+                          placeholder={
+                            inherited
+                              ? t('contentVariants.overridePlaceholder', {
+                                  value: row.value,
+                                })
+                              : undefined
+                          }
+                          onChange={(e) =>
+                            setDraftValues((prev) => ({ ...prev, [rowId]: e.target.value }))
+                          }
+                          className="w-full min-w-0 rounded-lg border border-lx-line bg-white px-3 py-1.5 text-sm text-lx-ink dark:bg-lx-canvas"
+                        />
+                      </div>
+                    </div>
+                  )}
+                  {!compareInherited && (
+                    <textarea
+                      rows={2}
+                      value={currentValue}
+                      onChange={(e) =>
+                        setDraftValues((prev) => ({ ...prev, [rowId]: e.target.value }))
+                      }
+                      className={
+                        inherited
+                          ? 'w-full rounded-lg border border-lx-line bg-white px-3 py-1.5 text-sm text-slate-600 dark:bg-lx-surface dark:text-slate-300'
+                          : 'w-full rounded-lg border border-lx-line bg-white px-3 py-1.5 text-sm text-lx-ink dark:bg-lx-canvas'
+                      }
+                    />
+                  )}
                 </li>
               );
             })}
