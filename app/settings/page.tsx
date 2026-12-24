@@ -18,6 +18,14 @@ export default async function SettingsPage({
   }
   if (!session.organizationId) redirect('/onboarding/1');
 
+  if (initialSection === 'api-keys') {
+    // UI-09: /settings/api-keys (now /settings?section=api-keys) sent users who must set up
+    // two-factor authentication to the setup screen; keep that behaviour for this section.
+    const { twoFactorGatePath } = await import('@/lib/two-factor-gate');
+    const gate = await twoFactorGatePath(session.userId, session.organizationId);
+    if (gate) redirect(gate);
+  }
+
   const [user, org, access] = await Promise.all([
     prisma.user.findUnique({
       where: { id: session.userId },

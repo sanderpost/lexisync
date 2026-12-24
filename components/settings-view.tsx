@@ -9,7 +9,8 @@ import { NotificationPreferencesPanel } from '@/components/notification-preferen
 import { TotpPanel } from '@/components/totp-panel';
 import { NotificationTargetsPanel } from '@/components/notification-targets-panel';
 import { validateOrgSlug } from '@/lib/org-slug';
-import { Bell, Settings, ShieldCheck, TriangleAlert, Users } from 'lucide-react';
+import { Bell, KeyRound, Settings, ShieldCheck, TriangleAlert, Users } from 'lucide-react';
+import { OrgApiKeys } from '@/components/org-api-keys';
 import {
   SettingsLayout,
   useSettingsSection,
@@ -40,6 +41,12 @@ export function SettingsView(props: {
       key: 'security',
       label: tAuth('settingsNav.security'),
       icon: <ShieldCheck className={iconCls} />,
+      group: tAuth('settingsNav.groupAccess'),
+    },
+    {
+      key: 'api-keys',
+      label: tAuth('settingsNav.apiKeys'),
+      icon: <KeyRound className={iconCls} />,
       group: tAuth('settingsNav.groupAccess'),
     },
     {
@@ -234,7 +241,7 @@ export function SettingsView(props: {
             </dl>
             <p className="mt-4">
               <Link
-                href="/settings/api-keys"
+                href="/settings?section=api-keys"
                 data-testid="org-api-keys-link"
                 className="text-sm font-medium text-sky-700 dark:text-sky-300 hover:underline"
               >
@@ -244,6 +251,8 @@ export function SettingsView(props: {
           </section>
         )}
         {section === 'security' && <TotpPanel />}
+
+        {section === 'api-keys' && <OrgApiKeys />}
 
         {section === 'members' && <MembersPanel />}
 

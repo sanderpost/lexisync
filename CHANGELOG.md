@@ -9,6 +9,8 @@ from git tags `vX.Y.Z`. `lexisync-mcp` is versioned and published separately.
 
 ## [Unreleased]
 
+- Org Settings (UI-09): **API keys** (NL: API-sleutels) is now a section in the Org Settings sidebar under Access, below Two-factor authentication, and the Organization API keys manager renders inside the shared `SettingsLayout`. `/settings/api-keys` redirects to `/settings?section=api-keys` (same sign-in and two-factor setup redirects as before), the redundant “Back to settings” link is removed, and the link in the General card opens the same section. Permissions are unchanged.
+
 - Project backup & 2.0 docs (REL-01): project backup export and restore now include Content Variants (variants with parent hierarchy by slug, variant glossary terms and overrides with content/review status and stale); older backups without variants still restore. Source Releases and the variant override revision history are listed as excluded. `docs/release-2.0-notes.md` and `docs/release-2.0-checks.md` now cover Source Releases (OTAP) and Composable Content Variants.
 
 - Content Variants Dashboard UI, MCP tools, docs & E2E (VAR-07): added session-authenticated `/api/projects/[projectId]/variants/...` routes, **Content variants** (NL: **Contentvarianten**) management in Project Settings (`?section=variants`) with terminology rules and AI draft generation preview/trigger, compact Translations toolbar variant switcher with inherited/override/draft/stale/missing filtering and one-click draft activation / reset to inherited, MCP tools (`list_variants`, `generate_variant_overrides`), `docs/variants.md`, and Playwright E2E coverage (`e2e/tests/variants.spec.ts`).

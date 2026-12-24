@@ -24,7 +24,8 @@ test.describe('organization API keys', () => {
 
     await page.goto('/settings');
     await page.getByTestId('org-api-keys-link').click();
-    await expect(page).toHaveURL(/\/settings\/api-keys$/);
+    await expect(page).toHaveURL(/\/settings\?section=api-keys$/);
+    await expect(page.getByTestId('settings-content')).toHaveAttribute('data-section', 'api-keys');
     await expect(page.getByTestId('org-api-keys')).toBeVisible();
     await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
 
