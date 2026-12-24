@@ -88,3 +88,32 @@ that the link in it opens the demo over https.
 
 Record for each mail: received yes/no, time to arrive, and any error in the app log
 (the log does not contain mail contents).
+
+## 4. Source Releases (OTAP)
+
+On a test project (not production):
+
+1. Register two releases: `lexisync release create 2.14.0 -p <projectId>`, publish it, then
+   `lexisync release create 2.15.0 -p <projectId>`. `lexisync release list -p <projectId>` shows
+   `2.14.0` as `frozen` and `2.15.0` as `open`.
+2. Push a changed value with `lexisync sync --release 2.15.0`.
+   `GET /cdn/<projectId>/2.15.0/preview/<lng>/<ns>` shows the new value;
+   `GET /cdn/<projectId>/2.14.0/<lng>/<ns>` still shows the pinned `2.14.0` value.
+3. Publish `2.15.0`. `GET /cdn/<projectId>/2.15.0/<lng>/<ns>` shows the new value and
+   `2.14.0` is unchanged.
+4. An unknown release on the preview route returns `404`.
+
+## 5. Content Variants
+
+On a test project:
+
+1. In **Project Settings -> Content variants**, create root variant `tickets` and child variant
+   `acme` with parent `tickets`. Add an active override on `tickets` and one on `acme`.
+2. In the Translations editor, select `acme` in the Content variant switcher: inherited rows are
+   muted with **Inherited**, overridden rows show **Override**. The switcher does not overflow at
+   1280 px in English or Dutch.
+3. Publish, then fetch `GET /cdn/<projectId>/<version>/variants/tickets/<lng>/<ns>` and
+   `GET /cdn/<projectId>/<version>/variants/acme/<lng>/<ns>`: values follow
+   child -> parent -> Base. An unknown variant returns `404`.
+4. Download a **Project backup** and restore it as a new project: both variants, the parent of
+   `acme`, the variant glossary terms and the overrides are there.
