@@ -34,6 +34,7 @@
  */
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { Activity } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { subscribe as subscribeOwnedJobs, getOwnedJobIds } from '@/components/owned-jobs-registry';
 
@@ -152,6 +153,11 @@ export function OperationsCenter({ mode = 'fab' }: { mode?: 'fab' | 'bell' } = {
   });
   const [error, setError] = useState<string | null>(null);
   const [cancellingId, setCancellingId] = useState<string | null>(null);
+  // UI-11: in bell mode the root is an inline top-bar anchor for the popover;
+  // outside clicks and Escape close it, like NotificationBell.
+  const rootRef = useRef<HTMLDivElement>(null);
+  const bellButtonRef = useRef<HTMLButtonElement>(null);
+  const isBell = mode === 'bell';
 
   // ─── Polling ────────────────────────────────────────────────────────
   // active=true → POLL_ACTIVE_MS, active=false → POLL_IDLE_MS. Pauses
@@ -216,6 +222,15 @@ export function OperationsCenter({ mode = 'fab' }: { mode?: 'fab' | 'bell' } = {
     return () => document.removeEventListener('visibilitychange', onVis);
   }, [fetchJobs]);
 
+  useEffect(() => {
+    if (!isBell || !open) return undefined;
+    const onDown = (e: MouseEvent) => {
+      if (rootRef.current && !rootRef.current.contains(e.target as Node)) setOpen(false);
+    };
+    document.addEventListener('mousedown', onDown);
+    return () => document.removeEventListener('mousedown', onDown);
+  }, [isBell, open]);
+
   // ─── Derived state ──────────────────────────────────────────────────
   const activeJobs = useMemo(() => jobs.filter((j) => isActiveStatus(j.status)), [jobs]);
   const visibleJobs = useMemo(
@@ -279,14 +294,33 @@ export function OperationsCenter({ mode = 'fab' }: { mode?: 'fab' | 'bell' } = {
 
   return (
     <div
+      ref={rootRef}
       role="region"
       aria-label={t('ops.regionLabel', { defaultValue: 'Operations center' })}
       aria-live="polite"
-      className="pointer-events-none fixed bottom-4 right-4 z-30 flex flex-col items-end gap-3"
+      className={
+        isBell
+          ? 'relative'
+          : 'pointer-events-none fixed bottom-4 right-4 z-30 flex flex-col items-end gap-3'
+      }
+      onKeyDown={
+        isBell
+          ? (e) => {
+              if (e.key === 'Escape' && open) {
+                setOpen(false);
+                bellButtonRef.current?.focus();
+              }
+            }
+          : undefined
+      }
     >
       {open && (
         <div
-          className="pointer-events-auto w-[min(28rem,calc(100vw-2rem))] max-h-[50vh] overflow-y-auto rounded-xl border border-slate-200 bg-white shadow-2xl ring-1 ring-slate-900/5 dark:border-lx-line dark:bg-lx-surface dark:ring-white/5"
+          className={
+            isBell
+              ? 'absolute right-0 top-full z-50 mt-2 w-[min(28rem,calc(100vw-1.5rem))] max-h-[50vh] overflow-y-auto rounded-xl border border-slate-200 bg-white shadow-2xl ring-1 ring-slate-900/5 dark:border-lx-line dark:bg-lx-surface dark:ring-white/5'
+              : 'pointer-events-auto w-[min(28rem,calc(100vw-2rem))] max-h-[50vh] overflow-y-auto rounded-xl border border-slate-200 bg-white shadow-2xl ring-1 ring-slate-900/5 dark:border-lx-line dark:bg-lx-surface dark:ring-white/5'
+          }
           data-testid="ops-drawer"
         >
           <header className="sticky top-0 z-10 flex items-center justify-between gap-2 border-b border-slate-200 bg-white/95 px-4 py-3 backdrop-blur dark:border-lx-line dark:bg-lx-surface">
@@ -447,18 +481,24 @@ export function OperationsCenter({ mode = 'fab' }: { mode?: 'fab' | 'bell' } = {
 
       {badgeCount > 0 && mode === 'bell' && (
         <button
+          ref={bellButtonRef}
           type="button"
           onClick={() => setOpen((o) => !o)}
           aria-expanded={open}
+          aria-haspopup="dialog"
           aria-label={t('ops.fabOpen', {
             defaultValue: 'Open operations center ({{count}} active)',
             count: badgeCount,
           })}
+          title={t('ops.drawerTitle', { defaultValue: 'Operations center' })}
           className="relative inline-flex h-9 w-9 items-center justify-center rounded-md text-slate-700 hover:bg-slate-100 focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-400 dark:text-slate-200 dark:hover:bg-lx-surface-hover"
           data-testid="ops-bell"
         >
-          <span aria-hidden="true">🔔</span>
-          <span className="absolute -right-1 -top-1 inline-flex h-4 min-w-[1rem] items-center justify-center rounded-full bg-rose-600 px-1 text-[10px] font-semibold text-white">
+          <Activity size={18} aria-hidden="true" />
+          <span
+            aria-hidden="true"
+            className="absolute -right-1 -top-1 inline-flex h-4 min-w-[1rem] items-center justify-center rounded-full bg-rose-600 px-1 text-[10px] font-semibold text-white"
+          >
             {badgeCount}
           </span>
         </button>
