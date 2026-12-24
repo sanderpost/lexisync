@@ -26,6 +26,7 @@ const FILES = [
   'components/project-nav-tree.tsx',
   'components/publish-notice.tsx',
   'components/source-releases-panel.tsx',
+  'components/content-variants-panel.tsx',
   'components/my-tasks.tsx',
 ];
 

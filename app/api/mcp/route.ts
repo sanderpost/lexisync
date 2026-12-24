@@ -13,8 +13,19 @@ import {
   optionalReleaseName,
   SourceReleaseError,
 } from '@/lib/source-releases';
+import { listVariants, VariantError } from '@/lib/variants';
+import { createVariantGenerateJob, findVariantCandidateKeysBySlug } from '@/lib/variant-ai';
+import { rateLimit } from '@/lib/rate-limit';
 
 /** SR-06: surface SourceReleaseError code + HTTP status in the MCP error message. */
+/** VAR-07: surface VariantError code + HTTP status in the MCP error message. */
+function variantError(err: unknown): never {
+  if (err instanceof VariantError) {
+    throw new Error(err.code + ' (' + err.status + '): ' + err.message);
+  }
+  throw err;
+}
+
 function releaseError(err: unknown): never {
   if (err instanceof SourceReleaseError) {
     throw new Error(err.code + ' (' + err.status + '): ' + err.message);
@@ -177,6 +188,63 @@ async function handle(req: NextRequest) {
         return { projectId, ...result };
       } catch (e) {
         releaseError(e);
+      }
+    },
+    // VAR-07: Content variants.
+    listVariants: async (projectId, opts) => {
+      await requireOrgProject(orgId, projectId);
+      const variants = await listVariants(projectId, {
+        includeArchived: opts?.includeArchived === true,
+      });
+      return { projectId, variants };
+    },
+    generateVariantOverrides: async (projectId, slug, opts) => {
+      if (!auth.org.access.can('translate') || !auth.org.access.canAll('translate')) {
+        throw new Error('forbidden');
+      }
+      await requireOrgProject(orgId, projectId);
+      if (!(await rateLimit({ key: 'jobs:' + orgId, limit: 60, windowMs: 3_600_000 })).ok) {
+        throw new Error('rate_limited');
+      }
+      try {
+        if (opts?.dryRun) {
+          const preview = await findVariantCandidateKeysBySlug(projectId, slug, {
+            languages: opts.languages,
+            keyIds: opts.keyIds,
+            skipExisting: opts.skipExisting,
+          });
+          return {
+            dryRun: true,
+            projectId,
+            variantId: preview.variantId,
+            variantSlug: preview.variantSlug,
+            languages: preview.languages,
+            totalKeys: preview.totalKeys,
+            totalPairs: preview.totalPairs,
+            candidates: preview.candidates,
+          };
+        }
+        const out = await createVariantGenerateJob({
+          organizationId: orgId,
+          projectId,
+          slug,
+          languages: opts?.languages,
+          keyIds: opts?.keyIds,
+          skipExisting: opts?.skipExisting,
+          trigger: 'api',
+          idempotencyKey: 'mcp-variant-generate:' + projectId + ':' + slug + ':' + Date.now(),
+        });
+        return {
+          jobId: out.jobId,
+          status: out.status,
+          itemCount: out.itemCount,
+          targetLanguages: out.targetLanguages,
+          variantId: out.variantId,
+          variantSlug: out.variantSlug,
+          reused: out.reused,
+        };
+      } catch (e) {
+        variantError(e);
       }
     },
   });
