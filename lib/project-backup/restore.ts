@@ -22,6 +22,13 @@ import {
   type BackupProject,
   type BackupTranslation,
 } from './format';
+import {
+  BackupVariantsInvalid,
+  VARIANTS_FILE,
+  readBackupVariants,
+  variantsInRestoreOrder,
+  type BackupVariant,
+} from './variants';
 
 /**
  * P2-13: restore a backup zip as a NEW project in the caller's organization. Nothing that already
@@ -232,6 +239,8 @@ export type UnpackedBackup = {
   glossary: string | null;
   tm: string | null;
   images: Map<string, { bytes: Uint8Array; type: ImageType; width: number; height: number }>;
+  /** Content Variants (REL-01); empty for backups made before variants.json existed. */
+  variants: BackupVariant[];
 };
 
 /** Unzip and check everything before anything is written. */
@@ -304,6 +313,22 @@ export function unpackBackup(bytes: Uint8Array): UnpackedBackup | RestoreFailure
         throw new Invalid(`${name} in the backup is not UTF-8 text.`);
       }
     };
+    const variantsText = text(VARIANTS_FILE);
+    let variants: BackupVariant[] = [];
+    if (variantsText !== null) {
+      let parsed: unknown;
+      try {
+        parsed = JSON.parse(variantsText);
+      } catch {
+        throw new Invalid(VARIANTS_FILE + ' in the backup is not valid JSON.');
+      }
+      try {
+        variants = readBackupVariants(parsed);
+      } catch (error) {
+        if (error instanceof BackupVariantsInvalid) throw new Invalid(error.message);
+        throw error;
+      }
+    }
     return {
       manifest,
       project,
@@ -311,6 +336,7 @@ export function unpackBackup(bytes: Uint8Array): UnpackedBackup | RestoreFailure
       glossary: text(BACKUP_FILES.glossary),
       tm: text(BACKUP_FILES.tm),
       images,
+      variants,
     };
   } catch (error) {
     if (error instanceof Invalid) return fail(400, 'invalid_backup', error.message);
@@ -548,6 +574,85 @@ export async function restoreProjectBackup(input: {
     );
     for (const part of chunks(links)) {
       await prisma.keyScreenshot.createMany({ data: part, skipDuplicates: true });
+    }
+
+    // Content Variants: root variants first, then children, so parentId always points at a
+    // variant that already exists. Parents are remapped from slugs to the new ids.
+    if (data.variants.length) {
+      await prisma.$transaction(
+        async (tx) => {
+          const variantIds = new Map<string, string>();
+          for (const v of variantsInRestoreOrder(data.variants)) {
+            const parentId = v.parent === null ? null : variantIds.get(v.parent);
+            if (parentId === undefined) {
+              throw new Invalid(
+                'Content variant ' +
+                  v.slug +
+                  ' names parent ' +
+                  v.parent +
+                  ', which is not in the backup.',
+              );
+            }
+            const created = await tx.variant.create({
+              data: {
+                projectId,
+                slug: v.slug,
+                name: v.name,
+                parentId,
+                terminologyInstruction: v.terminologyInstruction,
+                archivedAt: v.archivedAt ? new Date(v.archivedAt) : null,
+              },
+              select: { id: true },
+            });
+            variantIds.set(v.slug, created.id);
+            for (const part of chunks(v.glossaryTerms)) {
+              await tx.variantGlossaryTerm.createMany({
+                data: part.map((t) => ({ variantId: created.id, ...t })),
+              });
+            }
+            const overrides: {
+              variantId: string;
+              keyId: string;
+              languageCode: string;
+              value: string;
+              contentStatus: string;
+              reviewStatus: string;
+              origin: string;
+              stale: boolean;
+            }[] = [];
+            let skipped = 0;
+            for (const o of v.overrides) {
+              const keyId = core.keyIds.get(keyRef(core.nsIds.get(o.namespace), o.key));
+              if (!keyId) {
+                skipped += 1;
+                continue;
+              }
+              overrides.push({
+                variantId: created.id,
+                keyId,
+                languageCode: o.language,
+                value: o.value,
+                contentStatus: o.contentStatus,
+                reviewStatus: o.reviewStatus,
+                origin: o.origin,
+                stale: o.stale,
+              });
+            }
+            if (skipped) {
+              warnings.push(
+                skipped +
+                  ' override(s) of content variant ' +
+                  v.slug +
+                  ' point at keys that are not in the backup and were left out.',
+              );
+            }
+            for (const part of chunks(overrides)) {
+              await tx.variantOverride.createMany({ data: part });
+            }
+          }
+        },
+        { timeout: 10 * 60_000, maxWait: 10_000 },
+      );
     }
 
     let glossaryTerms = 0;

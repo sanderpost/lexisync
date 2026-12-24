@@ -21,6 +21,7 @@ instance or to keep a copy of it.
 | `glossary.csv` | the glossary in the P2-11 CSV format (all columns) |
 | `translation-memory.tmx` | this project's translation memory as TMX 1.4 (P2-11) |
 | `screenshots/00001.png` … | the screenshot images |
+| `variants.json` | Content Variants: each variant's slug, name, parent (by slug), terminology instruction and archive date, its glossary terms and its overrides (namespace, key, language, value, draft/active, review status, origin, stale). Root variants come before child variants. Backups made before this file existed restore with no variants. |
 
 Revision history is not included (the ticket makes it optional). Storage paths and database ids
 are not in the zip; screenshots get archive ids.
@@ -38,6 +39,8 @@ are not in the zip; screenshots get archive ids.
 | Organization-wide translation memory | belongs to the organization, not the project |
 | Revision history, comments, tasks | not in this schema version |
 | Audit log, publish history and CDN manifests, import batches, translate jobs and AI runs, quality issues | instance history; quality issues are found again |
+| Source Releases (releases, key manifests, pins) | release/publish history; CI/CD registers releases again |
+| Variant override revision history | revision history, like translation revisions |
 
 ### Limits
 

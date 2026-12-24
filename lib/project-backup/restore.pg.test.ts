@@ -235,4 +235,221 @@ describe.skipIf(!url)('P2-13 backup export and restore on Postgres', () => {
     if (!again.ok) throw new Error(again.error);
     expect(again.manifest.counts).toEqual(exported.manifest.counts);
   }, 60_000);
+  it('round-trips Content Variants (root, child, glossary, overrides) and restores older backups', async () => {
+    process.env.CDN_STORAGE = 'fs';
+    process.env.CDN_DATA_DIR = dir;
+    const { default: prisma } = await import('@/lib/prisma');
+    const { ensureKey, writeTranslationValue } = await import('@/lib/revisions');
+    const { buildProjectBackup } = await import('./export');
+    const { restoreProjectBackup } = await import('./restore');
+    const { readZip, writeZip } = await import('@/lib/formats/zip-safe');
+
+    const stamp = Date.now().toString(36);
+    const orgA = await prisma.organization.create({ data: { name: 'A', slug: 'bv-a-' + stamp } });
+    const orgB = await prisma.organization.create({ data: { name: 'B', slug: 'bv-b-' + stamp } });
+    orgIds.push(orgA.id, orgB.id);
+    const project = await prisma.project.create({
+      data: {
+        name: 'Variants',
+        organizationId: orgA.id,
+        referenceLng: 'en',
+        sourceLanguage: 'en',
+        languages: { create: [{ code: 'en', isSource: true }, { code: 'nl' }] },
+      },
+    });
+    const pid = project.id;
+    const k1 = await ensureKey(pid, 'common', 'issue.title');
+    const k2 = await ensureKey(pid, 'common', 'issue.open');
+    const base = { projectId: pid, referenceLng: 'en', origin: 'human' as const };
+    for (const k of [k1, k2]) {
+      await writeTranslationValue({ ...base, keyId: k.keyId, languageCode: 'en', value: 'Issue' });
+      await writeTranslationValue({
+        ...base,
+        keyId: k.keyId,
+        languageCode: 'nl',
+        value: 'Probleem',
+      });
+    }
+    // Child is created before the root so the export/restore order is not just creation order.
+    const tickets = await prisma.variant.create({
+      data: {
+        projectId: pid,
+        slug: 'tickets',
+        name: 'Tickets',
+        terminologyInstruction: 'Use ticket instead of issue.',
+      },
+    });
+    const acme = await prisma.variant.create({
+      data: { projectId: pid, slug: 'acme', name: 'Acme', parentId: tickets.id },
+    });
+    const old = await prisma.variant.create({
+      data: {
+        projectId: pid,
+        slug: 'legacy',
+        name: 'Legacy',
+        archivedAt: new Date('2026-12-01T00:00:00Z'),
+      },
+    });
+    await prisma.variantGlossaryTerm.createMany({
+      data: [
+        {
+          variantId: tickets.id,
+          sourceTerm: 'issue',
+          languageCode: 'nl',
+          targetTerm: 'ticket',
+          kind: 'required',
+          notes: 'UI',
+        },
+        {
+          variantId: acme.id,
+          sourceTerm: 'ticket',
+          languageCode: null,
+          targetTerm: null,
+          kind: 'forbidden',
+          caseSensitive: true,
+          enabled: false,
+        },
+      ],
+    });
+    await prisma.variantOverride.createMany({
+      data: [
+        {
+          variantId: tickets.id,
+          keyId: k1.keyId,
+          languageCode: 'nl',
+          value: 'Ticket',
+          contentStatus: 'active',
+          reviewStatus: 'approved',
+          origin: 'human',
+          stale: false,
+        },
+        {
+          variantId: tickets.id,
+          keyId: k2.keyId,
+          languageCode: 'nl',
+          value: 'Open tickets',
+          contentStatus: 'draft',
+          reviewStatus: 'unreviewed',
+          origin: 'ai',
+          stale: true,
+        },
+        {
+          variantId: acme.id,
+          keyId: k1.keyId,
+          languageCode: 'en',
+          value: 'Case',
+          contentStatus: 'active',
+          reviewStatus: 'rejected',
+          origin: 'import',
+          stale: false,
+        },
+      ],
+    });
+
+    const exported = await buildProjectBackup(orgA.id, pid);
+    if (!exported.ok) throw new Error(exported.error);
+    const entries = readZip(exported.bytes, { maxUncompressed: 10_000_000 });
+    const variantsFile = entries.find((e) => e.name === 'variants.json');
+    expect(variantsFile).toBeTruthy();
+    const json = JSON.parse(new TextDecoder().decode(variantsFile!.bytes));
+    expect(
+      json.variants.map((v: { slug: string; parent: string | null }) => [v.slug, v.parent]),
+    ).toEqual([
+      ['legacy', null],
+      ['tickets', null],
+      ['acme', 'tickets'],
+    ]);
+    expect(exported.manifest.excluded).toEqual(
+      expect.arrayContaining(['source_releases', 'variant_override_revisions', 'revision_history']),
+    );
+
+    const restored = await restoreProjectBackup({
+      organizationId: orgB.id,
+      bytes: exported.bytes,
+      actor: { userId: null, email: null },
+    });
+    if (!restored.ok) throw new Error(restored.error);
+    const copy = await prisma.variant.findMany({
+      where: { projectId: restored.projectId },
+      include: {
+        parent: { select: { slug: true } },
+        glossaryTerms: { orderBy: { sourceTerm: 'asc' } },
+        overrides: { include: { key: true }, orderBy: [{ keyId: 'asc' }, { languageCode: 'asc' }] },
+      },
+      orderBy: { slug: 'asc' },
+    });
+    expect(copy.map((v) => [v.slug, v.parent?.slug ?? null])).toEqual([
+      ['acme', 'tickets'],
+      ['legacy', null],
+      ['tickets', null],
+    ]);
+    expect(copy.every((v) => ![tickets.id, acme.id, old.id].includes(v.id))).toBe(true);
+    const t = copy.find((v) => v.slug === 'tickets')!;
+    const a = copy.find((v) => v.slug === 'acme')!;
+    const l = copy.find((v) => v.slug === 'legacy')!;
+    expect(a.parentId).toBe(t.id);
+    expect(t.terminologyInstruction).toBe('Use ticket instead of issue.');
+    expect(l.archivedAt?.toISOString()).toBe('2026-12-01T00:00:00.000Z');
+    expect(t.glossaryTerms).toMatchObject([
+      {
+        sourceTerm: 'issue',
+        languageCode: 'nl',
+        targetTerm: 'ticket',
+        kind: 'required',
+        notes: 'UI',
+      },
+    ]);
+    expect(a.glossaryTerms).toMatchObject([
+      {
+        sourceTerm: 'ticket',
+        languageCode: null,
+        kind: 'forbidden',
+        caseSensitive: true,
+        enabled: false,
+      },
+    ]);
+    const summarize = (v: typeof t) =>
+      v.overrides
+        .map((o) => [
+          o.key.identifier,
+          o.languageCode,
+          o.value,
+          o.contentStatus,
+          o.reviewStatus,
+          o.origin,
+          o.stale,
+        ])
+        .sort();
+    expect(summarize(t)).toEqual(
+      [
+        ['issue.open', 'nl', 'Open tickets', 'draft', 'unreviewed', 'ai', true],
+        ['issue.title', 'nl', 'Ticket', 'active', 'approved', 'human', false],
+      ].sort(),
+    );
+    expect(summarize(a)).toEqual([
+      ['issue.title', 'en', 'Case', 'active', 'rejected', 'import', false],
+    ]);
+    // Override keys point at the restored project's keys.
+    const copyKeyIds = new Set(
+      (await prisma.key.findMany({ where: { namespace: { projectId: restored.projectId } } })).map(
+        (k) => k.id,
+      ),
+    );
+    expect([...t.overrides, ...a.overrides].every((o) => copyKeyIds.has(o.keyId))).toBe(true);
+
+    // An older backup (1.1.0 / pre-VAR-01) has no variants.json and still restores.
+    const older = writeZip(
+      entries
+        .filter((e) => e.name !== 'variants.json')
+        .map((e) => ({ name: e.name, data: e.bytes })),
+    );
+    const oldRestored = await restoreProjectBackup({
+      organizationId: orgB.id,
+      bytes: older,
+      actor: { userId: null, email: null },
+    });
+    if (!oldRestored.ok) throw new Error(oldRestored.error);
+    expect(oldRestored.counts.keys).toBe(2);
+    expect(await prisma.variant.count({ where: { projectId: oldRestored.projectId } })).toBe(0);
+  }, 60_000);
 });

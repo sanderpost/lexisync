@@ -242,6 +242,66 @@ Teams targets always refuse internal addresses; `WEBHOOK_ALLOW_PRIVATE_HOSTS` do
   browser, see `docs/security-headers.md`. HSTS is sent only on https requests, and pages are
   rendered per request.
 
+## Source Releases (OTAP)
+
+Source Releases let one project serve several app releases at the same time, for example
+`2.14.0` in production while `2.15.0` is on Test/Acc. Details: [source-releases.md](./source-releases.md).
+
+- **What's new:** a *source release* (`SourceRelease`) is a named app/source version with its own
+  key manifest and a status: `open`, `frozen` or `archived`. The name is the CDN version tag.
+  Registering a new release freezes the previous open release by default and pins its values, so
+  later edits no longer change it. Frozen releases can be hotfixed with pins without touching the
+  working copy or newer releases. Tags that are not registered as a source release keep the old
+  behavior.
+- **CDN paths:**
+  - `GET /cdn/:projectId/:release/:lng/:ns` serves a registered release (open: last publish of
+    the manifest's working copy; frozen: pinned values).
+  - `GET /cdn/:projectId/:release/preview/:lng/:ns` and
+    `GET /cdn/:projectId/:release/preview/languages` return the unpublished working copy limited
+    to the release's key manifest (Dev/Test). Unknown or archived releases return `404`.
+- **API:** `GET/POST /api/v1/projects/:projectId/releases`, `GET .../releases/:name`,
+  `POST .../releases/:name/freeze`, `POST .../releases/:name/keys`,
+  `PUT .../releases/:name/pins`. Push endpoints accept `release` to add keys to an open release
+  and every newer open release.
+- **SDK:** `release` (alias `saveMissingRelease`) on the `lexisync` i18next backend sends missing
+  keys to that release; `preview: true` together with `version: '<release>'` reads the preview
+  route. `lexisync-react` forwards both.
+- **CLI:** `lexisync release create <name> [--from <release>] [--no-freeze-previous] [--keys-from <path>]`,
+  `lexisync release list`, `lexisync release freeze <name>`, and `lexisync sync --release <name>`.
+- **MCP:** `create_release`, `list_releases`, `freeze_release`, and optional `release` on
+  `set_translation`.
+- **Database:** additive migration `20261223212000_add_source_releases` (see the migration table).
+
+## Composable Content Variants
+
+Content Variants are terminology- or customer-specific overlays on top of a project's **Base**
+translations. In the Dashboard UI the feature is called **Content variants** (NL: **Contentvarianten**);
+API, CDN, SDK and MCP use `variant`. Details: [variants.md](./variants.md).
+
+- **What's new:** root variants (inherit from Base) and child variants (inherit from a root
+  variant), at most 2 levels. Only sparse overrides are stored. Resolution and publish use
+  `child active override -> parent active override -> Base active translation`; draft overrides
+  are never published. AI generation (`variant_generate`) writes grammatically rewritten
+  **draft** overrides from a variant's `terminologyInstruction` and glossary terms. Base edits mark
+  dependent overrides **stale**, and the quality endpoint reports stale and missing overrides.
+- **Dashboard:** **Project Settings -> Content variants** to create, edit, archive variants and
+  generate AI drafts; a compact Content variant switcher in the Translations editor shows
+  inherited, override, draft and stale rows with **Activate draft** and **Reset to inherited**.
+- **CDN paths:**
+  - `GET /cdn/:projectId/:version/variants/:slug/:lng/:ns` and
+    `GET /cdn/:projectId/:version/variants/:slug/languages`
+  - `GET /cdn/:projectId/:version/preview/variants/:slug/:lng/:ns` (Dev/Test preview)
+  - Unknown or archived `slug` returns `404`. Projects without variants publish as before.
+- **SDK:** `variant` and optional `variantFallback` (default `true`: fall back to Base on `404`)
+  in `lexisync` and `lexisync-react`.
+- **MCP:** `list_variants` and `generate_variant_overrides`.
+- **Project backup:** export and restore include Content Variants (variants with their parent,
+  terminology instruction and archive state, variant glossary terms and overrides with
+  draft/active, review status, origin and stale). Parents are stored by slug, so the hierarchy is
+  kept when ids change. Backups without variants (for example from 1.1.0) restore as before.
+  Source Releases and the variant override revision history are not part of a backup.
+- **Database:** additive migration `20261223233000_add_composable_variants` (see the migration table).
+
 ## Other changes in 2.0
 
 These notes describe the upgrade and the behaviour changes. The user-facing changes below are

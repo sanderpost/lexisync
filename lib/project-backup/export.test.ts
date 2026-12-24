@@ -7,6 +7,7 @@ const db: any = {
   screenshot: { findMany: vi.fn() },
   glossaryTerm: { count: vi.fn() },
   translationMemoryEntry: { count: vi.fn() },
+  variant: { findMany: vi.fn() },
 };
 vi.mock('@/lib/prisma', () => ({ default: db }));
 const readScreenshot = vi.fn();
@@ -99,6 +100,7 @@ beforeEach(() => {
   readScreenshot.mockImplementation(async (p: string) => (p.endsWith('abc.png') ? PNG : null));
   db.glossaryTerm.count.mockResolvedValue(1);
   db.translationMemoryEntry.count.mockResolvedValue(3);
+  db.variant.findMany.mockResolvedValue([]);
 });
 
 function files(bytes: Uint8Array) {
@@ -119,6 +121,7 @@ describe('project backup export (P2-13)', () => {
       'keys.json',
       'glossary.csv',
       'translation-memory.tmx',
+      'variants.json',
       'screenshots/00001.png',
     ]);
     const manifest = JSON.parse(text(zip.get('manifest.json')));

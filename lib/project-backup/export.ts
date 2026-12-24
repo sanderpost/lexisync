@@ -18,6 +18,7 @@ import {
   type BackupProject,
   type BackupScreenshot,
 } from './format';
+import type { BackupVariant } from './variants';
 
 export type BackupResult =
   | { ok: true; filename: string; bytes: Uint8Array; manifest: BackupManifest }
@@ -102,7 +103,78 @@ export async function buildProjectBackup(
     prisma.translationMemoryEntry.count({ where: { organizationId, projectId } }),
   ]);
   if (!glossary || !tm) return { ok: false, status: 404, error: 'Not found' };
-  if (screenshots.length + 5 > MAX_BACKUP_FILES) return tooLarge();
+  if (screenshots.length + 6 > MAX_BACKUP_FILES) return tooLarge();
+
+  const variantRows = await prisma.variant.findMany({
+    where: { projectId },
+    orderBy: [{ slug: 'asc' }],
+    select: {
+      slug: true,
+      name: true,
+      terminologyInstruction: true,
+      archivedAt: true,
+      parent: { select: { slug: true } },
+      glossaryTerms: {
+        orderBy: [{ sourceTerm: 'asc' }, { languageCode: 'asc' }],
+        select: {
+          sourceTerm: true,
+          languageCode: true,
+          targetTerm: true,
+          kind: true,
+          caseSensitive: true,
+          notes: true,
+          enabled: true,
+        },
+      },
+      overrides: {
+        orderBy: [
+          { key: { namespace: { name: 'asc' } } },
+          { key: { identifier: 'asc' } },
+          { languageCode: 'asc' },
+        ],
+        select: {
+          languageCode: true,
+          value: true,
+          contentStatus: true,
+          reviewStatus: true,
+          origin: true,
+          stale: true,
+          key: { select: { identifier: true, namespace: { select: { name: true } } } },
+        },
+      },
+    },
+  });
+  // Roots first, then children; parents are named by slug so no database id is written.
+  const orderedVariants = [
+    ...variantRows.filter((v) => !v.parent),
+    ...variantRows.filter((v) => v.parent),
+  ];
+  const backupVariants: BackupVariant[] = orderedVariants.map((v) => ({
+    slug: v.slug,
+    name: v.name,
+    parent: v.parent?.slug ?? null,
+    terminologyInstruction: v.terminologyInstruction,
+    archivedAt: v.archivedAt ? v.archivedAt.toISOString() : null,
+    glossaryTerms: v.glossaryTerms.map((t) => ({
+      sourceTerm: t.sourceTerm,
+      languageCode: t.languageCode,
+      targetTerm: t.targetTerm,
+      kind: t.kind,
+      caseSensitive: t.caseSensitive,
+      notes: t.notes,
+      enabled: t.enabled,
+    })),
+    overrides: v.overrides.map((o) => ({
+      namespace: o.key.namespace.name,
+      key: o.key.identifier,
+      language: o.languageCode,
+      value: o.value,
+      contentStatus: o.contentStatus,
+      reviewStatus: o.reviewStatus,
+      origin: o.origin,
+      stale: o.stale,
+    })),
+  }));
   const declaredImageBytes = screenshots.reduce((sum, row) => sum + row.bytes, 0);
   if (declaredImageBytes > MAX_BACKUP_BYTES) return tooLarge();
 
@@ -195,6 +267,7 @@ export async function buildProjectBackup(
     { name: BACKUP_FILES.keys, data: json(backupKeys) },
     { name: BACKUP_FILES.glossary, data: new TextEncoder().encode(glossary.body) },
     { name: BACKUP_FILES.tm, data: new TextEncoder().encode(tm.xml) },
+    { name: BACKUP_FILES.variants, data: json({ variants: backupVariants }) },
   ];
   for (const file of files) total += file.data.length;
   if (total > MAX_BACKUP_BYTES) return tooLarge();

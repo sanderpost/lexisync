@@ -10,6 +10,9 @@ const tx: any = {
   translation: { createManyAndReturn: vi.fn() },
   translationRevision: { createMany: vi.fn() },
   $executeRaw: vi.fn(),
+  variant: { create: vi.fn() },
+  variantGlossaryTerm: { createMany: vi.fn() },
+  variantOverride: { createMany: vi.fn() },
 };
 const db: any = {
   $transaction: vi.fn(async (fn: (t: unknown) => unknown) => fn(tx)),
@@ -134,6 +137,7 @@ beforeEach(() => {
   db.projectLanguage.count.mockResolvedValue(2);
   db.screenshot.create.mockResolvedValue({ id: 'shot-new' });
   tx.project.create.mockResolvedValue({ id: 'new-project' });
+  tx.variant.create.mockImplementation(async ({ data }: any) => ({ id: 'variant-' + data.slug }));
   tx.namespace.createManyAndReturn.mockImplementation(async ({ data }: any) =>
     data.map((d: any) => ({ id: `ns-${d.name}`, name: d.name })),
   );
@@ -337,6 +341,114 @@ describe('restore backup (P2-13)', () => {
     const result = await restoreProjectBackup({ organizationId: 'org9', bytes: backup(), actor });
     vi.unstubAllEnvs();
     expect(result).toMatchObject({ ok: false, status: 403, code: 'project_limit' });
+    expect(db.$transaction).not.toHaveBeenCalled();
+  });
+  it('restores an older backup without variants.json and writes no variants', async () => {
+    const result = await restoreProjectBackup({ organizationId: 'org9', bytes: backup(), actor });
+    expect(result).toMatchObject({ ok: true });
+    expect(tx.variant.create).not.toHaveBeenCalled();
+  });
+
+  it('restores Content Variants root first, remapping parentId, glossary and overrides (REL-01)', async () => {
+    const variants = {
+      variants: [
+        {
+          slug: 'acme',
+          name: 'Acme',
+          parent: 'tickets',
+          glossaryTerms: [],
+          overrides: [
+            {
+              namespace: 'common',
+              key: 'cart.title',
+              language: 'nl',
+              value: 'Mandje',
+              contentStatus: 'draft',
+              reviewStatus: 'rejected',
+              origin: 'ai',
+              stale: true,
+            },
+            { namespace: 'common', key: 'gone', language: 'nl', value: 'x' },
+          ],
+        },
+        {
+          slug: 'tickets',
+          name: 'Tickets',
+          parent: null,
+          terminologyInstruction: 'Use ticket.',
+          archivedAt: '2026-12-01T00:00:00.000Z',
+          glossaryTerms: [
+            { sourceTerm: 'issue', languageCode: 'nl', targetTerm: 'ticket', kind: 'required' },
+          ],
+          overrides: [
+            {
+              namespace: 'common',
+              key: 'cart.title',
+              language: 'nl',
+              value: 'Ticket',
+              contentStatus: 'active',
+              reviewStatus: 'approved',
+            },
+          ],
+        },
+      ],
+    };
+    const result = await restoreProjectBackup({
+      organizationId: 'org9',
+      bytes: backup({}, [{ name: 'variants.json', data: enc(variants) }]),
+      actor,
+    });
+    if (!result.ok) throw new Error(result.error);
+    const created = tx.variant.create.mock.calls.map((c: any) => c[0].data);
+    expect(created.map((d: any) => [d.slug, d.parentId])).toEqual([
+      ['tickets', null],
+      ['acme', 'variant-tickets'],
+    ]);
+    expect(created[0]).toMatchObject({
+      projectId: 'new-project',
+      terminologyInstruction: 'Use ticket.',
+      archivedAt: new Date('2026-12-01T00:00:00.000Z'),
+    });
+    expect(tx.variantGlossaryTerm.createMany.mock.calls[0][0].data[0]).toMatchObject({
+      variantId: 'variant-tickets',
+      sourceTerm: 'issue',
+      kind: 'required',
+      enabled: true,
+    });
+    const overrides = tx.variantOverride.createMany.mock.calls.map((c: any) => c[0].data);
+    expect(overrides[0][0]).toMatchObject({
+      variantId: 'variant-tickets',
+      keyId: 'key-cart.title',
+      contentStatus: 'active',
+      reviewStatus: 'approved',
+      stale: false,
+    });
+    expect(overrides[1]).toEqual([
+      expect.objectContaining({
+        variantId: 'variant-acme',
+        keyId: 'key-cart.title',
+        contentStatus: 'draft',
+        reviewStatus: 'rejected',
+        origin: 'ai',
+        stale: true,
+      }),
+    ]);
+    expect(result.warnings.some((w) => w.includes('content variant acme'))).toBe(true);
+    expect(db.project.delete).not.toHaveBeenCalled();
+  });
+
+  it('refuses a variants.json whose child names a missing parent', async () => {
+    const result = await restoreProjectBackup({
+      organizationId: 'org9',
+      bytes: backup({}, [
+        {
+          name: 'variants.json',
+          data: enc({ variants: [{ slug: 'acme', name: 'Acme', parent: 'nope' }] }),
+        },
+      ]),
+      actor,
+    });
+    expect(result).toMatchObject({ ok: false, status: 400, code: 'invalid_backup' });
     expect(db.$transaction).not.toHaveBeenCalled();
   });
 });

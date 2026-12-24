@@ -10,6 +10,8 @@
  * - glossary.csv             the P2-11 glossary CSV (every GlossaryTerm column)
  * - translation-memory.tmx   the P2-11 TMX 1.4 of the project's own translation memory
  * - screenshots/<id>.<ext>   the screenshot images (PNG, JPEG, WebP)
+ * - variants.json            Content Variants: variants (parent by slug), their glossary terms and
+ *                            overrides (REL-01; absent in backups made before 2.0)
  *
  * Revision history is not included (optional in the ticket). Secrets are never written; see
  * BACKUP_EXCLUDED and docs/project-backup.md.
@@ -31,6 +33,7 @@ export const BACKUP_FILES = {
   glossary: 'glossary.csv',
   tm: 'translation-memory.tmx',
   screenshotDir: 'screenshots/',
+  variants: 'variants.json',
 } as const;
 
 /** What a backup never contains. Shown in the manifest and in docs/project-backup.md. */
@@ -47,6 +50,10 @@ export const BACKUP_EXCLUDED = [
   'tasks',
   'audit_log',
   'publish_history',
+  // Source Releases are release/publish history (key manifests and frozen pins), rebuilt by CI/CD.
+  'source_releases',
+  // Variant override revisions are revision history, like translation revisions.
+  'variant_override_revisions',
   'import_batches',
   'translate_jobs',
   'quality_issues',
