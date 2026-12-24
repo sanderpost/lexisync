@@ -71,6 +71,8 @@ export async function applyReview(opts: {
 
   if (opts.action === 'edit_and_approve') {
     if (typeof opts.value !== 'string') throw new Error('value required for edit_and_approve');
+    // BUG-04: an empty translation can never be approved.
+    if (!opts.value.trim()) throw new Error('Cannot approve an empty translation');
     const written = await writeTranslationValue({
       projectId: opts.projectId,
       keyId: translation.keyId,
@@ -94,10 +96,16 @@ export async function applyReview(opts: {
     if (!translation.currentRevisionId) {
       throw new Error('No current revision to approve');
     }
+    // BUG-04: an empty translation can never be approved.
+    if (!translation.value?.trim()) {
+      throw new Error('Cannot approve an empty translation');
+    }
     translation = await prisma.translation.update({
       where: { id: translation.id },
       data: {
         reviewStatus: 'approved',
+        // BUG-04: approving a draft promotes it to active.
+        contentStatus: 'active',
         approvedRevisionId: translation.currentRevisionId,
         reviewReason: null,
         ...(opts.clearStale ? { stale: false } : {}),

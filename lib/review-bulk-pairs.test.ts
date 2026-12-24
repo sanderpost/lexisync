@@ -9,6 +9,7 @@ const db: any = {
       keyId: 'k1',
       languageCode: 'nl',
       currentRevisionId: 'r1',
+      value: 'Hoi',
     })),
     update: vi.fn(async (a: any) => ({ id: 't1', keyId: 'k1', languageCode: 'nl', ...a.data })),
   },
@@ -45,6 +46,7 @@ describe('bulkReview pairs (ED-11)', () => {
     });
     expect(db.translation.update.mock.calls[0][0].data).toEqual({
       reviewStatus: 'approved',
+      contentStatus: 'active',
       approvedRevisionId: 'r1',
       reviewReason: null,
       stale: false,

@@ -65,6 +65,8 @@ export const en = {
   historyEmpty: 'No revisions for {{lang}} yet.',
   historyLabel: 'Revisions {{lang}}',
   historyNoAuthor: 'unknown',
+  /** BUG-04: a revision written by a system job without a user. */
+  historySystemAuthor: 'System',
   historyCurrent: 'Current version',
   historyRestore: 'Restore',
   historyRestoreConfirm:
@@ -274,7 +276,6 @@ export const en = {
     'Nothing left that needs attention in {{lang}} among the loaded keys; scroll to load more.',
   approveBlocked: 'Not approved: {{why}}',
   approveEmpty: 'Not approved: there is no translation yet.',
-  approveDraft: 'Not approved: this is a draft. Save it with Enter first.',
   approveSource: 'The source language does not need review.',
   approved: 'Approved',
   reopened: 'Reopened for review',

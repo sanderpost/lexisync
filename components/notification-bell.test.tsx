@@ -22,6 +22,7 @@ vi.mock('next/link', () => ({
 let lng: 'en' | 'nl' = 'en';
 vi.mock('react-i18next', () => ({
   useTranslation: () => ({
+    i18n: { language: lng },
     t: (key: string, opts?: Record<string, unknown>) =>
       authText(lng, key).replace(/\{\{(\w+)\}\}/g, (_m, k) => String(opts?.[k] ?? '')),
   }),
@@ -270,5 +271,19 @@ describe('NotificationBell', () => {
       fireEvent.click(btn());
     });
     expect(await run()).toEqual([]);
+  });
+
+  it('BUG-04: formats timestamps in the active UI locale (nl vs en)', async () => {
+    const iso = '2026-12-15T10:00:00.000Z';
+    lng = 'nl';
+    await open();
+    const nl = screen.getAllByTestId('notification-item')[0].querySelector('time')!;
+    expect(nl.textContent).toBe(new Date(iso).toLocaleString('nl'));
+    expect(nl.textContent).not.toBe(new Date(iso).toLocaleString('en-US'));
+    cleanup();
+    lng = 'en';
+    await open();
+    const en = screen.getAllByTestId('notification-item')[0].querySelector('time')!;
+    expect(en.textContent).toBe(new Date(iso).toLocaleString('en'));
   });
 });

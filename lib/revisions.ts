@@ -357,7 +357,10 @@ export async function writeTranslationValue(
     // Phase 3 source-write hook: when a source-language value changes,
     // best-effort enqueue an auto-translate job. Must never block or fail
     // the write itself — all errors are swallowed and logged.
-    if (result.changed && result.sourceRevisionId) {
+    // Only a source-language write is a source write. Target writes (also
+    // clearing one) carry the bound source revision id, and must never start
+    // an auto-translate job that refills what was just cleared (BUG-04).
+    if (result.changed && result.sourceRevisionId && input.languageCode === input.referenceLng) {
       const sourceRevisionId = result.sourceRevisionId;
       const projectId = input.projectId;
       void import('@/lib/i18n-intelligence/jobs')

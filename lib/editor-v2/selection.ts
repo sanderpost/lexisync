@@ -127,7 +127,8 @@ export type ApproveRow = {
 
 /**
  * Bulk approve plan: rows with error-level issues are skipped (and counted);
- * so are empty values and drafts, which approve would refuse anyway.
+ * so are empty values. Drafts with a value are approvable (BUG-04): approving
+ * promotes them to active.
  */
 export function planApprove(rows: ApproveRow[]): {
   approve: ApproveRow[];
@@ -138,7 +139,7 @@ export function planApprove(rows: ApproveRow[]): {
   let skippedErrors = 0;
   let skippedOther = 0;
   for (const r of rows) {
-    if (!r.value?.trim() || r.contentStatus === 'draft') {
+    if (!r.value?.trim()) {
       skippedOther += 1;
       continue;
     }

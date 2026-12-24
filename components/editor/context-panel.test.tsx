@@ -187,7 +187,7 @@ describe('ED-16 history tab', () => {
     expect(entries[0].textContent).toContain('sander@example.com');
     expect(entries[0].textContent).toContain('handmatig');
     expect(entries[0].textContent).toContain('Huidige versie');
-    expect(entries[1].textContent).toContain('onbekend');
+    expect(entries[1].textContent).toContain('Systeem');
     expect(entries[1].textContent).toContain('AI');
     expect(
       within(entries[0])

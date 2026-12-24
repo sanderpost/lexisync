@@ -701,9 +701,6 @@ export function LanguageGrid(props: LanguageGridProps) {
     const { entry, value } = cellValue(key, lang);
     if (action === 'approve') {
       if (!value.trim()) return setAnnouncement(t('approveEmpty'));
-      if ((entry?.status ?? key.meta[lang]?.contentStatus) === 'draft') {
-        return setAnnouncement(t('approveDraft'));
-      }
       const findings = liveChecks({
         source: rowSource(key, lang, source),
         value,
