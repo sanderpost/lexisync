@@ -1,7 +1,6 @@
 'use client';
 
 import { useCallback, useEffect, useState } from 'react';
-import Link from 'next/link';
 import { useTranslation } from 'react-i18next';
 
 type Creator = { id: string; name: string | null; email: string };
@@ -273,18 +272,7 @@ export function OrgApiKeys() {
   }
 
   return (
-    <div data-testid="org-api-keys" className="mx-auto w-full max-w-5xl p-4 sm:p-6 lg:p-8">
-      <p className="mb-4">
-        <Link
-          href="/settings"
-          className="text-sm font-medium text-sky-700 dark:text-sky-300 hover:underline"
-        >
-          {t('apiKeys.back')}
-        </Link>
-      </p>
-      <h1 id="org-api-keys-title" className="mb-2 text-2xl font-bold text-lx-ink sm:text-3xl">
-        {t('apiKeys.title')}
-      </h1>
+    <div data-testid="org-api-keys" className="w-full">
       <p className="mb-6 text-sm text-slate-600 dark:text-slate-300">{t('apiKeys.intro')}</p>
 
       {!dialogOpen && errorCode && (
