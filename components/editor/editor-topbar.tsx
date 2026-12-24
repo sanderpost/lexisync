@@ -43,7 +43,7 @@ export function EditorTopBar({
       actions={
         <>
           <div
-            className="hidden min-w-0 shrink items-center gap-1 overflow-hidden lg:flex"
+            className="hidden min-w-0 shrink items-center gap-1 overflow-hidden 2xl:flex"
             data-testid="progress-chips"
           >
             {chips}
