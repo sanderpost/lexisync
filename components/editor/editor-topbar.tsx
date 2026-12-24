@@ -13,7 +13,6 @@ import { ProjectTabBar } from './project-tabs';
 export function EditorTopBar({
   projectId,
   chips,
-  variantSwitcher,
   viewButton,
   onAddKey,
   onPublish,
@@ -25,7 +24,6 @@ export function EditorTopBar({
   projectId: string;
   projectName?: string;
   chips?: ReactNode;
-  variantSwitcher?: ReactNode;
   viewButton?: ReactNode;
   /** ED-21: open the Add key dialog (Alt+N). */
   onAddKey?: () => void;
@@ -67,7 +65,6 @@ export function EditorTopBar({
                 + {t('addKey')}
               </button>
             )}
-            {variantSwitcher}
             {viewButton}
             {publishCounts && (
               <span

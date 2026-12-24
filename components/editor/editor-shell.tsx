@@ -1347,30 +1347,6 @@ function EditorWorkspace({ projectId, userId, access }: ShellProps) {
         projectId={projectId}
         projectName={catalog.project?.name || ''}
         onAddKey={openAddKey}
-        variantSwitcher={
-          <select
-            aria-label={t('contentVariants.switcherLabel')}
-            data-testid="content-variant-switcher"
-            value={activeVariantSlug}
-            onChange={(e) => {
-              const val = e.target.value;
-              if (val === '__manage__') {
-                window.location.assign('/projects/' + projectId + '/settings?section=variants');
-                return;
-              }
-              setActiveVariantSlug(val);
-            }}
-            className="h-7 max-w-[132px] shrink-0 truncate rounded border border-lx-line bg-white px-1.5 text-xs text-slate-700 hover:bg-slate-50 dark:bg-lx-surface dark:text-slate-200 dark:hover:bg-lx-surface-hover"
-          >
-            <option value="">{t('contentVariants.switcherBase')}</option>
-            {contentVariants.map((v) => (
-              <option key={v.id} value={v.slug}>
-                {v.name}
-              </option>
-            ))}
-            <option value="__manage__">{t('contentVariants.switcherManage')}</option>
-          </select>
-        }
         viewButton={
           <div className="relative">
             <button
@@ -1504,6 +1480,39 @@ function EditorWorkspace({ projectId, userId, access }: ShellProps) {
           data-testid="editor-v2-grid-area"
           className="flex min-h-0 min-w-0 flex-1 flex-col bg-white outline-none dark:bg-lx-surface"
         >
+          <div
+            data-testid="content-variant-toolbar"
+            className="flex items-center gap-2 border-b border-lx-line bg-slate-50 px-3 py-1 text-xs dark:bg-lx-canvas"
+          >
+            <label
+              htmlFor="ev2-content-variant-select"
+              className="shrink-0 font-medium text-slate-600 dark:text-slate-300"
+            >
+              {t('contentVariants.switcherLabel')}
+            </label>
+            <select
+              id="ev2-content-variant-select"
+              data-testid="content-variant-switcher"
+              value={activeVariantSlug}
+              onChange={(e) => {
+                const val = e.target.value;
+                if (val === '__manage__') {
+                  window.location.assign('/projects/' + projectId + '/settings?section=variants');
+                  return;
+                }
+                setActiveVariantSlug(val);
+              }}
+              className="h-6 max-w-[180px] truncate rounded border border-lx-line bg-white px-2 text-xs text-slate-700 hover:bg-slate-50 dark:bg-lx-surface dark:text-slate-200 dark:hover:bg-lx-surface-hover"
+            >
+              <option value="">{t('contentVariants.switcherBase')}</option>
+              {contentVariants.map((v) => (
+                <option key={v.id} value={v.slug}>
+                  {v.name}
+                </option>
+              ))}
+              <option value="__manage__">{t('contentVariants.switcherManage')}</option>
+            </select>
+          </div>
           {activeVariant ? (
             <ContentVariantGrid
               projectId={projectId}
