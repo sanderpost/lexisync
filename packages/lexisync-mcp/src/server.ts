@@ -52,6 +52,19 @@ export type LexiSyncMcpContext = {
   listReleases?: (projectId: string) => Promise<any>;
   /** SR-06: freeze a source release and pin its values (POST .../releases/:name/freeze). */
   freezeRelease?: (projectId: string, name: string) => Promise<any>;
+  /** VAR-07: list content variants of a project (GET /api/v1/projects/:id/variants). */
+  listVariants?: (projectId: string, opts?: { includeArchived?: boolean }) => Promise<any>;
+  /** VAR-07: preview or start an AI draft variant generation job (POST .../variants/:slug/generate). */
+  generateVariantOverrides?: (
+    projectId: string,
+    slug: string,
+    opts?: {
+      languages?: string[];
+      keyIds?: string[];
+      skipExisting?: boolean;
+      dryRun?: boolean;
+    },
+  ) => Promise<any>;
 };
 
 export function createLexiSyncMcpServer(ctx: LexiSyncMcpContext): McpServer {
@@ -265,6 +278,62 @@ export function createLexiSyncMcpServer(ctx: LexiSyncMcpContext): McpServer {
       'Freeze a source release and pin its values (idempotent).',
       { projectId: z.string(), name: z.string().describe('Release name, e.g. 2.14.0') },
       async ({ projectId, name }) => run(() => fn(projectId, name)),
+    );
+  }
+
+  if (ctx.listVariants) {
+    const fn = ctx.listVariants;
+    server.tool(
+      'list_variants',
+      'List content variants of a project (active by default).',
+      {
+        projectId: z.string(),
+        includeArchived: z
+          .boolean()
+          .optional()
+          .describe('Include archived variants (default false).'),
+      },
+      async ({ projectId, includeArchived }) =>
+        run(() =>
+          includeArchived === undefined ? fn(projectId) : fn(projectId, { includeArchived }),
+        ),
+    );
+  }
+
+  if (ctx.generateVariantOverrides) {
+    const fn = ctx.generateVariantOverrides;
+    server.tool(
+      'generate_variant_overrides',
+      'Find candidate keys or start an AI draft override generation job for a content variant (never modifies Base translations).',
+      {
+        projectId: z.string(),
+        slug: z.string().describe('Content variant slug, e.g. tickets or acme.'),
+        languages: z
+          .array(z.string())
+          .optional()
+          .describe('Target language codes (default: all project languages).'),
+        keyIds: z
+          .array(z.string())
+          .optional()
+          .describe('Explicit key IDs to rewrite instead of glossary matching.'),
+        skipExisting: z
+          .boolean()
+          .optional()
+          .describe('Skip pairs that already have a non-stale override (default true).'),
+        dryRun: z
+          .boolean()
+          .optional()
+          .describe('Preview candidate keys without creating a job or calling AI.'),
+      },
+      async ({ projectId, slug, languages, keyIds, skipExisting, dryRun }) =>
+        run(() =>
+          fn(projectId, slug, {
+            ...(languages !== undefined ? { languages } : {}),
+            ...(keyIds !== undefined ? { keyIds } : {}),
+            ...(skipExisting !== undefined ? { skipExisting } : {}),
+            ...(dryRun !== undefined ? { dryRun } : {}),
+          }),
+        ),
     );
   }
 

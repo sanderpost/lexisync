@@ -13,7 +13,16 @@ import { ReviewQueueThreshold } from '@/components/review-queue-threshold';
 import { ImportFileLink } from '@/components/import-panel';
 import { TmGlossaryLink } from '@/components/tm-glossary-panel';
 import { ProjectTabHeader } from '@/components/editor/project-tabs';
-import { Archive, KeyRound, Languages, Settings, TriangleAlert, Webhook } from 'lucide-react';
+import { ContentVariantsPanel } from '@/components/content-variants-panel';
+import {
+  Archive,
+  KeyRound,
+  Languages,
+  Layers,
+  Settings,
+  TriangleAlert,
+  Webhook,
+} from 'lucide-react';
 import {
   SettingsLayout,
   useSettingsSection,
@@ -91,6 +100,12 @@ export function ProjectSettingsView({
       key: 'languages',
       label: tNav('settingsNav.languages'),
       icon: <Languages className={iconCls} />,
+      group: tNav('settingsNav.groupContent'),
+    },
+    {
+      key: 'variants',
+      label: tNav('settingsNav.contentVariants'),
+      icon: <Layers className={iconCls} />,
       group: tNav('settingsNav.groupContent'),
     },
     {
@@ -304,6 +319,8 @@ export function ProjectSettingsView({
               </p>
             </>
           )}
+          {section === 'variants' && <ContentVariantsPanel projectId={projectId} />}
+
           {section === 'languages' && (
             <section
               data-testid="manage-languages-card"

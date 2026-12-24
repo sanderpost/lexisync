@@ -25,6 +25,7 @@ Plans 2 and 3 can start in parallel with 1; the v1.0.0 release (plan 2, Phase 5)
 |---|---|
 | [mcp.md](./mcp.md) | MCP server. Tool list outdated (11 tools in `packages/lexisync-mcp/src/server.ts`); moves to the docs site. |
 | [source-releases.md](./source-releases.md) | Source Releases: OTAP / CI-CD workflow (register, push with `release`, preview, publish, hotfix pins). |
+| [variants.md](./variants.md) | Content Variants: 2-level inheritance, AI grammatical draft rewrites, stale/missing signals, CDN `/variants/{slug}` & SDK `variant` fallback. |
 | [ci.md](./ci.md) | GitHub Action and GitLab CI template that run `lexisync sync`, `pull` and `publish`. |
 | [security-risk-acceptance.md](./security-risk-acceptance.md) | Accepted dependency risks (braces #43, `effect` override). |
 | [ux-review-rubric.md](./ux-review-rubric.md) | Per-release UX review standard; references hosted infra (Vercel preview, Neon, SSO) — update for self-host. |

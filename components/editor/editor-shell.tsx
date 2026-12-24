@@ -29,6 +29,7 @@ import { useEditorLocale, useEditorT } from './use-editor-t';
 import { shortcutLabel, spaceKeyName, withChord } from '@/lib/editor-v2/i18n/format';
 import { aiReadyText, bulkResultText, jobStartedText } from '@/lib/editor-v2/i18n/format';
 import { EditorRightPanel, type PanelTab } from './editor-right-panel';
+import { ContentVariantGrid } from './content-variant-grid';
 import { KeyHistoryPanel } from './key-history-panel';
 import { KeyCommentsPanel } from './key-comments-panel';
 import { useKeyComments } from './use-key-comments';
@@ -1044,6 +1045,30 @@ function EditorWorkspace({ projectId, userId, access }: ShellProps) {
     }
   }
 
+  // VAR-07: Content variants switcher (Base default + active Content variants).
+  const [contentVariants, setContentVariants] = useState<
+    { id: string; slug: string; name: string; parentSlug: string | null }[]
+  >([]);
+  const [activeVariantSlug, setActiveVariantSlug] = useState('');
+  useEffect(() => {
+    let cancelled = false;
+    fetch('/api/projects/' + projectId + '/variants', { cache: 'no-store' })
+      .then((r) => (r.ok ? r.json() : null))
+      .then((data) => {
+        if (!cancelled && data && Array.isArray(data.variants)) {
+          setContentVariants(data.variants);
+        }
+      })
+      .catch(() => {});
+    return () => {
+      cancelled = true;
+    };
+  }, [projectId]);
+  const activeVariant = useMemo(
+    () => contentVariants.find((v) => v.slug === activeVariantSlug) ?? null,
+    [contentVariants, activeVariantSlug],
+  );
+
   const saveState: SaveState = pendingSaves > 0 ? 'saving' : lastSaveFailed ? 'failed' : 'idle';
   const total = catalog.page?.total ?? catalog.keys.length;
 
@@ -1322,6 +1347,30 @@ function EditorWorkspace({ projectId, userId, access }: ShellProps) {
         projectId={projectId}
         projectName={catalog.project?.name || ''}
         onAddKey={openAddKey}
+        variantSwitcher={
+          <select
+            aria-label={t('contentVariants.switcherLabel')}
+            data-testid="content-variant-switcher"
+            value={activeVariantSlug}
+            onChange={(e) => {
+              const val = e.target.value;
+              if (val === '__manage__') {
+                window.location.assign('/projects/' + projectId + '/settings?section=variants');
+                return;
+              }
+              setActiveVariantSlug(val);
+            }}
+            className="h-7 max-w-[132px] shrink-0 truncate rounded border border-lx-line bg-white px-1.5 text-xs text-slate-700 hover:bg-slate-50 dark:bg-lx-surface dark:text-slate-200 dark:hover:bg-lx-surface-hover"
+          >
+            <option value="">{t('contentVariants.switcherBase')}</option>
+            {contentVariants.map((v) => (
+              <option key={v.id} value={v.slug}>
+                {v.name}
+              </option>
+            ))}
+            <option value="__manage__">{t('contentVariants.switcherManage')}</option>
+          </select>
+        }
         viewButton={
           <div className="relative">
             <button
@@ -1455,7 +1504,15 @@ function EditorWorkspace({ projectId, userId, access }: ShellProps) {
           data-testid="editor-v2-grid-area"
           className="flex min-h-0 min-w-0 flex-1 flex-col bg-white outline-none dark:bg-lx-surface"
         >
-          {catalog.error && !catalog.project ? (
+          {activeVariant ? (
+            <ContentVariantGrid
+              projectId={projectId}
+              variant={activeVariant}
+              languages={allLangs}
+              namespaceFilter={query.namespace}
+              onBackToBase={() => setActiveVariantSlug('')}
+            />
+          ) : catalog.error && !catalog.project ? (
             <p role="alert" className="p-4 text-sm text-rose-600 dark:text-rose-400">
               {t('loadFailed')}: {catalog.error}
             </p>

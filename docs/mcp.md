@@ -47,10 +47,12 @@ on the API key, as described above.
 | `get_job_status` | Status of a translation job | `projectId`, `jobId` | `mcp` |
 | `create_release` | Register a source release (idempotent; freezes the previous open release by default) | `projectId`, `name`, optional `basedOn`, `keys[]`, `freezePrevious` | `mcp` |
 | `list_releases` | List source releases (newest first) | `projectId` | `mcp` |
+| `list_variants` | List content variants of a project | `projectId`, `includeArchived?` | `mcp` |
+| `generate_variant_overrides` | Preview or start an AI draft variant generation job | `projectId`, `slug`, `languages?`, `keyIds?`, `skipExisting?`, `dryRun?` | `mcp` |
 | `freeze_release` | Freeze a source release and pin its values | `projectId`, `name` | `mcp` |
 
 `set_translation` also accepts an optional `release`: the key is added to that open source
-release and newer open releases. See [source-releases.md](./source-releases.md).
+release and newer open releases. See [source-releases.md](./source-releases.md) and [variants.md](./variants.md).
 
 ## Typecheck / build
 

@@ -146,3 +146,66 @@ describe('set_translation release passthrough (SR-06)', () => {
     ]);
   });
 });
+
+describe('variant MCP tools (VAR-07)', () => {
+  it('omits variant tools when not wired on the host context', async () => {
+    const client = await connect({});
+    const { tools } = await client.listTools();
+    const names = tools.map((t) => t.name);
+    expect(names).not.toContain('list_variants');
+    expect(names).not.toContain('generate_variant_overrides');
+  });
+
+  it('list_variants forwards projectId and optional includeArchived', async () => {
+    const listVariants = vi.fn(async () => ({
+      projectId: 'p1',
+      variants: [{ slug: 'tickets', name: 'Tickets' }],
+    }));
+    const client = await connect({ listVariants });
+    const res1 = await call(client, 'list_variants', { projectId: 'p1' });
+    expect(res1.isError).toBeFalsy();
+    expect(res1.json).toEqual({
+      projectId: 'p1',
+      variants: [{ slug: 'tickets', name: 'Tickets' }],
+    });
+    expect(listVariants.mock.calls[0]).toEqual(['p1']);
+
+    await call(client, 'list_variants', { projectId: 'p1', includeArchived: true });
+    expect(listVariants.mock.calls[1]).toEqual(['p1', { includeArchived: true }]);
+  });
+
+  it('generate_variant_overrides forwards options including dryRun and returns errors cleanly', async () => {
+    const generateVariantOverrides = vi.fn(async () => ({
+      dryRun: true,
+      totalKeys: 3,
+      totalPairs: 6,
+    }));
+    const client = await connect({ generateVariantOverrides });
+    const res = await call(client, 'generate_variant_overrides', {
+      projectId: 'p1',
+      slug: 'tickets',
+      languages: ['nl', 'de'],
+      skipExisting: true,
+      dryRun: true,
+    });
+    expect(res.isError).toBeFalsy();
+    expect(res.json).toEqual({ dryRun: true, totalKeys: 3, totalPairs: 6 });
+    expect(generateVariantOverrides).toHaveBeenCalledWith('p1', 'tickets', {
+      languages: ['nl', 'de'],
+      skipExisting: true,
+      dryRun: true,
+    });
+
+    const failing = await connect({
+      generateVariantOverrides: vi.fn(async () => {
+        throw new Error('variant_archived (409): Variant is archived');
+      }),
+    });
+    const errRes = await call(failing, 'generate_variant_overrides', {
+      projectId: 'p1',
+      slug: 'old',
+    });
+    expect(errRes.isError).toBe(true);
+    expect(errRes.content[0]?.text).toContain('variant_archived');
+  });
+});
