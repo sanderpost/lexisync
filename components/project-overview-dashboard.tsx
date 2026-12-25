@@ -6,6 +6,7 @@ import {
   AlertCircle,
   ArrowRight,
   Check,
+  ChevronRight,
   CheckCircle2,
   Circle,
   Copy,
@@ -19,6 +20,12 @@ import { buildCdnSliceTemplate, buildSdkSnippet } from '@/lib/project-overview-f
 import { PublishDialog } from '@/components/editor/publish-dialog';
 import { ProjectTabHeader } from '@/components/editor/project-tabs';
 import { useEditorLocale, useEditorT } from '@/components/editor/use-editor-t';
+
+/** UX-02: clickable KPI card affordance (light + dark). */
+const kpiLinkClass =
+  'group relative block rounded-xl border border-lx-line bg-white p-4 transition-colors hover:border-lx-line-strong hover:bg-slate-50 focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-500 dark:bg-lx-surface dark:hover:bg-lx-surface-hover';
+const kpiChevronClass =
+  'absolute right-3 top-3 text-lx-ink-muted transition-transform group-hover:translate-x-0.5 group-hover:text-lx-ink';
 
 function formatTimestamp(iso: string | null, locale: string): string {
   if (!iso) return '—';
@@ -109,7 +116,59 @@ export function ProjectOverviewDashboard({
     [sdkSnippet],
   );
 
-  const pendingCount = data.targetStats.draft + data.targetStats.missing;
+  // UX-02: incomplete = every target item that is not reviewed.
+  const incompleteCount =
+    data.targetStats.needsReview + data.targetStats.draft + data.targetStats.missing;
+  const incompleteByLanguage = data.languages
+    .map((l) => ({ code: l.code, count: l.needsReview + l.draft + l.missing }))
+    .filter((l) => l.count > 0)
+    .sort((a, b) => b.count - a.count || a.code.localeCompare(b.code));
+  const singleTargetLang = data.languages.length === 1 ? data.languages[0].code : null;
+  const withLang = (href: string, lang: string | null) =>
+    lang ? `${href}&lang=${encodeURIComponent(lang)}` : href;
+
+  const previouslyPublished = !!data.lastPublishedAt;
+  const readyKeyCount = previouslyPublished ? data.changedKeyCount : data.publishableKeyCount;
+  const readySubline = !previouslyPublished
+    ? t('overview.kpiLanguageCount', { count: data.totalLanguageCount })
+    : data.changedLanguageCount > 0
+      ? t('overview.kpiLanguagesChanged', { count: data.changedLanguageCount })
+      : t('overview.kpiAllLive');
+
+  const ofKeys = t('overview.kpiOfKeys', { count: data.totalKeys });
+  const incompleteSubline =
+    incompleteCount === 0
+      ? t('overview.kpiAllKeysComplete', { count: data.totalKeys })
+      : incompleteByLanguage.length === 1
+        ? `${ofKeys} · ${t('overview.kpiIncompleteInLang', {
+            count: incompleteByLanguage[0].count,
+            lang: incompleteByLanguage[0].code,
+          })}`
+        : `${ofKeys} · ${incompleteByLanguage
+            .slice(0, 2)
+            .map((l) => `${l.code} (${l.count})`)
+            .join(', ')}${
+            incompleteByLanguage.length > 2 ? `, +${incompleteByLanguage.length - 2}` : ''
+          }`;
+  const incompleteHref = withLang(
+    `${translationsHref}?status=incomplete`,
+    incompleteByLanguage.length === 1 ? incompleteByLanguage[0].code : null,
+  );
+
+  const reviewedHref = withLang(
+    `${translationsHref}?status=${
+      data.targetStats.needsReview > 0
+        ? 'needs_review'
+        : data.targetStats.overallReviewedPct < 100
+          ? 'incomplete'
+          : 'reviewed'
+    }`,
+    singleTargetLang,
+  );
+  const reviewedSubline = `${t('overview.kpiKeyCount', { count: data.totalKeys })} · ${t(
+    'overview.kpiTargetLanguageCount',
+    { count: data.languages.length },
+  )}`;
 
   // Needs-attention items for live projects (only non-zero items).
   const attentionItems = useMemo(() => {
@@ -122,6 +181,15 @@ export function ProjectOverviewDashboard({
       onAction?: () => void;
       actionLabel: string;
     }> = [];
+    if (data.targetStats.needsReview > 0) {
+      items.push({
+        id: 'needs-review',
+        label: t('overview.attentionNeedsReview', { count: data.targetStats.needsReview }),
+        count: data.targetStats.needsReview,
+        href: `${translationsHref}?status=needs_review`,
+        actionLabel: t('overview.attentionReviewAction'),
+      });
+    }
     if (data.targetStats.draft > 0) {
       items.push({
         id: 'drafts',
@@ -170,6 +238,7 @@ export function ProjectOverviewDashboard({
     return items;
   }, [
     isLive,
+    data.targetStats.needsReview,
     data.targetStats.draft,
     data.targetStats.missing,
     data.activeVariantCount,
@@ -187,7 +256,10 @@ export function ProjectOverviewDashboard({
     const step1Done = data.totalKeys > 0 && data.sourceFilledKeys > 0;
     const step2Done = data.languages.length > 0 && data.targetStats.filled > 0;
     const step3Done =
-      data.languages.length > 0 && data.targetStats.reviewed > 0 && data.targetStats.draft === 0;
+      data.languages.length > 0 &&
+      data.targetStats.reviewed > 0 &&
+      data.targetStats.draft === 0 &&
+      data.targetStats.needsReview === 0;
     return [
       {
         id: 'keys',
@@ -211,7 +283,7 @@ export function ProjectOverviewDashboard({
         done: step3Done,
         title: t('overview.stepReviewTitle'),
         description: t('overview.stepReviewDesc'),
-        href: `${translationsHref}?status=draft`,
+        href: `${translationsHref}?status=incomplete`,
         cta: t('overview.stepReviewAction'),
       },
       {
@@ -230,6 +302,7 @@ export function ProjectOverviewDashboard({
     data.targetStats.filled,
     data.targetStats.reviewed,
     data.targetStats.draft,
+    data.targetStats.needsReview,
     isLive,
     translationsHref,
     canPublish,
@@ -370,41 +443,63 @@ export function ProjectOverviewDashboard({
             </p>
           </div>
 
-          <div className="rounded-xl border border-lx-line bg-white p-4 dark:bg-lx-surface">
-            <p className="text-xs font-medium text-lx-ink-muted">
+          <Link href={translationsHref} data-testid="overview-kpi-ready" className={kpiLinkClass}>
+            <ChevronRight size={14} aria-hidden="true" className={kpiChevronClass} />
+            <p className="pr-4 text-xs font-medium text-lx-ink-muted">
               {t('overview.kpiReadyToPublish')}
             </p>
-            <p className="mt-1.5 text-2xl font-semibold tabular-nums text-lx-ink">
-              {data.readyToPublishCount}
+            <p
+              data-testid="overview-kpi-ready-value"
+              className="mt-1.5 text-2xl font-semibold tabular-nums text-lx-ink"
+            >
+              {t('overview.kpiKeyCount', { count: readyKeyCount })}
             </p>
-            <p className="mt-1 text-[11px] text-lx-ink-muted">
-              {t('overview.kpiApprovedHint', { count: data.unpublishedApprovedCount })}
+            <p
+              data-testid="overview-kpi-ready-subline"
+              className="mt-1 text-[11px] text-lx-ink-muted"
+            >
+              {readySubline}
             </p>
-          </div>
+          </Link>
 
-          <div className="rounded-xl border border-lx-line bg-white p-4 dark:bg-lx-surface">
-            <p className="text-xs font-medium text-lx-ink-muted">{t('overview.kpiPending')}</p>
-            <p className="mt-1.5 text-2xl font-semibold tabular-nums text-lx-ink">{pendingCount}</p>
-            <p className="mt-1 text-[11px] text-lx-ink-muted">
-              {t('overview.kpiPendingBreakdown', {
-                drafts: data.targetStats.draft,
-                missing: data.targetStats.missing,
-              })}
+          <Link
+            href={incompleteHref}
+            data-testid="overview-kpi-incomplete"
+            className={kpiLinkClass}
+          >
+            <ChevronRight size={14} aria-hidden="true" className={kpiChevronClass} />
+            <p className="pr-4 text-xs font-medium text-lx-ink-muted">
+              {t('overview.kpiIncomplete')}
             </p>
-          </div>
+            <p
+              data-testid="overview-kpi-incomplete-value"
+              className="mt-1.5 text-2xl font-semibold tabular-nums text-lx-ink"
+            >
+              {incompleteCount}
+            </p>
+            <p
+              data-testid="overview-kpi-incomplete-subline"
+              className="mt-1 text-[11px] text-lx-ink-muted"
+            >
+              {incompleteSubline}
+            </p>
+          </Link>
 
-          <div className="rounded-xl border border-lx-line bg-white p-4 dark:bg-lx-surface">
-            <p className="text-xs font-medium text-lx-ink-muted">{t('overview.kpiReviewedPct')}</p>
+          <Link href={reviewedHref} data-testid="overview-kpi-reviewed" className={kpiLinkClass}>
+            <ChevronRight size={14} aria-hidden="true" className={kpiChevronClass} />
+            <p className="pr-4 text-xs font-medium text-lx-ink-muted">
+              {t('overview.kpiReviewedPct')}
+            </p>
             <p className="mt-1.5 text-2xl font-semibold tabular-nums text-lx-ink">
               {data.targetStats.overallReviewedPct}%
             </p>
-            <p className="mt-1 text-[11px] text-lx-ink-muted">
-              {t('overview.kpiKeysAndLangs', {
-                keys: data.totalKeys,
-                langs: data.languages.length,
-              })}
+            <p
+              data-testid="overview-kpi-reviewed-subline"
+              className="mt-1 text-[11px] text-lx-ink-muted"
+            >
+              {reviewedSubline}
             </p>
-          </div>
+          </Link>
         </section>
 
         {/* 3. State-adaptive Workflow / Next Actions */}

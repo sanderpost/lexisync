@@ -33,6 +33,10 @@ function baseData(overrides: Partial<ProjectOverviewData> = {}): ProjectOverview
     lastPublishedEntryCount: 0,
     readyToPublishCount: 14,
     unpublishedApprovedCount: 10,
+    publishableKeyCount: 8,
+    changedKeyCount: 0,
+    changedLanguageCount: 0,
+    totalLanguageCount: 3,
     publishSummary: {
       publishableAll: 14,
       publishableApproved: 10,
@@ -190,5 +194,298 @@ describe('ProjectOverviewDashboard (UX-01)', () => {
     expect(screen.getByTestId('overview-all-caught-up')).toBeTruthy();
     expect(screen.queryByTestId('overview-attention-drafts')).toBeNull();
     expect(screen.queryByTestId('overview-attention-stale-variants')).toBeNull();
+  });
+
+  describe('UX-02 KPI cards', () => {
+    const kpi = (id: string) => screen.getByTestId(id);
+
+    it('never published: ready card shows publishable keys and all languages, links to all translations', () => {
+      render(
+        <ProjectOverviewDashboard
+          initialData={baseData({ publishableKeyCount: 4, totalLanguageCount: 2 })}
+        />,
+      );
+      expect(kpi('overview-kpi-ready').getAttribute('href')).toBe('/projects/p1/translations');
+      expect(kpi('overview-kpi-ready-value').textContent).toBe('4 keys');
+      expect(kpi('overview-kpi-ready-subline').textContent).toBe('2 languages');
+      expect(kpi('overview-kpi-ready').querySelector('svg')).toBeTruthy();
+      expect(kpi('overview-kpi-ready').className).toContain('focus-visible:ring-2');
+    });
+
+    it('previously published: ready card shows changed keys and changed languages', () => {
+      render(
+        <ProjectOverviewDashboard
+          initialData={baseData({
+            publicationCount: 3,
+            liveRevision: 'v3',
+            lastPublishedAt: '2026-12-24T10:30:00.000Z',
+            changedKeyCount: 1,
+            changedLanguageCount: 1,
+          })}
+        />,
+      );
+      expect(kpi('overview-kpi-ready-value').textContent).toBe('1 key');
+      expect(kpi('overview-kpi-ready-subline').textContent).toBe('1 language changed');
+    });
+
+    it('previously published and clean: 0 keys, All live', () => {
+      render(
+        <ProjectOverviewDashboard
+          initialData={baseData({
+            publicationCount: 3,
+            lastPublishedAt: '2026-12-24T10:30:00.000Z',
+            changedKeyCount: 0,
+            changedLanguageCount: 0,
+          })}
+        />,
+      );
+      expect(kpi('overview-kpi-ready-value').textContent).toBe('0 keys');
+      expect(kpi('overview-kpi-ready-subline').textContent).toBe('All live');
+    });
+
+    it('incomplete card counts needs review + draft + missing and breaks down multiple languages', () => {
+      render(<ProjectOverviewDashboard initialData={baseData()} />);
+      // needsReview 4 + draft 3 + missing 7 = 14
+      expect(kpi('overview-kpi-incomplete').textContent).toContain('Incomplete translations');
+      expect(kpi('overview-kpi-incomplete-value').textContent).toBe('14');
+      // de: 2+1+5 = 8, nl: 2+2+2 = 6
+      expect(kpi('overview-kpi-incomplete-subline').textContent).toBe(
+        'of 10 keys · de (8), nl (6)',
+      );
+      expect(kpi('overview-kpi-incomplete').getAttribute('href')).toBe(
+        '/projects/p1/translations?status=incomplete',
+      );
+    });
+
+    it('incomplete card appends +rest when more than two languages are incomplete', () => {
+      const lang = (code: string, missing: number) => ({
+        code,
+        name: code,
+        totalKeys: 10,
+        reviewed: 10 - missing,
+        needsReview: 0,
+        draft: 0,
+        missing,
+        reviewedPct: 0,
+      });
+      render(
+        <ProjectOverviewDashboard
+          initialData={baseData({
+            languages: [lang('nl', 1), lang('de', 3), lang('fr', 2), lang('es', 0)],
+            targetStats: {
+              totalSlots: 40,
+              reviewed: 34,
+              needsReview: 0,
+              draft: 0,
+              missing: 6,
+              filled: 34,
+              overallReviewedPct: 85,
+            },
+          })}
+        />,
+      );
+      expect(kpi('overview-kpi-incomplete-subline').textContent).toBe(
+        'of 10 keys · de (3), fr (2), +1',
+      );
+    });
+
+    it('incomplete items in one target language: subline names it and link adds lang', () => {
+      render(
+        <ProjectOverviewDashboard
+          initialData={baseData({
+            totalKeys: 4,
+            languages: [
+              {
+                code: 'nl',
+                name: 'Dutch',
+                totalKeys: 4,
+                reviewed: 3,
+                needsReview: 1,
+                draft: 0,
+                missing: 0,
+                reviewedPct: 75,
+              },
+            ],
+            targetStats: {
+              totalSlots: 4,
+              reviewed: 3,
+              needsReview: 1,
+              draft: 0,
+              missing: 0,
+              filled: 4,
+              overallReviewedPct: 75,
+            },
+          })}
+        />,
+      );
+      expect(kpi('overview-kpi-incomplete-value').textContent).toBe('1');
+      expect(kpi('overview-kpi-incomplete-subline').textContent).toBe('of 4 keys · 1 in nl');
+      expect(kpi('overview-kpi-incomplete').getAttribute('href')).toBe(
+        '/projects/p1/translations?status=incomplete&lang=nl',
+      );
+      expect(kpi('overview-kpi-reviewed-subline').textContent).toBe('4 keys · 1 target language');
+      expect(kpi('overview-kpi-reviewed').getAttribute('href')).toBe(
+        '/projects/p1/translations?status=needs_review&lang=nl',
+      );
+    });
+
+    it('zero incomplete: All keys complete; reviewed card links to reviewed', () => {
+      render(
+        <ProjectOverviewDashboard
+          initialData={baseData({
+            totalKeys: 1,
+            targetStats: {
+              totalSlots: 2,
+              reviewed: 2,
+              needsReview: 0,
+              draft: 0,
+              missing: 0,
+              filled: 2,
+              overallReviewedPct: 100,
+            },
+          })}
+        />,
+      );
+      expect(kpi('overview-kpi-incomplete-value').textContent).toBe('0');
+      expect(kpi('overview-kpi-incomplete-subline').textContent).toBe('All 1 key complete');
+      expect(kpi('overview-kpi-reviewed').getAttribute('href')).toBe(
+        '/projects/p1/translations?status=reviewed',
+      );
+      expect(kpi('overview-kpi-reviewed-subline').textContent).toBe('1 key · 2 target languages');
+    });
+
+    it('reviewed card links to incomplete when below 100% without needs-review items', () => {
+      render(
+        <ProjectOverviewDashboard
+          initialData={baseData({
+            targetStats: {
+              totalSlots: 20,
+              reviewed: 15,
+              needsReview: 0,
+              draft: 2,
+              missing: 3,
+              filled: 17,
+              overallReviewedPct: 75,
+            },
+          })}
+        />,
+      );
+      expect(kpi('overview-kpi-reviewed').getAttribute('href')).toBe(
+        '/projects/p1/translations?status=incomplete',
+      );
+    });
+
+    it('reviewed card links to needs_review when needs-review items exist', () => {
+      render(<ProjectOverviewDashboard initialData={baseData()} />);
+      expect(kpi('overview-kpi-reviewed').getAttribute('href')).toBe(
+        '/projects/p1/translations?status=needs_review',
+      );
+    });
+
+    it('Dutch copy uses singular/plural forms', () => {
+      i18nState.lng = 'nl';
+      render(
+        <ProjectOverviewDashboard
+          initialData={baseData({
+            totalKeys: 1,
+            publishableKeyCount: 1,
+            totalLanguageCount: 1,
+            languages: [
+              {
+                code: 'nl',
+                name: 'Dutch',
+                totalKeys: 1,
+                reviewed: 1,
+                needsReview: 0,
+                draft: 0,
+                missing: 0,
+                reviewedPct: 100,
+              },
+            ],
+            targetStats: {
+              totalSlots: 1,
+              reviewed: 1,
+              needsReview: 0,
+              draft: 0,
+              missing: 0,
+              filled: 1,
+              overallReviewedPct: 100,
+            },
+          })}
+        />,
+      );
+      expect(kpi('overview-kpi-ready-value').textContent).toBe('1 key');
+      expect(kpi('overview-kpi-ready-subline').textContent).toBe('1 taal');
+      expect(kpi('overview-kpi-incomplete').textContent).toContain('Onvolledige vertalingen');
+      expect(kpi('overview-kpi-incomplete-subline').textContent).toBe('Alle 1 key compleet');
+      expect(kpi('overview-kpi-reviewed-subline').textContent).toBe('1 key · 1 doeltaal');
+      cleanup();
+
+      render(
+        <ProjectOverviewDashboard
+          initialData={baseData({
+            publicationCount: 2,
+            lastPublishedAt: '2026-12-24T10:30:00.000Z',
+            changedKeyCount: 0,
+            changedLanguageCount: 0,
+          })}
+        />,
+      );
+      expect(kpi('overview-kpi-ready-subline').textContent).toBe('Alles live');
+      expect(kpi('overview-kpi-reviewed-subline').textContent).toBe('10 keys · 2 doeltalen');
+      expect(kpi('overview-kpi-incomplete-subline').textContent).toBe(
+        'van 10 keys · de (8), nl (6)',
+      );
+      cleanup();
+
+      render(
+        <ProjectOverviewDashboard
+          initialData={baseData({
+            publicationCount: 2,
+            lastPublishedAt: '2026-12-24T10:30:00.000Z',
+            changedKeyCount: 2,
+            changedLanguageCount: 2,
+          })}
+        />,
+      );
+      expect(kpi('overview-kpi-ready-value').textContent).toBe('2 keys');
+      expect(kpi('overview-kpi-ready-subline').textContent).toBe('2 talen gewijzigd');
+    });
+
+    it('needs-review items appear in Needs attention and keep checklist step 3 open', () => {
+      const stats = {
+        totalSlots: 4,
+        reviewed: 3,
+        needsReview: 1,
+        draft: 0,
+        missing: 0,
+        filled: 4,
+        overallReviewedPct: 75,
+      };
+      render(
+        <ProjectOverviewDashboard
+          initialData={baseData({
+            publicationCount: 2,
+            liveRevision: 'v2',
+            lastPublishedAt: '2026-12-24T10:30:00.000Z',
+            unpublishedApprovedCount: 0,
+            targetStats: stats,
+          })}
+        />,
+      );
+      const item = screen.getByTestId('overview-attention-needs-review');
+      expect(item.textContent).toContain('1 translation needs review');
+      expect(item.querySelector('a')?.getAttribute('href')).toBe(
+        '/projects/p1/translations?status=needs_review',
+      );
+      cleanup();
+
+      render(<ProjectOverviewDashboard initialData={baseData({ targetStats: stats })} />);
+      const step = screen.getByTestId('overview-step-review');
+      expect(step.querySelector('a')?.getAttribute('href')).toBe(
+        '/projects/p1/translations?status=incomplete',
+      );
+      expect(step.querySelector('.text-emerald-600')).toBeNull();
+    });
   });
 });

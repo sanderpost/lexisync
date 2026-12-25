@@ -250,4 +250,19 @@ describe('addKeyFilterAdjustments (ED-21b)', () => {
       clearSearch: false,
     });
   });
+
+  it('UX-02: incomplete keeps a new untranslated target visible, clears for a reviewed source', () => {
+    expect(
+      addKeyFilterAdjustments(key, { ...base, status: 'incomplete', filterLang: 'nl' }),
+    ).toMatchObject({ clearStatus: false });
+    expect(
+      addKeyFilterAdjustments(key, {
+        ...base,
+        status: 'incomplete',
+        filterLang: 'en',
+        sourceLang: 'en',
+        hasSource: true,
+      }),
+    ).toMatchObject({ clearStatus: true });
+  });
 });

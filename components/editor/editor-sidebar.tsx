@@ -1,7 +1,7 @@
 'use client';
 
 import type { ReactNode, Ref } from 'react';
-import { EDITOR_FLAGS, EDITOR_STATUSES } from '@/lib/editor-v2/status-filter';
+import { EDITOR_FILTER_STATUSES, EDITOR_FLAGS } from '@/lib/editor-v2/status-filter';
 import { hasFilters, toggleFlag, type EditorFilters } from '@/lib/editor-v2/filter-url';
 import { useEditorT } from './use-editor-t';
 import type { StatusCounts } from './use-status-counts';
@@ -145,7 +145,7 @@ export function EditorSidebar({
                 </span>
               </button>
             </li>
-            {EDITOR_STATUSES.map((s) => (
+            {EDITOR_FILTER_STATUSES.map((s) => (
               <li key={s}>
                 <button
                   type="button"
@@ -162,7 +162,13 @@ export function EditorSidebar({
                 >
                   <span>{t(`status.${s}`)}</span>
                   <span className="text-xs tabular-nums text-slate-500 dark:text-slate-400">
-                    {counts?.statuses[s] ?? ''}
+                    {counts
+                      ? s === 'incomplete'
+                        ? counts.statuses.needs_review +
+                          counts.statuses.draft +
+                          counts.statuses.untranslated
+                        : counts.statuses[s]
+                      : ''}
                   </span>
                 </button>
               </li>

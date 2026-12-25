@@ -38,4 +38,16 @@ describe('ED-6 filter URL state', () => {
     expect(percent(999, 1000)).toBe(99);
     expect(percent(5, 5)).toBe(100);
   });
+
+  it('UX-02: reads status=incomplete and legacy status=missing from overview links', () => {
+    expect(readFilters('?status=incomplete&lang=nl')).toEqual({
+      status: 'incomplete',
+      flags: [],
+      lang: 'nl',
+    });
+    expect(readFilters('?lang=nl&status=missing').status).toBe('untranslated');
+    expect(writeFilters('', { status: 'incomplete', flags: [], lang: 'de' })).toBe(
+      '?status=incomplete&flang=de',
+    );
+  });
 });

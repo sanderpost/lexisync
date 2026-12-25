@@ -2,10 +2,15 @@
  * ED-6 filter state in the URL (status, flags, flang), next to the view
  * settings params. Pure helpers so reload restores the same server query.
  */
-import { parseEditorStatus, parseFlags, type EditorFlag, type EditorStatus } from './status-filter';
+import {
+  parseEditorStatus,
+  parseFlags,
+  type EditorFilterStatus,
+  type EditorFlag,
+} from './status-filter';
 
 export type EditorFilters = {
-  status: EditorStatus | null;
+  status: EditorFilterStatus | null;
   flags: EditorFlag[];
   /** Language the status/flags apply to; '' = the first visible target. */
   lang: string;

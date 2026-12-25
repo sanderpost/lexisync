@@ -15,6 +15,13 @@ import type { Prisma } from '@/generated/prisma/client';
 export const EDITOR_STATUSES = ['untranslated', 'draft', 'needs_review', 'reviewed'] as const;
 export type EditorStatus = (typeof EDITOR_STATUSES)[number];
 
+/**
+ * UX-02: statuses a filter (URL, sidebar, /api/catalog) can select. `incomplete`
+ * matches every row that is not reviewed: needs_review | draft | untranslated.
+ */
+export const EDITOR_FILTER_STATUSES = [...EDITOR_STATUSES, 'incomplete'] as const;
+export type EditorFilterStatus = (typeof EDITOR_FILTER_STATUSES)[number];
+
 export const EDITOR_FLAGS = [
   'stale',
   'issues',
@@ -43,9 +50,11 @@ export function classifyRow(row: StatusRow | undefined, isSource: boolean): Edit
     : 'needs_review';
 }
 
-export function parseEditorStatus(raw: string | null | undefined): EditorStatus | null {
+export function parseEditorStatus(raw: string | null | undefined): EditorFilterStatus | null {
   if (raw === 'missing') return 'untranslated';
-  return (EDITOR_STATUSES as readonly string[]).includes(raw ?? '') ? (raw as EditorStatus) : null;
+  return (EDITOR_FILTER_STATUSES as readonly string[]).includes(raw ?? '')
+    ? (raw as EditorFilterStatus)
+    : null;
 }
 
 export function parseFlags(raw: string | null | undefined): EditorFlag[] {
@@ -63,13 +72,20 @@ export function isOverLength(
 
 const NOTHING: Prisma.KeyWhereInput = { id: { in: [] } };
 
-/** Keys whose row for `lang` has this status. */
+/** Keys whose row for `lang` has this status (`incomplete` = not reviewed). */
 export function statusKeyWhere(
-  status: EditorStatus,
+  status: EditorFilterStatus,
   lang: string,
   referenceLng: string,
 ): Prisma.KeyWhereInput {
   const isSource = lang === referenceLng;
+  if (status === 'incomplete') {
+    return {
+      OR: (['needs_review', 'draft', 'untranslated'] as const).map((s) =>
+        statusKeyWhere(s, lang, referenceLng),
+      ),
+    };
+  }
   const filled = { languageCode: lang, value: { not: '' } };
   if (status === 'untranslated') {
     return {

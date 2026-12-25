@@ -15,7 +15,7 @@ import {
   parseEditorStatus,
   parseFlags,
   statusKeyWhere,
-  type EditorStatus,
+  type EditorFilterStatus,
 } from '@/lib/editor-v2/status-filter';
 
 /**
@@ -41,7 +41,7 @@ const DEFAULT_LIMIT = 50;
 const MAX_LIMIT = 200;
 const NS_SUMMARY_HARD_CAP = 200; // cheap; cheap groupBy would be ideal but list kept small.
 
-type StatusFilter = 'all' | 'empty' | 'stale' | 'unapproved' | EditorStatus;
+type StatusFilter = 'all' | 'empty' | 'stale' | 'unapproved' | EditorFilterStatus;
 
 /** ED-17: `openComments` only when the key has open comments ('' = key-level). */
 function openCommentsOut(rows: { languageCode: string | null }[] | undefined) {

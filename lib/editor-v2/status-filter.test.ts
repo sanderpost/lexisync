@@ -78,4 +78,17 @@ describe('where builders', () => {
       qualityIssues: { some: { status: 'open' } },
     });
   });
+
+  it('UX-02: incomplete matches needs_review, draft and untranslated', () => {
+    expect(parseEditorStatus('incomplete')).toBe('incomplete');
+    expect(statusKeyWhere('incomplete', 'nl', 'en')).toEqual({
+      OR: [
+        statusKeyWhere('needs_review', 'nl', 'en'),
+        statusKeyWhere('draft', 'nl', 'en'),
+        statusKeyWhere('untranslated', 'nl', 'en'),
+      ],
+    });
+    const source = statusKeyWhere('incomplete', 'en', 'en') as { OR: unknown[] };
+    expect(source.OR[0]).toEqual({ id: { in: [] } });
+  });
 });
