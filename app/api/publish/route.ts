@@ -14,6 +14,46 @@ import { legacyReleaseErrorResponse } from '@/lib/source-releases-http';
 import { SourceReleaseError } from '@/lib/source-releases';
 import { legacyVariantErrorResponse } from '@/lib/variants-http';
 import { VariantError } from '@/lib/variants';
+import { publicCdnBase, publicCdnBaseForRequest, publicCdnSliceUrl } from '@/lib/cdn-paths';
+
+type SampleUrl = { tag: string; hash: string; language: string; namespace: string };
+
+/**
+ * BUG-06: move a public CDN URL onto the request's public CDN base (reverse proxy /
+ * dedicated host) and never leak the internal storage route (/api/cdn-files).
+ */
+function rebaseCdnUrl(url: string, cdnBase: string): string {
+  const from = publicCdnBase();
+  if (url.startsWith(`${from}/`)) return `${cdnBase}/${url.slice(from.length + 1)}`;
+  return url;
+}
+
+function rebaseSampleUrls(samples: SampleUrl[] | undefined, cdnBase: string): SampleUrl[] {
+  return (samples || []).map((s) => ({
+    ...s,
+    tag: rebaseCdnUrl(s.tag, cdnBase),
+    hash: rebaseCdnUrl(s.hash, cdnBase),
+  }));
+}
+
+function rebaseManifestUrls<T extends { cdnUrls?: { tag: string; immutable: string }[] }>(
+  manifests: T[],
+  req: Request,
+): T[] {
+  const base = publicCdnBaseForRequest(req);
+  return manifests.map((m) =>
+    m.cdnUrls
+      ? {
+          ...m,
+          cdnUrls: m.cdnUrls.map((u) => ({
+            ...u,
+            tag: rebaseCdnUrl(u.tag, base),
+            immutable: rebaseCdnUrl(u.immutable, base),
+          })),
+        }
+      : m,
+  );
+}
 
 async function actorFromRequest(req: Request, hasApiKey: boolean) {
   const session = await getSession();
@@ -57,6 +97,7 @@ export async function POST(req: Request) {
       targetVersion,
       onlyApproved,
       variants,
+      force,
     } = body as {
       projectId?: string;
       version?: string;
@@ -64,6 +105,8 @@ export async function POST(req: Request) {
       idempotencyKey?: string;
       onlyApproved?: boolean;
       variants?: unknown;
+      /** BUG-06: re-publish even if nothing changed since the last publication. */
+      force?: boolean;
       /** publish (default) | rollback | retry_outbox */
       action?: string;
       manifestId?: string;
@@ -102,10 +145,12 @@ export async function POST(req: Request) {
 
       const actor = await actorFromRequest(req, 'scopes' in org);
       const result = await rollbackPublish(manifestId, actor, targetVersion);
+      const rollbackBase = publicCdnBaseForRequest(req);
       return NextResponse.json({
         ok: true,
         action: 'rollback',
         ...result,
+        sampleUrls: rebaseSampleUrls(result.sampleUrls, rollbackBase),
         note: 'CDN restored from prior manifest snapshots without editing working-copy translations.',
       });
     }
@@ -145,18 +190,22 @@ export async function POST(req: Request) {
       idempotencyKey,
       onlyApproved: onlyApproved === true,
       variants: variants as string[] | undefined,
+      force: force === true,
     });
 
-    const { appCdnSliceUrl, appCdnLanguagesUrl, publicCdnBase } = await import('@/lib/cdn-storage');
+    const cdnBase = publicCdnBaseForRequest(req);
     const firstNs = result.namespaces[0] || 'common';
     const firstLng = result.languages[0] || 'en';
+    const sample = result.sampleUrls?.[0];
 
     return NextResponse.json({
       ok: true,
       ...result,
-      cdnBase: publicCdnBase(),
-      cdnTagUrl: appCdnSliceUrl(projectId, result.version, firstLng, firstNs),
-      cdnLanguagesUrl: appCdnLanguagesUrl(projectId, result.version),
+      sampleUrls: rebaseSampleUrls(result.sampleUrls, cdnBase),
+      cdnBase,
+      cdnTagUrl: publicCdnSliceUrl(cdnBase, projectId, result.version, firstLng, firstNs),
+      cdnImmutableUrl: sample ? rebaseCdnUrl(sample.hash, cdnBase) : undefined,
+      cdnLanguagesUrl: `${cdnBase}/${projectId}/${result.version}/languages`,
       note: 'Published via PublicationManifest + outbox. Retry with same idempotencyKey is safe.',
     });
   } catch (e) {
@@ -198,7 +247,7 @@ export async function GET(req: Request) {
 
     if (searchParams.get('manifests') === '1') {
       const manifests = await listManifests(projectId, Number(searchParams.get('limit') || 30));
-      return NextResponse.json({ manifests });
+      return NextResponse.json({ manifests: rebaseManifestUrls(manifests, req) });
     }
 
     const manifestId = searchParams.get('manifestId');
@@ -346,6 +395,7 @@ export async function GET(req: Request) {
       listPublishEvents(projectId, 20),
       listManifests(projectId, 20),
     ]);
+    const publicManifests = rebaseManifestUrls(manifests, req);
 
     return NextResponse.json({
       versions: [...byVersion.values()].map((v) => ({
@@ -355,7 +405,7 @@ export async function GET(req: Request) {
         namespaces: [...v.namespaces],
       })),
       audit: events,
-      manifests,
+      manifests: publicManifests,
     });
   } catch {
     return NextResponse.json({ error: 'Internal Server Error' }, { status: 500 });

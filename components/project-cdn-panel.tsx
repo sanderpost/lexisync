@@ -1,7 +1,7 @@
 'use client';
 
 import { useCallback, useEffect, useState } from 'react';
-import { useTranslation } from 'react-i18next';
+import { useEditorLocale, useEditorT } from '@/components/editor/use-editor-t';
 import { PublishHint } from './publish-notice';
 
 export type Insights = {
@@ -37,46 +37,47 @@ export function useInsights(projectId: string) {
 
 /** The CDN stats & audit section. */
 export function CdnStatsSection({ insights }: { insights: Insights | null }) {
-  const { t } = useTranslation('dashboard');
+  const t = useEditorT();
+  const locale = useEditorLocale();
   return (
     <div className="space-y-8">
       <section className="bg-white dark:bg-lx-surface border border-lx-line rounded-xl p-6">
-        <h2 className="font-semibold text-lx-ink mb-1">CDN downloads (last 30 days)</h2>
+        <h2 className="font-semibold text-lx-ink mb-1">{t('cdnPanel.downloadsTitle')}</h2>
         <p className="text-sm text-slate-500 dark:text-slate-400 mb-4">
-          Successful GETs on{' '}
+          {t('cdnPanel.downloadsIntroBefore')}{' '}
           <code className="text-xs bg-slate-100 dark:bg-lx-surface-subtle px-1 rounded">
-            /api/cdn/…
+            /cdn/…
           </code>{' '}
-          per version.
+          {t('cdnPanel.downloadsIntroAfter')}
         </p>
         {!insights ? (
-          <p className="text-slate-600 dark:text-slate-300 text-sm">Loading…</p>
+          <p className="text-slate-600 dark:text-slate-300 text-sm">{t('cdnPanel.loading')}</p>
         ) : (
           <>
             <p className="text-3xl font-bold text-lx-ink mb-4">
-              {insights.cdn.totalHits.toLocaleString()}{' '}
-              <span className="text-base font-medium text-slate-500 dark:text-slate-400">hits</span>
+              {insights.cdn.totalHits.toLocaleString(locale)}{' '}
+              <span className="text-base font-medium text-slate-500 dark:text-slate-400">
+                {t('cdnPanel.hits')}
+              </span>
             </p>
             {insights.cdn.versions.length === 0 ? (
               <p className="text-sm text-slate-500 dark:text-slate-400">
-                No CDN traffic recorded yet.
+                {t('cdnPanel.noTraffic')}
               </p>
             ) : (
               <table className="w-full text-sm">
                 <thead className="text-left text-slate-500 dark:text-slate-400">
                   <tr>
-                    <th className="pb-2 font-medium">
-                      {t('editor.col.version', { defaultValue: 'Version' })}
-                    </th>
-                    <th className="pb-2 font-medium">Hits</th>
-                    <th className="pb-2 font-medium">By day</th>
+                    <th className="pb-2 font-medium">{t('cdnPanel.colVersion')}</th>
+                    <th className="pb-2 font-medium">{t('cdnPanel.colHits')}</th>
+                    <th className="pb-2 font-medium">{t('cdnPanel.colByDay')}</th>
                   </tr>
                 </thead>
                 <tbody>
                   {insights.cdn.versions.map((v) => (
                     <tr key={v.version} className="border-t border-slate-100 dark:border-lx-line">
                       <td className="py-2 font-mono text-xs">{v.version}</td>
-                      <td className="py-2 font-semibold">{v.hits.toLocaleString()}</td>
+                      <td className="py-2 font-semibold">{v.hits.toLocaleString(locale)}</td>
                       <td className="py-2 text-xs text-slate-500 dark:text-slate-400">
                         {v.days
                           .slice(0, 7)
@@ -94,32 +95,22 @@ export function CdnStatsSection({ insights }: { insights: Insights | null }) {
       </section>
 
       <section className="bg-white dark:bg-lx-surface border border-lx-line rounded-xl p-6">
-        <h2 className="font-semibold text-lx-ink mb-1">Publish audit log</h2>
+        <h2 className="font-semibold text-lx-ink mb-1">{t('cdnPanel.auditTitle')}</h2>
         <p className="text-sm text-slate-500 dark:text-slate-400 mb-4">
-          Who published which version, and when.
+          {t('cdnPanel.auditIntro')}
         </p>
         {!insights?.audit?.length ? (
-          <p className="text-sm text-slate-500 dark:text-slate-400">
-            No publishes recorded yet (new audit starts now).
-          </p>
+          <p className="text-sm text-slate-500 dark:text-slate-400">{t('cdnPanel.noAudit')}</p>
         ) : (
           <div className="overflow-x-auto">
             <table className="w-full text-sm">
               <thead className="text-left text-slate-500 dark:text-slate-400">
                 <tr>
-                  <th className="pb-2 font-medium">
-                    {t('editor.col.when', { defaultValue: 'When' })}
-                  </th>
-                  <th className="pb-2 font-medium">
-                    {t('editor.col.version', { defaultValue: 'Version' })}
-                  </th>
-                  <th className="pb-2 font-medium">
-                    {t('editor.col.who', { defaultValue: 'Who' })}
-                  </th>
-                  <th className="pb-2 font-medium">
-                    {t('editor.col.source', { defaultValue: 'Source' })}
-                  </th>
-                  <th className="pb-2 font-medium">Scope</th>
+                  <th className="pb-2 font-medium">{t('cdnPanel.colWhen')}</th>
+                  <th className="pb-2 font-medium">{t('cdnPanel.colVersion')}</th>
+                  <th className="pb-2 font-medium">{t('cdnPanel.colWho')}</th>
+                  <th className="pb-2 font-medium">{t('cdnPanel.colSource')}</th>
+                  <th className="pb-2 font-medium">{t('cdnPanel.colScope')}</th>
                 </tr>
               </thead>
               <tbody>
@@ -129,18 +120,19 @@ export function CdnStatsSection({ insights }: { insights: Insights | null }) {
                     className="border-t border-slate-100 dark:border-lx-line align-top"
                   >
                     <td className="py-2 text-xs text-lx-ink-muted whitespace-nowrap">
-                      {new Date(e.createdAt).toLocaleString()}
+                      {new Date(e.createdAt).toLocaleString(locale)}
                     </td>
                     <td className="py-2 font-mono text-xs">{e.version}</td>
                     <td className="py-2">
                       <div className="font-medium">{e.userName || '—'}</div>
                       <div className="text-xs text-slate-500 dark:text-slate-400">
-                        {e.userEmail || e.userId || t('editor.apiKey', { defaultValue: 'API key' })}
+                        {e.userEmail || e.userId || t('cdnPanel.apiKey')}
                       </div>
                     </td>
                     <td className="py-2 capitalize text-xs">{e.source}</td>
                     <td className="py-2 text-xs text-lx-ink-muted">
-                      {e.languages?.join(', ')} · {e.namespaces?.join(', ')} · {e.slices} slices
+                      {e.languages?.join(', ')} · {e.namespaces?.join(', ')} ·{' '}
+                      {t('cdnPanel.slices', { count: e.slices })}
                     </td>
                   </tr>
                 ))}

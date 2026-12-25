@@ -268,7 +268,11 @@ export function SourceReleasesPanel({
       });
       const body = await res.json().catch(() => ({}));
       if (!res.ok) throw new Error(body.error || t('sourceReleases.publishFailed'));
-      setMsg(t('sourceReleases.publishedMsg', { name: releaseName }));
+      setMsg(
+        (body as LastPublish).unchanged
+          ? t('publishUnchanged', { version: releaseName })
+          : t('sourceReleases.publishedMsg', { name: releaseName }),
+      );
       onPublished(body as LastPublish);
       await loadReleases();
     } catch (err) {

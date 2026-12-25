@@ -1,6 +1,6 @@
 'use client';
 
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { Fragment, useCallback, useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { SourceReleasesPanel } from './source-releases-panel';
 import {
@@ -8,6 +8,7 @@ import {
   PublishResultBanner,
   StatusMessage,
   type LastPublish,
+  ManifestUrls,
 } from './publish-notice';
 
 export type ManifestRow = {
@@ -24,6 +25,16 @@ export type ManifestRow = {
   createdAt: string;
   error: string | null;
   idempotencyKey?: string;
+  variantSlug?: string;
+  /** BUG-06: public tag + immutable CDN URLs of this publication's slices. */
+  cdnUrls?: {
+    language: string;
+    namespace: string;
+    variantSlug: string;
+    tag: string;
+    immutable: string;
+    contentHash: string;
+  }[];
 };
 
 export type ComparePayload = {
@@ -165,6 +176,7 @@ export function ReleasesSection({ releases, busy }: { releases: Releases; busy: 
     rollbackManifest,
     runCompare,
   } = releases;
+  const [openUrls, setOpenUrls] = useState<string | null>(null);
   return (
     <div className="space-y-8">
       <section className="rounded-xl border border-lx-line bg-white dark:bg-lx-surface p-4 sm:p-6">
@@ -246,72 +258,76 @@ export function ReleasesSection({ releases, busy }: { releases: Releases; busy: 
               </thead>
               <tbody>
                 {manifests.map((m) => (
-                  <tr
-                    key={m.id}
-                    className="border-t border-slate-100 dark:border-lx-line align-top"
-                  >
-                    <td className="whitespace-nowrap py-2 text-xs text-lx-ink-muted">
-                      {new Date(m.publishedAt || m.createdAt).toLocaleString()}
-                    </td>
-                    <td className="py-2 font-mono text-xs">
-                      {m.version}
-                      {m.restoredFromId ? (
-                        <span className="mt-0.5 block text-[10px] text-amber-700 dark:text-amber-300">
-                          {t('editor.rollback', { defaultValue: 'rollback' })}
+                  <Fragment key={m.id}>
+                    <tr className="border-t border-slate-100 dark:border-lx-line align-top">
+                      <td className="whitespace-nowrap py-2 text-xs text-lx-ink-muted">
+                        {new Date(m.publishedAt || m.createdAt).toLocaleString()}
+                      </td>
+                      <td className="py-2 font-mono text-xs">
+                        {m.version}
+                        <ManifestUrls
+                          manifest={m}
+                          open={openUrls === m.id}
+                          onToggle={() => setOpenUrls((cur) => (cur === m.id ? null : m.id))}
+                        />
+                        {m.restoredFromId ? (
+                          <span className="mt-0.5 block text-[10px] text-amber-700 dark:text-amber-300">
+                            {t('editor.rollback', { defaultValue: 'rollback' })}
+                          </span>
+                        ) : null}
+                      </td>
+                      <td className="py-2">
+                        <span
+                          className={`rounded px-1.5 py-0.5 text-[11px] font-medium ${
+                            m.status === 'published'
+                              ? 'bg-emerald-50 dark:bg-emerald-950/40 text-emerald-800 dark:text-emerald-300'
+                              : m.status === 'failed'
+                                ? 'bg-red-50 dark:bg-red-950/40 text-red-700 dark:text-red-300'
+                                : 'bg-slate-100 dark:bg-lx-surface-subtle text-lx-ink-muted'
+                          }`}
+                        >
+                          {m.status}
                         </span>
-                      ) : null}
-                    </td>
-                    <td className="py-2">
-                      <span
-                        className={`rounded px-1.5 py-0.5 text-[11px] font-medium ${
-                          m.status === 'published'
-                            ? 'bg-emerald-50 dark:bg-emerald-950/40 text-emerald-800 dark:text-emerald-300'
-                            : m.status === 'failed'
-                              ? 'bg-red-50 dark:bg-red-950/40 text-red-700 dark:text-red-300'
-                              : 'bg-slate-100 dark:bg-lx-surface-subtle text-lx-ink-muted'
-                        }`}
-                      >
-                        {m.status}
-                      </span>
-                      {m.error ? (
-                        <span className="mt-1 block max-w-[12rem] text-[10px] text-red-600 dark:text-red-300">
-                          {m.error}
-                        </span>
-                      ) : null}
-                    </td>
-                    <td className="py-2 text-xs capitalize text-lx-ink-muted">{m.source}</td>
-                    <td className="py-2 text-xs">{m.entryCount}</td>
-                    <td className="break-all py-2 text-xs text-slate-500 dark:text-slate-400">
-                      {m.actorEmail || '—'}
-                    </td>
-                    <td className="py-2">
-                      <div className="flex flex-wrap gap-1">
-                        <button
-                          type="button"
-                          disabled={busy || m.status !== 'published'}
-                          onClick={() => void rollbackManifest(m.id, m.version)}
-                          className="rounded border border-amber-200 dark:border-amber-800/60 bg-amber-50 dark:bg-amber-950/40 px-2 py-1 text-xs text-amber-900 dark:text-amber-200 disabled:opacity-40"
-                          title="Rewrite CDN tag from this frozen snapshot"
-                        >
-                          Restore to CDN
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => setCompareA(m.id)}
-                          className="rounded border border-lx-line px-2 py-1 text-xs text-lx-ink-muted"
-                        >
-                          Use as A
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => setCompareB(m.id)}
-                          className="rounded border border-lx-line px-2 py-1 text-xs text-lx-ink-muted"
-                        >
-                          Use as B
-                        </button>
-                      </div>
-                    </td>
-                  </tr>
+                        {m.error ? (
+                          <span className="mt-1 block max-w-[12rem] text-[10px] text-red-600 dark:text-red-300">
+                            {m.error}
+                          </span>
+                        ) : null}
+                      </td>
+                      <td className="py-2 text-xs capitalize text-lx-ink-muted">{m.source}</td>
+                      <td className="py-2 text-xs">{m.entryCount}</td>
+                      <td className="break-all py-2 text-xs text-slate-500 dark:text-slate-400">
+                        {m.actorEmail || '—'}
+                      </td>
+                      <td className="py-2">
+                        <div className="flex flex-wrap gap-1">
+                          <button
+                            type="button"
+                            disabled={busy || m.status !== 'published'}
+                            onClick={() => void rollbackManifest(m.id, m.version)}
+                            className="rounded border border-amber-200 dark:border-amber-800/60 bg-amber-50 dark:bg-amber-950/40 px-2 py-1 text-xs text-amber-900 dark:text-amber-200 disabled:opacity-40"
+                            title="Rewrite CDN tag from this frozen snapshot"
+                          >
+                            Restore to CDN
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => setCompareA(m.id)}
+                            className="rounded border border-lx-line px-2 py-1 text-xs text-lx-ink-muted"
+                          >
+                            Use as A
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => setCompareB(m.id)}
+                            className="rounded border border-lx-line px-2 py-1 text-xs text-lx-ink-muted"
+                          >
+                            Use as B
+                          </button>
+                        </div>
+                      </td>
+                    </tr>
+                  </Fragment>
                 ))}
               </tbody>
             </table>

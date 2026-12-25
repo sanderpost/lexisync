@@ -30,10 +30,16 @@ const FILES = [
   'components/project-overview-dashboard.tsx',
   'components/my-tasks.tsx',
   'components/operations-center.tsx',
+  'components/project-cdn-panel.tsx',
 ];
 
 /** Reviewed exceptions: prose-looking text that is not user-facing copy. */
 const ALLOW: readonly Allow[] = [
+  {
+    file: 'components/project-cdn-panel.tsx',
+    includes: '/cdn/…',
+    reason: 'public CDN route literal, language-neutral',
+  },
   {
     file: 'components/project-overview-dashboard.tsx',
     includes: 'npx lexisync sync',
