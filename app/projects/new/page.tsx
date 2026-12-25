@@ -173,7 +173,7 @@ export default function NewProjectPage() {
               type="button"
               disabled={busy || !name.trim() || !base || targets.length === 0}
               onClick={() => void save()}
-              className="rounded-lg bg-lx-accent px-4 py-2 text-sm font-semibold text-white disabled:opacity-50"
+              className="rounded-lg bg-lx-accent px-4 py-2 text-sm font-semibold text-lx-accent-ink disabled:opacity-50"
             >
               {busy ? 'Creating…' : 'Create project'}
             </button>

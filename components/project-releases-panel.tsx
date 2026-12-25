@@ -363,7 +363,7 @@ export function ReleasesSection({ releases, busy }: { releases: Releases; busy: 
             type="button"
             disabled={busy || !compareA || !compareB || compareA === compareB}
             onClick={() => void runCompare()}
-            className="rounded-lg bg-lx-accent hover:bg-lx-accent-hover px-4 py-2 text-sm font-medium text-white disabled:opacity-40"
+            className="rounded-lg bg-lx-accent hover:bg-lx-accent-hover px-4 py-2 text-sm font-medium text-lx-accent-ink disabled:opacity-40"
           >
             Compare
           </button>

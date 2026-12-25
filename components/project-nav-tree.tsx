@@ -157,7 +157,7 @@ export function ProjectNavTree({
                           data-testid={`nav-route-${p.id}-${tab}`}
                           className={`block truncate rounded px-1.5 py-0.5 text-xs ${
                             active
-                              ? 'bg-lx-accent text-white'
+                              ? 'bg-lx-accent text-lx-accent-ink'
                               : 'text-slate-400 hover:bg-slate-800 hover:text-white'
                           }`}
                         >
@@ -178,7 +178,7 @@ export function ProjectNavTree({
           onClick={onNavigate}
           data-nav-item="link"
           data-testid="project-nav-all"
-          className="mt-1 block rounded px-1.5 py-1 text-xs text-sky-300 hover:text-white"
+          className="mt-1 block rounded px-1.5 py-1 text-xs text-lx-accent-text hover:text-white"
         >
           {t('projectNav.all', { total: projects.length })}
         </Link>

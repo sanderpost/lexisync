@@ -117,7 +117,7 @@ export function NotificationBell() {
             ? t('notifications.ui.bellUnread', { count: unread })
             : t('notifications.ui.bell')
         }
-        className="relative inline-flex h-9 w-9 items-center justify-center rounded-md text-slate-700 hover:bg-slate-100 focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-400 dark:text-slate-200 dark:hover:bg-lx-surface-hover"
+        className="relative inline-flex h-9 w-9 items-center justify-center rounded-md text-slate-700 hover:bg-slate-100 focus:outline-none focus-visible:ring-2 focus-visible:ring-lx-accent dark:text-slate-200 dark:hover:bg-lx-surface-hover"
         data-testid="notification-bell-button"
       >
         <Bell size={18} aria-hidden="true" />
@@ -147,7 +147,7 @@ export function NotificationBell() {
               type="button"
               onClick={markAllRead}
               disabled={unread === 0}
-              className="rounded text-xs font-medium text-lx-accent-ink hover:underline focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-400 disabled:cursor-not-allowed disabled:text-slate-500 disabled:no-underline"
+              className="rounded text-xs font-medium text-lx-accent-text hover:underline focus:outline-none focus-visible:ring-2 focus-visible:ring-lx-accent disabled:cursor-not-allowed disabled:text-slate-500 disabled:no-underline"
               data-testid="notification-mark-all"
             >
               {t('notifications.ui.markAllRead')}
@@ -183,7 +183,7 @@ export function NotificationBell() {
                           <>
                             <span
                               aria-hidden="true"
-                              className="mt-1.5 h-2 w-2 shrink-0 rounded-full bg-sky-600"
+                              className="mt-1.5 h-2 w-2 shrink-0 rounded-full bg-lx-accent"
                             />
                             <span className="sr-only">{t('notifications.ui.unread')}: </span>
                           </>
@@ -211,7 +211,7 @@ export function NotificationBell() {
                     </>
                   );
                   const cls =
-                    'block w-full px-3 py-2 text-left hover:bg-slate-50 focus:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-sky-400 dark:hover:bg-lx-surface-hover';
+                    'block w-full px-3 py-2 text-left hover:bg-slate-50 focus:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-lx-accent dark:hover:bg-lx-surface-hover';
                   return (
                     <li key={item.id} data-testid="notification-item">
                       {href ? (

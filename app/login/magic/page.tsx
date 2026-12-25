@@ -64,7 +64,7 @@ function MagicLinkInner() {
     <div className="min-h-screen bg-lx-canvas text-lx-ink flex flex-col">
       <header className="px-6 py-6 max-w-lg mx-auto w-full flex items-center justify-between gap-3">
         <Link href="/" className="inline-flex items-center gap-2 font-bold text-lg text-lx-ink">
-          <span className="w-8 h-8 rounded-lg bg-lx-accent flex items-center justify-center text-xs text-white">
+          <span className="w-8 h-8 rounded-lg bg-lx-accent flex items-center justify-center text-xs text-lx-accent-ink">
             LX
           </span>
           {t('brand')}
@@ -89,7 +89,7 @@ function MagicLinkInner() {
               </div>
               <Link
                 href="/login"
-                className="inline-block text-sm text-lx-accent-ink underline hover:opacity-80"
+                className="inline-block text-sm text-lx-accent-text underline hover:opacity-80"
               >
                 {t('magicLink.backToLogin')}
               </Link>
@@ -105,13 +105,13 @@ function MagicLinkInner() {
                 type="submit"
                 disabled={busy}
                 data-testid="magic-link-continue"
-                className="w-full rounded-xl bg-lx-accent px-4 py-3 text-sm font-semibold text-white hover:bg-lx-accent-hover disabled:opacity-50"
+                className="w-full rounded-xl bg-lx-accent px-4 py-3 text-sm font-semibold text-lx-accent-ink hover:bg-lx-accent-hover disabled:opacity-50"
               >
                 {busy ? t('magicLink.verifying') : t('magicLink.continueButton')}
               </button>
               <Link
                 href="/login"
-                className="block w-full text-center text-xs text-lx-ink-muted hover:text-lx-accent-ink"
+                className="block w-full text-center text-xs text-lx-ink-muted hover:text-lx-accent-text"
               >
                 {t('magicLink.backToLogin')}
               </Link>

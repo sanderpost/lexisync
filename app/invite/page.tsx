@@ -77,9 +77,9 @@ function InviteInner() {
   }
 
   const loginHref = '/login?returnTo=' + encodeURIComponent('/invite?token=' + token);
-  const link = 'mt-4 inline-block text-sm text-lx-accent-ink hover:underline';
+  const link = 'mt-4 inline-block text-sm text-lx-accent-text hover:underline';
   const button =
-    'w-full rounded-xl bg-lx-accent px-4 py-3 text-sm font-semibold text-white hover:bg-lx-accent-hover disabled:opacity-50';
+    'w-full rounded-xl bg-lx-accent px-4 py-3 text-sm font-semibold text-lx-accent-ink hover:bg-lx-accent-hover disabled:opacity-50';
 
   return (
     <main className="flex min-h-screen items-center justify-center bg-lx-canvas px-4 text-lx-ink">
@@ -159,7 +159,7 @@ function InviteInner() {
                 <Link
                   href={loginHref}
                   data-testid="invite-signin"
-                  className="block w-full rounded-xl bg-lx-accent px-4 py-3 text-center text-sm font-semibold text-white hover:bg-lx-accent-hover"
+                  className="block w-full rounded-xl bg-lx-accent px-4 py-3 text-center text-sm font-semibold text-lx-accent-ink hover:bg-lx-accent-hover"
                 >
                   {t('invite.signInToAccept')}
                 </Link>

@@ -100,7 +100,7 @@ function ResetInner() {
               type="submit"
               data-testid="reset-submit"
               disabled={busy}
-              className="w-full rounded-xl bg-lx-accent px-4 py-3 text-sm font-semibold text-white hover:bg-lx-accent-hover disabled:opacity-50"
+              className="w-full rounded-xl bg-lx-accent px-4 py-3 text-sm font-semibold text-lx-accent-ink hover:bg-lx-accent-hover disabled:opacity-50"
             >
               {busy ? t('working') : t('reset.submit')}
             </button>
@@ -108,7 +108,7 @@ function ResetInner() {
         )}
         <Link
           href="/login"
-          className="mt-4 inline-block text-xs text-lx-accent-ink hover:underline"
+          className="mt-4 inline-block text-xs text-lx-accent-text hover:underline"
         >
           {t('reset.toLogin')}
         </Link>

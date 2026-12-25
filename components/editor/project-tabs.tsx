@@ -239,7 +239,7 @@ export function ProjectTabsNav({
                     onClick={() => setMoreOpen(false)}
                     className={`flex items-center justify-between whitespace-nowrap rounded-md px-2.5 py-1.5 text-sm transition-colors ${
                       isActive
-                        ? 'bg-slate-100 font-semibold text-lx-accent-ink dark:bg-lx-surface-hover'
+                        ? 'bg-slate-100 font-semibold text-lx-accent-text dark:bg-lx-surface-hover'
                         : 'text-slate-700 hover:bg-slate-100 hover:text-lx-ink dark:text-slate-200 dark:hover:bg-lx-surface-hover'
                     }`}
                   >

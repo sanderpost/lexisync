@@ -45,7 +45,7 @@ export default function TwoFactorPage() {
     <div className="flex min-h-screen flex-col bg-lx-canvas text-lx-ink">
       <header className="mx-auto flex w-full max-w-lg items-center justify-between gap-3 px-6 py-6">
         <Link href="/" className="inline-flex items-center gap-2 text-lg font-bold text-lx-ink">
-          <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-lx-accent text-xs text-white">
+          <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-lx-accent text-xs text-lx-accent-ink">
             LX
           </span>
           {t('brand')}
@@ -86,14 +86,14 @@ export default function TwoFactorPage() {
             <button
               type="submit"
               disabled={busy}
-              className="w-full rounded-xl bg-lx-accent px-4 py-3 text-sm font-semibold text-white hover:bg-lx-accent-hover disabled:opacity-50"
+              className="w-full rounded-xl bg-lx-accent px-4 py-3 text-sm font-semibold text-lx-accent-ink hover:bg-lx-accent-hover disabled:opacity-50"
             >
               {busy ? t('totp.working') : t('totp.signInSubmit')}
             </button>
           </form>
           <Link
             href="/login"
-            className="mt-4 block w-full text-center text-xs text-lx-ink-muted hover:text-lx-accent-ink"
+            className="mt-4 block w-full text-center text-xs text-lx-ink-muted hover:text-lx-accent-text"
           >
             {t('totp.signInBack')}
           </Link>

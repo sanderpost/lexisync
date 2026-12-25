@@ -273,6 +273,17 @@ describe('DashboardShell profile dropdown (NAV-02)', () => {
     expect(window.localStorage.getItem(THEME_STORAGE_KEY)).toBe('light');
     expect(document.documentElement.classList.contains('dark')).toBe(false);
 
+    // UI-12: accent swatches in the profile menu persist the accent and set data-accent
+    for (const id of ['lavender', 'emerald', 'amber', 'blue', 'monochrome']) {
+      expect(within(menu).getByTestId(`profile-menu-accent-${id}`)).toBeTruthy();
+    }
+    fireEvent.click(within(menu).getByTestId('profile-menu-accent-emerald'));
+    expect(window.localStorage.getItem('lexisync.accent')).toBe('emerald');
+    expect(document.documentElement.dataset.accent).toBe('emerald');
+    expect(
+      within(menu).getByTestId('profile-menu-accent-emerald').getAttribute('aria-checked'),
+    ).toBe('true');
+
     // Admin link appears only for platform admins
     rerender(
       <DashboardShell

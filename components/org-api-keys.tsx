@@ -300,7 +300,7 @@ export function OrgApiKeys() {
                   setErrorCode('');
                   setCreateOpen(true);
                 }}
-                className="rounded-lg bg-sky-700 px-4 py-2 text-sm font-semibold text-white hover:bg-sky-800"
+                className="rounded-lg bg-lx-accent px-4 py-2 text-sm font-semibold text-lx-accent-ink hover:bg-lx-accent-hover"
               >
                 {t('apiKeys.create')}
               </button>
@@ -531,7 +531,7 @@ export function OrgApiKeys() {
                 type="submit"
                 data-testid="create-key-submit"
                 disabled={busy}
-                className="rounded-lg bg-sky-700 px-4 py-2 text-sm font-semibold text-white hover:bg-sky-800 disabled:opacity-50"
+                className="rounded-lg bg-lx-accent px-4 py-2 text-sm font-semibold text-lx-accent-ink hover:bg-lx-accent-hover disabled:opacity-50"
               >
                 {t('apiKeys.dialog.submit')}
               </button>
@@ -599,7 +599,7 @@ export function OrgApiKeys() {
                 type="button"
                 data-testid="secret-done"
                 onClick={() => setSecret(null)}
-                className="rounded-lg bg-sky-700 px-4 py-2 text-sm font-semibold text-white hover:bg-sky-800"
+                className="rounded-lg bg-lx-accent px-4 py-2 text-sm font-semibold text-lx-accent-ink hover:bg-lx-accent-hover"
               >
                 {t('apiKeys.secret.done')}
               </button>
@@ -651,7 +651,7 @@ export function OrgApiKeys() {
                 className={
                   confirm.kind === 'revoke'
                     ? 'rounded-lg bg-red-700 px-4 py-2 text-sm font-semibold text-white hover:bg-red-800 disabled:opacity-50'
-                    : 'rounded-lg bg-sky-700 px-4 py-2 text-sm font-semibold text-white hover:bg-sky-800 disabled:opacity-50'
+                    : 'rounded-lg bg-lx-accent px-4 py-2 text-sm font-semibold text-lx-accent-ink hover:bg-lx-accent-hover disabled:opacity-50'
                 }
               >
                 {confirm.kind === 'revoke'

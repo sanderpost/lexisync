@@ -46,7 +46,7 @@ export function DashboardProjects({
             </p>
             <Link
               href={`/projects/${p.id}`}
-              className="mt-4 inline-block text-sm font-medium text-lx-accent-ink hover:underline"
+              className="mt-4 inline-block text-sm font-medium text-lx-accent-text hover:underline"
             >
               {t('projects.open', { defaultValue: 'Translate & publish →' })}
             </Link>

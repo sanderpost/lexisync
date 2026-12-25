@@ -74,7 +74,7 @@ export function MyTasks() {
             }}
             className={`rounded-md border px-3 py-1 text-sm ${
               filter === id
-                ? 'border-sky-700 bg-sky-700 text-white'
+                ? 'border-lx-accent bg-lx-accent text-lx-accent-ink'
                 : 'border-slate-300 dark:border-lx-line-strong bg-white dark:bg-lx-surface text-slate-800 dark:text-lx-ink'
             }`}
           >
@@ -171,7 +171,7 @@ export function MyTasks() {
                     )}
                     <Link
                       href={'/projects/' + task.projectId + '?task=' + task.id}
-                      className="mt-1 inline-block text-sky-800 dark:text-sky-300 underline"
+                      className="mt-1 inline-block text-lx-accent-text underline"
                       data-testid="task-open"
                     >
                       {t('tasks.openInEditor')}

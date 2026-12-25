@@ -173,7 +173,7 @@ export function TotpPanel() {
           <button
             type="button"
             onClick={() => setCodes(null)}
-            className="rounded-lg bg-sky-700 px-4 py-2 text-sm font-semibold text-white hover:bg-sky-800"
+            className="rounded-lg bg-lx-accent px-4 py-2 text-sm font-semibold text-lx-accent-ink hover:bg-lx-accent-hover"
           >
             {t('totp.recoveryDone')}
           </button>
@@ -221,7 +221,7 @@ export function TotpPanel() {
             <button
               type="submit"
               disabled={busy}
-              className="rounded-lg bg-sky-700 px-4 py-2 text-sm font-semibold text-white hover:bg-sky-800 disabled:opacity-40"
+              className="rounded-lg bg-lx-accent px-4 py-2 text-sm font-semibold text-lx-accent-ink hover:bg-lx-accent-hover disabled:opacity-40"
             >
               {busy ? t('totp.working') : t('totp.confirm')}
             </button>
@@ -286,7 +286,7 @@ export function TotpPanel() {
             data-testid="totp-start"
             disabled={busy}
             onClick={() => void start()}
-            className="rounded-lg bg-sky-700 px-4 py-2 text-sm font-semibold text-white hover:bg-sky-800 disabled:opacity-40"
+            className="rounded-lg bg-lx-accent px-4 py-2 text-sm font-semibold text-lx-accent-ink hover:bg-lx-accent-hover disabled:opacity-40"
           >
             {busy ? t('totp.working') : t('totp.start')}
           </button>

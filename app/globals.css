@@ -4,21 +4,17 @@
 
 :root {
   color-scheme: light;
-  /* Shared brand tokens — marketing + dashboard */
-  --lx-ink: #0f172a;
-  --lx-ink-muted: #475569;
-  --lx-canvas: #f4f1ea;
-  --lx-surface: #fffcf7;
-  --lx-surface-subtle: #f8fafc;
-  --lx-surface-hover: #f1f5f9;
-  --lx-line: #e7e2d8;
-  --lx-line-strong: #cbd5e1;
-  --lx-accent: #0369a1;
-  --lx-accent-hover: #075985;
-  --lx-accent-ink: #0369a1;
-  --lx-accent-soft: #e0f2fe;
-  --lx-sidebar: #0f172a;
-  --lx-overlay: rgb(15 23 42 / 0.5);
+  /* UI-12: neutral white/stone base (no blue-slate cast) */
+  --lx-ink: #18181b;
+  --lx-ink-muted: #52525b;
+  --lx-canvas: #f7f7f8;
+  --lx-surface: #ffffff;
+  --lx-surface-subtle: #f0f0f2;
+  --lx-surface-hover: #e9e9ec;
+  --lx-line: #e4e4e7;
+  --lx-line-strong: #d4d4d8;
+  --lx-sidebar: #18181b;
+  --lx-overlay: rgb(9 9 11 / 0.5);
   --lx-danger: #be123c;
   --lx-danger-soft: #fff1f2;
   --lx-success: #047857;
@@ -31,20 +27,17 @@
 
 html.dark {
   color-scheme: dark;
-  --lx-ink: #f1f5f9;
-  --lx-ink-muted: #94a3b8;
-  --lx-canvas: #0b1120;
-  --lx-surface: #111827;
-  --lx-surface-subtle: #1e293b;
-  --lx-surface-hover: #263548;
-  --lx-line: #263244;
-  --lx-line-strong: #3b4b63;
-  --lx-accent: #0284c7;
-  --lx-accent-hover: #0369a1;
-  --lx-accent-ink: #38bdf8;
-  --lx-accent-soft: rgb(14 165 233 / 0.16);
-  --lx-sidebar: #090e1a;
-  --lx-overlay: rgb(2 6 23 / 0.72);
+  /* UI-12: neutral graphite/charcoal base (no blue-slate cast) */
+  --lx-ink: #f4f4f5;
+  --lx-ink-muted: #a1a1aa;
+  --lx-canvas: #121212;
+  --lx-surface: #18181a;
+  --lx-surface-subtle: #1f1f22;
+  --lx-surface-hover: #27272a;
+  --lx-line: #2a2a2e;
+  --lx-line-strong: #38383d;
+  --lx-sidebar: #0e0e0f;
+  --lx-overlay: rgb(0 0 0 / 0.72);
   --lx-danger: #fb7185;
   --lx-danger-soft: rgb(225 29 72 / 0.16);
   --lx-success: #34d399;
@@ -53,6 +46,129 @@ html.dark {
   --lx-warn-soft: rgb(245 158 11 / 0.16);
   --foreground: var(--lx-ink);
   --background: var(--lx-canvas);
+}
+
+/* UI-12: selectable accent colors (data-accent on <html>; lavender is the default).
+   --lx-accent-ink is the text/icon color ON a solid accent fill (WCAG AA >= 4.5:1 on
+   --lx-accent and --lx-accent-hover); --lx-accent-text is accent-colored text on surfaces. */
+:root {
+  /* lavender (default), light */
+  --lx-accent: #6d28d9;
+  --lx-accent-hover: #5b21b6;
+  --lx-accent-ink: #ffffff;
+  --lx-accent-soft: #ede9fe;
+  --lx-accent-border: #c4b5fd;
+  --lx-accent-ring: #7c3aed;
+  --lx-accent-text: #6d28d9;
+  --lx-ring: var(--lx-accent-ring);
+}
+
+html[data-accent='emerald'] {
+  /* emerald, light */
+  --lx-accent: #047857;
+  --lx-accent-hover: #065f46;
+  --lx-accent-ink: #ffffff;
+  --lx-accent-soft: #d1fae5;
+  --lx-accent-border: #6ee7b7;
+  --lx-accent-ring: #059669;
+  --lx-accent-text: #047857;
+  --lx-ring: var(--lx-accent-ring);
+}
+
+html[data-accent='amber'] {
+  /* amber, light */
+  --lx-accent: #b45309;
+  --lx-accent-hover: #92400e;
+  --lx-accent-ink: #ffffff;
+  --lx-accent-soft: #fef3c7;
+  --lx-accent-border: #fcd34d;
+  --lx-accent-ring: #d97706;
+  --lx-accent-text: #92400e;
+  --lx-ring: var(--lx-accent-ring);
+}
+
+html[data-accent='blue'] {
+  /* blue, light */
+  --lx-accent: #1d4ed8;
+  --lx-accent-hover: #1e40af;
+  --lx-accent-ink: #ffffff;
+  --lx-accent-soft: #dbeafe;
+  --lx-accent-border: #93c5fd;
+  --lx-accent-ring: #2563eb;
+  --lx-accent-text: #1d4ed8;
+  --lx-ring: var(--lx-accent-ring);
+}
+
+html[data-accent='monochrome'] {
+  /* monochrome, light */
+  --lx-accent: #18181b;
+  --lx-accent-hover: #27272a;
+  --lx-accent-ink: #ffffff;
+  --lx-accent-soft: #e4e4e7;
+  --lx-accent-border: #a1a1aa;
+  --lx-accent-ring: #3f3f46;
+  --lx-accent-text: #18181b;
+  --lx-ring: var(--lx-accent-ring);
+}
+
+html.dark {
+  /* lavender (default), dark */
+  --lx-accent: #c4b5fd;
+  --lx-accent-hover: #ddd6fe;
+  --lx-accent-ink: #1e1b4b;
+  --lx-accent-soft: rgb(196 181 253 / 0.16);
+  --lx-accent-border: #7c6bb5;
+  --lx-accent-ring: #c4b5fd;
+  --lx-accent-text: #c4b5fd;
+  --lx-ring: var(--lx-accent-ring);
+}
+
+html.dark[data-accent='emerald'] {
+  /* emerald, dark */
+  --lx-accent: #34d399;
+  --lx-accent-hover: #6ee7b7;
+  --lx-accent-ink: #052e16;
+  --lx-accent-soft: rgb(52 211 153 / 0.16);
+  --lx-accent-border: #2f8f6f;
+  --lx-accent-ring: #34d399;
+  --lx-accent-text: #34d399;
+  --lx-ring: var(--lx-accent-ring);
+}
+
+html.dark[data-accent='amber'] {
+  /* amber, dark */
+  --lx-accent: #fbbf24;
+  --lx-accent-hover: #fcd34d;
+  --lx-accent-ink: #1c1917;
+  --lx-accent-soft: rgb(251 191 36 / 0.16);
+  --lx-accent-border: #a37a1c;
+  --lx-accent-ring: #fbbf24;
+  --lx-accent-text: #fbbf24;
+  --lx-ring: var(--lx-accent-ring);
+}
+
+html.dark[data-accent='blue'] {
+  /* blue, dark */
+  --lx-accent: #60a5fa;
+  --lx-accent-hover: #93c5fd;
+  --lx-accent-ink: #172554;
+  --lx-accent-soft: rgb(96 165 250 / 0.16);
+  --lx-accent-border: #3b6fb5;
+  --lx-accent-ring: #60a5fa;
+  --lx-accent-text: #60a5fa;
+  --lx-ring: var(--lx-accent-ring);
+}
+
+html.dark[data-accent='monochrome'] {
+  /* monochrome, dark */
+  --lx-accent: #f4f4f5;
+  --lx-accent-hover: #ffffff;
+  --lx-accent-ink: #18181b;
+  --lx-accent-soft: rgb(244 244 245 / 0.14);
+  --lx-accent-border: #71717a;
+  --lx-accent-ring: #f4f4f5;
+  --lx-accent-text: #f4f4f5;
+  --lx-ring: var(--lx-accent-ring);
 }
 
 /* UI-08: reserve scrollbar space so switching between the fixed-height editor and
@@ -70,7 +186,7 @@ body {
 }
 
 html.dark {
-  scrollbar-color: #334155 #0b1120;
+  scrollbar-color: #3f3f46 #121212;
 }
 
 html.dark ::-webkit-scrollbar {
@@ -79,17 +195,17 @@ html.dark ::-webkit-scrollbar {
 }
 
 html.dark ::-webkit-scrollbar-track {
-  background: #0b1120;
+  background: #121212;
 }
 
 html.dark ::-webkit-scrollbar-thumb {
-  background: #334155;
+  background: #3f3f46;
   border-radius: 9999px;
-  border: 2px solid #0b1120;
+  border: 2px solid #121212;
 }
 
 html.dark ::-webkit-scrollbar-thumb:hover {
-  background: #475569;
+  background: #52525b;
 }
 
 /* Soft paper grain for marketing surfaces */
@@ -99,8 +215,8 @@ html.dark ::-webkit-scrollbar-thumb:hover {
 
 .lx-grid-fade {
   background-image:
-    linear-gradient(to right, rgb(15 23 42 / 0.04) 1px, transparent 1px),
-    linear-gradient(to bottom, rgb(15 23 42 / 0.04) 1px, transparent 1px);
+    linear-gradient(to right, rgb(24 24 27 / 0.05) 1px, transparent 1px),
+    linear-gradient(to bottom, rgb(24 24 27 / 0.05) 1px, transparent 1px);
   background-size: 48px 48px;
   mask-image: radial-gradient(ellipse 80% 70% at 50% 0%, black 20%, transparent 75%);
 }

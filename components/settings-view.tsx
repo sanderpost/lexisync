@@ -200,7 +200,7 @@ export function SettingsView(props: {
                           type="submit"
                           data-testid="org-slug-save"
                           disabled={slugBusy || slugInput.trim() === savedSlug}
-                          className="inline-flex items-center justify-center rounded-lg bg-lx-accent px-4 py-2 text-sm font-semibold text-white hover:bg-lx-accent-hover disabled:opacity-40"
+                          className="inline-flex items-center justify-center rounded-lg bg-lx-accent px-4 py-2 text-sm font-semibold text-lx-accent-ink hover:bg-lx-accent-hover disabled:opacity-40"
                         >
                           {slugBusy ? tAuth('orgSlug.saving') : tAuth('orgSlug.save')}
                         </button>
@@ -243,7 +243,7 @@ export function SettingsView(props: {
               <Link
                 href="/settings?section=api-keys"
                 data-testid="org-api-keys-link"
-                className="text-sm font-medium text-sky-700 dark:text-sky-300 hover:underline"
+                className="text-sm font-medium text-lx-accent-text hover:underline"
               >
                 {tAuth('apiKeys.title')}
               </Link>

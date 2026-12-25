@@ -62,11 +62,11 @@ export function AuthNav({
   const muted =
     variant === 'dark'
       ? 'text-slate-300 hover:text-white'
-      : 'text-slate-600 hover:text-sky-600 dark:text-slate-300 dark:hover:text-white';
+      : 'text-slate-600 hover:text-lx-accent-text dark:text-slate-300 dark:hover:text-white';
   const primary =
     variant === 'dark'
-      ? 'whitespace-nowrap rounded-lg bg-sky-500 px-3 py-1.5 font-medium text-white hover:bg-sky-400 sm:px-4 sm:py-2'
-      : 'whitespace-nowrap rounded-lg bg-sky-700 px-3 py-1.5 font-medium text-white hover:bg-sky-600';
+      ? 'whitespace-nowrap rounded-lg bg-lx-accent px-3 py-1.5 font-medium text-lx-accent-ink hover:bg-lx-accent-hover sm:px-4 sm:py-2'
+      : 'whitespace-nowrap rounded-lg bg-lx-accent px-3 py-1.5 font-medium text-lx-accent-ink hover:bg-lx-accent-hover';
 
   if (status === 'loading') {
     return (
@@ -149,8 +149,8 @@ export function AuthPrimaryCta({
 
   const base =
     variant === 'dark'
-      ? 'inline-flex items-center justify-center gap-2 rounded-xl bg-sky-500 px-5 py-3 font-semibold hover:bg-sky-400 sm:px-6'
-      : 'inline-flex items-center justify-center gap-2 rounded-xl bg-sky-700 px-5 py-3 font-semibold text-white hover:bg-sky-600 sm:px-6';
+      ? 'inline-flex items-center justify-center gap-2 rounded-xl bg-lx-accent px-5 py-3 font-semibold text-lx-accent-ink hover:bg-lx-accent-hover sm:px-6'
+      : 'inline-flex items-center justify-center gap-2 rounded-xl bg-lx-accent px-5 py-3 font-semibold text-lx-accent-ink hover:bg-lx-accent-hover sm:px-6';
 
   if (loggedIn === null) {
     return (

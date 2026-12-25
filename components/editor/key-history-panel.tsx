@@ -86,7 +86,7 @@ export function KeyHistoryPanel({
               type="button"
               data-testid="history-restore"
               onClick={() => onRestore(e)}
-              className="text-[11px] text-lx-accent-ink hover:underline"
+              className="text-[11px] text-lx-accent-text hover:underline"
             >
               {t('historyRestore')}
             </button>

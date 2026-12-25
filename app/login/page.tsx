@@ -213,7 +213,7 @@ function LoginInner() {
     <div className="min-h-screen bg-lx-canvas text-lx-ink flex flex-col">
       <header className="px-6 py-6 max-w-lg mx-auto w-full flex items-center justify-between gap-3">
         <Link href="/" className="inline-flex items-center gap-2 font-bold text-lg text-lx-ink">
-          <span className="w-8 h-8 rounded-lg bg-lx-accent flex items-center justify-center text-xs text-white">
+          <span className="w-8 h-8 rounded-lg bg-lx-accent flex items-center justify-center text-xs text-lx-accent-ink">
             LX
           </span>
           {t('brand')}
@@ -250,7 +250,7 @@ function LoginInner() {
               </p>
               <button
                 type="button"
-                className="text-lx-accent-ink underline"
+                className="text-lx-accent-text underline"
                 onClick={() => {
                   setLoading(true);
                   setProvidersError(null);
@@ -319,13 +319,13 @@ function LoginInner() {
                     type="submit"
                     disabled={localBusy}
                     data-testid="magic-link-submit"
-                    className="w-full rounded-xl bg-lx-accent px-4 py-3 text-sm font-semibold text-white hover:bg-lx-accent-hover disabled:opacity-50"
+                    className="w-full rounded-xl bg-lx-accent px-4 py-3 text-sm font-semibold text-lx-accent-ink hover:bg-lx-accent-hover disabled:opacity-50"
                   >
                     {localBusy ? t('magicLink.sending') : t('magicLink.submit')}
                   </button>
                   <button
                     type="button"
-                    className="w-full text-center text-xs text-lx-ink-muted hover:text-lx-accent-ink"
+                    className="w-full text-center text-xs text-lx-ink-muted hover:text-lx-accent-text"
                     onClick={() => {
                       setMagicMode(false);
                       setLocalError('');
@@ -377,7 +377,7 @@ function LoginInner() {
                     <button
                       type="submit"
                       disabled={localBusy}
-                      className="w-full rounded-xl bg-lx-accent px-4 py-3 text-sm font-semibold text-white hover:bg-lx-accent-hover disabled:opacity-50"
+                      className="w-full rounded-xl bg-lx-accent px-4 py-3 text-sm font-semibold text-lx-accent-ink hover:bg-lx-accent-hover disabled:opacity-50"
                     >
                       {localBusy
                         ? t('working')
@@ -405,7 +405,7 @@ function LoginInner() {
                       <Link
                         href="/forgot-password"
                         data-testid="forgot-password-link"
-                        className="block w-full text-center text-xs text-lx-ink-muted hover:text-lx-accent-ink"
+                        className="block w-full text-center text-xs text-lx-ink-muted hover:text-lx-accent-text"
                       >
                         {t('forgotPassword')}
                       </Link>
@@ -413,7 +413,7 @@ function LoginInner() {
                     {!bootstrap && publicSignup && (
                       <button
                         type="button"
-                        className="w-full text-center text-xs text-lx-ink-muted hover:text-lx-accent-ink"
+                        className="w-full text-center text-xs text-lx-ink-muted hover:text-lx-accent-text"
                         onClick={() => setMode(mode === 'login' ? 'register' : 'login')}
                       >
                         {mode === 'login' ? t('needAccount') : t('haveAccount')}
@@ -445,7 +445,7 @@ function LoginInner() {
                     <a
                       href={`/api/auth/oidc?returnTo=${encodeURIComponent(returnTo)}`}
                       data-testid="oidc-login"
-                      className="flex items-center justify-center gap-3 w-full px-4 py-3 rounded-xl text-sm font-semibold transition bg-lx-accent text-white hover:bg-lx-accent-hover"
+                      className="flex items-center justify-center gap-3 w-full px-4 py-3 rounded-xl text-sm font-semibold transition bg-lx-accent text-lx-accent-ink hover:bg-lx-accent-hover"
                     >
                       {t('continueOidc', { name: oidc.displayName || t('oidcDefaultName') })}
                     </a>

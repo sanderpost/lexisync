@@ -23,7 +23,7 @@ import { useEditorLocale, useEditorT } from '@/components/editor/use-editor-t';
 
 /** UX-02: clickable KPI card affordance (light + dark). */
 const kpiLinkClass =
-  'group relative block rounded-xl border border-lx-line bg-white p-4 transition-colors hover:border-lx-line-strong hover:bg-slate-50 focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-500 dark:bg-lx-surface dark:hover:bg-lx-surface-hover';
+  'group relative block rounded-xl border border-lx-line bg-white p-4 transition-colors hover:border-lx-line-strong hover:bg-slate-50 focus:outline-none focus-visible:ring-2 focus-visible:ring-lx-accent dark:bg-lx-surface dark:hover:bg-lx-surface-hover';
 const kpiChevronClass =
   'absolute right-3 top-3 text-lx-ink-muted transition-transform group-hover:translate-x-0.5 group-hover:text-lx-ink';
 
@@ -415,7 +415,7 @@ export function ProjectOverviewDashboard({
                   type="button"
                   data-testid="overview-publish-btn"
                   onClick={() => setPublishOpen(true)}
-                  className="inline-flex h-9 items-center gap-1.5 rounded-lg bg-lx-accent px-4 text-xs font-medium text-white hover:opacity-95"
+                  className="inline-flex h-9 items-center gap-1.5 rounded-lg bg-lx-accent px-4 text-xs font-medium text-lx-accent-ink hover:opacity-95"
                 >
                   <Rocket size={14} aria-hidden="true" />
                   {t('publish')}
@@ -521,7 +521,7 @@ export function ProjectOverviewDashboard({
                 </div>
                 <Link
                   href={translationsHref}
-                  className="inline-flex items-center gap-1 text-xs font-medium text-lx-accent-ink hover:underline"
+                  className="inline-flex items-center gap-1 text-xs font-medium text-lx-accent-text hover:underline"
                 >
                   {t('overview.openEditorLink')}
                   <ArrowRight size={13} aria-hidden="true" />
@@ -572,7 +572,7 @@ export function ProjectOverviewDashboard({
                         <button
                           type="button"
                           onClick={step.onAction}
-                          className="inline-flex items-center gap-1 rounded-md bg-lx-accent px-3 py-1.5 text-xs font-medium text-white hover:opacity-95"
+                          className="inline-flex items-center gap-1 rounded-md bg-lx-accent px-3 py-1.5 text-xs font-medium text-lx-accent-ink hover:opacity-95"
                         >
                           {step.cta}
                         </button>
@@ -613,7 +613,7 @@ export function ProjectOverviewDashboard({
                 </h2>
                 <Link
                   href={translationsHref}
-                  className="inline-flex items-center gap-1 text-xs font-medium text-lx-accent-ink hover:underline"
+                  className="inline-flex items-center gap-1 text-xs font-medium text-lx-accent-text hover:underline"
                 >
                   {t('overview.openEditorLink')}
                   <ArrowRight size={13} aria-hidden="true" />
@@ -667,7 +667,7 @@ export function ProjectOverviewDashboard({
                         <button
                           type="button"
                           onClick={item.onAction}
-                          className="inline-flex shrink-0 items-center gap-1 rounded-md bg-lx-accent px-2.5 py-1 text-xs font-medium text-white hover:opacity-95"
+                          className="inline-flex shrink-0 items-center gap-1 rounded-md bg-lx-accent px-2.5 py-1 text-xs font-medium text-lx-accent-ink hover:opacity-95"
                         >
                           {item.actionLabel}
                         </button>
@@ -693,7 +693,7 @@ export function ProjectOverviewDashboard({
               </h2>
               <Link
                 href={releasesHref}
-                className="inline-flex items-center gap-1 text-xs font-medium text-lx-accent-ink hover:underline"
+                className="inline-flex items-center gap-1 text-xs font-medium text-lx-accent-text hover:underline"
               >
                 {t('overview.manageReleasesLink')}
                 <ArrowRight size={13} aria-hidden="true" />
@@ -748,7 +748,7 @@ export function ProjectOverviewDashboard({
             </div>
             <Link
               href={settingsLangHref}
-              className="inline-flex items-center gap-1 text-xs font-medium text-lx-accent-ink hover:underline"
+              className="inline-flex items-center gap-1 text-xs font-medium text-lx-accent-text hover:underline"
             >
               <Globe size={13} aria-hidden="true" />
               {t('overview.manageLanguagesLink')}
@@ -760,7 +760,7 @@ export function ProjectOverviewDashboard({
               <p>{t('overview.noTargetLanguages')}</p>
               <Link
                 href={settingsLangHref}
-                className="mt-2 inline-flex items-center gap-1 font-medium text-lx-accent-ink hover:underline"
+                className="mt-2 inline-flex items-center gap-1 font-medium text-lx-accent-text hover:underline"
               >
                 {t('overview.addTargetLanguageAction')}
                 <ArrowRight size={12} aria-hidden="true" />
@@ -790,7 +790,7 @@ export function ProjectOverviewDashboard({
                         <td className="py-2.5 pr-3">
                           <Link
                             href={`${translationsHref}?lang=${langParam}`}
-                            className="inline-flex items-center gap-2 font-medium text-lx-ink hover:text-lx-accent-ink"
+                            className="inline-flex items-center gap-2 font-medium text-lx-ink hover:text-lx-accent-text"
                           >
                             <span className="rounded border border-lx-line bg-slate-50 px-1.5 py-0.5 font-mono text-[11px] dark:bg-lx-canvas">
                               {lang.code}

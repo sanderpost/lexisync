@@ -83,7 +83,7 @@ export function ProjectRestorePanel() {
         type="button"
         disabled={!file || busy}
         onClick={() => void restore()}
-        className="mt-4 rounded-lg bg-lx-accent px-4 py-2 text-sm font-semibold text-white disabled:opacity-40"
+        className="mt-4 rounded-lg bg-lx-accent px-4 py-2 text-sm font-semibold text-lx-accent-ink disabled:opacity-40"
       >
         {busy ? t('projectRestore.restoring') : t('projectRestore.restore')}
       </button>
@@ -108,7 +108,7 @@ export function ProjectRestorePanel() {
             </p>
           ))}
           <a
-            className="mt-2 inline-block font-semibold text-lx-accent-ink hover:underline"
+            className="mt-2 inline-block font-semibold text-lx-accent-text hover:underline"
             href={`/projects/${done.projectId}`}
           >
             {t('projectRestore.open')}

@@ -806,4 +806,12 @@ export const en = {
     groupPreferences: 'Preferences',
     groupDanger: 'Danger',
   },
+  accent: {
+    heading: 'Accent color',
+    lavender: 'Lavender',
+    emerald: 'Emerald',
+    amber: 'Amber',
+    blue: 'Blue',
+    monochrome: 'Monochrome',
+  },
 } as const;

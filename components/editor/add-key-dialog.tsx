@@ -214,7 +214,7 @@ export function AddKeyDialog({
               disabled={busy}
               aria-busy={busy}
               data-testid="add-key-submit"
-              className="h-7 rounded bg-lx-accent px-3 text-sm font-medium text-white disabled:opacity-50"
+              className="h-7 rounded bg-lx-accent px-3 text-sm font-medium text-lx-accent-ink disabled:opacity-50"
             >
               {busy ? t('addKeyBusy') : t('addKeySubmit')}
             </button>

@@ -178,7 +178,7 @@ export function NotificationTargetsPanel() {
 
   const full = data ? data.targets.length >= data.max : false;
   const input =
-    'mt-1 block w-full rounded-lg border border-slate-300 dark:border-lx-line-strong px-3 py-2 text-sm outline-none focus:border-sky-400 focus:ring-2 focus:ring-lx-accent-soft';
+    'mt-1 block w-full rounded-lg border border-slate-300 dark:border-lx-line-strong px-3 py-2 text-sm outline-none focus:border-lx-accent focus:ring-2 focus:ring-lx-accent-soft';
 
   return (
     <section
@@ -397,7 +397,7 @@ export function NotificationTargetsPanel() {
               type="submit"
               data-testid="target-submit"
               disabled={busy || full || !name.trim() || !url.trim() || chosen.length === 0}
-              className="rounded-lg bg-lx-accent px-4 py-2 text-sm font-semibold text-white disabled:opacity-40"
+              className="rounded-lg bg-lx-accent px-4 py-2 text-sm font-semibold text-lx-accent-ink disabled:opacity-40"
             >
               {busy ? t('notifications.targets.submitting') : t('notifications.targets.submit')}
             </button>

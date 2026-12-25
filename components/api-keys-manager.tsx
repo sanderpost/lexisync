@@ -124,7 +124,7 @@ export function ApiKeysManager({ projectId }: { projectId: string }) {
           </p>
           <a
             href={`/projects/${projectId}?tab=intelligence`}
-            className="mt-1 inline-block text-sm text-sky-700 dark:text-sky-300 hover:underline"
+            className="mt-1 inline-block text-sm text-lx-accent-text hover:underline"
             data-testid="intelligence-tab-link"
           >
             Need auto-translate policies or style guides? Open Intelligence tab →
@@ -145,7 +145,7 @@ export function ApiKeysManager({ projectId }: { projectId: string }) {
           <button
             data-testid="create-key-button"
             onClick={() => setCreateOpen(true)}
-            className="h-10 rounded-lg bg-sky-700 px-4 py-2 text-sm font-semibold text-white hover:bg-sky-600"
+            className="h-10 rounded-lg bg-lx-accent px-4 py-2 text-sm font-semibold text-lx-accent-ink hover:bg-lx-accent-hover"
           >
             {filtered.length === 0
               ? t('apiKeys.emptyCta', { defaultValue: 'Create your first key' })
@@ -182,7 +182,7 @@ export function ApiKeysManager({ projectId }: { projectId: string }) {
           <button
             data-testid="api-keys-empty-cta"
             onClick={() => setCreateOpen(true)}
-            className="mt-4 h-10 rounded-lg bg-sky-700 px-4 py-2 text-sm font-semibold text-white hover:bg-sky-600"
+            className="mt-4 h-10 rounded-lg bg-lx-accent px-4 py-2 text-sm font-semibold text-lx-accent-ink hover:bg-lx-accent-hover"
           >
             Create your first key
           </button>
@@ -312,7 +312,7 @@ export function ApiKeysManager({ projectId }: { projectId: string }) {
                       setSecret(null);
                       setCreateOpen(false);
                     }}
-                    className="rounded-lg bg-sky-700 px-4 py-2 text-sm font-semibold text-white hover:bg-sky-600"
+                    className="rounded-lg bg-lx-accent px-4 py-2 text-sm font-semibold text-lx-accent-ink hover:bg-lx-accent-hover"
                   >
                     {t('apiKeys.secret.done', { defaultValue: 'Done' })}
                   </button>
@@ -365,7 +365,7 @@ export function ApiKeysManager({ projectId }: { projectId: string }) {
                     <button
                       type="button"
                       onClick={() => setScopes([...SCOPES])}
-                      className="mt-2 text-xs text-sky-700 dark:text-sky-300 hover:underline"
+                      className="mt-2 text-xs text-lx-accent-text hover:underline"
                     >
                       {t('apiKeys.dialog.selectAll', { defaultValue: 'Select all' })}
                     </button>
@@ -380,7 +380,7 @@ export function ApiKeysManager({ projectId }: { projectId: string }) {
                           key={p}
                           data-testid="expiration-preset"
                           onClick={() => setExpiration(p)}
-                          className={`rounded-lg border px-3 py-1.5 text-xs ${expiration === p ? 'border-sky-500 bg-sky-50 dark:bg-sky-950/40 text-sky-700 dark:text-sky-300' : 'border-slate-200 dark:border-lx-line text-slate-600 dark:text-slate-300'}`}
+                          className={`rounded-lg border px-3 py-1.5 text-xs ${expiration === p ? 'border-sky-500 bg-sky-50 dark:bg-sky-950/40 text-lx-accent-text' : 'border-slate-200 dark:border-lx-line text-slate-600 dark:text-slate-300'}`}
                         >
                           {p === 'never'
                             ? t('apiKeys.never', { defaultValue: 'Never' })
@@ -422,7 +422,7 @@ export function ApiKeysManager({ projectId }: { projectId: string }) {
                   <button
                     onClick={createKey}
                     disabled={!name.trim() || scopes.length === 0 || busy}
-                    className="rounded-lg bg-sky-700 px-4 py-2 text-sm font-semibold text-white hover:bg-sky-600 disabled:opacity-40"
+                    className="rounded-lg bg-lx-accent px-4 py-2 text-sm font-semibold text-lx-accent-ink hover:bg-lx-accent-hover disabled:opacity-40"
                   >
                     {t('apiKeys.dialog.submit', { defaultValue: 'Create key' })}
                   </button>

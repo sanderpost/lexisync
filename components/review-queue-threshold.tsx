@@ -85,14 +85,14 @@ export function ReviewQueueThreshold({
               setText(e.target.value);
               setFeedback('');
             }}
-            className="mt-1 block w-40 rounded-lg border border-slate-300 dark:border-lx-line-strong px-3 py-2 text-sm outline-none focus:border-sky-400 focus:ring-2 focus:ring-lx-accent-soft"
+            className="mt-1 block w-40 rounded-lg border border-slate-300 dark:border-lx-line-strong px-3 py-2 text-sm outline-none focus:border-lx-accent focus:ring-2 focus:ring-lx-accent-soft"
           />
         </label>
         <button
           type="button"
           disabled={!dirty || busy}
           onClick={save}
-          className="rounded-lg bg-lx-accent px-4 py-2 text-sm font-semibold text-white disabled:opacity-40"
+          className="rounded-lg bg-lx-accent px-4 py-2 text-sm font-semibold text-lx-accent-ink disabled:opacity-40"
         >
           {busy ? t('notifications.threshold.saving') : t('notifications.threshold.save')}
         </button>

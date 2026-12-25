@@ -817,4 +817,12 @@ export const nl: AuthCopy = {
     groupPreferences: 'Voorkeuren',
     groupDanger: 'Gevaar',
   },
+  accent: {
+    heading: 'Accentkleur',
+    lavender: 'Lavendel',
+    emerald: 'Smaragd',
+    amber: 'Amber',
+    blue: 'Blauw',
+    monochrome: 'Monochroom',
+  },
 };
