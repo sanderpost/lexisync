@@ -1131,7 +1131,7 @@ function GroupRow({
       data-testid="namespace-group"
       data-namespace={item.name}
       onFocus={onFocusRow}
-      className="flex items-center gap-2 border-b border-lx-line bg-slate-100 px-2 text-xs font-medium text-slate-700 outline-none focus:ring-2 focus:ring-inset focus:ring-sky-500 dark:bg-lx-surface-subtle dark:text-slate-200"
+      className="flex items-center gap-2 border-b border-lx-line bg-slate-100 px-2 text-xs font-medium text-slate-700 outline-none focus:ring-2 focus:ring-inset focus:ring-lx-accent dark:bg-lx-surface-subtle dark:text-slate-200"
       style={{ height: GROUP_HEIGHT }}
     >
       <div role="gridcell" aria-colindex={1} aria-colspan={2} className="flex items-center gap-2">
@@ -1436,7 +1436,7 @@ const LanguageRow = memo(function LanguageRow({
         if (e.target === e.currentTarget) onFocusRow(row.lang);
       }}
       onDoubleClick={() => onStartEdit(row.lang)}
-      className={`border-l-[3px] ${failed ? 'border-l-rose-600' : STRIP[status]} px-3 ${pad} outline-none focus:ring-2 focus:ring-inset focus:ring-sky-500 ${
+      className={`border-l-[3px] ${failed ? 'border-l-rose-600' : STRIP[status]} px-3 ${pad} outline-none focus:ring-2 focus:ring-inset focus:ring-lx-accent ${
         failed
           ? 'bg-rose-50 dark:bg-rose-950/40'
           : selected

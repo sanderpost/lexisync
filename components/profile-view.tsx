@@ -4,6 +4,7 @@ import { useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { LogOut, Monitor, Moon, Sun } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
+import { AccentPicker } from '@/components/accent-picker';
 import {
   THEME_CHANGE_EVENT,
   THEME_STORAGE_KEY,
@@ -125,7 +126,7 @@ export function ProfileView({
                 onClick={() => handleThemeChange(value)}
                 className={`inline-flex items-center gap-1.5 rounded-md px-3 py-1.5 text-xs font-medium transition-colors ${
                   selected
-                    ? 'bg-lx-accent text-white shadow-sm'
+                    ? 'bg-lx-accent text-lx-accent-ink shadow-sm'
                     : 'text-slate-600 hover:bg-white hover:text-lx-ink dark:text-slate-300 dark:hover:bg-lx-surface-hover'
                 }`}
               >
@@ -134,6 +135,9 @@ export function ProfileView({
               </button>
             );
           })}
+        </div>
+        <div className="pt-1">
+          <AccentPicker testIdPrefix="accent-option" />
         </div>
       </section>
 

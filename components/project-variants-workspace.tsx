@@ -55,7 +55,7 @@ const INPUT =
   'w-full min-w-0 rounded-lg border border-lx-line bg-white px-3 py-2 text-sm text-lx-ink dark:bg-lx-canvas';
 const LABEL = 'mb-1 block text-xs font-medium text-slate-700 dark:text-slate-300';
 const BTN_PRIMARY =
-  'rounded-lg bg-lx-accent px-3.5 py-2 text-sm font-medium text-white hover:opacity-95 disabled:opacity-50';
+  'rounded-lg bg-lx-accent px-3.5 py-2 text-sm font-medium text-lx-accent-ink hover:opacity-95 disabled:opacity-50';
 const BTN_SECONDARY =
   'rounded-lg border border-lx-line px-3 py-2 text-sm text-slate-700 hover:bg-slate-50 disabled:opacity-50 dark:text-slate-200 dark:hover:bg-lx-surface-hover';
 const PILL =

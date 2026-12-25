@@ -360,7 +360,7 @@ export function SourceReleasesPanel({
                 setCreateOpen(true);
               }}
               data-testid="new-source-release-btn"
-              className="rounded-lg bg-indigo-600 px-3.5 py-1.5 text-sm font-medium text-white hover:bg-indigo-700 disabled:opacity-50"
+              className="rounded-lg bg-lx-accent px-3.5 py-1.5 text-sm font-medium text-lx-accent-ink hover:bg-lx-accent-hover disabled:opacity-50"
             >
               {t('sourceReleases.newRelease')}
             </button>
@@ -390,7 +390,7 @@ export function SourceReleasesPanel({
                 setCreateErr('');
                 setCreateOpen(true);
               }}
-              className="mt-4 rounded-lg bg-indigo-600 px-4 py-2 text-sm font-medium text-white hover:bg-indigo-700 disabled:opacity-50"
+              className="mt-4 rounded-lg bg-lx-accent px-4 py-2 text-sm font-medium text-lx-accent-ink hover:bg-lx-accent-hover disabled:opacity-50"
             >
               {t('sourceReleases.newRelease')}
             </button>
@@ -487,7 +487,7 @@ export function SourceReleasesPanel({
                             type="button"
                             disabled={busy}
                             onClick={() => void handlePublishRelease(r.name)}
-                            className="rounded-lg bg-indigo-600 px-2.5 py-1 text-xs font-medium text-white hover:bg-indigo-700 disabled:opacity-50"
+                            className="rounded-lg bg-lx-accent px-2.5 py-1 text-xs font-medium text-lx-accent-ink hover:bg-lx-accent-hover disabled:opacity-50"
                           >
                             {isPublishing
                               ? t('sourceReleases.publishing')
@@ -550,7 +550,7 @@ export function SourceReleasesPanel({
                   value={newName}
                   onChange={(e) => setNewName(e.target.value)}
                   placeholder={t('sourceReleases.createNamePlaceholder')}
-                  className="mt-1 w-full rounded-lg border border-lx-line bg-lx-canvas px-3 py-2 font-mono text-sm text-lx-ink focus:border-indigo-500 focus:outline-none"
+                  className="mt-1 w-full rounded-lg border border-lx-line bg-lx-canvas px-3 py-2 font-mono text-sm text-lx-ink focus:border-lx-accent focus:outline-none"
                 />
                 <p className="mt-1 text-xs text-lx-ink-muted">
                   {t('sourceReleases.createNameHint')}
@@ -564,7 +564,7 @@ export function SourceReleasesPanel({
                 <select
                   value={newBasedOn}
                   onChange={(e) => setNewBasedOn(e.target.value)}
-                  className="mt-1 w-full rounded-lg border border-lx-line bg-lx-canvas px-3 py-2 text-sm text-lx-ink focus:border-indigo-500 focus:outline-none"
+                  className="mt-1 w-full rounded-lg border border-lx-line bg-lx-canvas px-3 py-2 text-sm text-lx-ink focus:border-lx-accent focus:outline-none"
                 >
                   <option value="">{t('sourceReleases.createBasedOnNone')}</option>
                   {releases.map((r) => (
@@ -608,7 +608,7 @@ export function SourceReleasesPanel({
                 <button
                   type="submit"
                   disabled={creating || !newName.trim()}
-                  className="rounded-lg bg-indigo-600 px-3.5 py-1.5 text-sm font-medium text-white hover:bg-indigo-700 disabled:opacity-50"
+                  className="rounded-lg bg-lx-accent px-3.5 py-1.5 text-sm font-medium text-lx-accent-ink hover:bg-lx-accent-hover disabled:opacity-50"
                 >
                   {creating ? t('sourceReleases.creating') : t('sourceReleases.createSubmit')}
                 </button>
@@ -651,7 +651,7 @@ export function SourceReleasesPanel({
                 type="button"
                 disabled={freezing}
                 onClick={() => void handleConfirmFreeze()}
-                className="rounded-lg bg-sky-600 px-3.5 py-1.5 text-sm font-medium text-white hover:bg-sky-700 disabled:opacity-50"
+                className="rounded-lg bg-lx-accent px-3.5 py-1.5 text-sm font-medium text-lx-accent-ink hover:bg-lx-accent-hover disabled:opacity-50"
               >
                 {freezing ? t('sourceReleases.freezing') : t('sourceReleases.freezeConfirm')}
               </button>
@@ -684,7 +684,7 @@ export function SourceReleasesPanel({
                     type="button"
                     disabled={busy}
                     onClick={() => void handlePublishRelease(pinsTarget.name)}
-                    className="rounded-lg bg-indigo-600 px-3 py-1.5 text-xs font-medium text-white hover:bg-indigo-700 disabled:opacity-50"
+                    className="rounded-lg bg-lx-accent px-3 py-1.5 text-xs font-medium text-lx-accent-ink hover:bg-lx-accent-hover disabled:opacity-50"
                   >
                     {publishingName === pinsTarget.name
                       ? t('sourceReleases.publishing')
@@ -707,12 +707,12 @@ export function SourceReleasesPanel({
                 value={pinsSearch}
                 onChange={(e) => setPinsSearch(e.target.value)}
                 placeholder={t('sourceReleases.pinsSearchPlaceholder')}
-                className="min-w-[14rem] flex-1 rounded-lg border border-lx-line bg-white px-3 py-1.5 text-sm text-lx-ink focus:border-indigo-500 focus:outline-none dark:bg-lx-surface"
+                className="min-w-[14rem] flex-1 rounded-lg border border-lx-line bg-white px-3 py-1.5 text-sm text-lx-ink focus:border-lx-accent focus:outline-none dark:bg-lx-surface"
               />
               <select
                 value={pinsLang}
                 onChange={(e) => setPinsLang(e.target.value)}
-                className="rounded-lg border border-lx-line bg-white px-3 py-1.5 text-sm text-lx-ink focus:border-indigo-500 focus:outline-none dark:bg-lx-surface"
+                className="rounded-lg border border-lx-line bg-white px-3 py-1.5 text-sm text-lx-ink focus:border-lx-accent focus:outline-none dark:bg-lx-surface"
               >
                 <option value="">{t('sourceReleases.pinsAllLanguages')}</option>
                 {languages.map((code) => (
@@ -774,7 +774,7 @@ export function SourceReleasesPanel({
                                 type="button"
                                 disabled={!dirty || saving}
                                 onClick={() => void handleSavePin(p)}
-                                className="rounded-md bg-indigo-600 px-2.5 py-1 text-xs font-medium text-white hover:bg-indigo-700 disabled:opacity-40"
+                                className="rounded-md bg-lx-accent px-2.5 py-1 text-xs font-medium text-lx-accent-ink hover:bg-lx-accent-hover disabled:opacity-40"
                               >
                                 {saving
                                   ? t('sourceReleases.pinsSaving')
@@ -790,7 +790,7 @@ export function SourceReleasesPanel({
                           onChange={(e) =>
                             setDraftValues((prev) => ({ ...prev, [rowKey]: e.target.value }))
                           }
-                          className="w-full rounded-md border border-lx-line bg-white px-2.5 py-1.5 text-sm text-lx-ink focus:border-indigo-500 focus:outline-none dark:bg-lx-surface"
+                          className="w-full rounded-md border border-lx-line bg-white px-2.5 py-1.5 text-sm text-lx-ink focus:border-lx-accent focus:outline-none dark:bg-lx-surface"
                         />
                         {rowErr && (
                           <p className="mt-1 text-xs text-red-600 dark:text-red-300">{rowErr}</p>

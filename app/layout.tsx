@@ -4,7 +4,7 @@ import { connection } from 'next/server';
 import './globals.css';
 import { I18nInit } from '@/components/i18n-provider';
 import { ThemeSync } from '@/components/theme-sync';
-import { THEME_INIT_SCRIPT } from '@/lib/theme';
+import { ACCENT_INIT_SCRIPT, THEME_INIT_SCRIPT } from '@/lib/theme';
 
 const SITE = (process.env.NEXT_PUBLIC_APP_URL || 'http://localhost:3000').replace(/\/$/, '');
 
@@ -65,7 +65,10 @@ export default async function RootLayout({ children }: { children: React.ReactNo
   return (
     <html lang="en" suppressHydrationWarning>
       <head>
-        <script nonce={nonce} dangerouslySetInnerHTML={{ __html: THEME_INIT_SCRIPT }} />
+        <script
+          nonce={nonce}
+          dangerouslySetInnerHTML={{ __html: THEME_INIT_SCRIPT + ACCENT_INIT_SCRIPT }}
+        />
       </head>
       <body className="antialiased min-h-screen bg-lx-canvas text-lx-ink">
         <ThemeSync />

@@ -253,7 +253,7 @@ export function PublishDialog({
                 type="button"
                 data-testid="publish-dialog-done"
                 onClick={onClose}
-                className="rounded-md bg-lx-accent px-3.5 py-1.5 text-xs font-medium text-white hover:opacity-95"
+                className="rounded-md bg-lx-accent px-3.5 py-1.5 text-xs font-medium text-lx-accent-ink hover:opacity-95"
               >
                 {t('publishDialog.done')}
               </button>
@@ -331,7 +331,7 @@ export function PublishDialog({
                 onClick={() => void handlePublish()}
                 disabled={publishing}
                 aria-busy={publishing}
-                className="rounded-md bg-lx-accent px-3.5 py-1.5 text-xs font-medium text-white hover:opacity-95 disabled:opacity-50"
+                className="rounded-md bg-lx-accent px-3.5 py-1.5 text-xs font-medium text-lx-accent-ink hover:opacity-95 disabled:opacity-50"
               >
                 {publishing ? t('publishing') : t('publish')}
               </button>

@@ -30,6 +30,7 @@ import {
   User,
   X,
 } from 'lucide-react';
+import { AccentPicker } from '@/components/accent-picker';
 import { CommandPalette } from '@/components/command-palette';
 import { LanguageSwitcher } from '@/components/i18n-provider';
 import { NotificationBell } from '@/components/notification-bell';
@@ -288,7 +289,7 @@ export function DashboardShell({
                   onClick={() => setDrawerOpen(false)}
                   className="flex items-center gap-2.5"
                 >
-                  <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-lx-accent text-xs font-bold tracking-tight text-white">
+                  <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-lx-accent text-xs font-bold tracking-tight text-lx-accent-ink">
                     LX
                   </span>
                   <span className="truncate text-sm font-semibold text-lx-ink">LexiSync</span>
@@ -313,7 +314,7 @@ export function DashboardShell({
                   data-testid="drawer-nav-dashboard"
                   className={`flex items-center gap-3 rounded-lg px-2.5 py-2 text-sm font-medium transition-colors ${
                     dashboardActive
-                      ? 'bg-lx-accent-soft text-lx-accent-ink'
+                      ? 'bg-lx-accent-soft text-lx-accent-text'
                       : 'text-lx-ink hover:bg-slate-100 dark:hover:bg-lx-surface-hover'
                   }`}
                 >
@@ -330,7 +331,7 @@ export function DashboardShell({
                   data-testid="drawer-nav-tasks"
                   className={`flex items-center gap-3 rounded-lg px-2.5 py-2 text-sm font-medium transition-colors ${
                     tasksActive
-                      ? 'bg-lx-accent-soft text-lx-accent-ink'
+                      ? 'bg-lx-accent-soft text-lx-accent-text'
                       : 'text-lx-ink hover:bg-slate-100 dark:hover:bg-lx-surface-hover'
                   }`}
                 >
@@ -378,7 +379,7 @@ export function DashboardShell({
                       defaultValue: 'Filter projects',
                     })}
                     data-testid="drawer-project-search"
-                    className="w-full rounded-lg border border-lx-line bg-slate-50 py-1.5 pl-8 pr-2.5 text-sm text-lx-ink placeholder:text-lx-ink-muted focus:border-lx-accent focus:outline-none focus:ring-2 focus:ring-sky-500/20 dark:bg-lx-surface-subtle"
+                    className="w-full rounded-lg border border-lx-line bg-slate-50 py-1.5 pl-8 pr-2.5 text-sm text-lx-ink placeholder:text-lx-ink-muted focus:border-lx-accent focus:outline-none focus:ring-2 focus:ring-lx-accent dark:bg-lx-surface-subtle"
                   />
                 </div>
                 <ul
@@ -410,7 +411,7 @@ export function DashboardShell({
                             data-testid={`drawer-project-${project.id}`}
                             className={`flex items-center gap-2 rounded-lg px-2.5 py-1.5 text-sm transition-colors ${
                               active
-                                ? 'bg-lx-accent-soft font-medium text-lx-accent-ink'
+                                ? 'bg-lx-accent-soft font-medium text-lx-accent-text'
                                 : 'text-lx-ink hover:bg-slate-100 dark:hover:bg-lx-surface-hover'
                             }`}
                           >
@@ -481,7 +482,7 @@ export function DashboardShell({
             href="/"
             data-testid="top-bar-logo"
             title="LexiSync"
-            className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-lx-accent text-xs font-bold tracking-tight text-white transition-colors hover:bg-lx-accent-hover"
+            className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-lx-accent text-xs font-bold tracking-tight text-lx-accent-ink transition-colors hover:bg-lx-accent-hover"
           >
             LX
           </Link>
@@ -542,7 +543,7 @@ export function DashboardShell({
             aria-current={projectsActive ? 'page' : undefined}
             className={`hidden h-9 w-9 shrink-0 items-center justify-center rounded-lg border transition-colors sm:inline-flex ${
               projectsActive
-                ? 'border-lx-line-strong bg-lx-accent-soft text-lx-accent-ink'
+                ? 'border-lx-line-strong bg-lx-accent-soft text-lx-accent-text'
                 : 'border-transparent text-lx-ink-muted hover:bg-slate-100 hover:text-lx-ink dark:hover:bg-lx-surface-hover'
             }`}
           >
@@ -557,7 +558,7 @@ export function DashboardShell({
             aria-current={tasksActive ? 'page' : undefined}
             className={`hidden h-9 w-9 shrink-0 items-center justify-center rounded-lg border transition-colors sm:inline-flex ${
               tasksActive
-                ? 'border-lx-line-strong bg-lx-accent-soft text-lx-accent-ink'
+                ? 'border-lx-line-strong bg-lx-accent-soft text-lx-accent-text'
                 : 'border-transparent text-lx-ink-muted hover:bg-slate-100 hover:text-lx-ink dark:hover:bg-lx-surface-hover'
             }`}
           >
@@ -665,6 +666,8 @@ export function DashboardShell({
                       })}
                     </div>
                   </div>
+
+                  <AccentPicker testIdPrefix="profile-menu-accent" />
 
                   <div className="flex items-center justify-between gap-3">
                     <span className="text-xs font-medium text-lx-ink-muted">

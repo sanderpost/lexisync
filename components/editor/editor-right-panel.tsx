@@ -65,7 +65,7 @@ export function EditorRightPanel({
             onClick={() => setTab(id)}
             className={`-mb-px border-b-2 px-2 py-1.5 text-xs font-medium ${
               tab === id
-                ? 'border-lx-accent text-lx-accent-ink'
+                ? 'border-lx-accent text-lx-accent-text'
                 : 'border-transparent text-slate-500 hover:text-slate-800 dark:text-slate-400 dark:hover:text-slate-200'
             }`}
           >

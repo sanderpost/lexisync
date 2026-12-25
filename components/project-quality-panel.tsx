@@ -475,7 +475,7 @@ export function ProjectQualityPanel({
             type="button"
             disabled={busy}
             onClick={() => void runCheck()}
-            className="rounded-lg bg-lx-accent px-3 py-2 text-sm font-medium text-white disabled:opacity-40"
+            className="rounded-lg bg-lx-accent px-3 py-2 text-sm font-medium text-lx-accent-ink disabled:opacity-40"
           >
             {busy
               ? t('quality.running', { defaultValue: 'Running…' })
@@ -945,7 +945,7 @@ export function ProjectQualityPanel({
               type="button"
               disabled={busy}
               onClick={() => void runDiff()}
-              className="rounded-lg bg-lx-accent hover:bg-lx-accent-hover px-4 py-2 text-sm font-medium text-white disabled:opacity-40"
+              className="rounded-lg bg-lx-accent hover:bg-lx-accent-hover px-4 py-2 text-sm font-medium text-lx-accent-ink disabled:opacity-40"
             >
               {t('quality.runDiff', { defaultValue: 'Diff' })}
             </button>
@@ -1128,7 +1128,7 @@ export function ProjectQualityPanel({
             type="button"
             disabled={busy || !configDirty}
             onClick={() => void saveConfig()}
-            className="rounded-lg bg-lx-accent px-4 py-2 text-sm font-medium text-white disabled:opacity-40"
+            className="rounded-lg bg-lx-accent px-4 py-2 text-sm font-medium text-lx-accent-ink disabled:opacity-40"
           >
             {t('quality.savePolicy', { defaultValue: 'Save policy' })}
           </button>

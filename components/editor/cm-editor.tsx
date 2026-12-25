@@ -221,7 +221,7 @@ export default function CmEditor({
     <div
       ref={host}
       data-testid="row-editor"
-      className="rounded border border-sky-400 focus-within:ring-1 focus-within:ring-sky-400 dark:border-sky-500 dark:focus-within:ring-sky-500"
+      className="rounded border border-sky-400 focus-within:ring-1 focus-within:ring-lx-accent dark:border-sky-500 dark:focus-within:ring-lx-accent"
     />
   );
 }

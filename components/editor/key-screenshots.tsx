@@ -258,7 +258,7 @@ export function KeyScreenshots({ projectId, keyId }: { projectId: string; keyId:
         setOver(false);
         void take(e.dataTransfer.files);
       }}
-      className={`rounded border border-dashed p-2 outline-none focus:ring-1 focus:ring-lx-accent ${over ? 'border-lx-accent bg-indigo-50 dark:bg-indigo-950/40' : 'border-lx-line'}`}
+      className={`rounded border border-dashed p-2 outline-none focus:ring-1 focus:ring-lx-accent ${over ? 'border-lx-accent bg-lx-accent-soft' : 'border-lx-line'}`}
     >
       <h3 className="text-xs text-slate-500 dark:text-slate-400" title={t('shotsHint')}>
         {t('shots')}

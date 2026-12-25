@@ -140,7 +140,7 @@ export function LanguageMultiSelect({
             data-testid="language-clear-all"
             type="button"
             onClick={() => onChange([])}
-            className="text-lx-accent-ink hover:underline"
+            className="text-lx-accent-text hover:underline"
           >
             Clear all
           </button>
@@ -182,7 +182,7 @@ export function LanguageMultiSelect({
                     {lang.nativeName && lang.nativeName !== lang.name && (
                       <span className="text-lx-ink-muted">({lang.nativeName})</span>
                     )}
-                    {isSelected && <span className="ml-auto text-lx-accent-ink">✓</span>}
+                    {isSelected && <span className="ml-auto text-lx-accent-text">✓</span>}
                   </button>
                 );
               })}

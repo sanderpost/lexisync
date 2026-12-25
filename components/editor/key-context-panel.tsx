@@ -172,7 +172,7 @@ export function KeyContextPanel({
                       data-testid="ctx-reveal"
                       title={t('ctxRevealHint')}
                       onClick={() => onReveal?.(o.code)}
-                      className="text-lx-accent-ink hover:underline"
+                      className="text-lx-accent-text hover:underline"
                     >
                       {t('ctxReveal')}
                     </button>
@@ -227,7 +227,7 @@ export function KeyContextPanel({
             type="submit"
             data-testid="ctx-save"
             disabled={state === 'saving'}
-            className="rounded bg-lx-accent px-2 py-1 text-xs text-white disabled:opacity-50"
+            className="rounded bg-lx-accent px-2 py-1 text-xs text-lx-accent-ink disabled:opacity-50"
           >
             {t('ctxSave')}
           </button>

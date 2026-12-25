@@ -258,7 +258,7 @@ export function AdminPanel({
     return (
       <div className="p-4 sm:p-6 lg:p-8">
         <p className="mb-4 text-red-600 dark:text-red-300">{error}</p>
-        <Link href="/dashboard" className="text-sm text-sky-700 dark:text-sky-300">
+        <Link href="/dashboard" className="text-sm text-lx-accent-text">
           ← Dashboard
         </Link>
       </div>
@@ -486,7 +486,7 @@ export function AdminPanel({
   return (
     <div className="mx-auto w-full max-w-6xl p-4 sm:p-6 lg:p-8">
       <div className="mb-6">
-        <Link href="/dashboard" className="text-sm text-sky-700 dark:text-sky-300">
+        <Link href="/dashboard" className="text-sm text-lx-accent-text">
           ← {t('admin.backToDashboard', { defaultValue: 'Dashboard' })}
         </Link>
         <h1 className="mt-2 text-2xl font-bold text-slate-900 dark:text-lx-ink sm:text-3xl">
@@ -528,7 +528,7 @@ export function AdminPanel({
             }}
             className={`-mb-px shrink-0 px-3 py-2 text-sm font-medium border-b-2 sm:px-4 ${
               tab === id
-                ? 'border-sky-600 text-sky-700 dark:text-sky-300'
+                ? 'border-sky-600 text-lx-accent-text'
                 : 'border-transparent text-slate-600 dark:text-slate-300 hover:text-slate-800 dark:hover:text-lx-ink'
             }`}
           >
@@ -665,7 +665,7 @@ export function AdminPanel({
               type="button"
               disabled={createUserBusy || !createUserEmail || createUserPassword.length < 8}
               onClick={() => void createLocalUser()}
-              className="mt-3 rounded-lg bg-sky-700 px-3 py-1.5 text-sm font-medium text-white disabled:opacity-40"
+              className="mt-3 rounded-lg bg-lx-accent px-3 py-1.5 text-sm font-medium text-lx-accent-ink disabled:opacity-40"
             >
               {createUserBusy
                 ? t('admin.users.creating', { defaultValue: 'Creating…' })
@@ -774,7 +774,7 @@ export function AdminPanel({
                             data-testid="admin-reset-link"
                             disabled={busy !== null}
                             onClick={() => void makeResetLink(u.id, u.email)}
-                            className="rounded border border-sky-200 dark:border-sky-800/60 bg-sky-50 dark:bg-sky-950/40 px-2 py-1 text-xs text-sky-800 dark:text-sky-300 disabled:opacity-40"
+                            className="rounded border border-sky-200 dark:border-sky-800/60 bg-sky-50 dark:bg-sky-950/40 px-2 py-1 text-xs text-lx-accent-text disabled:opacity-40"
                           >
                             {t('admin.users.resetLink', { defaultValue: 'Resetlink' })}
                           </button>
@@ -1012,7 +1012,7 @@ export function AdminPanel({
                   type="button"
                   disabled={aiBusy}
                   onClick={() => void saveAiSettings()}
-                  className="rounded-lg bg-sky-700 px-4 py-2 text-sm font-semibold text-white hover:bg-sky-600 disabled:opacity-50"
+                  className="rounded-lg bg-lx-accent px-4 py-2 text-sm font-semibold text-lx-accent-ink hover:bg-lx-accent-hover disabled:opacity-50"
                 >
                   {aiBusy
                     ? t('admin.ai.saving', { defaultValue: 'Saving…' })
@@ -1117,7 +1117,7 @@ export function AdminPanel({
               type="button"
               disabled={mtBusy}
               onClick={() => void saveMtProviders()}
-              className="rounded-lg bg-sky-700 px-4 py-2 text-sm font-semibold text-white hover:bg-sky-600 disabled:opacity-50"
+              className="rounded-lg bg-lx-accent px-4 py-2 text-sm font-semibold text-lx-accent-ink hover:bg-lx-accent-hover disabled:opacity-50"
             >
               {mtBusy ? ta('mt.saving') : ta('mt.save')}
             </button>
@@ -1269,7 +1269,7 @@ export function AdminPanel({
                   type="button"
                   disabled={smtpBusy}
                   onClick={() => void saveSmtpSettings()}
-                  className="rounded-lg bg-sky-700 px-4 py-2 text-sm font-semibold text-white hover:bg-sky-600 disabled:opacity-50"
+                  className="rounded-lg bg-lx-accent px-4 py-2 text-sm font-semibold text-lx-accent-ink hover:bg-lx-accent-hover disabled:opacity-50"
                 >
                   {smtpBusy ? ta('adminSmtp.saving') : ta('adminSmtp.save')}
                 </button>

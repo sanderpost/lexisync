@@ -85,7 +85,7 @@ export default function HomePage() {
       <main className="relative z-10 mx-auto max-w-6xl px-4 pb-20 pt-10 sm:px-6 sm:pb-28 sm:pt-16">
         <div className="grid items-end gap-12 lg:grid-cols-12 lg:gap-10">
           <div className="lg:col-span-7">
-            <p className="mb-4 font-mono text-[11px] uppercase tracking-[0.22em] text-sky-700 dark:text-sky-300 sm:text-xs">
+            <p className="mb-4 font-mono text-[11px] uppercase tracking-[0.22em] text-lx-accent-text sm:text-xs">
               {t('eyebrow', { defaultValue: 'Translation ops for product teams' })}
             </p>
             <h1 className="max-w-xl text-[2.35rem] font-semibold leading-[1.08] tracking-tight text-slate-900 dark:text-lx-ink sm:text-5xl md:text-[3.35rem]">
@@ -172,7 +172,7 @@ export default function HomePage() {
           <div className="grid gap-8 sm:grid-cols-2 lg:grid-cols-4">
             {features.map((f) => (
               <div key={f.n} className="min-w-0">
-                <p className="font-mono text-xs text-sky-700 dark:text-sky-300">{f.n}</p>
+                <p className="font-mono text-xs text-lx-accent-text">{f.n}</p>
                 <h3 className="mt-2 text-base font-semibold tracking-tight text-slate-900 dark:text-lx-ink">
                   {f.title}
                 </h3>

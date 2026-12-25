@@ -55,7 +55,7 @@ export default function ForgotPasswordPage() {
               type="submit"
               data-testid="forgot-submit"
               disabled={busy}
-              className="w-full rounded-xl bg-lx-accent px-4 py-3 text-sm font-semibold text-white hover:bg-lx-accent-hover disabled:opacity-50"
+              className="w-full rounded-xl bg-lx-accent px-4 py-3 text-sm font-semibold text-lx-accent-ink hover:bg-lx-accent-hover disabled:opacity-50"
             >
               {busy ? t('working') : t('forgot.submit')}
             </button>
@@ -64,7 +64,7 @@ export default function ForgotPasswordPage() {
         <p className="mt-4 text-xs text-lx-ink-muted">{t('forgot.noEmail')}</p>
         <Link
           href="/login"
-          className="mt-2 inline-block text-xs text-lx-accent-ink hover:underline"
+          className="mt-2 inline-block text-xs text-lx-accent-text hover:underline"
         >
           {t('forgot.back')}
         </Link>

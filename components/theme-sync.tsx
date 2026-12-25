@@ -1,15 +1,23 @@
 'use client';
 
 import { useEffect } from 'react';
-import { THEME_STORAGE_KEY, applyTheme, readThemePreference } from '@/lib/theme';
+import {
+  ACCENT_STORAGE_KEY,
+  THEME_STORAGE_KEY,
+  applyAccent,
+  applyTheme,
+  readAccentPreference,
+  readThemePreference,
+} from '@/lib/theme';
 
 /**
- * Keeps the .dark class on <html> synced when the user selects system
+ * Keeps the .dark class and data-accent on <html> synced when the user selects system
  * and their OS color scheme changes, or when the preference changes in another tab.
  */
 export function ThemeSync() {
   useEffect(() => {
     applyTheme(readThemePreference());
+    applyAccent(readAccentPreference());
 
     const mq =
       typeof window.matchMedia === 'function'
@@ -23,6 +31,9 @@ export function ThemeSync() {
     const onStorage = (e: StorageEvent) => {
       if (e.key === null || e.key === THEME_STORAGE_KEY) {
         applyTheme(readThemePreference());
+      }
+      if (e.key === null || e.key === ACCENT_STORAGE_KEY) {
+        applyAccent(readAccentPreference());
       }
     };
 

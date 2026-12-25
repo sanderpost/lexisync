@@ -44,7 +44,7 @@ export function EditorSidebar({
   const item = (active: boolean) =>
     `flex w-full items-center justify-between rounded px-2 py-1 text-left text-sm ${
       active
-        ? 'bg-lx-accent/10 font-medium text-lx-accent-ink dark:bg-sky-500/15'
+        ? 'bg-lx-accent-soft font-medium text-lx-accent-text'
         : 'text-slate-700 hover:bg-slate-100 dark:text-slate-200 dark:hover:bg-lx-surface-hover'
     }`;
   return (
@@ -205,7 +205,7 @@ export function EditorSidebar({
             <button
               type="button"
               data-testid="filter-clear"
-              className="mt-2 px-2 text-xs text-lx-accent-ink hover:underline"
+              className="mt-2 px-2 text-xs text-lx-accent-text hover:underline"
               onClick={() => onFiltersChange({ status: null, flags: [], lang: filters.lang })}
             >
               {t('filterClear')}

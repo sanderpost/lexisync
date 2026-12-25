@@ -122,7 +122,7 @@ export function KeyCommentsPanel({
                     type="button"
                     data-testid="comment-edit-save"
                     onClick={() => void saveEdit()}
-                    className="rounded bg-lx-accent px-2 py-0.5 text-xs text-white"
+                    className="rounded bg-lx-accent px-2 py-0.5 text-xs text-lx-accent-ink"
                   >
                     {t('commentsSave')}
                   </button>
@@ -136,7 +136,7 @@ export function KeyCommentsPanel({
                     type="button"
                     data-testid="comment-edit"
                     onClick={() => setEditing({ id: c.id, body: c.body })}
-                    className="text-lx-accent-ink hover:underline"
+                    className="text-lx-accent-text hover:underline"
                   >
                     {t('commentsEdit')}
                   </button>
@@ -145,7 +145,7 @@ export function KeyCommentsPanel({
                   type="button"
                   data-testid="comment-resolve"
                   onClick={() => void toggle(c)}
-                  className="text-lx-accent-ink hover:underline"
+                  className="text-lx-accent-text hover:underline"
                 >
                   {c.resolvedAt ? t('commentsReopen') : t('commentsResolve')}
                 </button>
@@ -203,7 +203,7 @@ export function KeyCommentsPanel({
             type="submit"
             data-testid="comment-post"
             disabled={busy || !draft.trim()}
-            className="rounded bg-lx-accent px-2 py-1 text-xs text-white disabled:opacity-50"
+            className="rounded bg-lx-accent px-2 py-1 text-xs text-lx-accent-ink disabled:opacity-50"
           >
             {t('commentsPost')}
           </button>

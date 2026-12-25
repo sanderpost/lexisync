@@ -185,7 +185,7 @@ export function ImportPanel({ projectId, canImport }: { projectId: string; canIm
         <button
           type="submit"
           disabled={!file || busy !== null}
-          className="rounded-lg bg-lx-accent px-4 py-2 text-sm font-semibold text-white disabled:opacity-40"
+          className="rounded-lg bg-lx-accent px-4 py-2 text-sm font-semibold text-lx-accent-ink disabled:opacity-40"
         >
           {busy === 'read' ? t('importFile.reading') : t('importFile.read')}
         </button>
@@ -348,7 +348,7 @@ export function ImportPanel({ projectId, canImport }: { projectId: string; canIm
               type="button"
               disabled={busy !== null}
               onClick={() => void apply()}
-              className="mt-4 rounded-lg bg-lx-accent px-4 py-2 text-sm font-semibold text-white disabled:opacity-40"
+              className="mt-4 rounded-lg bg-lx-accent px-4 py-2 text-sm font-semibold text-lx-accent-ink disabled:opacity-40"
             >
               {busy === 'apply' ? t('importFile.applying') : t('importFile.apply')}
             </button>

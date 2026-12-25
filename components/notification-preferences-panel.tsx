@@ -130,7 +130,7 @@ export function NotificationPreferencesPanel() {
                           type: t('notifications.types.' + type),
                           channel: t('notifications.channels.' + channel),
                         })}
-                        className="h-4 w-4 rounded border-slate-400 text-sky-700 dark:text-sky-300 focus:ring-sky-400"
+                        className="h-4 w-4 rounded border-slate-400 text-sky-700 dark:text-sky-300 focus:ring-lx-accent"
                         data-testid={'pref-' + type + '-' + channel}
                       />
                     </td>

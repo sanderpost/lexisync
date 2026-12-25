@@ -202,7 +202,7 @@ function ExchangeSection({
           type="button"
           onClick={() => void send('preview')}
           disabled={!file || busy !== null}
-          className="rounded-lg bg-lx-accent px-4 py-2 text-sm font-semibold text-white disabled:opacity-40"
+          className="rounded-lg bg-lx-accent px-4 py-2 text-sm font-semibold text-lx-accent-ink disabled:opacity-40"
           data-testid={`${id}-preview`}
         >
           {busy === 'preview' ? t('tmGlossary.previewing') : t('tmGlossary.preview')}
@@ -329,7 +329,7 @@ function ExchangeSection({
                 type="button"
                 onClick={() => void send('import')}
                 disabled={busy !== null}
-                className="rounded-lg bg-lx-accent px-4 py-2 text-sm font-semibold text-white disabled:opacity-40"
+                className="rounded-lg bg-lx-accent px-4 py-2 text-sm font-semibold text-lx-accent-ink disabled:opacity-40"
                 data-testid={`${id}-import`}
               >
                 {busy === 'import' ? t('tmGlossary.importing') : t('tmGlossary.import')}

@@ -291,7 +291,7 @@ export function ContentVariantGrid({
               onClick={() => setFilter(tab.key)}
               className={
                 filter === tab.key
-                  ? 'rounded-md bg-lx-accent px-2.5 py-1 font-medium text-white'
+                  ? 'rounded-md bg-lx-accent px-2.5 py-1 font-medium text-lx-accent-ink'
                   : 'rounded-md border border-lx-line px-2.5 py-1 text-slate-700 hover:bg-slate-50 dark:text-slate-200 dark:hover:bg-lx-surface-hover'
               }
             >
@@ -432,7 +432,7 @@ export function ContentVariantGrid({
                           type="button"
                           disabled={busy}
                           onClick={() => void saveOverride(row, currentValue, 'active')}
-                          className="rounded bg-lx-accent px-2.5 py-1 text-xs font-medium text-white disabled:opacity-50"
+                          className="rounded bg-lx-accent px-2.5 py-1 text-xs font-medium text-lx-accent-ink disabled:opacity-50"
                         >
                           {busy
                             ? t('contentVariants.actionSaving')

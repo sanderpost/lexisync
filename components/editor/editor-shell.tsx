@@ -1309,7 +1309,7 @@ function EditorWorkspace({ projectId, userId, access }: ShellProps) {
           )}
           <button
             type="button"
-            className="ml-auto text-sky-800 underline dark:text-sky-300"
+            className="ml-auto text-lx-accent-text underline"
             onClick={() => {
               setTaskId('');
               const url = new URL(window.location.href);
@@ -1376,7 +1376,7 @@ function EditorWorkspace({ projectId, userId, access }: ShellProps) {
                     type="button"
                     aria-label={t('progressTranslated', { lang: c, percent: tp })}
                     data-testid={`progress-translated-${c}`}
-                    className="tabular-nums hover:text-lx-accent-ink"
+                    className="tabular-nums hover:text-lx-accent-text"
                     onClick={() => setFilters({ status: 'untranslated', flags: [], lang: c })}
                   >
                     {tp}%
@@ -1386,7 +1386,7 @@ function EditorWorkspace({ projectId, userId, access }: ShellProps) {
                     type="button"
                     aria-label={t('progressReviewed', { lang: c, percent: r! })}
                     data-testid={`progress-reviewed-${c}`}
-                    className="tabular-nums text-emerald-700 hover:text-lx-accent-ink dark:text-emerald-400"
+                    className="tabular-nums text-emerald-700 hover:text-lx-accent-text dark:text-emerald-400"
                     onClick={() => setFilters({ status: 'needs_review', flags: [], lang: c })}
                   >
                     {r}%
@@ -1398,7 +1398,7 @@ function EditorWorkspace({ projectId, userId, access }: ShellProps) {
                         type="button"
                         aria-label={t('progressToReview', { lang: c, count: p.toReview })}
                         data-testid={`progress-to-review-${c}`}
-                        className="tabular-nums text-sky-800 hover:text-lx-accent-ink dark:text-sky-300"
+                        className="tabular-nums text-sky-800 hover:text-lx-accent-text dark:text-sky-300"
                         onClick={() => setFilters({ status: 'needs_review', flags: [], lang: c })}
                       >
                         {p.toReview}
@@ -1694,7 +1694,7 @@ function EditorWorkspace({ projectId, userId, access }: ShellProps) {
             <button
               type="button"
               data-testid="toast-undo"
-              className="font-medium text-sky-300 hover:underline"
+              className="font-medium text-lx-accent-text hover:underline"
               onClick={() => {
                 setToast(null);
                 void undoLast();
@@ -1756,7 +1756,7 @@ function EditorWorkspace({ projectId, userId, access }: ShellProps) {
               <button
                 type="button"
                 data-testid="job-cancel"
-                className="text-sky-700 hover:underline dark:text-sky-300"
+                className="text-lx-accent-text hover:underline"
                 onClick={() => void translateJob.cancel()}
               >
                 {t('jobCancel')}

@@ -87,7 +87,7 @@ export function EditorTopBar({
                   ? publishCountsText(t, publishCounts.published, publishCounts.draft)
                   : undefined
               }
-              className="h-7 shrink-0 whitespace-nowrap rounded bg-lx-accent px-3 font-medium text-white disabled:opacity-50"
+              className="h-7 shrink-0 whitespace-nowrap rounded bg-lx-accent px-3 font-medium text-lx-accent-ink disabled:opacity-50"
             >
               {publishing ? t('publishing') : t('publish')}
             </button>

@@ -181,7 +181,7 @@ export function OnboardingWizard({ step }: { step: number }) {
               disabled={!orgName.trim() || loading}
               onClick={createOrg}
               aria-disabled={!orgName.trim() || loading}
-              className="bg-lx-accent text-white px-6 py-3 rounded-lg font-medium disabled:opacity-50"
+              className="bg-lx-accent text-lx-accent-ink px-6 py-3 rounded-lg font-medium disabled:opacity-50"
             >
               {loading ? 'Saving…' : 'Continue'}
             </button>
@@ -199,7 +199,7 @@ export function OnboardingWizard({ step }: { step: number }) {
             <button
               onClick={continueFromOverview}
               disabled={loading}
-              className="bg-lx-accent text-white px-6 py-3 rounded-lg font-medium disabled:opacity-50"
+              className="bg-lx-accent text-lx-accent-ink px-6 py-3 rounded-lg font-medium disabled:opacity-50"
             >
               {loading ? 'Continuing…' : 'Create a project'}
             </button>
@@ -235,7 +235,7 @@ export function OnboardingWizard({ step }: { step: number }) {
             <button
               disabled={loading}
               onClick={createProject}
-              className="bg-lx-accent text-white px-6 py-3 rounded-lg font-medium disabled:opacity-50"
+              className="bg-lx-accent text-lx-accent-ink px-6 py-3 rounded-lg font-medium disabled:opacity-50"
             >
               {loading ? 'Saving…' : 'Continue'}
             </button>
@@ -253,7 +253,7 @@ export function OnboardingWizard({ step }: { step: number }) {
 lexisync sync -p <projectId> -f ./locales/en.json -l en`}</pre>
             <button
               onClick={finish}
-              className="bg-lx-accent text-white px-6 py-3 rounded-lg font-medium"
+              className="bg-lx-accent text-lx-accent-ink px-6 py-3 rounded-lg font-medium"
             >
               Open dashboard
             </button>

@@ -211,7 +211,7 @@ export function ProjectSettingsView({
                     <select
                       value={ref}
                       onChange={(e) => setRef(e.target.value)}
-                      className="mt-1 block w-full rounded-lg border border-slate-300 dark:border-lx-line-strong px-3 py-2 text-sm outline-none focus:border-sky-400 focus:ring-2 focus:ring-lx-accent-soft"
+                      className="mt-1 block w-full rounded-lg border border-slate-300 dark:border-lx-line-strong px-3 py-2 text-sm outline-none focus:border-lx-accent focus:ring-2 focus:ring-lx-accent-soft"
                     >
                       {/* Keep current value visible even if not in curated list */}
                       {!BCP47_OPTIONS.some((o) => o.code === ref) && ref ? (
@@ -273,7 +273,7 @@ export function ProjectSettingsView({
                     type="button"
                     disabled={!dirty || busy}
                     onClick={save}
-                    className="rounded-lg bg-lx-accent px-4 py-2 text-sm font-semibold text-white hover:bg-lx-accent disabled:opacity-40"
+                    className="rounded-lg bg-lx-accent px-4 py-2 text-sm font-semibold text-lx-accent-ink hover:bg-lx-accent disabled:opacity-40"
                   >
                     {busy
                       ? t('projectSettings.saving', { defaultValue: 'Saving…' })
@@ -383,7 +383,7 @@ export function ProjectSettingsView({
                         setLangBusy(false);
                       }
                     }}
-                    className="mt-3 rounded-lg bg-sky-700 px-4 py-2 text-sm font-semibold text-white disabled:opacity-50"
+                    className="mt-3 rounded-lg bg-lx-accent px-4 py-2 text-sm font-semibold text-lx-accent-ink disabled:opacity-50"
                   >
                     Add ({langPick.length})
                   </button>

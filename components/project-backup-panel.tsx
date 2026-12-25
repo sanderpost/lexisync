@@ -48,7 +48,7 @@ export function ProjectBackupPanel({ projectId }: { projectId: string }) {
         type="button"
         disabled={busy}
         onClick={() => void download()}
-        className="mt-4 rounded-lg bg-lx-accent px-4 py-2 text-sm font-semibold text-white disabled:opacity-40"
+        className="mt-4 rounded-lg bg-lx-accent px-4 py-2 text-sm font-semibold text-lx-accent-ink disabled:opacity-40"
         data-testid="project-backup-download"
       >
         {busy ? t('projectBackup.downloading') : t('projectBackup.download')}

@@ -330,7 +330,7 @@ export function MembersPanel() {
                                 type="button"
                                 disabled={busy}
                                 onClick={() => void resetTotp(m.userId)}
-                                className="mr-2 rounded-md bg-sky-700 px-2 py-1 text-xs font-semibold text-white"
+                                className="mr-2 rounded-md bg-lx-accent px-2 py-1 text-xs font-semibold text-lx-accent-ink"
                               >
                                 {t('members.resetTotpYes')}
                               </button>
@@ -463,7 +463,7 @@ export function MembersPanel() {
                     type="submit"
                     disabled={busy}
                     data-testid="invite-submit"
-                    className="rounded-lg bg-sky-700 px-4 py-2 text-sm font-semibold text-white hover:bg-sky-800 disabled:opacity-50"
+                    className="rounded-lg bg-lx-accent px-4 py-2 text-sm font-semibold text-lx-accent-ink hover:bg-lx-accent-hover disabled:opacity-50"
                   >
                     {t('members.invite.submit')}
                   </button>

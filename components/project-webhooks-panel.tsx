@@ -142,7 +142,7 @@ export function ProjectWebhooksPanel({ projectId }: { projectId: string }) {
           type="button"
           disabled={busy || !whUrl}
           onClick={() => void createWebhook()}
-          className="rounded-lg bg-lx-accent hover:bg-lx-accent-hover px-3 py-2 text-sm font-medium text-white disabled:opacity-40"
+          className="rounded-lg bg-lx-accent hover:bg-lx-accent-hover px-3 py-2 text-sm font-medium text-lx-accent-ink disabled:opacity-40"
         >
           Add webhook
         </button>
