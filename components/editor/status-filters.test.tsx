@@ -177,4 +177,27 @@ describe('ED-6 filters', () => {
     expect(screen.getByTestId('filter-status-draft').textContent).toBe('Concept');
     expect(screen.queryByTestId('progress-translated-nl')).toBeNull();
   });
+
+  it('UX-02: ?status=incomplete&lang= pre-selects the incomplete filter and queries the server', async () => {
+    await mount('/projects/p1/translations?status=incomplete&lang=nl');
+    expect(catalogUrls[0].get('status')).toBe('incomplete');
+    expect(catalogUrls[0].get('language')).toBe('nl');
+    const btn = screen.getByTestId('filter-status-incomplete');
+    expect(btn.getAttribute('aria-pressed')).toBe('true');
+    expect(btn.textContent).toContain('Onvolledig');
+    // Count = needs review + draft + untranslated for nl.
+    const n = (id: string) => Number(screen.getByTestId(id).textContent!.replace(/\D+/g, ''));
+    expect(n('filter-status-incomplete')).toBe(
+      n('filter-status-needs_review') + n('filter-status-draft') + n('filter-status-untranslated'),
+    );
+    expect(search().get('status')).toBe('incomplete');
+  });
+
+  it('UX-02: legacy ?status=missing still selects untranslated', async () => {
+    await mount('/projects/p1/translations?lang=nl&status=missing');
+    expect(catalogUrls[0].get('status')).toBe('untranslated');
+    expect(screen.getByTestId('filter-status-untranslated').getAttribute('aria-pressed')).toBe(
+      'true',
+    );
+  });
 });

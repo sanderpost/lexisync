@@ -41,6 +41,14 @@ export type ProjectOverviewData = {
   readyToPublishCount: number;
   /** Count of approved active translations changed since last publish (or all approved when never published). */
   unpublishedApprovedCount: number;
+  /** UX-02: keys with at least one non-draft, non-empty value (any language, source included). */
+  publishableKeyCount: number;
+  /** UX-02: keys with at least one unpublished active change since the last publish. */
+  changedKeyCount: number;
+  /** UX-02: languages (source included) with at least one unpublished active change since the last publish. */
+  changedLanguageCount: number;
+  /** UX-02: project languages including the source language. */
+  totalLanguageCount: number;
   /** Total counts for the Publish dialog. */
   publishSummary: {
     publishableAll: number;
@@ -131,6 +139,7 @@ export async function loadProjectOverview(projectId: string): Promise<ProjectOve
     prisma.translation.findMany({
       where: { key: { namespace: { projectId } } },
       select: {
+        keyId: true,
         languageCode: true,
         value: true,
         stale: true,
@@ -216,6 +225,9 @@ export async function loadProjectOverview(projectId: string): Promise<ProjectOve
   let draftTotal = 0;
   let changedActiveSincePublish = 0;
   let changedApprovedSincePublish = 0;
+  const publishableKeys = new Set<string>();
+  const changedKeys = new Set<string>();
+  const changedLanguages = new Set<string>();
 
   for (const row of translations) {
     const isSource = row.languageCode === referenceLng;
@@ -227,11 +239,14 @@ export async function loadProjectOverview(projectId: string): Promise<ProjectOve
         draftTotal += 1;
       } else {
         publishableAll += 1;
+        publishableKeys.add(row.keyId);
         const isApproved =
           isSource || row.reviewStatus === 'approved' || row.origin === 'reference';
         if (isApproved) publishableApproved += 1;
         if (!lastPublishedDate || row.updatedAt > lastPublishedDate) {
           changedActiveSincePublish += 1;
+          changedKeys.add(row.keyId);
+          changedLanguages.add(row.languageCode);
           if (isApproved) changedApprovedSincePublish += 1;
         }
       }
@@ -308,6 +323,10 @@ export async function loadProjectOverview(projectId: string): Promise<ProjectOve
     readyToPublishCount: publicationCount > 0 ? changedActiveSincePublish : publishableAll,
     unpublishedApprovedCount:
       publicationCount > 0 ? changedApprovedSincePublish : publishableApproved,
+    publishableKeyCount: publishableKeys.size,
+    changedKeyCount: changedKeys.size,
+    changedLanguageCount: changedLanguages.size,
+    totalLanguageCount: new Set([...projectLanguages.map((l) => l.code), referenceLng]).size,
     publishSummary: {
       publishableAll,
       publishableApproved,

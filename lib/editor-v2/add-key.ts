@@ -158,7 +158,9 @@ export function addKeyFilterAdjustments(
   const status = view.status && view.status !== 'all' ? view.status : null;
   const isSourceRow = !!view.filterLang && view.filterLang === view.sourceLang;
   const rowStatus = isSourceRow && view.hasSource ? 'reviewed' : 'untranslated';
-  const clearStatus = !!status && status !== rowStatus;
+  // UX-02: `incomplete` matches a new untranslated target row.
+  const matches = status === rowStatus || (status === 'incomplete' && rowStatus === 'untranslated');
+  const clearStatus = !!status && !matches;
   const clearFlags = view.flags.length > 0;
   return { clearSearch, namespace, clearStatus, clearFlags };
 }

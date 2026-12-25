@@ -442,4 +442,24 @@ describe('ED-6 status counts and filters', () => {
     expect(byId.k03).toBeUndefined();
     expect(byId.k04).toEqual({ de: 1 });
   });
+
+  it('UX-02: status=incomplete returns needs_review + draft + untranslated keys', async () => {
+    for (const lang of ['nl', 'de', 'en']) {
+      const c = await counts(lang);
+      const inc = await filteredIds(`status=incomplete&language=${lang}`);
+      const parts = await Promise.all(
+        ['needs_review', 'draft', 'untranslated'].map((s) =>
+          filteredIds(`status=${s}&language=${lang}&limit=100`),
+        ),
+      );
+      const union = new Set(parts.flatMap((p) => p.ids));
+      expect(new Set(inc.ids)).toEqual(union);
+      expect(inc.total).toBe(c.statuses.needs_review + c.statuses.draft + c.statuses.untranslated);
+      const reviewed = await filteredIds(`status=reviewed&language=${lang}`);
+      expect(inc.ids.some((id) => reviewed.ids.includes(id))).toBe(false);
+    }
+    const legacy = await filteredIds('status=missing&language=nl');
+    const untranslated = await filteredIds('status=untranslated&language=nl');
+    expect(legacy.ids).toEqual(untranslated.ids);
+  });
 });
