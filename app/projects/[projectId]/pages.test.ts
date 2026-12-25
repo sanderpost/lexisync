@@ -1,3 +1,4 @@
+import React from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 const { redirect, loadProjectPage, projectLanguageCodes } = vi.hoisted(() => ({
@@ -18,6 +19,19 @@ vi.mock('./load-project', () => ({
   projectLanguageCodes,
 }));
 vi.mock('@/components/dashboard-shell', () => ({ DashboardShell: () => null }));
+vi.mock('@/lib/project-overview', () => ({
+  loadProjectOverview: vi.fn(async (projectId: string) => ({
+    projectId,
+    projectName: 'App',
+  })),
+}));
+vi.mock('@/components/project-overview-dashboard', () => ({
+  ProjectOverviewDashboard: (p: any) =>
+    React.createElement('div', {
+      'data-testid': 'overview',
+      'data-project': p.initialData.projectId,
+    }),
+}));
 vi.mock('@/components/editor/editor-shell', () => ({ EditorShell: () => null }));
 vi.mock('@/components/editor/project-tab-view', () => ({ ProjectTabView: () => null }));
 
@@ -28,6 +42,8 @@ import ReleasesPage from './releases/page';
 import CdnPage from './cdn/page';
 import VariantsPage from './variants/page';
 import { EditorShell } from '@/components/editor/editor-shell';
+import { ProjectOverviewDashboard } from '@/components/project-overview-dashboard';
+import TranslationsPage from './translations/page';
 import { ProjectTabView } from '@/components/editor/project-tab-view';
 
 const params = Promise.resolve({ projectId: 'p1' });
@@ -53,13 +69,20 @@ describe('project routes (ED-22)', () => {
     expect(loadProjectPage).not.toHaveBeenCalled();
   });
 
-  it('renders the v2 editor on /projects/[id]', async () => {
-    const el = await ProjectPage({ params, searchParams: Promise.resolve({ status: 'draft' }) });
-    expect(redirect).not.toHaveBeenCalled();
-    expect(child(el).type).toBe(EditorShell);
-    expect(child(el).props).toEqual({ projectId: 'p1', userId: 'u1' });
+  it('redirects editor deep links (?status=, ?lang=, ?key=, etc.) on /projects/[id] to /projects/[id]/translations', async () => {
+    await expect(
+      ProjectPage({ params, searchParams: Promise.resolve({ status: 'draft', lang: 'nl' }) }),
+    ).rejects.toThrow('REDIRECT:/projects/p1/translations?status=draft&lang=nl');
+    expect(loadProjectPage).not.toHaveBeenCalled();
+  });
+
+  it('renders the Project Overview on /projects/[id] and the v2 editor on /projects/[id]/translations', async () => {
     const noParams = await ProjectPage({ params });
-    expect(child(noParams).type).toBe(EditorShell);
+    expect(redirect).not.toHaveBeenCalled();
+    expect(child(noParams).type).toBe(ProjectOverviewDashboard);
+    const trans = await TranslationsPage({ params });
+    expect(child(trans).type).toBe(EditorShell);
+    expect(child(trans).props).toEqual({ projectId: 'p1', userId: 'u1' });
   });
 
   it.each([

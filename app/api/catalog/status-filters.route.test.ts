@@ -344,7 +344,7 @@ describe('ED-6 status counts and filters', () => {
     const c = await counts('nl');
     const draft = data.translations.filter((t) => t.contentStatus === 'draft').length;
     expect(draft).toBeGreaterThan(0);
-    expect(c.publish).toEqual({ published: data.translations.length - draft, draft });
+    expect(c.publish).toMatchObject({ published: data.translations.length - draft, draft });
   });
 
   it('every status and flag filter returns exactly its count, across cursor pages, with all languages', async () => {

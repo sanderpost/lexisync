@@ -19,7 +19,7 @@ export function ProjectTabView({
 }: {
   projectId: string;
   projectName: string;
-  tab: Exclude<ProjectTab, 'translations' | 'settings'>;
+  tab: Exclude<ProjectTab, 'overview' | 'translations' | 'settings'>;
   languages: string[];
 }) {
   return (

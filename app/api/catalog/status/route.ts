@@ -135,6 +135,13 @@ export async function GET(req: Request) {
     const published = await prisma.translation.count({
       where: { ...inProject, NOT: { contentStatus: 'draft' } },
     });
+    const approved = await prisma.translation.count({
+      where: {
+        ...inProject,
+        NOT: { contentStatus: 'draft' },
+        OR: [{ languageCode: ref }, { reviewStatus: 'approved' }, { origin: 'reference' }],
+      },
+    });
 
     return NextResponse.json({
       totalKeys,
@@ -143,7 +150,7 @@ export async function GET(req: Request) {
       flags,
       progress,
       units,
-      publish: { published, draft },
+      publish: { published, draft, approved },
     });
   } catch {
     return NextResponse.json({ error: 'Internal Server Error' }, { status: 500 });

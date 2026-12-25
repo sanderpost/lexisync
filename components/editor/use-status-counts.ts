@@ -12,7 +12,7 @@ export type StatusCounts = {
   /** ED-14: progress denominator (a plural group counts once). */
   units?: number;
   /** ED-P1: project-wide values a publish writes vs drafts it leaves out. */
-  publish?: { published: number; draft: number };
+  publish?: { published: number; draft: number; approved?: number };
 };
 
 /** ED-6 sidebar counts and progress chips from /api/catalog/status. */

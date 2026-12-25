@@ -3,6 +3,7 @@ import prisma from '@/lib/prisma';
 import { getSession } from '@/lib/session';
 import { loadAccess } from '@/lib/authz';
 import { editorAccess } from '@/lib/editor-v2/access';
+import { can } from '@/lib/permissions';
 import { twoFactorGatePath } from '@/lib/two-factor-gate';
 
 /**
@@ -37,6 +38,8 @@ export async function loadProjectPage(projectId: string, returnTo: string) {
     userId: session.userId,
     /** P2-02: what the member may edit in the editor. */
     access: editorAccess(member.principal),
+    /** UX-01: whether the member may publish to CDN from Overview. */
+    canPublish: can(member.principal, 'publish'),
     project,
     shell: {
       orgName: org.name,

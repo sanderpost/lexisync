@@ -23,9 +23,16 @@ test.describe('accessibility (axe, WCAG A/AA)', () => {
     await expectNoSeriousViolations(page);
   });
 
-  test('editor', async ({ page }) => {
+  test('project overview', async ({ page }) => {
     const id = await projectIdByName(page, 'UX Review Demo');
     await page.goto('/projects/' + id);
+    await expect(page.getByTestId('overview-cdn-hero')).toBeVisible();
+    await expectNoSeriousViolations(page);
+  });
+
+  test('editor', async ({ page }) => {
+    const id = await projectIdByName(page, 'UX Review Demo');
+    await page.goto('/projects/' + id + '/translations');
     await expect(page.getByTestId('language-grid')).toBeVisible();
     await expect(page.getByTestId('lang-row').first()).toBeVisible();
     await expectNoSeriousViolations(page);
