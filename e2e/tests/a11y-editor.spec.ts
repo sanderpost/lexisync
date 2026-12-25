@@ -16,7 +16,7 @@ test.describe('editor accessibility: right panel tabs and dialogs (axe)', () => 
     await signIn(page, OWNER.email, OWNER.password);
     await page.waitForURL((url) => !url.pathname.startsWith('/login'));
     const id = await projectIdByName(page, 'UX Review Demo');
-    await page.goto('/projects/' + id);
+    await page.goto('/projects/' + id + '/translations');
     await expect(page.getByTestId('lang-row').first()).toBeVisible();
   });
 

@@ -27,7 +27,7 @@ test('@perf editor on 10k x 10 is usable in 3 s and ArrowDown stays within budge
   const id = await projectIdByName(page, 'Perf 10k');
 
   const t0 = Date.now();
-  await page.goto('/projects/' + id);
+  await page.goto('/projects/' + id + '/translations');
   const firstRow = page.getByTestId('lang-row').first();
   await expect(firstRow).toBeVisible({ timeout: 15_000 });
   await firstRow.focus();
@@ -89,7 +89,7 @@ test('@perf no long task above 200 ms while scrolling and typing on 10k x 10', a
   await signIn(page, OWNER.email, OWNER.password);
   await page.waitForURL((url) => !url.pathname.startsWith('/login'));
   const id = await projectIdByName(page, 'Perf 10k');
-  await page.goto('/projects/' + id);
+  await page.goto('/projects/' + id + '/translations');
   const firstRow = page.getByTestId('lang-row').first();
   await expect(firstRow).toBeVisible({ timeout: 15_000 });
 

@@ -247,18 +247,20 @@ describe('EditorShell (ED-1)', () => {
     );
   });
 
-  it('publishes after confirmation', async () => {
-    vi.stubGlobal('confirm', () => true);
+  it('publishes through the Publish dialog with Approved only toggle (UX-01)', async () => {
     await mount();
+    expect(screen.queryByTestId('editor-v2-publish-approved')).toBeNull();
     fireEvent.click(screen.getByTestId('editor-v2-publish'));
+    const dialog = await screen.findByTestId('publish-dialog');
+    expect(within(dialog).getByTestId('publish-only-approved-toggle')).toBeTruthy();
+    fireEvent.click(within(dialog).getByTestId('publish-dialog-submit'));
+    await screen.findByTestId('publish-dialog-success');
     await screen.findByText('Gepubliceerd als “production”');
-    vi.stubGlobal('confirm', () => false);
-    const before = calls.length;
-    fireEvent.click(screen.getByTestId('editor-v2-publish'));
-    expect(calls.length).toBe(before);
+    fireEvent.click(screen.getByTestId('publish-dialog-done'));
+    expect(screen.queryByTestId('publish-dialog')).toBeNull();
   });
 
-  it('ED-P1: shows published vs draft counts and mentions drafts in the confirm', async () => {
+  it('ED-P1 / UX-01: shows published vs draft counts in the Publish dialog summary', async () => {
     const base = (fetch as any).getMockImplementation();
     (fetch as any).mockImplementation(async (url: string, init?: RequestInit) => {
       if (url.startsWith('/api/catalog/status')) {
@@ -269,23 +271,44 @@ describe('EditorShell (ED-1)', () => {
             statuses: { untranslated: 0, draft: 1, needs_review: 0, reviewed: 0 },
             flags: {},
             progress: {},
-            publish: { published: 7, draft: 2 },
+            publish: { published: 7, draft: 2, approved: 5 },
           }),
         );
       }
       return base(url, init);
-    });
-    let asked = '';
-    vi.stubGlobal('confirm', (q: string) => {
-      asked = q;
-      return false;
     });
     await mount();
     const chip = await screen.findByTestId('publish-counts');
     expect(chip.textContent).toBe('7 gepubliceerd · 2 concepten niet');
     expect(chip.getAttribute('title')).toContain('Concepten worden niet gepubliceerd');
     fireEvent.click(screen.getByTestId('editor-v2-publish'));
-    expect(asked).toContain('2 concepten worden niet gepubliceerd.');
+    const summary = await screen.findByTestId('publish-dialog-summary');
+    expect(summary.textContent).toContain('2 concepten worden niet gepubliceerd.');
+    expect(summary.textContent).toContain('7');
+    fireEvent.click(screen.getByTestId('publish-only-approved-toggle'));
+    expect(summary.textContent).toContain('5');
+  });
+
+  it('UX-01: hides Contentvariant switcher at 0 active variants and shows it at >= 1', async () => {
+    await mount();
+    expect(screen.queryByTestId('content-variant-toolbar')).toBeNull();
+    cleanup();
+    const base = (fetch as any).getMockImplementation();
+    (fetch as any).mockImplementation(async (url: string, init?: RequestInit) => {
+      if (url === '/api/projects/p1/variants') {
+        return new Response(
+          JSON.stringify({
+            variants: [{ id: 'v1', slug: 'acme', name: 'Acme', parentSlug: null }],
+          }),
+          { status: 200 },
+        );
+      }
+      return base(url, init);
+    });
+    await mount();
+    const toolbar = await screen.findByTestId('content-variant-toolbar');
+    expect(toolbar).toBeTruthy();
+    expect(within(toolbar).getByText('Acme')).toBeTruthy();
   });
 
   it('shows a load error', async () => {
@@ -302,6 +325,7 @@ describe('EditorShell (ED-1)', () => {
     const links = within(tabs).getAllByRole('link');
     expect(links.map((l) => l.getAttribute('href'))).toEqual([
       '/projects/p1',
+      '/projects/p1/translations',
       '/projects/p1/variants',
       '/projects/p1/quality',
       '/projects/p1/intelligence',
@@ -309,7 +333,7 @@ describe('EditorShell (ED-1)', () => {
       '/projects/p1/cdn',
       '/projects/p1/settings',
     ]);
-    expect(links[0].getAttribute('aria-current')).toBe('page');
+    expect(links[1].getAttribute('aria-current')).toBe('page');
     expect(screen.queryByTestId('editor-more')).toBeNull();
     expect(screen.queryByTestId('project-tabs-more')).toBeNull();
   });

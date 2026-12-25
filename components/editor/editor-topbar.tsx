@@ -27,7 +27,7 @@ export function EditorTopBar({
   viewButton?: ReactNode;
   /** ED-21: open the Add key dialog (Alt+N). */
   onAddKey?: () => void;
-  onPublish: (onlyApproved?: boolean) => void;
+  onPublish: () => void;
   publishing: boolean;
   /** ED-P1: published vs draft values (drafts are not published). */
   publishCounts?: { published: number; draft: number } | null;
@@ -77,9 +77,10 @@ export function EditorTopBar({
             )}
             <button
               type="button"
-              onClick={() => onPublish(false)}
+              onClick={onPublish}
               disabled={publishing}
               aria-busy={publishing}
+              aria-haspopup="dialog"
               data-testid="editor-v2-publish"
               title={
                 publishCounts
@@ -89,16 +90,6 @@ export function EditorTopBar({
               className="h-7 shrink-0 whitespace-nowrap rounded bg-lx-accent px-3 font-medium text-white disabled:opacity-50"
             >
               {publishing ? t('publishing') : t('publish')}
-            </button>
-            <button
-              type="button"
-              onClick={() => onPublish(true)}
-              disabled={publishing}
-              title={t('publishOnlyApprovedHint')}
-              data-testid="editor-v2-publish-approved"
-              className="h-7 shrink-0 whitespace-nowrap rounded border border-lx-line px-2 text-slate-700 hover:bg-slate-50 dark:text-slate-200 dark:hover:bg-lx-surface-hover disabled:opacity-50"
-            >
-              {t('publishOnlyApproved')}
             </button>
             <button
               type="button"

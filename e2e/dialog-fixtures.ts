@@ -79,7 +79,7 @@ async function addKey(
 }
 
 export async function openEditor(page: Page, projectId: string) {
-  await page.goto('/projects/' + projectId);
+  await page.goto('/projects/' + projectId + '/translations');
   await expect(page.getByTestId('lang-row').first()).toBeVisible();
 }
 

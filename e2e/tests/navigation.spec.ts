@@ -12,6 +12,7 @@ import { signIn } from '../auth';
  */
 
 const TABS = [
+  'overview',
   'translations',
   'variants',
   'quality',
@@ -36,7 +37,7 @@ async function demoProjectId(page: Page): Promise<string> {
 }
 
 const tabPath = (id: string, tab: (typeof TABS)[number]) =>
-  tab === 'translations' ? `/projects/${id}` : `/projects/${id}/${tab}`;
+  tab === 'overview' ? `/projects/${id}` : `/projects/${id}/${tab}`;
 
 /** DOM and visible text without "Vercel". Retries while a client-side redirect is still navigating. */
 async function expectNoVercel(page: Page, label: string) {
@@ -90,7 +91,7 @@ test.describe('project navigation (P1-04)', () => {
 
   test('the search field in the namespace column filters keys', async ({ page }) => {
     const id = await demoProjectId(page);
-    await page.goto(`/projects/${id}`);
+    await page.goto(`/projects/${id}/translations`);
     const search = page.getByTestId('editor-v2-search');
     await expect(search).toBeVisible();
     // It lives in the namespace column (the editor sidebar).
@@ -147,7 +148,8 @@ test.describe('project navigation (P1-04)', () => {
       [`/projects/${id}?view=releases`, `/projects/${id}/releases`],
       [`/projects/${id}?tab=stats`, `/projects/${id}/cdn`],
       [`/projects/${id}?view=intelligence`, `/projects/${id}/intelligence`],
-      [`/projects/${id}?tab=editor`, `/projects/${id}`],
+      [`/projects/${id}?tab=editor`, `/projects/${id}/translations`],
+      [`/projects/${id}?status=draft`, `/projects/${id}/translations?status=draft`],
     ];
     for (const [from, to] of cases) {
       await page.goto(from);

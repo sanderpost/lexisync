@@ -18,7 +18,7 @@ export function readFilters(search: string): EditorFilters {
   return {
     status: parseEditorStatus(p.get('status')),
     flags: parseFlags(p.get('flags')),
-    lang: (p.get('flang') || '').trim(),
+    lang: (p.get('flang') || p.get('lang') || '').trim(),
   };
 }
 

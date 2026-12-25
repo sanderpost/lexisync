@@ -38,7 +38,7 @@ describe('EditorTopBar layout (UI-06 / NAV-03)', () => {
     const nav = screen.getByTestId('editor-topbar-nav');
     expect(nav.className).toMatch(/\bmin-w-0\b/);
     expect(nav.className).toMatch(/\bflex-1\b/);
-    expect(within(nav).getAllByRole('link')).toHaveLength(7);
+    expect(within(nav).getAllByRole('link')).toHaveLength(8);
     expect(screen.getByTestId('project-tab-link-translations').getAttribute('aria-current')).toBe(
       'page',
     );
@@ -47,12 +47,7 @@ describe('EditorTopBar layout (UI-06 / NAV-03)', () => {
     );
     expect(screen.getByTestId('editor-topbar-actions').className).toMatch(/\bshrink-0\b/);
     expect(screen.getByTestId('editor-topbar-actions').className).toMatch(/\bwhitespace-nowrap\b/);
-    for (const id of [
-      'editor-add-key',
-      'editor-v2-publish',
-      'editor-v2-publish-approved',
-      'toggle-panel',
-    ]) {
+    for (const id of ['editor-add-key', 'editor-v2-publish', 'toggle-panel']) {
       const el = screen.getByTestId(id);
       expect(el.className).toMatch(/\bshrink-0\b/);
       expect(el.className).toMatch(/\bwhitespace-nowrap\b/);

@@ -117,3 +117,11 @@ On a test project:
    child -> parent -> Base. An unknown variant returns `404`.
 4. Download a **Project backup** and restore it as a new project: both variants, the parent of
    `acme`, the variant glossary terms and the overrides are there.
+
+## 6. Project Overview & Publish Dialog
+
+On a test project:
+
+1. Open `/projects/<projectId>`: the **Overview** tab is active first in the tab bar, showing CDN status, headline KPIs, workflow/next actions, and per-language progress. Clicking a language count opens `/projects/<projectId>/translations?lang=<code>&status=<filter>` filtered accordingly.
+2. Open **Translations** (`/projects/<projectId>/translations`) on a project with 0 variants: the Content variant switcher bar is hidden; after creating a variant it appears automatically.
+3. Click **Publish** from either Overview or Translations: the Publish dialog opens with the **Approved only** toggle and publish/excluded counts; after publishing, it shows the published revision with copyable CDN URL and SDK snippet.

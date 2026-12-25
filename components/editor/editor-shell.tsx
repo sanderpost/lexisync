@@ -47,6 +47,7 @@ import { EditorSidebar } from './editor-sidebar';
 import { EditorStatusBar, type SaveState } from './editor-statusbar';
 import { EditorTopBar } from './editor-topbar';
 import { AddKeyDialog } from './add-key-dialog';
+import { PublishDialog } from './publish-dialog';
 import {
   addKeyFilterAdjustments,
   focusLangAfterAdd,
@@ -187,7 +188,7 @@ function EditorWorkspace({ projectId, userId, access }: ShellProps) {
   const [pendingSaves, setPendingSaves] = useState(0);
   const [lastSaveFailed, setLastSaveFailed] = useState(false);
   const [message, setMessage] = useState('');
-  const [publishing, setPublishing] = useState(false);
+  const [publishOpen, setPublishOpen] = useState(false);
   useEffect(() => {
     if (!taskId) {
       setTaskBanner(null);
@@ -1018,38 +1019,15 @@ function EditorWorkspace({ projectId, userId, access }: ShellProps) {
     keyHistory.reload();
   }
 
-  async function publish(onlyApproved = false) {
-    const drafts = counts?.publish?.draft ?? 0;
-    if (
-      !window.confirm(
-        t(onlyApproved ? 'publishApprovedConfirm' : 'publishConfirm') +
-          (drafts ? t('publishDraftsNote', { count: drafts }) : ''),
-      )
-    )
-      return;
-    setPublishing(true);
-    setMessage('');
-    try {
-      const res = await fetch('/api/publish', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ projectId, version: 'production', onlyApproved }),
-      });
-      const body = (await res.json().catch(() => ({}))) as { version?: string; error?: string };
-      if (!res.ok) throw new Error(body.error || t('publishFailed'));
-      setMessage(t('published', { version: body.version || 'production' }));
-    } catch (e) {
-      setMessage(e instanceof Error ? e.message : t('publishFailed'));
-    } finally {
-      setPublishing(false);
-    }
-  }
-
   // VAR-07: Content variants switcher (Base default + active Content variants).
   const [contentVariants, setContentVariants] = useState<
     { id: string; slug: string; name: string; parentSlug: string | null }[]
   >([]);
   const [activeVariantSlug, setActiveVariantSlug] = useState('');
+  useEffect(() => {
+    const v = new URLSearchParams(window.location.search).get('variant')?.trim() || '';
+    if (v) setActiveVariantSlug(v);
+  }, []);
   useEffect(() => {
     let cancelled = false;
     fetch('/api/projects/' + projectId + '/variants', { cache: 'no-store' })
@@ -1432,8 +1410,8 @@ function EditorWorkspace({ projectId, userId, access }: ShellProps) {
             </span>
           );
         })}
-        onPublish={(onlyApproved) => void publish(onlyApproved === true)}
-        publishing={publishing}
+        onPublish={() => setPublishOpen(true)}
+        publishing={false}
         publishCounts={counts?.publish ?? null}
         panelCollapsed={layout.panelCollapsed}
         onTogglePanel={togglePanel}
@@ -1480,39 +1458,41 @@ function EditorWorkspace({ projectId, userId, access }: ShellProps) {
           data-testid="editor-v2-grid-area"
           className="flex min-h-0 min-w-0 flex-1 flex-col bg-white outline-none dark:bg-lx-surface"
         >
-          <div
-            data-testid="content-variant-toolbar"
-            className="flex items-center gap-2 border-b border-lx-line bg-slate-50 px-3 py-1 text-xs dark:bg-lx-canvas"
-          >
-            <label
-              htmlFor="ev2-content-variant-select"
-              className="shrink-0 font-medium text-slate-600 dark:text-slate-300"
+          {(contentVariants.length > 0 || activeVariantSlug) && (
+            <div
+              data-testid="content-variant-toolbar"
+              className="flex items-center gap-2 border-b border-lx-line bg-slate-50 px-3 py-1 text-xs dark:bg-lx-canvas"
             >
-              {t('contentVariants.switcherLabel')}
-            </label>
-            <select
-              id="ev2-content-variant-select"
-              data-testid="content-variant-switcher"
-              value={activeVariantSlug}
-              onChange={(e) => {
-                const val = e.target.value;
-                if (val === '__manage__') {
-                  window.location.assign('/projects/' + projectId + '/variants');
-                  return;
-                }
-                setActiveVariantSlug(val);
-              }}
-              className="h-6 max-w-[180px] truncate rounded border border-lx-line bg-white px-2 text-xs text-slate-700 hover:bg-slate-50 dark:bg-lx-surface dark:text-slate-200 dark:hover:bg-lx-surface-hover"
-            >
-              <option value="">{t('contentVariants.switcherBase')}</option>
-              {contentVariants.map((v) => (
-                <option key={v.id} value={v.slug}>
-                  {v.name}
-                </option>
-              ))}
-              <option value="__manage__">{t('contentVariants.switcherManage')}</option>
-            </select>
-          </div>
+              <label
+                htmlFor="ev2-content-variant-select"
+                className="shrink-0 font-medium text-slate-600 dark:text-slate-300"
+              >
+                {t('contentVariants.switcherLabel')}
+              </label>
+              <select
+                id="ev2-content-variant-select"
+                data-testid="content-variant-switcher"
+                value={activeVariantSlug}
+                onChange={(e) => {
+                  const val = e.target.value;
+                  if (val === '__manage__') {
+                    window.location.assign('/projects/' + projectId + '/variants');
+                    return;
+                  }
+                  setActiveVariantSlug(val);
+                }}
+                className="h-6 max-w-[180px] truncate rounded border border-lx-line bg-white px-2 text-xs text-slate-700 hover:bg-slate-50 dark:bg-lx-surface dark:text-slate-200 dark:hover:bg-lx-surface-hover"
+              >
+                <option value="">{t('contentVariants.switcherBase')}</option>
+                {contentVariants.map((v) => (
+                  <option key={v.id} value={v.slug}>
+                    {v.name}
+                  </option>
+                ))}
+                <option value="__manage__">{t('contentVariants.switcherManage')}</option>
+              </select>
+            </div>
+          )}
           {activeVariant ? (
             <ContentVariantGrid
               projectId={projectId}
@@ -1725,6 +1705,30 @@ function EditorWorkspace({ projectId, userId, access }: ShellProps) {
           )}
         </div>
       )}
+      <PublishDialog
+        open={publishOpen}
+        projectId={projectId}
+        referenceLng={refLang}
+        firstNamespace={catalog.namespaceSummary[0]?.name || 'common'}
+        counts={
+          counts?.publish
+            ? {
+                publishableAll: counts.publish.published,
+                publishableApproved: counts.publish.approved ?? counts.publish.published,
+                draft: counts.publish.draft,
+                unreviewed: Math.max(
+                  0,
+                  counts.publish.published - (counts.publish.approved ?? counts.publish.published),
+                ),
+              }
+            : null
+        }
+        onClose={() => setPublishOpen(false)}
+        onPublished={(res) => {
+          setMessage(t('published', { version: res.version || 'production' }));
+          setCountsTick((n) => n + 1);
+        }}
+      />
       {addKeyOpen && (
         <AddKeyDialog
           namespaces={catalog.namespaceSummary.map((n) => n.name)}

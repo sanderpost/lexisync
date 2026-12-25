@@ -57,7 +57,8 @@ describe('ProjectNavTree (ED-24)', () => {
     const group = document.getElementById(toggleOf('App 01').getAttribute('aria-controls')!)!;
     const links = within(group).getAllByRole('link');
     expect(links.map((l) => [l.textContent, l.getAttribute('href')])).toEqual([
-      ['Vertalingen', '/projects/p1'],
+      ['Overzicht', '/projects/p1'],
+      ['Vertalingen', '/projects/p1/translations'],
       ['Varianten', '/projects/p1/variants'],
       ['Kwaliteit', '/projects/p1/quality'],
       ['Intelligence', '/projects/p1/intelligence'],
@@ -65,7 +66,7 @@ describe('ProjectNavTree (ED-24)', () => {
       ['CDN & audit', '/projects/p1/cdn'],
       ['Instellingen', '/projects/p1/settings'],
     ]);
-    expect(links[2].getAttribute('aria-current')).toBe('page');
+    expect(links[3].getAttribute('aria-current')).toBe('page');
     expect(links.filter((l) => l.getAttribute('aria-current'))).toHaveLength(1);
     expect(screen.queryByTestId('project-nav-filter')).toBeNull();
     expect(screen.queryByTestId('project-nav-all')).toBeNull();
@@ -77,10 +78,8 @@ describe('ProjectNavTree (ED-24)', () => {
     await screen.findByText('App 02');
     const t = screen.getByRole('button', { name: 'Sections of App 02' });
     expect(t.getAttribute('aria-expanded')).toBe('true');
-    expect(screen.getByTestId('nav-route-p2-translations').textContent).toBe('Translations');
-    expect(screen.getByTestId('nav-route-p2-translations').getAttribute('aria-current')).toBe(
-      'page',
-    );
+    expect(screen.getByTestId('nav-route-p2-overview').textContent).toBe('Overview');
+    expect(screen.getByTestId('nav-route-p2-overview').getAttribute('aria-current')).toBe('page');
   });
 
   it('is keyboard operable: arrows move focus, Right opens, Left closes', async () => {
@@ -94,7 +93,7 @@ describe('ProjectNavTree (ED-24)', () => {
     fireEvent.keyDown(t1, { key: 'ArrowDown' });
     expect(document.activeElement?.textContent).toBe('App 01');
     fireEvent.keyDown(document.activeElement!, { key: 'ArrowDown' });
-    const route = screen.getByTestId('nav-route-p1-translations');
+    const route = screen.getByTestId('nav-route-p1-overview');
     expect(document.activeElement).toBe(route);
     fireEvent.keyDown(route, { key: 'ArrowLeft' });
     expect(document.activeElement).toBe(t1);

@@ -27,11 +27,17 @@ const FILES = [
   'components/publish-notice.tsx',
   'components/source-releases-panel.tsx',
   'components/project-variants-workspace.tsx',
+  'components/project-overview-dashboard.tsx',
   'components/my-tasks.tsx',
 ];
 
 /** Reviewed exceptions: prose-looking text that is not user-facing copy. */
 const ALLOW: readonly Allow[] = [
+  {
+    file: 'components/project-overview-dashboard.tsx',
+    includes: 'npx lexisync sync',
+    reason: 'CLI command literal, language-neutral',
+  },
   {
     file: 'components/editor/add-key-dialog.tsx',
     includes: 'home.title',

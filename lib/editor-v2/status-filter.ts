@@ -44,6 +44,7 @@ export function classifyRow(row: StatusRow | undefined, isSource: boolean): Edit
 }
 
 export function parseEditorStatus(raw: string | null | undefined): EditorStatus | null {
+  if (raw === 'missing') return 'untranslated';
   return (EDITOR_STATUSES as readonly string[]).includes(raw ?? '') ? (raw as EditorStatus) : null;
 }
 

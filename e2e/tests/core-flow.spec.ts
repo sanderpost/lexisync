@@ -112,7 +112,7 @@ test.describe('core flow (P1-04)', () => {
     await expect(page.getByTestId('language-row').filter({ hasText: /^de\b/ })).toBeVisible();
 
     // Add a key with Alt+N.
-    await page.goto(`/projects/${projectId}`);
+    await page.goto(`/projects/${projectId}/translations`);
     await expect(page.getByTestId('editor-add-key')).toBeVisible();
     await page.keyboard.press('Alt+N');
     const dialog = page.getByTestId('add-key-dialog');
@@ -130,9 +130,12 @@ test.describe('core flow (P1-04)', () => {
     await editRow(page, key, 'nl', nlValue);
     await editRow(page, key, 'de', deValue);
 
-    // Publish (confirm dialog).
-    page.once('dialog', (d) => void d.accept());
+    // Publish via the shared Publish dialog (UX-01).
     await page.getByTestId('editor-v2-publish').press('Enter');
+    const publishDialog = page.getByTestId('publish-dialog');
+    await expect(publishDialog).toBeVisible();
+    await publishDialog.getByTestId('publish-dialog-submit').press('Enter');
+    await expect(publishDialog.getByTestId('publish-dialog-success')).toBeVisible();
 
     // The CDN serves the published values.
     for (const [lng, value] of [

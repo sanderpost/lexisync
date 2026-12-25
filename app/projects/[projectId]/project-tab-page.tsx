@@ -9,7 +9,7 @@ import { loadProjectPage, projectLanguageCodes } from './load-project';
  */
 export async function renderProjectTab(
   projectId: string,
-  tab: Exclude<ProjectTab, 'translations' | 'settings'>,
+  tab: Exclude<ProjectTab, 'overview' | 'translations' | 'settings'>,
 ) {
   const ctx = await loadProjectPage(projectId, projectTabHref(projectId, tab));
   const languages =
