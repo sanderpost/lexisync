@@ -1694,7 +1694,7 @@ function EditorWorkspace({ projectId, userId, access }: ShellProps) {
             <button
               type="button"
               data-testid="toast-undo"
-              className="font-medium text-lx-accent-text hover:underline"
+              className="font-medium text-white underline-offset-2 hover:underline"
               onClick={() => {
                 setToast(null);
                 void undoLast();

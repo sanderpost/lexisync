@@ -80,9 +80,7 @@ export function EditorSidebar({
               onClick={() => onNamespaceChange('')}
             >
               <span>{t('allNamespaces')}</span>
-              <span className="text-xs tabular-nums text-slate-500 dark:text-slate-400">
-                {total}
-              </span>
+              <span className="text-xs tabular-nums text-lx-ink-muted">{total}</span>
             </button>
           </li>
           {namespaces.map((ns) => (
@@ -95,9 +93,7 @@ export function EditorSidebar({
                 data-testid="sidebar-namespace"
               >
                 <span className="truncate font-mono text-xs">{ns.name}</span>
-                <span className="text-xs tabular-nums text-slate-500 dark:text-slate-400">
-                  {ns.keyCount}
-                </span>
+                <span className="text-xs tabular-nums text-lx-ink-muted">{ns.keyCount}</span>
               </button>
             </li>
           ))}
@@ -140,7 +136,7 @@ export function EditorSidebar({
                 onClick={() => onFiltersChange({ ...filters, status: null })}
               >
                 <span>{t('filterAllStatuses')}</span>
-                <span className="text-xs tabular-nums text-slate-500 dark:text-slate-400">
+                <span className="text-xs tabular-nums text-lx-ink-muted">
                   {counts?.totalKeys ?? ''}
                 </span>
               </button>
@@ -161,7 +157,7 @@ export function EditorSidebar({
                   }
                 >
                   <span>{t(`status.${s}`)}</span>
-                  <span className="text-xs tabular-nums text-slate-500 dark:text-slate-400">
+                  <span className="text-xs tabular-nums text-lx-ink-muted">
                     {counts
                       ? s === 'incomplete'
                         ? counts.statuses.needs_review +
@@ -194,7 +190,7 @@ export function EditorSidebar({
                   }
                 >
                   <span>{t(`flags.${f}`)}</span>
-                  <span className="text-xs tabular-nums text-slate-500 dark:text-slate-400">
+                  <span className="text-xs tabular-nums text-lx-ink-muted">
                     {counts?.flags[f] ?? ''}
                   </span>
                 </button>
