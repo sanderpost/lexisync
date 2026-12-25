@@ -130,3 +130,20 @@ describe('quality readiness counts missing translation rows (BUG-03)', () => {
     expect(report.ready).toBe(true);
   });
 });
+
+describe('quality readiness requires approved translations (UX-03)', () => {
+  it('a filled language with an unapproved translation is not ready', async () => {
+    setup(2);
+    const nl = state.rows.find((r) => r.keyId === 'k2' && r.languageCode === 'nl-nl')!;
+    nl.reviewStatus = 'unreviewed';
+    const fast = await qualityStatusSummaryFast('p1');
+    expect(fast.languages.find((l) => l.language === 'nl-nl')).toMatchObject({
+      empty: 0,
+      errors: 0,
+      unapproved: 1,
+      ready: false,
+    });
+    expect(fast.languages.find((l) => l.language === 'en')).toMatchObject({ ready: true });
+    expect(fast.ready).toBe(false);
+  });
+});

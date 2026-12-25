@@ -131,3 +131,66 @@ export async function runBulk(opts: {
   });
   return result;
 }
+
+export type BulkPreviewFilter = {
+  languageCode?: string;
+  origin?: string;
+};
+
+export type BulkPreviewRow = {
+  namespace: string;
+  identifier: string;
+  languageCode: string;
+  origin: string;
+  reviewStatus: string;
+  value: string;
+};
+
+export const BULK_PREVIEW_SAMPLE = 10;
+
+/**
+ * UX-03: read-only preview of the rows a bulk review action would touch for a
+ * (language, origin) filter. Returns the total match count and up to 10 samples.
+ */
+export async function previewBulk(
+  projectId: string,
+  filter: BulkPreviewFilter,
+): Promise<{ matched: number; sample: BulkPreviewRow[] }> {
+  const where: {
+    key: { namespace: { projectId: string } };
+    languageCode?: string;
+    origin?: string;
+  } = {
+    key: { namespace: { projectId } },
+  };
+  if (filter.languageCode) where.languageCode = filter.languageCode.toLowerCase();
+  if (filter.origin) where.origin = filter.origin;
+
+  const [matched, rows] = await Promise.all([
+    prisma.translation.count({ where }),
+    prisma.translation.findMany({
+      where,
+      take: BULK_PREVIEW_SAMPLE,
+      orderBy: [{ languageCode: 'asc' }, { keyId: 'asc' }],
+      select: {
+        languageCode: true,
+        origin: true,
+        reviewStatus: true,
+        value: true,
+        key: { select: { identifier: true, namespace: { select: { name: true } } } },
+      },
+    }),
+  ]);
+
+  return {
+    matched,
+    sample: rows.map((r) => ({
+      namespace: r.key.namespace.name,
+      identifier: r.key.identifier,
+      languageCode: r.languageCode,
+      origin: r.origin,
+      reviewStatus: r.reviewStatus,
+      value: r.value,
+    })),
+  };
+}

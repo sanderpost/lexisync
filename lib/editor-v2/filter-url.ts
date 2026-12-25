@@ -22,7 +22,8 @@ export function readFilters(search: string): EditorFilters {
   const p = new URLSearchParams(search);
   return {
     status: parseEditorStatus(p.get('status')),
-    flags: parseFlags(p.get('flags')),
+    // UX-03: deep links may use the singular `flag` alias.
+    flags: parseFlags(p.get('flags') ?? p.get('flag')),
     lang: (p.get('flang') || p.get('lang') || '').trim(),
   };
 }
@@ -32,6 +33,7 @@ export function writeFilters(search: string, f: EditorFilters): string {
   const p = new URLSearchParams(search);
   p.delete('status');
   p.delete('flags');
+  p.delete('flag');
   p.delete('flang');
   if (f.status) p.set('status', f.status);
   if (f.flags.length) p.set('flags', f.flags.join(','));

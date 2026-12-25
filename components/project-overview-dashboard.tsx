@@ -18,7 +18,6 @@ import {
 import type { ProjectOverviewData } from '@/lib/project-overview';
 import { buildCdnSliceTemplate, buildSdkSnippet } from '@/lib/project-overview-format';
 import { PublishDialog } from '@/components/editor/publish-dialog';
-import { ProjectTabHeader } from '@/components/editor/project-tabs';
 import { useEditorLocale, useEditorT } from '@/components/editor/use-editor-t';
 
 /** UX-02: clickable KPI card affordance (light + dark). */
@@ -332,12 +331,6 @@ export function ProjectOverviewDashboard({
 
   return (
     <div data-testid="project-section-overview" className="flex min-h-0 flex-col">
-      <ProjectTabHeader
-        projectId={data.projectId}
-        projectName={data.projectName}
-        active="overview"
-      />
-
       <div className="mx-auto w-full max-w-6xl space-y-6 p-4 sm:p-6">
         {/* 1. CDN & Live Status Hero Card */}
         <section

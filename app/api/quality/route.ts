@@ -4,7 +4,7 @@ import { requireSessionProject } from '@/lib/dashboard-auth';
 import { forbidden, type Access } from '@/lib/authz';
 import { validateProject, languageStatusSummary, diffSincePublication } from '@/lib/quality';
 import { applyReview, type ReviewAction } from '@/lib/review';
-import { runBulk, type BulkAction } from '@/lib/bulk';
+import { previewBulk, runBulk, type BulkAction } from '@/lib/bulk';
 import { parseQualityConfig } from '@/lib/quality-config';
 import { isWebhookEvent } from '@/lib/webhook-events';
 import { randomBytes } from 'crypto';
@@ -44,6 +44,14 @@ export async function GET(req: Request) {
           'Cache-Control': 'private, max-age=15, stale-while-revalidate=120',
         },
       });
+    }
+
+    if (op === 'bulk_preview') {
+      // UX-03: read-only preview of the rows matching the bulk (language, origin) filter.
+      const languageCode = sp.get('language') || sp.get('languageCode') || undefined;
+      const origin = sp.get('origin') || undefined;
+      const preview = await previewBulk(projectId, { languageCode, origin });
+      return NextResponse.json(preview);
     }
 
     if (op === 'status') {

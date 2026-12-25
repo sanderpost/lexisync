@@ -4,6 +4,9 @@ import React from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 const i18nState = vi.hoisted(() => ({ lng: 'nl' }));
+const navState = vi.hoisted(() => ({ path: '/projects/p1/quality' }));
+
+vi.mock('next/navigation', () => ({ usePathname: () => navState.path }));
 
 vi.mock('next/link', () => ({
   default: ({ href, children, ...rest }: any) => (
@@ -32,6 +35,22 @@ vi.mock('@/components/project-intelligence-panel', () => ({
 
 import { computeVisibleTabCount, ProjectTabHeader, ProjectTabsNav } from './project-tabs';
 import { ProjectTabView } from './project-tab-view';
+import { ProjectLayoutChrome } from '@/components/project-layout-chrome';
+
+/** UX-03: the tab bar is rendered by the shared project layout, around the section view. */
+function renderSection(tab: 'quality' | 'intelligence' | 'releases' | 'cdn') {
+  navState.path = `/projects/p1/${tab}`;
+  return render(
+    <ProjectLayoutChrome projectId="p1">
+      <ProjectTabView
+        projectId="p1"
+        projectName="My App"
+        tab={tab}
+        languages={tab === 'quality' || tab === 'intelligence' ? ['en', 'nl'] : []}
+      />
+    </ProjectLayoutChrome>,
+  );
+}
 
 beforeEach(() => {
   i18nState.lng = 'nl';
@@ -113,9 +132,7 @@ describe('project route tabs (ED-22 / NAV-03)', () => {
   ] as const)(
     '%s route renders its panel with the project languages and no breadcrumb',
     (tab, testId) => {
-      render(
-        <ProjectTabView projectId="p1" projectName="My App" tab={tab} languages={['en', 'nl']} />,
-      );
+      renderSection(tab);
       expect(screen.getByTestId(testId).textContent).toBe('en,nl');
       expect(screen.queryByTestId('editor-project-name')).toBeNull();
       expect(screen.getByTestId(`project-tab-link-${tab}`).getAttribute('aria-current')).toBe(
@@ -129,9 +146,10 @@ describe('project route tabs (ED-22 / NAV-03)', () => {
     ['releases', 'releases-panel'],
     ['cdn', 'cdn-panel'],
   ] as const)('%s route renders its standalone panel', (tab, testId) => {
-    render(<ProjectTabView projectId="p1" projectName="My App" tab={tab} languages={[]} />);
+    renderSection(tab);
     expect(screen.getByTestId(testId).textContent).toBe('p1');
     expect(screen.getByTestId(`project-tab-link-${tab}`).getAttribute('aria-current')).toBe('page');
+    expect(screen.getAllByTestId('project-tabs')).toHaveLength(1);
   });
 
   it('collapses trailing tabs into More/Meer dropdown when narrow and supports Esc & outside click', () => {

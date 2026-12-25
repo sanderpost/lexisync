@@ -1,5 +1,4 @@
 import { redirect } from 'next/navigation';
-import { DashboardShell } from '@/components/dashboard-shell';
 import { ProjectOverviewDashboard } from '@/components/project-overview-dashboard';
 import { legacyTabRedirect } from '@/lib/editor-v2/project-routes';
 import { loadProjectOverview } from '@/lib/project-overview';
@@ -19,9 +18,5 @@ export default async function ProjectOverviewPage({
   if (target) redirect(target);
   const ctx = await loadProjectPage(projectId, `/projects/${projectId}`);
   const overview = await loadProjectOverview(ctx.project.id);
-  return (
-    <DashboardShell {...ctx.shell}>
-      <ProjectOverviewDashboard initialData={overview} canPublish={ctx.canPublish} />
-    </DashboardShell>
-  );
+  return <ProjectOverviewDashboard initialData={overview} canPublish={ctx.canPublish} />;
 }
