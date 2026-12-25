@@ -29,6 +29,7 @@ const FILES = [
   'components/project-variants-workspace.tsx',
   'components/project-overview-dashboard.tsx',
   'components/my-tasks.tsx',
+  'components/operations-center.tsx',
 ];
 
 /** Reviewed exceptions: prose-looking text that is not user-facing copy. */

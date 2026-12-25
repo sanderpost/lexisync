@@ -17,18 +17,23 @@
  * - Cancellation. The route already accepts `{ action: 'cancel_job',
  *   jobId, projectId }`; we read `projectId` off the listed job so the
  *   cancel can be issued from outside the original project's session.
- * - Ownership. Only jobs this tab started (entries in the shared
- *   `ownedJobIds` registry from `owned-jobs-registry.ts`) get a Cancel
- *   button — other-org jobs are read-only here.
- * - Dismissal. The per-row "x" only hides the row from the drawer
- *   (local React state). It does NOT cancel the underlying job, and it
- *   does NOT survive a drawer close because dismissal is intentionally
- *   ephemeral — a dismissed row is still in the registry and will still
- *   get polled.
+ * - Cancellation (BUG-05). Every active (`queued` / `running` /
+ *   `blocked`) job of the caller's organization can be cancelled, also
+ *   when it was started in another tab or device or before a reload.
+ *   `/api/intelligence` `cancel_job` enforces org membership and the
+ *   `translate` permission in every language; `list_jobs&scope=org`
+ *   reports `canCancelJobs` so members without that permission see a
+ *   read-only label instead of a Cancel button.
+ * - Dismissal (BUG-05). Finished jobs (`completed` / `partial` /
+ *   `failed` / `cancelled`) get a per-row "x" that hides the row. The
+ *   dismissed ids are kept in `localStorage` and pruned to the ids in
+ *   the latest fetched list, so they survive closing the drawer and a
+ *   reload. Active jobs show Cancel instead of a "x" that would not
+ *   cancel anything.
  *
  * i18n:
- * - All copy goes through `t(key, { defaultValue })`. We pull from the
- *   'dashboard' namespace, matching the intelligence panel.
+ * - All copy uses the bundled `editor` namespace (EN + NL), so the
+ *   drawer follows the UI language without a published CDN catalog.
  * - `writeTranslationValue` is intentionally untouched — it lives in
  *   `lib/i18n-intelligence/glossary.ts` and is unrelated to UI strings.
  */
@@ -36,7 +41,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Activity } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
-import { subscribe as subscribeOwnedJobs, getOwnedJobIds } from '@/components/owned-jobs-registry';
+import { EDITOR_NS } from '@/lib/editor-v2/i18n';
 
 // ─── Local types (mirror server shapes; we trust the API contract) ─────────
 
@@ -59,7 +64,49 @@ type ListJobsPayload = {
   jobs: JobRow[];
   statusCounts?: Record<string, number>;
   total?: number;
+  /** BUG-05: whether the caller may cancel jobs (translate in every language). */
+  canCancelJobs?: boolean;
 };
+
+const DISMISSED_STORAGE_KEY = 'lexisync.ops.dismissed';
+
+const KNOWN_STATUSES = [
+  'queued',
+  'running',
+  'blocked',
+  'completed',
+  'partial',
+  'failed',
+  'cancelled',
+] as const;
+const KNOWN_TYPES = [
+  'auto',
+  'bulk',
+  'fill_missing',
+  'refresh_stale',
+  'suggest',
+  'variant_generate',
+] as const;
+
+/** Dismissed finished-row ids from localStorage (empty when unavailable or malformed). */
+function readDismissed(): string[] {
+  try {
+    const raw = window.localStorage.getItem(DISMISSED_STORAGE_KEY);
+    const parsed: unknown = raw ? JSON.parse(raw) : [];
+    return Array.isArray(parsed) ? parsed.filter((x): x is string => typeof x === 'string') : [];
+  } catch {
+    return [];
+  }
+}
+
+function writeDismissed(ids: string[]): void {
+  try {
+    if (ids.length === 0) window.localStorage.removeItem(DISMISSED_STORAGE_KEY);
+    else window.localStorage.setItem(DISMISSED_STORAGE_KEY, JSON.stringify(ids));
+  } catch {
+    /* storage blocked: dismissal still works for this page view */
+  }
+}
 
 const ACTIVE_STATUSES = ['queued', 'running', 'blocked'] as const;
 type ActiveStatus = (typeof ACTIVE_STATUSES)[number];
@@ -134,18 +181,15 @@ function estimateEtaMs(job: JobRow, now: number): number | null {
 }
 
 export function OperationsCenter({ mode = 'fab' }: { mode?: 'fab' | 'bell' } = {}) {
-  const { t } = useTranslation('dashboard');
-
-  // Pulled-once subscription: the registry notifies on mutation so the
-  // FAB can re-evaluate Cancel-button eligibility immediately when a
-  // panel starts a job (instead of waiting for the next poll).
-  const [ownedIds, setOwnedIds] = useState<string[]>(getOwnedJobIds());
-  useEffect(() => {
-    return subscribeOwnedJobs(() => setOwnedIds(getOwnedJobIds()));
-  }, []);
+  const { t } = useTranslation(EDITOR_NS);
 
   const [jobs, setJobs] = useState<JobRow[]>([]);
-  const [dismissed, setDismissed] = useState<string[]>([]);
+  const [canCancelJobs, setCanCancelJobs] = useState(true);
+  // Nothing renders before the first poll, so reading storage here cannot
+  // cause a hydration mismatch.
+  const [dismissed, setDismissed] = useState<string[]>(() =>
+    typeof window === 'undefined' ? [] : readDismissed(),
+  );
   const [open, setOpen] = useState(false);
   const [hidden, setHidden] = useState<boolean>(() => {
     if (typeof document === 'undefined') return false;
@@ -187,14 +231,24 @@ export function OperationsCenter({ mode = 'fab' }: { mode?: 'fab' | 'bell' } = {
           setHalted(true);
         }
         const body = (await res.json().catch(() => ({}))) as { error?: string };
-        setError(body.error || t('ops.fetchFailed', { defaultValue: 'Could not load operations' }));
+        setError(body.error || t('ops.fetchFailed'));
         return;
       }
       const data = (await res.json()) as ListJobsPayload;
       setError(null);
-      setJobs(data.jobs || []);
+      const list = data.jobs || [];
+      setJobs(list);
+      setCanCancelJobs(data.canCancelJobs !== false);
+      // Keep the stored dismissals small: drop ids no longer in the list.
+      setDismissed((prev) => {
+        const present = new Set(list.map((j) => j.id));
+        const next = prev.filter((id) => present.has(id));
+        if (next.length === prev.length) return prev;
+        writeDismissed(next);
+        return next;
+      });
     } catch (e) {
-      setError(e instanceof Error ? e.message : 'Network error');
+      setError(e instanceof Error ? e.message : t('ops.networkError'));
     } finally {
       inFlight.current = false;
     }
@@ -237,17 +291,21 @@ export function OperationsCenter({ mode = 'fab' }: { mode?: 'fab' | 'bell' } = {
     () => jobs.filter((j) => !dismissed.includes(j.id)),
     [jobs, dismissed],
   );
-  const ownedSet = useMemo(() => new Set(ownedIds), [ownedIds]);
 
   // ─── Actions ────────────────────────────────────────────────────────
   const dismissRow = useCallback((id: string) => {
-    setDismissed((prev) => (prev.includes(id) ? prev : [...prev, id]));
+    setDismissed((prev) => {
+      if (prev.includes(id)) return prev;
+      const next = [...prev, id];
+      writeDismissed(next);
+      return next;
+    });
   }, []);
 
   const cancelJob = useCallback(
     async (job: JobRow) => {
       if (cancellingId) return;
-      const ok = window.confirm(t('ops.cancelConfirm', { defaultValue: 'Cancel this job?' }));
+      const ok = window.confirm(t('ops.cancelConfirm'));
       if (!ok) return;
       setCancellingId(job.id);
       try {
@@ -262,16 +320,13 @@ export function OperationsCenter({ mode = 'fab' }: { mode?: 'fab' | 'bell' } = {
         });
         const body = (await res.json().catch(() => ({}))) as { error?: string };
         if (!res.ok) {
-          setError(body.error || 'Cancel failed');
+          setError(body.error || t('ops.cancelFailed'));
           return;
         }
         setError(null);
-        // Drop from the owned set so the row collapses back to read-only
-        // immediately (registry listener will refresh the next render).
-        setDismissed((prev) => (prev.includes(job.id) ? prev : [...prev, job.id]));
         await fetchJobs();
       } catch (e) {
-        setError(e instanceof Error ? e.message : 'Cancel failed');
+        setError(e instanceof Error ? e.message : t('ops.cancelFailed'));
       } finally {
         setCancellingId(null);
       }
@@ -296,7 +351,7 @@ export function OperationsCenter({ mode = 'fab' }: { mode?: 'fab' | 'bell' } = {
     <div
       ref={rootRef}
       role="region"
-      aria-label={t('ops.regionLabel', { defaultValue: 'Operations center' })}
+      aria-label={t('ops.regionLabel')}
       aria-live="polite"
       className={
         isBell
@@ -318,29 +373,25 @@ export function OperationsCenter({ mode = 'fab' }: { mode?: 'fab' | 'bell' } = {
         <div
           className={
             isBell
-              ? 'absolute right-0 top-full z-50 mt-2 w-[min(28rem,calc(100vw-1.5rem))] max-h-[50vh] overflow-y-auto rounded-xl border border-slate-200 bg-white shadow-2xl ring-1 ring-slate-900/5 dark:border-lx-line dark:bg-lx-surface dark:ring-white/5'
+              ? // BUG-05: on mobile span the viewport (the bell sits left of the avatar,
+                // so a right-anchored panel ran off the left edge); anchor to the button from sm up.
+                'fixed inset-x-3 top-16 z-50 max-h-[70vh] overflow-y-auto rounded-xl border border-slate-200 bg-white shadow-2xl ring-1 ring-slate-900/5 sm:absolute sm:inset-x-auto sm:right-0 sm:top-full sm:mt-2 sm:max-h-[50vh] sm:w-[28rem] dark:border-lx-line dark:bg-lx-surface dark:ring-white/5'
               : 'pointer-events-auto w-[min(28rem,calc(100vw-2rem))] max-h-[50vh] overflow-y-auto rounded-xl border border-slate-200 bg-white shadow-2xl ring-1 ring-slate-900/5 dark:border-lx-line dark:bg-lx-surface dark:ring-white/5'
           }
           data-testid="ops-drawer"
         >
           <header className="sticky top-0 z-10 flex items-center justify-between gap-2 border-b border-slate-200 bg-white/95 px-4 py-3 backdrop-blur dark:border-lx-line dark:bg-lx-surface">
             <div>
-              <h2 className="text-sm font-semibold text-lx-ink">
-                {t('ops.drawerTitle', { defaultValue: 'Operations center' })}
-              </h2>
+              <h2 className="text-sm font-semibold text-lx-ink">{t('ops.drawerTitle')}</h2>
               <p className="mt-0.5 text-[11px] text-lx-ink-muted">
-                {t('ops.drawerSubtitle', {
-                  defaultValue: '{{active}} active · {{total}} total across your organization',
-                  active: badgeCount,
-                  total: jobs.length,
-                })}
+                {t('ops.drawerSubtitle', { active: badgeCount, total: jobs.length })}
               </p>
             </div>
             <button
               type="button"
               onClick={() => setOpen(false)}
-              aria-label={t('ops.close', { defaultValue: 'Close operations center' })}
-              className="rounded p-1 text-slate-500 hover:bg-slate-100 hover:text-slate-700 focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-500 dark:text-slate-400 dark:hover:bg-lx-surface-hover dark:hover:text-slate-200"
+              aria-label={t('ops.close')}
+              className="inline-flex min-h-8 min-w-8 items-center justify-center rounded p-1 text-slate-500 hover:bg-slate-100 hover:text-slate-700 focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-500 dark:text-slate-400 dark:hover:bg-lx-surface-hover dark:hover:text-slate-200"
             >
               <span aria-hidden="true">✕</span>
             </button>
@@ -357,9 +408,7 @@ export function OperationsCenter({ mode = 'fab' }: { mode?: 'fab' | 'bell' } = {
 
           <ul className="divide-y divide-slate-100 dark:divide-lx-line">
             {visibleJobs.length === 0 && (
-              <li className="px-4 py-6 text-center text-xs text-lx-ink-muted">
-                {t('ops.empty', { defaultValue: 'No jobs to show.' })}
-              </li>
+              <li className="px-4 py-6 text-center text-xs text-lx-ink-muted">{t('ops.empty')}</li>
             )}
             {visibleJobs.map((job) => {
               const pct =
@@ -369,7 +418,8 @@ export function OperationsCenter({ mode = 'fab' }: { mode?: 'fab' | 'bell' } = {
               const color =
                 STATUS_COLOR[job.status] ||
                 'bg-slate-100 dark:bg-lx-surface-subtle text-slate-600 dark:text-slate-300';
-              const canCancel = ownedSet.has(job.id) && isActiveStatus(job.status);
+              const active = isActiveStatus(job.status);
+              const canCancel = active && canCancelJobs;
               const isCancelling = cancellingId === job.id;
               return (
                 <li
@@ -403,23 +453,29 @@ export function OperationsCenter({ mode = 'fab' }: { mode?: 'fab' | 'bell' } = {
                         </span>
                       </div>
                       <div className="mt-1 flex flex-wrap items-center gap-1.5 text-[11px] text-slate-500 dark:text-slate-400">
-                        <span className="font-mono">{job.type}</span>
+                        <span className="font-mono">
+                          {(KNOWN_TYPES as readonly string[]).includes(job.type)
+                            ? t(`ops.type.${job.type}`)
+                            : job.type}
+                        </span>
                         <span aria-hidden="true">·</span>
                         <span className={`rounded px-1.5 py-0.5 font-medium ${color}`}>
-                          {job.status}
+                          {(KNOWN_STATUSES as readonly string[]).includes(job.status)
+                            ? t(`ops.status.${job.status}`)
+                            : job.status}
                         </span>
                       </div>
                     </div>
-                    <button
-                      type="button"
-                      onClick={() => dismissRow(job.id)}
-                      aria-label={t('ops.dismiss', {
-                        defaultValue: 'Dismiss this row',
-                      })}
-                      className="rounded p-1 text-slate-600 hover:bg-slate-100 hover:text-slate-800 focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-500 dark:text-slate-400 dark:hover:bg-lx-surface-hover dark:hover:text-slate-200"
-                    >
-                      <span aria-hidden="true">✕</span>
-                    </button>
+                    {!active && (
+                      <button
+                        type="button"
+                        onClick={() => dismissRow(job.id)}
+                        aria-label={t('ops.dismiss')}
+                        className="inline-flex min-h-8 min-w-8 shrink-0 items-center justify-center rounded p-1 text-slate-600 hover:bg-slate-100 hover:text-slate-800 focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-500 dark:text-slate-400 dark:hover:bg-lx-surface-hover dark:hover:text-slate-200"
+                      >
+                        <span aria-hidden="true">✕</span>
+                      </button>
+                    )}
                   </div>
 
                   <div className="flex items-center gap-2">
@@ -429,7 +485,6 @@ export function OperationsCenter({ mode = 'fab' }: { mode?: 'fab' | 'bell' } = {
                       aria-valuemin={0}
                       aria-valuemax={100}
                       aria-label={t('ops.progressLabel', {
-                        defaultValue: '{{done}} of {{total}} items',
                         done: job.doneCount,
                         total: job.itemCount,
                       })}
@@ -454,23 +509,15 @@ export function OperationsCenter({ mode = 'fab' }: { mode?: 'fab' | 'bell' } = {
                         type="button"
                         onClick={() => void cancelJob(job)}
                         disabled={isCancelling}
-                        className="rounded border border-red-200 bg-white px-2 py-1 text-[11px] font-medium text-red-700 hover:bg-red-50 focus:outline-none focus-visible:ring-2 focus-visible:ring-red-500 disabled:cursor-not-allowed disabled:opacity-60 dark:border-red-900 dark:bg-lx-surface-subtle dark:text-red-300 dark:hover:bg-red-950/50"
+                        className="inline-flex min-h-8 items-center rounded border border-red-200 bg-white px-3 py-1 text-[11px] font-medium text-red-700 hover:bg-red-50 focus:outline-none focus-visible:ring-2 focus-visible:ring-red-500 disabled:cursor-not-allowed disabled:opacity-60 dark:border-red-900 dark:bg-lx-surface-subtle dark:text-red-300 dark:hover:bg-red-950/50"
                       >
-                        {isCancelling
-                          ? t('ops.cancelling', { defaultValue: 'Cancelling…' })
-                          : t('ops.cancel', { defaultValue: 'Cancel' })}
+                        {isCancelling ? t('ops.cancelling') : t('ops.cancel')}
                       </button>
-                    ) : (
+                    ) : active ? (
                       <span className="text-[11px] text-slate-600 dark:text-slate-300">
-                        {ownedSet.has(job.id)
-                          ? t('ops.readOnly', {
-                              defaultValue: 'Read-only',
-                            })
-                          : t('ops.notOwned', {
-                              defaultValue: 'Started elsewhere',
-                            })}
+                        {t('ops.readOnly')}
                       </span>
-                    )}
+                    ) : null}
                   </div>
                 </li>
               );
@@ -486,11 +533,8 @@ export function OperationsCenter({ mode = 'fab' }: { mode?: 'fab' | 'bell' } = {
           onClick={() => setOpen((o) => !o)}
           aria-expanded={open}
           aria-haspopup="dialog"
-          aria-label={t('ops.fabOpen', {
-            defaultValue: 'Open operations center ({{count}} active)',
-            count: badgeCount,
-          })}
-          title={t('ops.drawerTitle', { defaultValue: 'Operations center' })}
+          aria-label={t('ops.fabOpen', { count: badgeCount })}
+          title={t('ops.drawerTitle')}
           className="relative inline-flex h-9 w-9 items-center justify-center rounded-md text-slate-700 hover:bg-slate-100 focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-400 dark:text-slate-200 dark:hover:bg-lx-surface-hover"
           data-testid="ops-bell"
         >
@@ -508,26 +552,14 @@ export function OperationsCenter({ mode = 'fab' }: { mode?: 'fab' | 'bell' } = {
           type="button"
           onClick={() => setOpen((o) => !o)}
           aria-expanded={open}
-          aria-label={
-            open
-              ? t('ops.fabClose', { defaultValue: 'Close operations center' })
-              : t('ops.fabOpen', {
-                  defaultValue: 'Open operations center ({{count}} active)',
-                  count: badgeCount,
-                })
-          }
+          aria-label={open ? t('ops.fabClose') : t('ops.fabOpen', { count: badgeCount })}
           className="pointer-events-auto inline-flex items-center gap-2 rounded-full bg-slate-900 px-4 py-2.5 text-sm font-medium text-white shadow-lg hover:bg-slate-700 focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-400"
         >
           <span
             aria-hidden="true"
             className="inline-block h-2 w-2 animate-spin rounded-full border-2 border-white/40 border-t-white"
           />
-          <span>
-            {t('ops.fabLabel', {
-              defaultValue: 'Operations · {{count}}',
-              count: badgeCount,
-            })}
-          </span>
+          <span>{t('ops.fabLabel', { count: badgeCount })}</span>
           <span
             aria-hidden="true"
             className="inline-flex h-5 min-w-[1.25rem] items-center justify-center rounded-full bg-white/15 dark:bg-slate-700/60 px-1.5 text-[11px] font-semibold"

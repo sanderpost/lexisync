@@ -136,7 +136,9 @@ export function NotificationBell() {
           id="notification-panel"
           role="region"
           aria-label={t('notifications.ui.title')}
-          className="absolute right-0 top-full z-50 mt-2 w-80 max-w-[calc(100vw-1.5rem)] rounded-lg border border-lx-line bg-white shadow-lg dark:bg-lx-surface"
+          // BUG-05: on mobile span the viewport so the panel cannot run off the left edge;
+          // anchored to the bell from sm up.
+          className="fixed inset-x-3 top-16 z-50 rounded-lg border border-lx-line bg-white shadow-lg sm:absolute sm:inset-x-auto sm:right-0 sm:top-full sm:mt-2 sm:w-80 dark:bg-lx-surface"
           data-testid="notification-panel"
         >
           <div className="flex items-center justify-between gap-2 border-b border-lx-line px-3 py-2">
