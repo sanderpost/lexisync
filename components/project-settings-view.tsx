@@ -12,7 +12,6 @@ import { LanguageReviewRequired } from '@/components/language-review-required';
 import { ReviewQueueThreshold } from '@/components/review-queue-threshold';
 import { ImportFileLink } from '@/components/import-panel';
 import { TmGlossaryLink } from '@/components/tm-glossary-panel';
-import { ProjectTabHeader } from '@/components/editor/project-tabs';
 import { Archive, KeyRound, Languages, Settings, TriangleAlert, Webhook } from 'lucide-react';
 import {
   SettingsLayout,
@@ -174,7 +173,6 @@ export function ProjectSettingsView({
 
   return (
     <div className="flex min-h-0 flex-col">
-      <ProjectTabHeader projectId={projectId} projectName={projectName} active="settings" />
       <div
         id="project-settings-main"
         data-testid="project-settings-main"

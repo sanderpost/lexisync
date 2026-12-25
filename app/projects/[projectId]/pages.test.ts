@@ -18,7 +18,6 @@ vi.mock('./load-project', () => ({
   loadProjectPage,
   projectLanguageCodes,
 }));
-vi.mock('@/components/dashboard-shell', () => ({ DashboardShell: () => null }));
 vi.mock('@/lib/project-overview', () => ({
   loadProjectOverview: vi.fn(async (projectId: string) => ({
     projectId,
@@ -47,11 +46,8 @@ import TranslationsPage from './translations/page';
 import { ProjectTabView } from '@/components/editor/project-tab-view';
 
 const params = Promise.resolve({ projectId: 'p1' });
-// The page element is <DashboardShell>{child}</DashboardShell>.
-const child = (el: any) => {
-  const c = el.props.children;
-  return c.type === 'div' ? c.props.children : c;
-};
+// UX-03: pages render their view directly; DashboardShell + tab bar live in layout.tsx.
+const child = (el: any) => (el.type === 'div' ? el.props.children : el);
 
 beforeEach(() => vi.clearAllMocks());
 

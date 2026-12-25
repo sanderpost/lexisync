@@ -1,6 +1,8 @@
 'use client';
 
 import type { ReactNode } from 'react';
+import { createPortal } from 'react-dom';
+import { useProjectChrome } from '@/components/project-layout-chrome';
 import { useEditorT } from './use-editor-t';
 import { withChord } from '@/lib/editor-v2/i18n/format';
 import { publishCountsText } from '@/lib/editor-v2/i18n/format';
@@ -35,76 +37,83 @@ export function EditorTopBar({
   onTogglePanel: () => void;
 }) {
   const t = useEditorT();
+  // UX-03: inside the shared project layout the tab bar is rendered by the layout;
+  // only the editor actions are portalled into it (no double tab bar).
+  const chrome = useProjectChrome();
+  const actions = (
+    <>
+      <div
+        className="hidden min-w-0 shrink items-center gap-1 overflow-hidden 2xl:flex"
+        data-testid="progress-chips"
+      >
+        {chips}
+      </div>
+      <div
+        data-testid="editor-topbar-actions"
+        className="ml-auto flex shrink-0 items-center gap-1 whitespace-nowrap"
+      >
+        {onAddKey && (
+          <button
+            type="button"
+            onClick={onAddKey}
+            aria-haspopup="dialog"
+            title={withChord(t('addKey'), 'Alt+N')}
+            aria-keyshortcuts="Alt+N"
+            data-testid="editor-add-key"
+            className="h-7 shrink-0 whitespace-nowrap rounded border border-lx-line px-2 text-slate-700 hover:bg-slate-50 dark:text-slate-200 dark:hover:bg-lx-surface-hover"
+          >
+            + {t('addKey')}
+          </button>
+        )}
+        {viewButton}
+        {publishCounts && (
+          <span
+            data-testid="publish-counts"
+            title={t('publishCountsHint')}
+            className="hidden whitespace-nowrap 2xl:inline text-[11px] text-lx-ink-muted"
+          >
+            {publishCountsText(t, publishCounts.published, publishCounts.draft)}
+          </span>
+        )}
+        <button
+          type="button"
+          onClick={onPublish}
+          disabled={publishing}
+          aria-busy={publishing}
+          aria-haspopup="dialog"
+          data-testid="editor-v2-publish"
+          title={
+            publishCounts
+              ? publishCountsText(t, publishCounts.published, publishCounts.draft)
+              : undefined
+          }
+          className="h-7 shrink-0 whitespace-nowrap rounded bg-lx-accent px-3 font-medium text-lx-accent-ink disabled:opacity-50"
+        >
+          {publishing ? t('publishing') : t('publish')}
+        </button>
+        <button
+          type="button"
+          onClick={onTogglePanel}
+          aria-pressed={!panelCollapsed}
+          aria-label={t('togglePanel')}
+          title={withChord(t('togglePanel'), 'Ctrl/Cmd+.')}
+          data-testid="toggle-panel"
+          className="h-7 shrink-0 whitespace-nowrap rounded px-1.5 text-slate-500 hover:bg-slate-100 dark:text-slate-400 dark:hover:bg-lx-surface-hover"
+        >
+          ▥
+        </button>
+      </div>
+    </>
+  );
+  if (chrome) {
+    return chrome.slot ? createPortal(actions, chrome.slot) : null;
+  }
   return (
     <ProjectTabBar
       projectId={projectId}
       active="translations"
       testId="editor-topbar"
-      actions={
-        <>
-          <div
-            className="hidden min-w-0 shrink items-center gap-1 overflow-hidden 2xl:flex"
-            data-testid="progress-chips"
-          >
-            {chips}
-          </div>
-          <div
-            data-testid="editor-topbar-actions"
-            className="ml-auto flex shrink-0 items-center gap-1 whitespace-nowrap"
-          >
-            {onAddKey && (
-              <button
-                type="button"
-                onClick={onAddKey}
-                aria-haspopup="dialog"
-                title={withChord(t('addKey'), 'Alt+N')}
-                aria-keyshortcuts="Alt+N"
-                data-testid="editor-add-key"
-                className="h-7 shrink-0 whitespace-nowrap rounded border border-lx-line px-2 text-slate-700 hover:bg-slate-50 dark:text-slate-200 dark:hover:bg-lx-surface-hover"
-              >
-                + {t('addKey')}
-              </button>
-            )}
-            {viewButton}
-            {publishCounts && (
-              <span
-                data-testid="publish-counts"
-                title={t('publishCountsHint')}
-                className="hidden whitespace-nowrap 2xl:inline text-[11px] text-lx-ink-muted"
-              >
-                {publishCountsText(t, publishCounts.published, publishCounts.draft)}
-              </span>
-            )}
-            <button
-              type="button"
-              onClick={onPublish}
-              disabled={publishing}
-              aria-busy={publishing}
-              aria-haspopup="dialog"
-              data-testid="editor-v2-publish"
-              title={
-                publishCounts
-                  ? publishCountsText(t, publishCounts.published, publishCounts.draft)
-                  : undefined
-              }
-              className="h-7 shrink-0 whitespace-nowrap rounded bg-lx-accent px-3 font-medium text-lx-accent-ink disabled:opacity-50"
-            >
-              {publishing ? t('publishing') : t('publish')}
-            </button>
-            <button
-              type="button"
-              onClick={onTogglePanel}
-              aria-pressed={!panelCollapsed}
-              aria-label={t('togglePanel')}
-              title={withChord(t('togglePanel'), 'Ctrl/Cmd+.')}
-              data-testid="toggle-panel"
-              className="h-7 shrink-0 whitespace-nowrap rounded px-1.5 text-slate-500 hover:bg-slate-100 dark:text-slate-400 dark:hover:bg-lx-surface-hover"
-            >
-              ▥
-            </button>
-          </div>
-        </>
-      }
+      actions={actions}
     />
   );
 }

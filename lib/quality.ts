@@ -321,7 +321,8 @@ export async function languageStatusSummary(projectId: string): Promise<{
     unapproved = report.issues.filter(
       (i) => i.languageCode === code && i.code === 'unapproved_revision',
     ).length;
-    const ready = bucket.errors === 0 && empty === 0;
+    // UX-03: unapproved translations keep a language from being ready.
+    const ready = bucket.errors === 0 && empty === 0 && unapproved === 0;
     languages.push({
       language: code,
       isReference: code === referenceLng,
@@ -467,7 +468,8 @@ export async function qualityStatusSummaryFast(projectId: string): Promise<{
       unapproved: b.unapproved,
       errors: b.errors,
       warnings: b.warnings,
-      ready: b.errors === 0 && b.empty === 0,
+      // UX-03: unapproved translations keep a language from being ready.
+      ready: b.errors === 0 && b.empty === 0 && b.unapproved === 0,
     }));
 
   const ready = languages.every((l) => l.ready);

@@ -31,6 +31,7 @@ const FILES = [
   'components/my-tasks.tsx',
   'components/operations-center.tsx',
   'components/project-cdn-panel.tsx',
+  'components/project-quality-panel.tsx',
 ];
 
 /** Reviewed exceptions: prose-looking text that is not user-facing copy. */

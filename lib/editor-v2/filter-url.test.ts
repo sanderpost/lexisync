@@ -51,3 +51,25 @@ describe('ED-6 filter URL state', () => {
     );
   });
 });
+
+describe('UX-03 singular flag alias', () => {
+  it('reads ?flag=stale / ?flag=issues like ?flags=', () => {
+    expect(readFilters('?lang=nl&flag=stale')).toEqual({
+      status: null,
+      flags: ['stale'],
+      lang: 'nl',
+    });
+    expect(readFilters('?lang=de&flag=issues')).toEqual({
+      status: null,
+      flags: ['issues'],
+      lang: 'de',
+    });
+    expect(readFilters('?flags=ai&flag=stale').flags).toEqual(['ai']);
+  });
+
+  it('drops the alias when writing filters back', () => {
+    expect(writeFilters('?lang=nl&flag=stale', readFilters('?lang=nl&flag=stale'))).toBe(
+      '?lang=nl&flags=stale&flang=nl',
+    );
+  });
+});
