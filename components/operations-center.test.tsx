@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import React from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { OperationsCenter } from './operations-center';
@@ -93,10 +93,10 @@ describe('OperationsCenter mode="bell" (UI-11)', () => {
       fireEvent.click(bell);
     });
     const drawer = screen.getByTestId('ops-drawer');
-    for (const cls of ['absolute', 'right-0', 'top-full', 'z-50', 'mt-2']) {
+    for (const cls of ['z-50', 'sm:absolute', 'sm:right-0', 'sm:top-full', 'sm:mt-2']) {
       expect(classes(drawer)).toContain(cls);
     }
-    expect(drawer.className).toContain('w-[min(28rem,calc(100vw-1.5rem))]');
+    expect(classes(drawer)).toContain('sm:w-[28rem]');
     expect(classes(drawer)).not.toContain('pointer-events-auto');
     expect(bell.getAttribute('aria-expanded')).toBe('true');
     await act(async () => {
@@ -162,5 +162,213 @@ describe('OperationsCenter mode="fab" (default)', () => {
     const drawer = screen.getByTestId('ops-drawer');
     expect(classes(drawer)).toContain('pointer-events-auto');
     expect(classes(drawer)).not.toContain('absolute');
+  });
+});
+
+const DISMISSED_KEY = 'lexisync.ops.dismissed';
+
+async function openBell() {
+  await act(async () => {
+    fireEvent.click(screen.getByTestId('ops-bell'));
+  });
+}
+
+const rowFor = (id: string) =>
+  screen.getAllByTestId('ops-row').find((r) => r.getAttribute('data-job-id') === id);
+
+describe('OperationsCenter cancel across tabs (BUG-05)', () => {
+  beforeEach(() => {
+    window.localStorage.clear();
+  });
+
+  it('offers Cancel for an active job this tab did not start (no ownedJobIds gate)', async () => {
+    jobs = [
+      job({ id: 'q1', status: 'queued', type: 'bulk' }),
+      job({ id: 'b1', status: 'blocked' }),
+    ];
+    await mount('bell');
+    await openBell();
+    for (const id of ['q1', 'b1']) {
+      const row = rowFor(id)!;
+      expect(row).toBeTruthy();
+      expect(within(row).getByRole('button', { name: 'Annuleren' })).toBeTruthy();
+      // No confusing dismiss "x" on active jobs: it would not cancel the job.
+      expect(within(row).queryByRole('button', { name: 'Deze rij verbergen' })).toBeNull();
+    }
+    expect(screen.queryByText('Started elsewhere')).toBeNull();
+    expect(screen.queryByText('Elders gestart')).toBeNull();
+  });
+
+  it('cancels a queued job started elsewhere via /api/intelligence cancel_job', async () => {
+    jobs = [job({ id: 'q1', status: 'queued', projectId: 'p9' })];
+    const confirmSpy = vi.spyOn(window, 'confirm').mockReturnValue(true);
+    await mount('bell');
+    await openBell();
+    await act(async () => {
+      fireEvent.click(screen.getByRole('button', { name: 'Annuleren' }));
+    });
+    const post = fetchMock.mock.calls.find(
+      (c) => (c[1] as RequestInit | undefined)?.method === 'POST',
+    );
+    expect(post).toBeTruthy();
+    expect(JSON.parse(String((post![1] as RequestInit).body))).toEqual({
+      projectId: 'p9',
+      action: 'cancel_job',
+      jobId: 'q1',
+    });
+    confirmSpy.mockRestore();
+  });
+
+  it('shows read-only instead of Cancel when the caller may not cancel jobs', async () => {
+    jobs = [job({ id: 'q1', status: 'queued' })];
+    fetchMock.mockImplementation(async () => ({
+      ok: true,
+      status: 200,
+      json: async () => ({ jobs: jobs.map((j) => ({ ...(j as object) })), canCancelJobs: false }),
+    }));
+    await mount('bell');
+    await openBell();
+    expect(screen.queryByRole('button', { name: 'Annuleren' })).toBeNull();
+    expect(screen.getByText('Alleen-lezen')).toBeTruthy();
+  });
+
+  it('gives the header close button a touch-sized target', async () => {
+    await mount('bell');
+    await openBell();
+    const close = screen.getByRole('button', { name: 'Operatiecentrum sluiten' });
+    expect(classes(close)).toContain('min-h-8');
+    expect(classes(close)).toContain('min-w-8');
+    await act(async () => {
+      fireEvent.click(close);
+    });
+    expect(screen.queryByTestId('ops-drawer')).toBeNull();
+  });
+});
+
+describe('OperationsCenter persistent dismiss (BUG-05)', () => {
+  beforeEach(() => {
+    window.localStorage.clear();
+  });
+
+  const mixed = () => [
+    job({ id: 'run1', status: 'running' }),
+    job({ id: 'done1', status: 'completed', doneCount: 4 }),
+    job({ id: 'fail1', status: 'failed' }),
+  ];
+
+  it('dismisses a finished row, stores it, and keeps it hidden after remount', async () => {
+    jobs = mixed();
+    const first = await mount('bell');
+    await openBell();
+    const done = rowFor('done1')!;
+    const dismiss = within(done).getByRole('button', { name: 'Deze rij verbergen' });
+    expect(classes(dismiss)).toContain('min-h-8');
+    expect(classes(dismiss)).toContain('min-w-8');
+    await act(async () => {
+      fireEvent.click(dismiss);
+    });
+    expect(rowFor('done1')).toBeUndefined();
+    expect(rowFor('fail1')).toBeTruthy();
+    expect(JSON.parse(window.localStorage.getItem(DISMISSED_KEY)!)).toEqual(['done1']);
+
+    // Close and reopen the drawer.
+    await act(async () => {
+      fireEvent.click(screen.getByTestId('ops-bell'));
+    });
+    await openBell();
+    expect(rowFor('done1')).toBeUndefined();
+
+    // Reload the page (fresh mount).
+    first.unmount();
+    await mount('bell');
+    await openBell();
+    expect(rowFor('done1')).toBeUndefined();
+    expect(rowFor('fail1')).toBeTruthy();
+    expect(rowFor('run1')).toBeTruthy();
+  });
+
+  it('prunes stored dismissals to ids still in the fetched list', async () => {
+    window.localStorage.setItem(DISMISSED_KEY, JSON.stringify(['gone', 'fail1', 42]));
+    jobs = mixed();
+    await mount('bell');
+    await openBell();
+    expect(rowFor('fail1')).toBeUndefined();
+    expect(rowFor('done1')).toBeTruthy();
+    expect(JSON.parse(window.localStorage.getItem(DISMISSED_KEY)!)).toEqual(['fail1']);
+  });
+
+  it('ignores malformed stored dismissals', async () => {
+    window.localStorage.setItem(DISMISSED_KEY, '{not json');
+    jobs = mixed();
+    await mount('bell');
+    await openBell();
+    expect(screen.getAllByTestId('ops-row')).toHaveLength(3);
+  });
+});
+
+describe('OperationsCenter mobile popover and i18n (BUG-05)', () => {
+  beforeEach(() => {
+    window.localStorage.clear();
+  });
+
+  it('spans the viewport on mobile and anchors to the bell from sm up', async () => {
+    await mount('bell');
+    await openBell();
+    const cls = classes(screen.getByTestId('ops-drawer'));
+    for (const c of [
+      'fixed',
+      'inset-x-3',
+      'top-16',
+      'sm:absolute',
+      'sm:inset-x-auto',
+      'sm:right-0',
+      'sm:top-full',
+      'sm:mt-2',
+      'sm:w-[28rem]',
+    ]) {
+      expect(cls).toContain(c);
+    }
+    expect(cls).not.toContain('absolute');
+    expect(cls).not.toContain('right-0');
+  });
+
+  it('renders Dutch copy, statuses and job types when the UI is Dutch', async () => {
+    jobs = [
+      job({ id: 'q1', status: 'queued', type: 'bulk' }),
+      job({ id: 'v1', status: 'completed', type: 'variant_generate' }),
+    ];
+    await mount('bell');
+    await openBell();
+    expect(screen.getByRole('heading', { name: 'Operatiecentrum' })).toBeTruthy();
+    expect(screen.getByText('1 actief · 2 totaal in je organisatie')).toBeTruthy();
+    expect(within(rowFor('q1')!).getByText('bulk')).toBeTruthy();
+    expect(within(rowFor('q1')!).getByText('in wachtrij')).toBeTruthy();
+    expect(within(rowFor('v1')!).getByText('varianten genereren')).toBeTruthy();
+    expect(within(rowFor('v1')!).getByText('voltooid')).toBeTruthy();
+    expect(screen.queryByText('Operations center')).toBeNull();
+    expect(screen.queryByText('queued')).toBeNull();
+  });
+
+  it('renders English copy, statuses and job types when the UI is English', async () => {
+    const i18n = (await import('i18next')).default;
+    await i18n.changeLanguage('en');
+    try {
+      jobs = [
+        job({ id: 'q1', status: 'queued', type: 'fill_missing' }),
+        job({ id: 'c1', status: 'cancelled', type: 'custom_kind' }),
+      ];
+      await mount('bell');
+      await openBell();
+      expect(screen.getByRole('heading', { name: 'Operations center' })).toBeTruthy();
+      expect(screen.getByText('1 active · 2 total across your organization')).toBeTruthy();
+      expect(within(rowFor('q1')!).getByText('fill missing')).toBeTruthy();
+      expect(within(rowFor('q1')!).getByText('queued')).toBeTruthy();
+      expect(within(rowFor('q1')!).getByRole('button', { name: 'Cancel' })).toBeTruthy();
+      // Unknown job types fall back to the raw type.
+      expect(within(rowFor('c1')!).getByText('custom_kind')).toBeTruthy();
+      expect(within(rowFor('c1')!).getByText('cancelled')).toBeTruthy();
+    } finally {
+      await i18n.changeLanguage('nl');
+    }
   });
 });

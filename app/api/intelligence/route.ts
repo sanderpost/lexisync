@@ -4,7 +4,7 @@ import { NextResponse } from 'next/server';
 import { randomBytes } from 'crypto';
 import prisma from '@/lib/prisma';
 import { requireSessionProject } from '@/lib/dashboard-auth';
-import { forbidden, type Access } from '@/lib/authz';
+import { forbidden, loadAccess, type Access } from '@/lib/authz';
 import {
   parseAutoTranslateConfig,
   DEFAULT_AUTO_TRANSLATE_CONFIG,
@@ -109,6 +109,10 @@ async function listOrgJobs(sp: URLSearchParams) {
     return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
   }
   const orgId = session.organizationId as string;
+  // BUG-05: same rule as POST cancel_job (translate in every language), so the
+  // Operations Center can show read-only instead of a Cancel button that fails.
+  const access = session.userId ? await loadAccess(session.userId as string, orgId) : null;
+  const canCancelJobs = !!access && access.can('translate') && access.canAll('translate');
   const orgJobs = await prisma.translateJob.findMany({
     where: { organizationId: orgId, ...(status ? { status } : {}) },
     orderBy: [{ id: 'desc' }],
@@ -142,6 +146,7 @@ async function listOrgJobs(sp: URLSearchParams) {
     statusCounts,
     total: grouped.reduce((s, g) => s + g._count._all, 0),
     nextCursor,
+    canCancelJobs,
   });
 }
 

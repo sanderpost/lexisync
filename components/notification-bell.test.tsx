@@ -287,3 +287,30 @@ describe('NotificationBell', () => {
     expect(en.textContent).toBe(new Date(iso).toLocaleString('en'));
   });
 });
+
+describe('NotificationBell mobile popover (BUG-05)', () => {
+  it('spans the viewport on mobile and anchors to the bell from sm up', async () => {
+    lng = 'en';
+    render(<NotificationBell />);
+    await act(async () => {});
+    await act(async () => {
+      fireEvent.click(screen.getByTestId('notification-bell-button'));
+    });
+    const cls = screen.getByTestId('notification-panel').className.split(/\s+/);
+    for (const c of [
+      'fixed',
+      'inset-x-3',
+      'top-16',
+      'sm:absolute',
+      'sm:inset-x-auto',
+      'sm:right-0',
+      'sm:top-full',
+      'sm:mt-2',
+      'sm:w-80',
+    ]) {
+      expect(cls).toContain(c);
+    }
+    expect(cls).not.toContain('absolute');
+    expect(cls).not.toContain('right-0');
+  });
+});
