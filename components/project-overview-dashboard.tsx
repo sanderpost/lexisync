@@ -706,6 +706,10 @@ export function ProjectOverviewDashboard({
                         <td className="py-2.5 pr-4">
                           <div className="flex items-center gap-2">
                             <div
+                              role="progressbar"
+                              aria-valuenow={lang.reviewedPct}
+                              aria-valuemin={0}
+                              aria-valuemax={100}
                               aria-label={t('overview.langProgressAria', {
                                 lang: lang.code,
                                 pct: lang.reviewedPct,

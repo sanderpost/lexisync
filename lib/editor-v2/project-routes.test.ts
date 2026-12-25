@@ -69,5 +69,11 @@ describe('project routes (ED-22 / UX-01)', () => {
       '/projects/p1/translations?search=hello&ns=common',
     );
     expect(legacyTabRedirect('p1', { task: 't1' })).toBe('/projects/p1/translations?task=t1');
+    expect(legacyTabRedirect('p1', new URLSearchParams('status=draft&lang=nl'))).toBe(
+      '/projects/p1/translations?status=draft&lang=nl',
+    );
+    expect(legacyTabRedirect('p1', { view: 'cdn', tag: ['a', 'b'], empty: undefined })).toBe(
+      '/projects/p1/cdn?tag=a&tag=b',
+    );
   });
 });

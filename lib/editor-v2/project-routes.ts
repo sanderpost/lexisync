@@ -102,8 +102,7 @@ export function legacyTabRedirect(projectId: string, params: Params): string | n
     return `${projectTabHref(projectId, tab)}${qs ? `?${qs}` : ''}`;
   }
   if (EDITOR_DEEP_LINK_PARAMS.some((k) => p.has(k))) {
-    const qs = p.toString();
-    return `${projectTabHref(projectId, 'translations')}${qs ? `?${qs}` : ''}`;
+    return `${projectTabHref(projectId, 'translations')}?${p.toString()}`;
   }
   return null;
 }

@@ -30,6 +30,7 @@ describe('classifyRow', () => {
 describe('parsing', () => {
   it('parses statuses and flags', () => {
     expect(parseEditorStatus('draft')).toBe('draft');
+    expect(parseEditorStatus('missing')).toBe('untranslated');
     expect(parseEditorStatus('stale')).toBeNull();
     expect(parseEditorStatus(null)).toBeNull();
     expect(parseFlags('issues, stale,nope')).toEqual(['stale', 'issues']);
