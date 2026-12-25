@@ -3,6 +3,7 @@ import {
   publishWithManifest,
   rollbackToManifest,
   type ManifestPublishResult,
+  manifestCdnUrls,
 } from '@/lib/publish-manifest';
 
 export type PublishActor = {
@@ -18,13 +19,14 @@ export async function publishWithAudit(
   version: string,
   actor: PublishActor = {},
   languages?: string[],
-  opts?: { idempotencyKey?: string; onlyApproved?: boolean; variants?: string[] },
+  opts?: { idempotencyKey?: string; onlyApproved?: boolean; variants?: string[]; force?: boolean },
 ): Promise<ManifestPublishResult & { eventId?: string }> {
   return publishWithManifest(projectId, version, actor, languages, {
     idempotencyKey: opts?.idempotencyKey,
     source: actor.source,
     onlyApproved: opts?.onlyApproved,
     variants: opts?.variants,
+    force: opts?.force,
   });
 }
 
@@ -79,9 +81,52 @@ export async function listManifests(projectId: string, limit = 30) {
       idempotencyKey: true,
     },
   });
+  // BUG-06: public tag + immutable CDN URLs per published manifest.
+  const publishedIds = rows.filter((r) => r.status === 'published').map((r) => r.id);
+  const entries = publishedIds.length
+    ? await prisma.publicationManifestEntry.findMany({
+        where: { manifestId: { in: publishedIds } },
+        orderBy: { id: 'asc' },
+        select: {
+          manifestId: true,
+          namespace: true,
+          identifier: true,
+          languageCode: true,
+          value: true,
+        },
+      })
+    : [];
+  const versions = [...new Set(rows.filter((r) => r.status === 'published').map((r) => r.version))];
+  const catalogs = versions.length
+    ? await prisma.publishedCatalog.findMany({
+        where: { projectId, version: { in: versions } },
+        select: {
+          version: true,
+          variantSlug: true,
+          languageCode: true,
+          namespace: true,
+          data: true,
+          contentHash: true,
+        },
+      })
+    : [];
+  const byManifest = new Map<string, typeof entries>();
+  for (const e of entries) {
+    const list = byManifest.get(e.manifestId);
+    if (list) list.push(e);
+    else byManifest.set(e.manifestId, [e]);
+  }
   return rows.map((r) => ({
     ...r,
     publishedAt: r.publishedAt?.toISOString() || null,
     createdAt: r.createdAt.toISOString(),
+    cdnUrls:
+      r.status === 'published'
+        ? manifestCdnUrls(
+            { projectId, version: r.version, variantSlug: r.variantSlug },
+            byManifest.get(r.id) || [],
+            catalogs,
+          )
+        : [],
   }));
 }

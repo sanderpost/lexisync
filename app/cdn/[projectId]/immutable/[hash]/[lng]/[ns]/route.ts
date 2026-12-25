@@ -7,12 +7,8 @@ export const runtime = 'edge';
 function blobBase(): string {
   const blob = (process.env.BLOB_PUBLIC_BASE_URL || '').replace(/\/$/, '');
   if (blob) return blob;
-  const app = (process.env.INTERNAL_APP_URL || process.env.NEXT_PUBLIC_APP_URL || '').replace(
-    /\/$/,
-    '',
-  );
-  if (app) return `${app}/api/cdn-files`;
-  return '';
+  // Docker / self-host filesystem driver (defaults to http://127.0.0.1:3000).
+  return `${internalAppOrigin()}/api/cdn-files`;
 }
 
 function corsHeaders(extra: Record<string, string> = {}) {

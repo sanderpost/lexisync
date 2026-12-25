@@ -95,3 +95,62 @@ export function appCdnLanguagesUrl(projectId: string, version: string, variantSl
   }
   return `${publicCdnBase()}/${projectId}/${version}/languages`;
 }
+
+function firstHeaderValue(value: string | null): string {
+  return (value || '').split(',')[0].trim();
+}
+
+/**
+ * BUG-06: public CDN base for user-facing URLs.
+ * Order: dedicated CDN host (NEXT_PUBLIC_CDN_URL / CDN_URL) → configured app URL
+ * (NEXT_PUBLIC_APP_URL / APP_URL) → reverse-proxy headers (x-forwarded-host +
+ * x-forwarded-proto) → request Origin → request URL origin → publicCdnBase().
+ * Never returns the internal storage route (/api/cdn-files).
+ */
+export function publicCdnBaseForRequest(
+  req?: { headers: { get(name: string): string | null }; url: string } | null,
+): string {
+  const custom = (process.env.NEXT_PUBLIC_CDN_URL || process.env.CDN_URL || '').replace(/\/$/, '');
+  if (custom) return custom;
+  const app = (process.env.NEXT_PUBLIC_APP_URL || process.env.APP_URL || '')
+    .trim()
+    .replace(/\/$/, '');
+  if (app) return `${app}/cdn`;
+  if (req) {
+    const fwdHost = firstHeaderValue(req.headers.get('x-forwarded-host'));
+    if (fwdHost) {
+      const proto = firstHeaderValue(req.headers.get('x-forwarded-proto')) || 'https';
+      return `${proto}://${fwdHost}/cdn`;
+    }
+    const origin = firstHeaderValue(req.headers.get('origin'));
+    if (origin) return `${origin.replace(/\/$/, '')}/cdn`;
+    try {
+      return `${new URL(req.url).origin}/cdn`;
+    } catch {
+      /* fall through to default */
+    }
+  }
+  return publicCdnBase();
+}
+
+/** User-facing tag (or immutable hash) slice URL on a given public CDN base. */
+export function publicCdnSliceUrl(
+  base: string,
+  projectId: string,
+  version: string,
+  lng: string,
+  ns: string,
+  opts?: { hash?: string; variantSlug?: string },
+) {
+  const variant = opts?.variantSlug;
+  if (opts?.hash) {
+    if (variant) {
+      return `${base}/${projectId}/immutable/${opts.hash}/variants/${variant}/${lng}/${ns}.json`;
+    }
+    return `${base}/${projectId}/immutable/${opts.hash}/${lng}/${ns}.json`;
+  }
+  if (variant) {
+    return `${base}/${projectId}/${version}/variants/${variant}/${lng}/${ns}.json`;
+  }
+  return `${base}/${projectId}/${version}/${lng}/${ns}.json`;
+}

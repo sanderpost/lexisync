@@ -6,6 +6,8 @@ import {
   publicCdnBase,
   appCdnSliceUrl,
   appCdnLanguagesUrl,
+  publicCdnBaseForRequest,
+  publicCdnSliceUrl,
   isSafeCdnSegment,
   internalAppOrigin,
 } from './cdn-paths';
@@ -140,5 +142,87 @@ describe('internalAppOrigin', () => {
     expect(internalAppOrigin()).toBe('https://app.example.com');
     delete process.env.NEXT_PUBLIC_APP_URL;
     expect(internalAppOrigin()).toBe('http://127.0.0.1:3000');
+  });
+});
+
+describe('publicCdnBaseForRequest (BUG-06)', () => {
+  const prev = { ...process.env };
+  beforeEach(() => {
+    delete process.env.NEXT_PUBLIC_CDN_URL;
+    delete process.env.CDN_URL;
+    delete process.env.NEXT_PUBLIC_APP_URL;
+    delete process.env.APP_URL;
+  });
+  afterEach(() => {
+    process.env = { ...prev };
+  });
+  const req = (url: string, headers: Record<string, string> = {}) => ({
+    url,
+    headers: new Headers(headers),
+  });
+
+  it('uses the dedicated CDN host first', () => {
+    process.env.NEXT_PUBLIC_CDN_URL = 'https://cdn.example.com/';
+    process.env.NEXT_PUBLIC_APP_URL = 'https://app.example.com';
+    expect(publicCdnBaseForRequest(req('http://127.0.0.1:3000/api/publish'))).toBe(
+      'https://cdn.example.com',
+    );
+  });
+
+  it('uses the configured app URL before proxy headers', () => {
+    process.env.APP_URL = 'https://app.example.com/';
+    expect(
+      publicCdnBaseForRequest(req('http://127.0.0.1:3000/x', { 'x-forwarded-host': 'p.example' })),
+    ).toBe('https://app.example.com/cdn');
+    process.env.NEXT_PUBLIC_APP_URL = 'https://public.example.com';
+    expect(publicCdnBaseForRequest(null)).toBe('https://public.example.com/cdn');
+  });
+
+  it('uses x-forwarded-host + x-forwarded-proto (first value of a list)', () => {
+    expect(
+      publicCdnBaseForRequest(
+        req('http://127.0.0.1:3000/api/publish', {
+          'x-forwarded-host': 'lexisync.example.com, internal',
+          'x-forwarded-proto': 'https, http',
+        }),
+      ),
+    ).toBe('https://lexisync.example.com/cdn');
+    expect(
+      publicCdnBaseForRequest(
+        req('http://127.0.0.1:3000/api/publish', { 'x-forwarded-host': 'lx.local' }),
+      ),
+    ).toBe('https://lx.local/cdn');
+  });
+
+  it('falls back to Origin, then the request URL origin, then the default', () => {
+    expect(
+      publicCdnBaseForRequest(
+        req('http://127.0.0.1:3000/api/publish', { origin: 'https://ui.example.com' }),
+      ),
+    ).toBe('https://ui.example.com/cdn');
+    expect(publicCdnBaseForRequest(req('http://localhost:3000/api/publish'))).toBe(
+      'http://localhost:3000/cdn',
+    );
+    expect(publicCdnBaseForRequest(req('not a url'))).toBe('http://localhost:3000/cdn');
+    expect(publicCdnBaseForRequest()).toBe('http://localhost:3000/cdn');
+  });
+
+  it('builds slice URLs on an explicit base', () => {
+    const base = 'https://x.example/cdn';
+    expect(publicCdnSliceUrl(base, 'p1', 'production', 'en', 'common')).toBe(
+      'https://x.example/cdn/p1/production/en/common.json',
+    );
+    expect(publicCdnSliceUrl(base, 'p1', 'production', 'en', 'common', { hash: 'h1' })).toBe(
+      'https://x.example/cdn/p1/immutable/h1/en/common.json',
+    );
+    expect(
+      publicCdnSliceUrl(base, 'p1', 'production', 'en', 'common', { variantSlug: 'acme' }),
+    ).toBe('https://x.example/cdn/p1/production/variants/acme/en/common.json');
+    expect(
+      publicCdnSliceUrl(base, 'p1', 'production', 'en', 'common', {
+        hash: 'h1',
+        variantSlug: 'acme',
+      }),
+    ).toBe('https://x.example/cdn/p1/immutable/h1/variants/acme/en/common.json');
   });
 });

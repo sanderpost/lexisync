@@ -19,6 +19,8 @@ export type PublishSuccessResult = {
   cdnUrl: string;
   sdkSnippet: string;
   onlyApproved: boolean;
+  /** BUG-06: nothing changed since the last publication on this version. */
+  unchanged?: boolean;
 };
 
 /**
@@ -113,6 +115,7 @@ export function PublishDialog({
         cdnBase?: string;
         cdnTagUrl?: string;
         error?: string;
+        unchanged?: boolean;
       };
       if (!res.ok) throw new Error(body.error || t('publishFailed'));
 
@@ -145,6 +148,7 @@ export function PublishDialog({
         cdnUrl,
         sdkSnippet,
         onlyApproved,
+        unchanged: body.unchanged === true,
       };
       setResult(success);
       onPublished?.(success);
@@ -198,6 +202,15 @@ export function PublishDialog({
 
         {result ? (
           <div data-testid="publish-dialog-success" className="mt-4 space-y-4">
+            {result.unchanged ? (
+              <p
+                role="status"
+                data-testid="publish-dialog-unchanged"
+                className="rounded-lg border border-lx-line bg-slate-50 px-3 py-2.5 text-xs text-lx-ink dark:bg-lx-surface-subtle"
+              >
+                {t('publishUnchanged', { version: result.version })}
+              </p>
+            ) : null}
             <div className="flex items-center gap-2.5 rounded-lg border border-emerald-200 bg-emerald-50 px-3 py-2.5 text-xs text-emerald-900 dark:border-emerald-900/60 dark:bg-emerald-950/40 dark:text-emerald-200">
               <CheckCircle2 size={16} className="shrink-0 text-emerald-600 dark:text-emerald-400" />
               <span data-testid="publish-dialog-revision">

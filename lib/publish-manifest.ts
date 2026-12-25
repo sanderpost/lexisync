@@ -1,6 +1,7 @@
 import { createHash } from 'crypto';
 import prisma from '@/lib/prisma';
-import { putCdnLanguages, putCdnSlice } from '@/lib/cdn-storage';
+import { hashJson, putCdnLanguages, putCdnSlice } from '@/lib/cdn-storage';
+import { appCdnSliceUrl } from '@/lib/cdn-paths';
 import { enqueueOutbox, processOutboxEvent } from '@/lib/outbox';
 import { approvedPublishValue, isPublishable } from '@/lib/editor-v2/publish';
 import { valueHash } from '@/lib/revisions';
@@ -36,6 +37,8 @@ export type ManifestPublishResult = {
   variantSlug?: string;
   /** VAR-03: per-variant publish summaries when variants were published alongside Base. */
   variants?: VariantPublishSummary[];
+  /** BUG-06: true when the candidate content equals the live publication (no new manifest). */
+  unchanged?: boolean;
 };
 
 export type VariantPublishSummary = {
@@ -160,6 +163,178 @@ function releaseNamespaceNames(
     .map((ns) => ns.name);
 }
 
+type FingerprintEntry = {
+  keyId: string;
+  namespace: string;
+  identifier: string;
+  languageCode: string;
+  valueHash: string;
+};
+
+/** BUG-06: order-independent fingerprint of a manifest entry set. */
+export function entriesFingerprint(entries: FingerprintEntry[]): string {
+  return entries
+    .map((e) => [e.namespace, e.identifier, e.languageCode, e.keyId, e.valueHash].join('\u0000'))
+    .sort()
+    .join('\u0001');
+}
+
+type SliceEntry = { namespace: string; identifier: string; languageCode: string; value: string };
+
+export type ManifestCdnUrl = {
+  language: string;
+  namespace: string;
+  variantSlug: string;
+  tag: string;
+  immutable: string;
+  contentHash: string;
+};
+
+/**
+ * BUG-06: public tag + immutable CDN URLs for every slice of a manifest.
+ * Uses the stored content hash of the live catalog row when that row still holds
+ * exactly this manifest's slice; otherwise recomputes the hash from the snapshot.
+ */
+export function manifestCdnUrls(
+  manifest: { projectId: string; version: string; variantSlug?: string | null },
+  entries: SliceEntry[],
+  catalogs: {
+    version: string;
+    variantSlug: string;
+    languageCode: string;
+    namespace: string;
+    data: unknown;
+    contentHash: string | null;
+  }[],
+): ManifestCdnUrl[] {
+  const variantSlug = manifest.variantSlug || '';
+  const bySlice = new Map<string, Record<string, string>>();
+  for (const e of entries) {
+    const k = `${e.languageCode}::${e.namespace}`;
+    let map = bySlice.get(k);
+    if (!map) {
+      map = {};
+      bySlice.set(k, map);
+    }
+    map[e.identifier] = e.value;
+  }
+  const canonical = (data: unknown) =>
+    data && typeof data === 'object'
+      ? JSON.stringify(
+          Object.entries(data as Record<string, unknown>).sort(([a], [b]) => (a < b ? -1 : 1)),
+        )
+      : '';
+  const out: ManifestCdnUrl[] = [];
+  for (const [sliceKey, data] of bySlice) {
+    const [language, namespace] = sliceKey.split('::');
+    const live = catalogs.find(
+      (c) =>
+        c.version === manifest.version &&
+        (c.variantSlug || '') === variantSlug &&
+        c.languageCode === language &&
+        c.namespace === namespace,
+    );
+    const contentHash =
+      live?.contentHash && canonical(live.data) === canonical(data)
+        ? live.contentHash
+        : hashJson(data);
+    const variantOpt = variantSlug ? { variantSlug } : {};
+    out.push({
+      language,
+      namespace,
+      variantSlug,
+      contentHash,
+      tag: appCdnSliceUrl(manifest.projectId, manifest.version, language, namespace, variantOpt),
+      immutable: appCdnSliceUrl(manifest.projectId, manifest.version, language, namespace, {
+        ...variantOpt,
+        hash: contentHash,
+      }),
+    });
+  }
+  return out.sort(
+    (a, b) => a.language.localeCompare(b.language) || a.namespace.localeCompare(b.namespace),
+  );
+}
+
+async function latestPublishedManifest(projectId: string, version: string, variantSlug: string) {
+  const model = prisma.publicationManifest as unknown as {
+    findFirst?: (args: unknown) => Promise<{
+      id: string;
+      version: string;
+      languages: string[];
+      namespaces: string[];
+      entryCount: number;
+      publishedAt: Date | null;
+      releaseId?: string | null;
+      entries: FingerprintEntry[];
+    } | null>;
+  };
+  if (typeof model.findFirst !== 'function') return null;
+  return model.findFirst({
+    where: { projectId, version, variantSlug, status: 'published' },
+    orderBy: [{ publishedAt: 'desc' }, { createdAt: 'desc' }],
+    include: { entries: true },
+  });
+}
+
+async function variantOverrideMap(
+  targetVariants: PublishVariantTarget[],
+  entries: { keyId: string }[],
+  onlyApproved: boolean,
+): Promise<Map<string, string>> {
+  const baseKeyIds = [...new Set(entries.map((e) => e.keyId))];
+  const allVariantIds = new Set<string>();
+  for (const v of targetVariants) {
+    allVariantIds.add(v.id);
+    if (v.parent && v.parent.archivedAt === null) allVariantIds.add(v.parent.id);
+  }
+  const overrideRows =
+    baseKeyIds.length && allVariantIds.size
+      ? await prisma.variantOverride.findMany({
+          where: {
+            variantId: { in: [...allVariantIds] },
+            keyId: { in: baseKeyIds },
+            contentStatus: 'active',
+            ...(onlyApproved ? { reviewStatus: 'approved' } : {}),
+          },
+          select: { variantId: true, keyId: true, languageCode: true, value: true },
+        })
+      : [];
+  const map = new Map<string, string>();
+  for (const ov of overrideRows) {
+    map.set(`${ov.variantId}::${ov.keyId}::${ov.languageCode}`, ov.value);
+  }
+  return map;
+}
+
+/** Effective entries of one variant: child override → active parent override → Base. */
+function variantEntriesFor<
+  T extends { keyId: string; languageCode: string; value: string; valueHash: string },
+>(
+  v: PublishVariantTarget,
+  entries: T[],
+  overrideMap: Map<string, string>,
+): { entries: T[]; overrideCount: number } {
+  const activeParentId = v.parent && v.parent.archivedAt === null ? v.parent.id : null;
+  let overrideCount = 0;
+  const out = entries.map((e) => {
+    const childVal = overrideMap.get(`${v.id}::${e.keyId}::${e.languageCode}`);
+    if (childVal !== undefined) {
+      overrideCount += 1;
+      return { ...e, value: childVal, valueHash: valueHash(childVal) };
+    }
+    if (activeParentId) {
+      const parentVal = overrideMap.get(`${activeParentId}::${e.keyId}::${e.languageCode}`);
+      if (parentVal !== undefined) {
+        overrideCount += 1;
+        return { ...e, value: parentVal, valueHash: valueHash(parentVal) };
+      }
+    }
+    return e;
+  });
+  return { entries: out, overrideCount };
+}
+
 /**
  * TX: build PublicationManifest + entries from working copy heads + outbox event.
  * Then process outbox (blob + PublishedCatalog) idempotently.
@@ -177,9 +352,12 @@ export async function publishWithManifest(
     onlyApproved?: boolean;
     /** VAR-03: explicit variant slugs to publish alongside Base (omitted = all active variants). */
     variants?: string[];
+    /** BUG-06: re-publish even when nothing changed since the last publication. */
+    force?: boolean;
   },
 ): Promise<ManifestPublishResult> {
   const onlyApproved = opts?.onlyApproved === true;
+  const force = opts?.force === true;
   const idempotencyKey = onlyApproved
     ? hashKey([
         'publish-approved',
@@ -199,6 +377,8 @@ export async function publishWithManifest(
         opts?.restoredFromId || 'head',
         // bucket by minute so explicit client keys can still dedupe; without client key allow new publish
         opts?.idempotencyKey ? '' : String(Date.now()),
+        // BUG-06: an explicit forced re-publish is never folded into an earlier manifest
+        force && !opts?.idempotencyKey ? crypto.randomUUID() : '',
       ]);
 
   // Idempotent return if this key already fully published
@@ -412,6 +592,72 @@ export async function publishWithManifest(
           value,
           valueHash: valueHash(value),
         });
+      }
+    }
+  }
+
+  // ── BUG-06: skip a publish whose content is identical to the live publication
+  if (
+    !force &&
+    !opts?.restoredFromId &&
+    typeof prisma.publicationManifest.findFirst === 'function'
+  ) {
+    const liveBase = await latestPublishedManifest(projectId, version, '');
+    if (liveBase && entriesFingerprint(liveBase.entries) === entriesFingerprint(entries)) {
+      let variantsUnchanged = true;
+      const unchangedVariants: VariantPublishSummary[] = [];
+      for (const v of targetVariants) {
+        const liveVariant = await latestPublishedManifest(projectId, version, v.slug);
+        const overrides = await variantOverrideMap(targetVariants, entries, onlyApproved);
+        const candidate = variantEntriesFor(v, entries, overrides);
+        if (
+          !liveVariant ||
+          entriesFingerprint(liveVariant.entries) !== entriesFingerprint(candidate.entries)
+        ) {
+          variantsUnchanged = false;
+          break;
+        }
+        unchangedVariants.push({
+          slug: v.slug,
+          manifestId: liveVariant.id,
+          status: 'published',
+          entryCount: liveVariant.entryCount,
+          overrideCount: candidate.overrideCount,
+          blobOk: true,
+          publishedAt: liveVariant.publishedAt?.toISOString(),
+        });
+      }
+      if (variantsUnchanged) {
+        const liveSamples = await prisma.publishedCatalog.findMany({
+          where: { projectId, version, variantSlug: '' },
+          take: 6,
+          orderBy: { publishedAt: 'desc' },
+        });
+        return {
+          manifestId: liveBase.id,
+          version: liveBase.version,
+          status: 'published',
+          languages: liveBase.languages,
+          namespaces: liveBase.namespaces,
+          slices: liveSamples.length || liveBase.entryCount,
+          entryCount: liveBase.entryCount,
+          blobOk: true,
+          unchanged: true,
+          sampleUrls: liveSamples
+            .filter((s) => s.contentHash)
+            .map((s) => ({
+              tag: appCdnSliceUrl(projectId, version, s.languageCode, s.namespace),
+              hash: appCdnSliceUrl(projectId, version, s.languageCode, s.namespace, {
+                hash: s.contentHash!,
+              }),
+              language: s.languageCode,
+              namespace: s.namespace,
+            })),
+          idempotencyKey,
+          publishedAt: liveBase.publishedAt?.toISOString(),
+          releaseId: liveBase.releaseId ?? null,
+          ...(targetVariants.length > 0 ? { variants: unchangedVariants } : {}),
+        };
       }
     }
   }
@@ -699,11 +945,14 @@ export async function publishWithManifest(
     slices: samples.length || manifest.entryCount,
     entryCount: manifest.entryCount,
     blobOk: manifest.status === 'published' && processed.ok,
+    // BUG-06: public /cdn URLs, never the internal storage URL (/api/cdn-files on fs).
     sampleUrls: samples
-      .filter((s) => s.blobUrl && s.blobHashUrl)
+      .filter((s) => s.contentHash)
       .map((s) => ({
-        tag: s.blobUrl!,
-        hash: s.blobHashUrl!,
+        tag: appCdnSliceUrl(projectId, version, s.languageCode, s.namespace),
+        hash: appCdnSliceUrl(projectId, version, s.languageCode, s.namespace, {
+          hash: s.contentHash!,
+        }),
         language: s.languageCode,
         namespace: s.namespace,
       })),
