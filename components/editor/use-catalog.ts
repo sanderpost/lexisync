@@ -51,6 +51,8 @@ export type CatalogQuery = {
   flags?: string[];
   /** P2-12: only the keys of this task. */
   task?: string;
+  /** UX-04: filter by open release or load frozen release hotfix pins. */
+  release?: string;
 };
 
 export type CatalogPage = {
@@ -71,8 +73,11 @@ type ApiKey = {
   openComments?: Record<string, number>;
 };
 
+export type CatalogRelease = { id: string; name: string; status: string };
+
 type ApiResponse = {
   project: { id: string; name: string; referenceLng: string };
+  release?: CatalogRelease | null;
   languages: CatalogLang[];
   namespaces: { name: string; keys: ApiKey[] }[];
   namespaceSummary?: { name: string; keyCount: number }[];
@@ -116,6 +121,7 @@ export function buildCatalogParams(
   if (query.language) params.set('language', query.language);
   if (query.flags?.length) params.set('flags', query.flags.join(','));
   if (query.task) params.set('task', query.task);
+  if (query.release) params.set('release', query.release);
   // Filtered pages still carry every language's values (ED-6).
   if (query.language) params.set('include', 'all');
   if (cursor) params.set('cursor', cursor);
@@ -131,6 +137,7 @@ export function buildCatalogParams(
  */
 export function useCatalog(projectId: string, query: CatalogQuery) {
   const [project, setProject] = useState<ApiResponse['project'] | null>(null);
+  const [release, setRelease] = useState<CatalogRelease | null>(null);
   const [languages, setLanguages] = useState<CatalogLang[]>([]);
   const [keys, setKeys] = useState<CatalogKey[]>([]);
   const [namespaceSummary, setNamespaceSummary] = useState<{ name: string; keyCount: number }[]>(
@@ -154,10 +161,12 @@ export function useCatalog(projectId: string, query: CatalogQuery) {
       const data = (await res.json().catch(() => ({}))) as ApiResponse;
       if (id !== requestId.current) return;
       if (!res.ok) {
+        setRelease(null);
         setError(data.error || `HTTP ${res.status}`);
         return;
       }
       setProject(data.project);
+      setRelease(data.release ?? null);
       setLanguages(data.languages || []);
       setNamespaceSummary(data.namespaceSummary || []);
       const incoming = flatten(data);
@@ -248,6 +257,7 @@ export function useCatalog(projectId: string, query: CatalogQuery) {
 
   return {
     project,
+    release,
     languages,
     keys,
     namespaceSummary,

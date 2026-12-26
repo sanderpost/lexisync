@@ -25,6 +25,10 @@
   --background: var(--lx-canvas);
 }
 
+.dark {
+  color-scheme: dark;
+}
+
 html.dark {
   color-scheme: dark;
   /* UI-12: neutral graphite/charcoal base (no blue-slate cast) */

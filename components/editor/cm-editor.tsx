@@ -95,7 +95,12 @@ const theme = EditorView.theme({
     backgroundColor: 'var(--lx-accent-soft)',
   },
   '&.cm-focused': { outline: 'none' },
-  '.cm-content': { padding: '4px 6px', lineHeight: '1.5', fontFamily: 'inherit' },
+  '.cm-content': {
+    padding: '4px 6px',
+    lineHeight: '1.5',
+    fontFamily: 'inherit',
+    caretColor: 'var(--lx-ink)',
+  },
   // Auto-grow up to 12 lines, then scroll.
   '.cm-scroller': { maxHeight: 'calc(12 * 1.5em + 8px)', overflow: 'auto', fontFamily: 'inherit' },
 });

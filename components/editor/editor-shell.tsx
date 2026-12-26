@@ -1,6 +1,8 @@
 'use client';
 
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { Lock, Tag } from 'lucide-react';
+import { RELEASE_CHANGE_EVENT } from '@/components/project-layout-chrome';
 import { PANE_LIMITS } from '@/lib/editor-v2/layout';
 import { resolveLanguages, sourcePlusOne } from '@/lib/editor-v2/view-settings';
 import {
@@ -158,10 +160,37 @@ function EditorWorkspace({ projectId, userId, access }: ShellProps) {
   }, [filters]);
   const flagKey = filters.flags.join(',');
   // P2-12: ?task= shows only that task's keys, with its progress.
-  // Read it after mount: the server render has no window, and hydration keeps that state.
+  // UX-04: ?release= filters to an open release or enters frozen-release hotfix pin mode.
+  // Read after mount: the server render has no window, and hydration keeps that state.
   const [taskId, setTaskId] = useState('');
+  const [releaseName, setReleaseName] = useState('');
+  const [republishingRelease, setRepublishingRelease] = useState(false);
+  const [releaseFeedback, setReleaseFeedback] = useState<{
+    kind: 'ok' | 'err';
+    text: string;
+  } | null>(null);
   useEffect(() => {
-    setTaskId(new URLSearchParams(window.location.search).get('task')?.trim() || '');
+    const readParams = () => {
+      const p = new URLSearchParams(window.location.search);
+      setTaskId(p.get('task')?.trim() || '');
+      setReleaseName(p.get('release')?.trim() || '');
+    };
+    readParams();
+    const onReleaseChange = (e: Event) => {
+      const detail = (e as CustomEvent<{ release?: string }>).detail;
+      setReleaseName(
+        typeof detail?.release === 'string'
+          ? detail.release
+          : new URLSearchParams(window.location.search).get('release')?.trim() || '',
+      );
+      setReleaseFeedback(null);
+    };
+    window.addEventListener('popstate', readParams);
+    window.addEventListener(RELEASE_CHANGE_EVENT, onReleaseChange);
+    return () => {
+      window.removeEventListener('popstate', readParams);
+      window.removeEventListener(RELEASE_CHANGE_EVENT, onReleaseChange);
+    };
   }, []);
   type TaskBanner = {
     type: 'translate' | 'review';
@@ -181,10 +210,62 @@ function EditorWorkspace({ projectId, userId, access }: ShellProps) {
             language: filters.lang,
             flags: flagKey ? flagKey.split(',') : [],
           };
-    return taskId ? { ...base, task: taskId } : base;
-  }, [query, filters.status, filters.lang, flagKey, taskId]);
+    return {
+      ...base,
+      ...(taskId ? { task: taskId } : {}),
+      ...(releaseName ? { release: releaseName } : {}),
+    };
+  }, [query, filters.status, filters.lang, flagKey, taskId, releaseName]);
 
   const catalog = useCatalog(projectId, catalogQuery);
+  const isFrozenRelease = Boolean(releaseName && catalog.release?.status === 'frozen');
+  const isOpenRelease = Boolean(releaseName && catalog.release?.status === 'open');
+
+  const clearReleaseContext = useCallback(() => {
+    setReleaseName('');
+    setReleaseFeedback(null);
+    const url = new URL(window.location.href);
+    url.searchParams.delete('release');
+    window.history.replaceState(window.history.state, '', url.toString());
+    window.dispatchEvent(new CustomEvent(RELEASE_CHANGE_EVENT, { detail: { release: '' } }));
+  }, []);
+
+  const republishFrozenRelease = useCallback(async () => {
+    if (!releaseName) return;
+    setRepublishingRelease(true);
+    setReleaseFeedback(null);
+    try {
+      const res = await fetch('/api/publish', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ projectId, version: releaseName }),
+      });
+      const body = (await res.json().catch(() => ({}))) as {
+        error?: string;
+        unchanged?: boolean;
+      };
+      if (!res.ok) {
+        setReleaseFeedback({
+          kind: 'err',
+          text: body.error || t('releaseEditor.republishFailed', { name: releaseName }),
+        });
+        return;
+      }
+      setReleaseFeedback({
+        kind: 'ok',
+        text: body.unchanged
+          ? t('publishUnchanged', { version: releaseName })
+          : t('releaseEditor.republished', { name: releaseName }),
+      });
+    } catch {
+      setReleaseFeedback({
+        kind: 'err',
+        text: t('releaseEditor.republishFailed', { name: releaseName }),
+      });
+    } finally {
+      setRepublishingRelease(false);
+    }
+  }, [projectId, releaseName, t]);
   const [pendingSaves, setPendingSaves] = useState(0);
   const [lastSaveFailed, setLastSaveFailed] = useState(false);
   const [message, setMessage] = useState('');
@@ -690,6 +771,44 @@ function EditorWorkspace({ projectId, userId, access }: ShellProps) {
   ): Promise<boolean | SaveConflict> {
     // ED-14/15: a group saves its active variant/form; a missing form is created.
     const form = resolveRow(viewKey, lang);
+    // UX-04: in frozen-release hotfix mode, edits write to the release pins API, never the working copy.
+    if (isFrozenRelease) {
+      const { isNew: _isNew, ...key } = form;
+      setPendingSaves((n) => n + 1);
+      setLastSaveFailed(false);
+      try {
+        const res = await fetch(
+          `/api/projects/${encodeURIComponent(projectId)}/releases/${encodeURIComponent(releaseName)}/pins`,
+          {
+            method: 'PUT',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ keyId: key.id, languageCode: lang, value }),
+          },
+        );
+        if (!res.ok) {
+          setLastSaveFailed(true);
+          showToast(t('releaseEditor.pinSaveFailed'));
+          return false;
+        }
+        const body = (await res.json().catch(() => ({}))) as {
+          pin?: { translationRevisionId?: string | null };
+        };
+        catalog.patchCell(key.id, lang, value, {
+          origin: 'pin',
+          contentStatus: 'active',
+          reviewStatus: 'approved',
+          currentRevisionId: body.pin?.translationRevisionId ?? null,
+        });
+        showToast(t('savedToast'), true);
+        return true;
+      } catch {
+        setLastSaveFailed(true);
+        showToast(t('releaseEditor.pinSaveFailed'));
+        return false;
+      } finally {
+        setPendingSaves((n) => Math.max(0, n - 1));
+      }
+    }
     const { isNew, ...key } = form;
     const known = {
       value: key.translations[lang] ?? '',
@@ -1257,6 +1376,100 @@ function EditorWorkspace({ projectId, userId, access }: ShellProps) {
       className="flex flex-col overflow-hidden bg-[var(--lx-canvas)]"
       style={{ height: `calc(100dvh - ${top}px)` }}
     >
+      {releaseName && isFrozenRelease && (
+        <div
+          data-testid="release-hotfix-banner"
+          className="flex flex-wrap items-center gap-3 border-b border-sky-200 bg-sky-50 px-3 py-2 text-sm text-sky-950 dark:border-sky-900/60 dark:bg-sky-950/40 dark:text-sky-100"
+        >
+          <Lock size={15} aria-hidden="true" className="shrink-0 text-sky-700 dark:text-sky-300" />
+          <div className="min-w-0 flex-1">
+            <span className="font-semibold">
+              {t('releaseEditor.frozenTitle', { name: releaseName })}
+            </span>
+            <span className="ml-2 text-xs text-sky-800 dark:text-sky-200">
+              {t('releaseEditor.frozenBody')}
+            </span>
+            {releaseFeedback && (
+              <span
+                role="status"
+                data-testid="release-hotfix-feedback"
+                className={`ml-2 text-xs font-medium ${
+                  releaseFeedback.kind === 'err'
+                    ? 'text-red-700 dark:text-red-300'
+                    : 'text-emerald-700 dark:text-emerald-300'
+                }`}
+              >
+                {releaseFeedback.text}
+              </span>
+            )}
+          </div>
+          <div className="flex flex-wrap items-center gap-2">
+            <button
+              type="button"
+              data-testid="release-hotfix-republish"
+              disabled={republishingRelease}
+              onClick={() => void republishFrozenRelease()}
+              className="rounded-lg bg-lx-accent px-3 py-1 text-xs font-medium text-lx-accent-ink hover:bg-lx-accent-hover disabled:opacity-50"
+            >
+              {republishingRelease
+                ? t('releaseEditor.republishing')
+                : t('releaseEditor.republish', { name: releaseName })}
+            </button>
+            <button
+              type="button"
+              data-testid="release-banner-exit"
+              onClick={clearReleaseContext}
+              className="rounded-lg border border-lx-line bg-white px-2.5 py-1 text-xs font-medium text-lx-ink hover:bg-lx-surface-hover dark:bg-lx-surface"
+            >
+              {t('releaseEditor.backToWorkingCopy')}
+            </button>
+          </div>
+        </div>
+      )}
+      {releaseName && isOpenRelease && (
+        <div
+          data-testid="release-open-banner"
+          className="flex flex-wrap items-center gap-3 border-b border-emerald-200 bg-emerald-50 px-3 py-2 text-sm text-emerald-950 dark:border-emerald-900/60 dark:bg-emerald-950/40 dark:text-emerald-100"
+        >
+          <Tag
+            size={15}
+            aria-hidden="true"
+            className="shrink-0 text-emerald-700 dark:text-emerald-300"
+          />
+          <div className="min-w-0 flex-1">
+            <span className="font-semibold">
+              {t('releaseEditor.openTitle', { name: releaseName })}
+            </span>
+            <span className="ml-2 text-xs text-emerald-800 dark:text-emerald-200">
+              {t('releaseEditor.openBody')}
+            </span>
+          </div>
+          <button
+            type="button"
+            data-testid="release-banner-exit"
+            onClick={clearReleaseContext}
+            className="rounded-lg border border-lx-line bg-white px-2.5 py-1 text-xs font-medium text-lx-ink hover:bg-lx-surface-hover dark:bg-lx-surface"
+          >
+            {t('releaseEditor.backToWorkingCopy')}
+          </button>
+        </div>
+      )}
+      {releaseName && !catalog.loading && catalog.error && !catalog.release && (
+        <div
+          data-testid="release-missing-banner"
+          className="flex flex-wrap items-center gap-3 border-b border-red-200 bg-red-50 px-3 py-2 text-sm text-red-900 dark:border-red-900/60 dark:bg-red-950/40 dark:text-red-200"
+        >
+          <span className="flex-1">{t('releaseEditor.notFound', { name: releaseName })}</span>
+          <button
+            type="button"
+            data-testid="release-banner-exit"
+            onClick={clearReleaseContext}
+            className="rounded-lg border border-lx-line bg-white px-2.5 py-1 text-xs font-medium text-lx-ink hover:bg-lx-surface-hover dark:bg-lx-surface"
+          >
+            {t('releaseEditor.backToWorkingCopy')}
+          </button>
+        </div>
+      )}
       {taskId && (
         <div
           className="flex flex-wrap items-center gap-3 border-b border-lx-line bg-white px-3 py-2 text-sm text-slate-800 dark:bg-lx-surface dark:text-slate-100"

@@ -18,11 +18,17 @@ describe('Dark mode translation editor surfaces (UI-03b)', () => {
     }
   });
 
-  it('themes CodeMirror editor with CSS variables instead of hardcoded white', () => {
+  it('themes CodeMirror editor with CSS variables and dark-mode caretColor (UX-04)', () => {
     const cm = readProjectFile('components/editor/cm-editor.tsx');
     expect(cm).toContain("backgroundColor: 'var(--lx-surface)'");
     expect(cm).toContain("color: 'var(--lx-ink)'");
+    expect(cm).toContain("caretColor: 'var(--lx-ink)'");
+    expect(cm).toContain("borderLeftColor: 'var(--lx-ink)'");
     expect(cm).not.toContain("backgroundColor: 'white'");
+
+    const css = readProjectFile('app/globals.css');
+    expect(css).toContain('color-scheme: light;');
+    expect(css).toContain('color-scheme: dark;');
   });
 
   it('applies dark-mode styling across editor shell, grid, panels, bars, and dialogs', () => {
