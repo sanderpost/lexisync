@@ -154,7 +154,7 @@ export function ProjectReleaseSwitcher({
       <button
         type="button"
         data-testid="release-switcher-trigger"
-        aria-label={t('releaseSwitcher.ariaLabel')}
+        title={t('releaseSwitcher.ariaLabel')}
         aria-haspopup="menu"
         aria-expanded={open}
         onClick={() => {
