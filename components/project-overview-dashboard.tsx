@@ -1,13 +1,14 @@
 'use client';
 
 import Link from 'next/link';
-import { useCallback, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import {
   AlertCircle,
   ArrowRight,
   Check,
   ChevronRight,
   CheckCircle2,
+  ChevronDown,
   Circle,
   Copy,
   Globe,
@@ -16,7 +17,16 @@ import {
   Sparkles,
 } from 'lucide-react';
 import type { ProjectOverviewData } from '@/lib/project-overview';
-import { buildCdnSliceTemplate, buildSdkSnippet } from '@/lib/project-overview-format';
+import {
+  buildCdnSliceTemplate,
+  buildCliSnippet,
+  buildI18nextSnippet,
+  buildReactSnippet,
+  buildSdkSnippet,
+  resolvePublicAppOrigin,
+  resolvePublicCdnBase,
+} from '@/lib/project-overview-format';
+import { ConnectSnippets } from '@/components/project-connect-snippets';
 import { PublishDialog } from '@/components/editor/publish-dialog';
 import { useEditorLocale, useEditorT } from '@/components/editor/use-editor-t';
 
@@ -55,37 +65,74 @@ export function ProjectOverviewDashboard({
   const [copiedTarget, setCopiedTarget] = useState<'hero' | 'checklist' | null>(null);
 
   const projectId = data.projectId;
+  // UX-05: resolve the public origin in the browser so snippets never show a
+  // loopback fallback when the dashboard is opened on a public host.
+  const [browserOrigin, setBrowserOrigin] = useState<string | null>(null);
+  useEffect(() => {
+    setBrowserOrigin(window.location.origin);
+  }, []);
+  const [connectOpen, setConnectOpen] = useState(false);
   const translationsHref = `/projects/${encodeURIComponent(projectId)}/translations`;
   const variantsHref = `/projects/${encodeURIComponent(projectId)}/variants`;
   const qualityHref = `/projects/${encodeURIComponent(projectId)}/quality`;
   const releasesHref = `/projects/${encodeURIComponent(projectId)}/releases`;
+  const importHref = '/projects/' + encodeURIComponent(projectId) + '/import';
+  const apiKeysHref = '/settings?section=api-keys';
   const settingsLangHref = `/projects/${encodeURIComponent(projectId)}/settings?section=languages`;
 
   const isLive = data.publicationCount > 0;
+  // UX-05: Quickstart before the first publish, Connect card afterwards.
+  const previouslyPublished = !!data.lastPublishedAt;
   const hasUnpublished = isLive && data.readyToPublishCount > 0;
+
+  const publicCdnBase = resolvePublicCdnBase(data.cdnBase, browserOrigin);
+  const publicAppOrigin = resolvePublicAppOrigin(publicCdnBase, browserOrigin);
+  const connectVersion = previouslyPublished ? data.liveVersion || 'production' : 'production';
+  const connectSnippets = useMemo(() => {
+    const opts = {
+      projectId: data.projectId,
+      appOrigin: publicAppOrigin,
+      cdnBase: publicCdnBase,
+      version: connectVersion,
+      referenceLng: data.referenceLng,
+      firstNamespace: data.firstNamespace,
+    };
+    return {
+      cli: buildCliSnippet(opts),
+      react: buildReactSnippet(opts),
+      i18next: buildI18nextSnippet(opts),
+    };
+  }, [
+    data.projectId,
+    publicAppOrigin,
+    publicCdnBase,
+    connectVersion,
+    data.referenceLng,
+    data.firstNamespace,
+  ]);
 
   const sdkSnippet = useMemo(
     () =>
       buildSdkSnippet({
         projectId: data.projectId,
-        cdnBase: data.cdnBase,
+        cdnBase: publicCdnBase,
         version: data.liveVersion,
         referenceLng: data.referenceLng,
         firstNamespace: data.firstNamespace,
       }),
-    [data.projectId, data.cdnBase, data.liveVersion, data.referenceLng, data.firstNamespace],
+    [data.projectId, publicCdnBase, data.liveVersion, data.referenceLng, data.firstNamespace],
   );
 
   const cdnSampleUrl = useMemo(
     () =>
       buildCdnSliceTemplate(
-        data.cdnBase,
+        publicCdnBase,
         data.projectId,
         data.liveVersion,
         data.referenceLng,
         data.firstNamespace,
       ),
-    [data.cdnBase, data.projectId, data.liveVersion, data.referenceLng, data.firstNamespace],
+    [publicCdnBase, data.projectId, data.liveVersion, data.referenceLng, data.firstNamespace],
   );
 
   const refreshOverview = useCallback(async () => {
@@ -126,7 +173,6 @@ export function ProjectOverviewDashboard({
   const withLang = (href: string, lang: string | null) =>
     lang ? `${href}&lang=${encodeURIComponent(lang)}` : href;
 
-  const previouslyPublished = !!data.lastPublishedAt;
   const readyKeyCount = previouslyPublished ? data.changedKeyCount : data.publishableKeyCount;
   const readySubline = !previouslyPublished
     ? t('overview.kpiLanguageCount', { count: data.totalLanguageCount })
@@ -251,62 +297,28 @@ export function ProjectOverviewDashboard({
     t,
   ]);
 
-  const checklistSteps = useMemo(() => {
-    const step1Done = data.totalKeys > 0 && data.sourceFilledKeys > 0;
-    const step2Done = data.languages.length > 0 && data.targetStats.filled > 0;
-    const step3Done =
+  // UX-05: 3-step Quickstart with live checkmarks.
+  const quickstartSteps = useMemo(() => {
+    const connectDone = data.totalKeys > 0 && data.sourceFilledKeys > 0;
+    const translateDone =
       data.languages.length > 0 &&
-      data.targetStats.reviewed > 0 &&
-      data.targetStats.draft === 0 &&
-      data.targetStats.needsReview === 0;
+      data.targetStats.needsReview + data.targetStats.draft + data.targetStats.missing === 0;
     return [
-      {
-        id: 'keys',
-        done: step1Done,
-        title: t('overview.stepKeysTitle'),
-        description: t('overview.stepKeysDesc'),
-        href: translationsHref,
-        cta: t('overview.stepKeysAction'),
-        cliHint: 'npx lexisync sync',
-      },
-      {
-        id: 'translate',
-        done: step2Done,
-        title: t('overview.stepTranslateTitle'),
-        description: t('overview.stepTranslateDesc'),
-        href: translationsHref,
-        cta: t('overview.stepTranslateAction'),
-      },
-      {
-        id: 'review',
-        done: step3Done,
-        title: t('overview.stepReviewTitle'),
-        description: t('overview.stepReviewDesc'),
-        href: `${translationsHref}?status=incomplete`,
-        cta: t('overview.stepReviewAction'),
-      },
-      {
-        id: 'publish',
-        done: isLive,
-        title: t('overview.stepPublishTitle'),
-        description: t('overview.stepPublishDesc'),
-        onAction: canPublish ? () => setPublishOpen(true) : undefined,
-        cta: t('publish'),
-      },
+      { id: 'connect', done: connectDone },
+      { id: 'translate', done: translateDone },
+      { id: 'publish', done: previouslyPublished },
     ];
   }, [
     data.totalKeys,
     data.sourceFilledKeys,
     data.languages.length,
-    data.targetStats.filled,
-    data.targetStats.reviewed,
-    data.targetStats.draft,
     data.targetStats.needsReview,
-    isLive,
-    translationsHref,
-    canPublish,
-    t,
+    data.targetStats.draft,
+    data.targetStats.missing,
+    previouslyPublished,
   ]);
+  const translateHref =
+    incompleteCount > 0 ? translationsHref + '?status=incomplete' : translationsHref;
 
   const statusBadge = !isLive
     ? {
@@ -501,15 +513,15 @@ export function ProjectOverviewDashboard({
           data-testid="overview-workflow"
           className="rounded-xl border border-lx-line bg-white p-5 dark:bg-lx-surface"
         >
-          {!isLive ? (
+          {!previouslyPublished ? (
             <div data-testid="overview-checklist" className="space-y-4">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <div>
                   <h2 id="overview-workflow-heading" className="text-sm font-semibold text-lx-ink">
-                    {t('overview.checklistTitle')}
+                    {t('overview.quickstartTitle')}
                   </h2>
                   <p className="mt-0.5 text-xs text-lx-ink-muted">
-                    {t('overview.checklistSubtitle')}
+                    {t('overview.quickstartSubtitle')}
                   </p>
                 </div>
                 <Link
@@ -522,11 +534,12 @@ export function ProjectOverviewDashboard({
               </div>
 
               <ol className="divide-y divide-lx-line rounded-lg border border-lx-line bg-slate-50 dark:bg-lx-canvas">
-                {checklistSteps.map((step, idx) => (
+                {quickstartSteps.map((step, idx) => (
                   <li
                     key={step.id}
-                    data-testid={`overview-step-${step.id}`}
-                    className="flex flex-col gap-2.5 p-3.5 sm:flex-row sm:items-center sm:justify-between"
+                    data-testid={'overview-step-' + step.id}
+                    data-done={step.done ? 'true' : 'false'}
+                    className="flex flex-col gap-3 p-3.5"
                   >
                     <div className="flex items-start gap-3">
                       <span className="mt-0.5 shrink-0">
@@ -540,63 +553,112 @@ export function ProjectOverviewDashboard({
                           <Circle size={18} className="text-lx-ink-muted" aria-hidden="true" />
                         )}
                       </span>
-                      <div className="min-w-0">
+                      <div className="min-w-0 flex-1">
                         <p className="text-xs font-semibold text-lx-ink">
-                          {idx + 1}. {step.title}
+                          {idx + 1}.{' '}
+                          {step.id === 'connect'
+                            ? t('overview.qsConnectTitle')
+                            : step.id === 'translate'
+                              ? t('overview.qsTranslateTitle')
+                              : t('overview.qsPublishTitle')}
+                          {step.done && (
+                            <span className="sr-only"> {t('overview.qsStepDone')}</span>
+                          )}
                         </p>
-                        <p className="mt-0.5 text-xs text-lx-ink-muted">{step.description}</p>
-                        {step.cliHint && (
-                          <p className="mt-1 font-mono text-[11px] text-lx-ink-muted">
-                            {t('overview.cliSyncHint', { cmd: step.cliHint })}
-                          </p>
+                        <p className="mt-0.5 text-xs text-lx-ink-muted">
+                          {step.id === 'connect'
+                            ? t('overview.qsConnectDesc')
+                            : step.id === 'translate'
+                              ? t('overview.qsTranslateDesc')
+                              : t('overview.qsPublishDesc')}
+                        </p>
+
+                        {step.id === 'connect' && (
+                          <div className="mt-2.5 space-y-2">
+                            <div className="flex flex-wrap items-center gap-2">
+                              <Link
+                                href={apiKeysHref}
+                                data-testid="overview-qs-api-keys"
+                                className="inline-flex items-center gap-1 rounded-md border border-lx-line bg-white px-2.5 py-1.5 text-xs font-medium text-lx-ink hover:bg-slate-50 dark:bg-lx-surface dark:hover:bg-lx-surface-hover"
+                              >
+                                {t('overview.qsApiKeyAction')}
+                                <ArrowRight size={12} aria-hidden="true" />
+                              </Link>
+                            </div>
+                            <ConnectSnippets
+                              idPrefix="overview-qs-cli"
+                              tabs={['cli']}
+                              snippets={connectSnippets}
+                            />
+                            <p className="text-[11px] text-lx-ink-muted">
+                              {t('overview.qsConnectFallback')}{' '}
+                              <Link
+                                href={importHref}
+                                data-testid="overview-qs-import"
+                                className="font-medium text-lx-accent-text hover:underline"
+                              >
+                                {t('overview.qsImportAction')}
+                              </Link>
+                              {' · '}
+                              <Link
+                                href={translationsHref}
+                                data-testid="overview-qs-add-key"
+                                className="font-medium text-lx-accent-text hover:underline"
+                              >
+                                {t('overview.qsAddKeyAction')}
+                              </Link>
+                            </p>
+                          </div>
+                        )}
+
+                        {step.id === 'translate' && (
+                          <div className="mt-2.5 flex flex-wrap items-center gap-2">
+                            {data.languages.length === 0 && (
+                              <Link
+                                href={settingsLangHref}
+                                data-testid="overview-qs-add-language"
+                                className="inline-flex items-center gap-1 rounded-md border border-lx-line bg-white px-2.5 py-1.5 text-xs font-medium text-lx-ink hover:bg-slate-50 dark:bg-lx-surface dark:hover:bg-lx-surface-hover"
+                              >
+                                {t('overview.qsAddLanguageAction')}
+                                <ArrowRight size={12} aria-hidden="true" />
+                              </Link>
+                            )}
+                            <Link
+                              href={translateHref}
+                              data-testid="overview-qs-translate"
+                              className="inline-flex items-center gap-1 rounded-md border border-lx-line bg-white px-2.5 py-1.5 text-xs font-medium text-lx-ink hover:bg-slate-50 dark:bg-lx-surface dark:hover:bg-lx-surface-hover"
+                            >
+                              {t('overview.qsTranslateAction')}
+                              <ArrowRight size={12} aria-hidden="true" />
+                            </Link>
+                          </div>
+                        )}
+
+                        {step.id === 'publish' && (
+                          <div className="mt-2.5 space-y-2.5">
+                            {canPublish && (
+                              <button
+                                type="button"
+                                data-testid="overview-qs-publish"
+                                onClick={() => setPublishOpen(true)}
+                                className="inline-flex items-center gap-1.5 rounded-md bg-lx-accent px-3 py-1.5 text-xs font-medium text-lx-accent-ink hover:opacity-95"
+                              >
+                                <Rocket size={13} aria-hidden="true" />
+                                {t('overview.qsPublishAction')}
+                              </button>
+                            )}
+                            <ConnectSnippets
+                              idPrefix="overview-qs-sdk"
+                              tabs={['react', 'i18next']}
+                              snippets={connectSnippets}
+                            />
+                          </div>
                         )}
                       </div>
-                    </div>
-                    <div className="shrink-0 pl-7 sm:pl-0">
-                      {step.href ? (
-                        <Link
-                          href={step.href}
-                          className="inline-flex items-center gap-1 rounded-md border border-lx-line bg-white px-2.5 py-1.5 text-xs font-medium text-lx-ink hover:bg-slate-50 dark:bg-lx-surface dark:hover:bg-lx-surface-hover"
-                        >
-                          {step.cta}
-                          <ArrowRight size={12} aria-hidden="true" />
-                        </Link>
-                      ) : step.onAction ? (
-                        <button
-                          type="button"
-                          onClick={step.onAction}
-                          className="inline-flex items-center gap-1 rounded-md bg-lx-accent px-3 py-1.5 text-xs font-medium text-lx-accent-ink hover:opacity-95"
-                        >
-                          {step.cta}
-                        </button>
-                      ) : null}
                     </div>
                   </li>
                 ))}
               </ol>
-
-              {/* Prefilled SDK snippet for first publish */}
-              <div className="rounded-lg border border-lx-line bg-slate-50 p-3.5 dark:bg-lx-canvas">
-                <div className="flex items-center justify-between gap-2">
-                  <span className="text-xs font-medium text-lx-ink">
-                    {t('overview.sdkQuickstartTitle')}
-                  </span>
-                  <button
-                    type="button"
-                    data-testid="overview-checklist-copy-sdk"
-                    onClick={() => void copySnippet('checklist')}
-                    className="inline-flex items-center gap-1 rounded border border-lx-line bg-white px-2 py-0.5 text-xs font-medium text-lx-ink hover:bg-slate-50 dark:bg-lx-surface dark:hover:bg-lx-surface-hover"
-                  >
-                    {copiedTarget === 'checklist' ? <Check size={12} /> : <Copy size={12} />}
-                    {copiedTarget === 'checklist'
-                      ? t('overview.copiedSnippet')
-                      : t('overview.copySnippetAction')}
-                  </button>
-                </div>
-                <pre className="mt-2 overflow-x-auto font-mono text-[11px] leading-relaxed text-lx-ink">
-                  {sdkSnippet}
-                </pre>
-              </div>
             </div>
           ) : (
             <div data-testid="overview-attention" className="space-y-3">
@@ -672,6 +734,55 @@ export function ProjectOverviewDashboard({
             </div>
           )}
         </section>
+
+        {/* UX-05: always-accessible Connect your app card once the project is live */}
+        {previouslyPublished && (
+          <section
+            aria-labelledby="overview-connect-heading"
+            data-testid="overview-connect-card"
+            className="rounded-xl border border-lx-line bg-white p-5 dark:bg-lx-surface"
+          >
+            <button
+              type="button"
+              data-testid="overview-connect-toggle"
+              aria-expanded={connectOpen}
+              aria-controls="overview-connect-body"
+              onClick={() => setConnectOpen((open) => !open)}
+              className="flex w-full items-center justify-between gap-2 rounded-md text-left focus:outline-none focus-visible:ring-2 focus-visible:ring-lx-accent"
+            >
+              <span className="min-w-0">
+                <span
+                  id="overview-connect-heading"
+                  role="heading"
+                  aria-level={2}
+                  className="block text-sm font-semibold text-lx-ink"
+                >
+                  {t('overview.connectTitle')}
+                </span>
+                <span className="mt-0.5 block text-xs text-lx-ink-muted">
+                  {t('overview.connectSubtitle')}
+                </span>
+              </span>
+              <ChevronDown
+                size={16}
+                aria-hidden="true"
+                className={
+                  'shrink-0 text-lx-ink-muted transition-transform ' +
+                  (connectOpen ? 'rotate-180' : '')
+                }
+              />
+            </button>
+            {connectOpen && (
+              <div id="overview-connect-body" data-testid="overview-connect-body" className="mt-3">
+                <ConnectSnippets
+                  idPrefix="overview-connect"
+                  tabs={['cli', 'react', 'i18next']}
+                  snippets={connectSnippets}
+                />
+              </div>
+            )}
+          </section>
+        )}
 
         {/* 4. Active Source Releases Summary (only shown when project has releases) */}
         {data.activeReleases.length > 0 && (

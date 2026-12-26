@@ -94,16 +94,16 @@ afterEach(() => {
 });
 
 describe('ProjectOverviewDashboard (UX-01)', () => {
-  it('renders unpublished state with 4-step getting-started checklist and SDK snippet', () => {
+  it('renders unpublished state with 3-step quickstart and SDK snippet', () => {
     render(<ProjectOverviewDashboard initialData={baseData()} />);
     expect(screen.getByTestId('overview-status-badge').textContent).toContain('Not published yet');
     expect(screen.getByTestId('overview-checklist')).toBeTruthy();
     expect(screen.queryByTestId('overview-attention')).toBeNull();
     expect(screen.queryByTestId('overview-releases')).toBeNull();
-    expect(screen.getByTestId('overview-step-keys')).toBeTruthy();
+    expect(screen.getByTestId('overview-step-connect')).toBeTruthy();
     expect(screen.getByTestId('overview-step-translate')).toBeTruthy();
-    expect(screen.getByTestId('overview-step-review')).toBeTruthy();
     expect(screen.getByTestId('overview-step-publish')).toBeTruthy();
+    expect(screen.queryByTestId('overview-step-review')).toBeNull();
     expect(screen.getByText(/createLexiSyncI18n/)).toBeTruthy();
 
     // Clicking Publish opens the shared PublishDialog directly from Overview.
@@ -452,7 +452,7 @@ describe('ProjectOverviewDashboard (UX-01)', () => {
       expect(kpi('overview-kpi-ready-subline').textContent).toBe('2 talen gewijzigd');
     });
 
-    it('needs-review items appear in Needs attention and keep checklist step 3 open', () => {
+    it('needs-review items appear in Needs attention and keep quickstart translate step open', () => {
       const stats = {
         totalSlots: 4,
         reviewed: 3,
@@ -481,11 +481,258 @@ describe('ProjectOverviewDashboard (UX-01)', () => {
       cleanup();
 
       render(<ProjectOverviewDashboard initialData={baseData({ targetStats: stats })} />);
-      const step = screen.getByTestId('overview-step-review');
-      expect(step.querySelector('a')?.getAttribute('href')).toBe(
+      const step = screen.getByTestId('overview-step-translate');
+      expect(screen.getByTestId('overview-qs-translate').getAttribute('href')).toBe(
         '/projects/p1/translations?status=incomplete',
       );
-      expect(step.querySelector('.text-emerald-600')).toBeNull();
+      expect(step.getAttribute('data-done')).toBe('false');
     });
+  });
+});
+
+describe('ProjectOverviewDashboard (UX-05 quickstart & connect card)', () => {
+  const writeText = vi.fn(async () => undefined);
+  beforeEach(() => {
+    writeText.mockClear();
+    Object.defineProperty(navigator, 'clipboard', {
+      value: { writeText },
+      configurable: true,
+    });
+  });
+
+  const done = (id: string) => screen.getByTestId(id).getAttribute('data-done');
+  const panel = (prefix: string) => screen.getByTestId(prefix + '-panel').textContent ?? '';
+
+  it('renders the 3-step quickstart with connect links and CLI snippet before the first publish', () => {
+    render(
+      <ProjectOverviewDashboard
+        initialData={baseData({ totalKeys: 0, sourceFilledKeys: 0, languages: [] })}
+      />,
+    );
+    expect(screen.getByText('Quickstart: connect, translate & publish')).toBeTruthy();
+    expect(screen.getByTestId('overview-step-connect').textContent).toContain('1. Connect & push');
+    expect(screen.getByTestId('overview-step-translate').textContent).toContain('2. Translate');
+    expect(screen.getByTestId('overview-step-publish').textContent).toContain(
+      '3. Publish & load in your app',
+    );
+    expect(screen.getByTestId('overview-qs-api-keys').getAttribute('href')).toBe(
+      '/settings?section=api-keys',
+    );
+    expect(screen.getByTestId('overview-qs-import').getAttribute('href')).toBe(
+      '/projects/p1/import',
+    );
+    expect(screen.getByTestId('overview-qs-add-key').getAttribute('href')).toBe(
+      '/projects/p1/translations',
+    );
+    expect(panel('overview-qs-cli')).toContain('npx lexisync auth ');
+    expect(panel('overview-qs-cli')).toContain('npx lexisync sync -p p1 -f "./locales/{lng}.json"');
+    // No target languages yet: offer to add one.
+    expect(screen.getByTestId('overview-qs-add-language').getAttribute('href')).toBe(
+      '/projects/p1/settings?section=languages',
+    );
+    // baseData still reports incomplete target items → incomplete filter.
+    expect(screen.getByTestId('overview-qs-translate').getAttribute('href')).toBe(
+      '/projects/p1/translations?status=incomplete',
+    );
+    expect(screen.queryByTestId('overview-connect-card')).toBeNull();
+  });
+
+  it('advances live checkmarks as steps complete', () => {
+    render(
+      <ProjectOverviewDashboard initialData={baseData({ totalKeys: 0, sourceFilledKeys: 0 })} />,
+    );
+    expect(done('overview-step-connect')).toBe('false');
+    expect(done('overview-step-translate')).toBe('false');
+    expect(done('overview-step-publish')).toBe('false');
+    cleanup();
+
+    render(<ProjectOverviewDashboard initialData={baseData()} />);
+    expect(done('overview-step-connect')).toBe('true');
+    // baseData has incomplete target items, so Translate stays open.
+    expect(done('overview-step-translate')).toBe('false');
+    expect(screen.getByTestId('overview-qs-translate').getAttribute('href')).toBe(
+      '/projects/p1/translations?status=incomplete',
+    );
+    expect(screen.queryByTestId('overview-qs-add-language')).toBeNull();
+    cleanup();
+
+    render(
+      <ProjectOverviewDashboard
+        initialData={baseData({
+          targetStats: {
+            totalSlots: 20,
+            reviewed: 20,
+            needsReview: 0,
+            draft: 0,
+            missing: 0,
+            filled: 20,
+            overallReviewedPct: 100,
+          },
+        })}
+      />,
+    );
+    expect(done('overview-step-translate')).toBe('true');
+    expect(screen.getByTestId('overview-qs-translate').getAttribute('href')).toBe(
+      '/projects/p1/translations',
+    );
+    expect(done('overview-step-publish')).toBe('false');
+  });
+
+  it('hides the quickstart publish button for read-only members', () => {
+    render(<ProjectOverviewDashboard initialData={baseData()} canPublish={false} />);
+    expect(screen.queryByTestId('overview-qs-publish')).toBeNull();
+  });
+
+  it('switches React / i18next tabs in step 3 and copies the active snippet with feedback', async () => {
+    render(<ProjectOverviewDashboard initialData={baseData()} />);
+    fireEvent.click(screen.getByTestId('overview-qs-publish'));
+    expect(screen.getByTestId('publish-dialog')).toBeTruthy();
+    fireEvent.click(screen.getByTestId('publish-dialog') && screen.getByText('Cancel'));
+
+    expect(screen.getByTestId('overview-qs-sdk-tab-react').getAttribute('aria-selected')).toBe(
+      'true',
+    );
+    const react = panel('overview-qs-sdk');
+    expect(react).toContain("from 'lexisync-react'");
+    expect(react).toContain("projectId: 'p1'");
+    expect(react).toContain("cdnUrl: 'https://cdn.example.com'");
+    expect(react).toContain("version: 'production'");
+
+    fireEvent.click(screen.getByTestId('overview-qs-sdk-tab-i18next'));
+    expect(screen.getByTestId('overview-qs-sdk-tab-i18next').getAttribute('aria-selected')).toBe(
+      'true',
+    );
+    expect(screen.getByTestId('overview-qs-sdk-tab-react').getAttribute('aria-selected')).toBe(
+      'false',
+    );
+    const i18next = panel('overview-qs-sdk');
+    expect(i18next).toContain("from 'i18next-http-backend'");
+    expect(i18next).toContain(
+      "loadPath: 'https://cdn.example.com/p1/production/{{lng}}/{{ns}}.json'",
+    );
+
+    const copyBtn = screen.getByTestId('overview-qs-sdk-copy');
+    expect(copyBtn.textContent).toContain('Copy SDK snippet');
+    fireEvent.click(copyBtn);
+    await vi.waitFor(() => expect(copyBtn.textContent).toContain('Copied'));
+    expect(writeText).toHaveBeenCalledWith(i18next);
+
+    fireEvent.click(screen.getByTestId('overview-qs-cli-copy'));
+    await vi.waitFor(() =>
+      expect(writeText).toHaveBeenCalledWith(expect.stringContaining('npx lexisync auth')),
+    );
+  });
+
+  it('replaces a loopback server CDN base with the public browser origin', async () => {
+    const original = window.location;
+    Object.defineProperty(window, 'location', {
+      value: { ...original, origin: 'https://lexisync.example.org' },
+      configurable: true,
+      writable: true,
+    });
+    try {
+      render(
+        <ProjectOverviewDashboard
+          initialData={baseData({ cdnBase: 'http://127.0.0.1:3000/cdn' })}
+        />,
+      );
+      await vi.waitFor(() =>
+        expect(panel('overview-qs-cli')).toContain(
+          'npx lexisync auth https://lexisync.example.org',
+        ),
+      );
+      const react = panel('overview-qs-sdk');
+      expect(react).toContain("apiUrl: 'https://lexisync.example.org'");
+      expect(react).toContain("cdnUrl: 'https://lexisync.example.org/cdn'");
+      expect(react).not.toContain('127.0.0.1');
+      expect(screen.getByTestId('overview-cdn-hero').textContent).not.toContain('127.0.0.1');
+    } finally {
+      Object.defineProperty(window, 'location', {
+        value: original,
+        configurable: true,
+        writable: true,
+      });
+    }
+  });
+
+  it('shows the post-publish Connect card collapsed by default and expands CLI, React and i18next snippets', async () => {
+    render(
+      <ProjectOverviewDashboard
+        initialData={baseData({
+          publicationCount: 3,
+          liveRevision: 'v3',
+          liveVersion: 'production',
+          lastPublishedAt: '2026-12-24T10:30:00.000Z',
+        })}
+      />,
+    );
+    expect(screen.queryByTestId('overview-checklist')).toBeNull();
+    const card = screen.getByTestId('overview-connect-card');
+    expect(card.textContent).toContain('Connect your app (CLI & SDK)');
+    const toggle = screen.getByTestId('overview-connect-toggle');
+    expect(toggle.getAttribute('aria-expanded')).toBe('false');
+    expect(screen.queryByTestId('overview-connect-body')).toBeNull();
+
+    fireEvent.click(toggle);
+    expect(toggle.getAttribute('aria-expanded')).toBe('true');
+    expect(screen.getByTestId('overview-connect-body')).toBeTruthy();
+    expect(panel('overview-connect')).toContain('npx lexisync sync -p p1');
+
+    fireEvent.click(screen.getByTestId('overview-connect-tab-react'));
+    expect(panel('overview-connect')).toContain("projectId: 'p1'");
+    expect(panel('overview-connect')).toContain("version: 'production'");
+
+    fireEvent.click(screen.getByTestId('overview-connect-tab-i18next'));
+    expect(panel('overview-connect')).toContain(
+      "loadPath: 'https://cdn.example.com/p1/production/{{lng}}/{{ns}}.json'",
+    );
+
+    const copyBtn = screen.getByTestId('overview-connect-copy');
+    fireEvent.click(copyBtn);
+    await vi.waitFor(() => expect(copyBtn.textContent).toContain('Copied'));
+    expect(writeText).toHaveBeenLastCalledWith(panel('overview-connect'));
+
+    fireEvent.click(screen.getByTestId('overview-connect-tab-cli'));
+    expect(panel('overview-connect')).toContain('npx lexisync auth');
+
+    fireEvent.click(toggle);
+    expect(toggle.getAttribute('aria-expanded')).toBe('false');
+    expect(screen.queryByTestId('overview-connect-body')).toBeNull();
+  });
+
+  it('uses the latest published version tag in post-publish snippets', () => {
+    render(
+      <ProjectOverviewDashboard
+        initialData={baseData({
+          publicationCount: 1,
+          liveVersion: 'staging',
+          lastPublishedAt: '2026-12-24T10:30:00.000Z',
+        })}
+      />,
+    );
+    fireEvent.click(screen.getByTestId('overview-connect-toggle'));
+    fireEvent.click(screen.getByTestId('overview-connect-tab-react'));
+    expect(panel('overview-connect')).toContain("version: 'staging'");
+  });
+
+  it('renders the quickstart and connect card in Dutch', () => {
+    i18nState.lng = 'nl';
+    render(<ProjectOverviewDashboard initialData={baseData()} />);
+    expect(screen.getByText('Snelstart: koppelen, vertalen & publiceren')).toBeTruthy();
+    expect(screen.getByTestId('overview-qs-publish').textContent).toContain(
+      'Publiceer naar production',
+    );
+    cleanup();
+    render(
+      <ProjectOverviewDashboard
+        initialData={baseData({
+          publicationCount: 1,
+          lastPublishedAt: '2026-12-24T10:30:00.000Z',
+        })}
+      />,
+    );
+    expect(screen.getByTestId('overview-connect-card').textContent).toContain(
+      'Koppel je app (CLI & SDK)',
+    );
   });
 });
