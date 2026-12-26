@@ -1,5 +1,5 @@
 import { DashboardShell } from '@/components/dashboard-shell';
-import { ProjectLayoutChrome } from '@/components/project-layout-chrome';
+import { ProjectLayoutChrome, ProjectReleaseSwitcher } from '@/components/project-layout-chrome';
 import { loadProjectPage } from './load-project';
 
 /**
@@ -19,7 +19,10 @@ export default async function ProjectLayout({
   // Same sign-in, onboarding, two-factor and project access checks as the pages.
   const ctx = await loadProjectPage(projectId, `/projects/${encodeURIComponent(projectId)}`);
   return (
-    <DashboardShell {...ctx.shell}>
+    <DashboardShell
+      {...ctx.shell}
+      projectContextSlot={<ProjectReleaseSwitcher projectId={ctx.project.id} />}
+    >
       <ProjectLayoutChrome projectId={ctx.project.id}>{children}</ProjectLayoutChrome>
     </DashboardShell>
   );

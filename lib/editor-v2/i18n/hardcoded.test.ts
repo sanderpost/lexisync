@@ -25,6 +25,8 @@ const FILES = [
   ...list('lib/editor-v2'),
   'components/project-nav-tree.tsx',
   'components/publish-notice.tsx',
+  'components/project-layout-chrome.tsx',
+  'components/project-releases-panel.tsx',
   'components/source-releases-panel.tsx',
   'components/project-variants-workspace.tsx',
   'components/project-overview-dashboard.tsx',

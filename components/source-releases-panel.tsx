@@ -1,6 +1,8 @@
 'use client';
 
-import { useCallback, useEffect, useState } from 'react';
+import Link from 'next/link';
+import { useCallback, useEffect, useMemo, useState } from 'react';
+import { GitBranch, Lock, Tag } from 'lucide-react';
 import { useEditorLocale, useEditorT } from '@/components/editor/use-editor-t';
 import type { LastPublish } from './publish-notice';
 
@@ -18,15 +20,50 @@ export type SourceReleaseRow = {
   latestPublishedAt: string | null;
 };
 
-export type SourceReleasePinRow = {
-  keyId: string;
-  namespace: string;
-  identifier: string;
-  languageCode: string;
-  value: string;
-  translationRevisionId: string | null;
-  updatedAt: string;
+export type ReleaseTreeNode = {
+  release: SourceReleaseRow;
+  depth: number;
 };
+
+/**
+ * Order releases into a flat depth-first lineage tree using `basedOn.id`.
+ * Handles missing parents and guards against cycles.
+ */
+export function buildReleaseTree(releases: SourceReleaseRow[]): ReleaseTreeNode[] {
+  const byId = new Map(releases.map((r) => [r.id, r]));
+  const children = new Map<string, SourceReleaseRow[]>();
+  const roots: SourceReleaseRow[] = [];
+
+  for (const r of releases) {
+    const parentId = r.basedOn?.id;
+    if (parentId && parentId !== r.id && byId.has(parentId)) {
+      const list = children.get(parentId) ?? [];
+      list.push(r);
+      children.set(parentId, list);
+    } else {
+      roots.push(r);
+    }
+  }
+
+  const out: ReleaseTreeNode[] = [];
+  const visited = new Set<string>();
+
+  function walk(node: SourceReleaseRow, depth: number) {
+    if (visited.has(node.id)) return;
+    visited.add(node.id);
+    out.push({ release: node, depth });
+    for (const child of children.get(node.id) ?? []) {
+      walk(child, Math.min(depth + 1, 4));
+    }
+  }
+
+  for (const root of roots) walk(root, 0);
+  // Any cycle nodes not reachable from roots still appear at depth 0.
+  for (const r of releases) {
+    if (!visited.has(r.id)) walk(r, 0);
+  }
+  return out;
+}
 
 type Props = {
   projectId: string;
@@ -35,6 +72,7 @@ type Props = {
   setMsg: (msg: string) => void;
   setError: (error: string) => void;
   onPublished: (body: LastPublish) => void;
+  onReleasesLoaded?: (names: string[]) => void;
 };
 
 function formatDate(iso: string, locale: string): string {
@@ -55,6 +93,12 @@ function statusBadgeClass(status: string): string {
   return 'border-slate-200 bg-slate-100 text-slate-600 dark:border-slate-700 dark:bg-slate-800/60 dark:text-slate-300';
 }
 
+function statusDotClass(status: string): string {
+  if (status === 'open') return 'bg-emerald-500';
+  if (status === 'frozen') return 'bg-sky-500';
+  return 'bg-slate-400';
+}
+
 export function SourceReleasesPanel({
   projectId,
   busy,
@@ -62,6 +106,7 @@ export function SourceReleasesPanel({
   setMsg,
   setError,
   onPublished,
+  onReleasesLoaded,
 }: Props) {
   const t = useEditorT();
   const locale = useEditorLocale();
@@ -89,19 +134,6 @@ export function SourceReleasesPanel({
   const [freezing, setFreezing] = useState(false);
   const [freezeErr, setFreezeErr] = useState('');
 
-  // Hotfix pins drawer/modal state
-  const [pinsTarget, setPinsTarget] = useState<SourceReleaseRow | null>(null);
-  const [pins, setPins] = useState<SourceReleasePinRow[]>([]);
-  const [pinsTotal, setPinsTotal] = useState(0);
-  const [pinsLoading, setPinsLoading] = useState(false);
-  const [pinsError, setPinsError] = useState('');
-  const [pinsSearch, setPinsSearch] = useState('');
-  const [pinsLang, setPinsLang] = useState('');
-  const [draftValues, setDraftValues] = useState<Record<string, string>>({});
-  const [savingPinKey, setSavingPinKey] = useState<string | null>(null);
-  const [savedPinKey, setSavedPinKey] = useState<string | null>(null);
-  const [pinRowError, setPinRowError] = useState<Record<string, string>>({});
-
   const loadReleases = useCallback(async () => {
     setLoading(true);
     setLoadError('');
@@ -117,63 +149,24 @@ export function SourceReleasesPanel({
         defaultNamespace?: string;
         releases?: SourceReleaseRow[];
       };
+      const rows = data.releases ?? [];
       setCanPublish(Boolean(data.canPublish));
       setLanguages(data.languages ?? []);
       setDefaultNamespace(data.defaultNamespace || 'common');
-      setReleases(data.releases ?? []);
+      setReleases(rows);
+      onReleasesLoaded?.(rows.map((r) => r.name));
     } catch (e) {
       setLoadError(e instanceof Error ? e.message : t('sourceReleases.loadFailed'));
     } finally {
       setLoading(false);
     }
-  }, [projectId, t]);
+  }, [projectId, t, onReleasesLoaded]);
 
   useEffect(() => {
     void loadReleases();
   }, [loadReleases]);
 
-  const loadPins = useCallback(
-    async (releaseName: string, search: string, lang: string) => {
-      setPinsLoading(true);
-      setPinsError('');
-      try {
-        const params = new URLSearchParams();
-        if (search.trim()) params.set('search', search.trim());
-        if (lang) params.set('languageCode', lang);
-        params.set('limit', '100');
-        const qs = params.toString();
-        const res = await fetch(
-          `/api/projects/${encodeURIComponent(projectId)}/releases/${encodeURIComponent(releaseName)}/pins${qs ? `?${qs}` : ''}`,
-        );
-        const body = await res.json().catch(() => ({}));
-        if (!res.ok) throw new Error(body.error || t('sourceReleases.pinsLoadFailed'));
-        const rows = (body.pins ?? []) as SourceReleasePinRow[];
-        setPins(rows);
-        setPinsTotal(typeof body.total === 'number' ? body.total : rows.length);
-        setDraftValues((prev) => {
-          const next: Record<string, string> = { ...prev };
-          for (const p of rows) {
-            const k = `${p.keyId}:${p.languageCode}`;
-            if (!(k in next)) next[k] = p.value;
-          }
-          return next;
-        });
-      } catch (e) {
-        setPinsError(e instanceof Error ? e.message : t('sourceReleases.pinsLoadFailed'));
-      } finally {
-        setPinsLoading(false);
-      }
-    },
-    [projectId, t],
-  );
-
-  useEffect(() => {
-    if (!pinsTarget) return;
-    const timer = setTimeout(() => {
-      void loadPins(pinsTarget.name, pinsSearch, pinsLang);
-    }, 180);
-    return () => clearTimeout(timer);
-  }, [pinsTarget, pinsSearch, pinsLang, loadPins]);
+  const treeNodes = useMemo(() => buildReleaseTree(releases), [releases]);
 
   function statusLabel(status: string): string {
     if (status === 'open') return t('sourceReleases.statusOpen');
@@ -283,67 +276,17 @@ export function SourceReleasesPanel({
     }
   }
 
-  function openPinsDrawer(release: SourceReleaseRow) {
-    setPinsTarget(release);
-    setPins([]);
-    setPinsTotal(0);
-    setPinsSearch('');
-    setPinsLang('');
-    setDraftValues({});
-    setPinRowError({});
-    setSavedPinKey(null);
-    setPinsError('');
-  }
-
-  async function handleSavePin(pin: SourceReleasePinRow) {
-    if (!pinsTarget) return;
-    const rowKey = `${pin.keyId}:${pin.languageCode}`;
-    const nextValue = draftValues[rowKey] ?? pin.value;
-    setSavingPinKey(rowKey);
-    setPinRowError((prev) => ({ ...prev, [rowKey]: '' }));
-    try {
-      const res = await fetch(
-        `/api/projects/${encodeURIComponent(projectId)}/releases/${encodeURIComponent(pinsTarget.name)}/pins`,
-        {
-          method: 'PUT',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({
-            keyId: pin.keyId,
-            languageCode: pin.languageCode,
-            value: nextValue,
-          }),
-        },
-      );
-      const body = await res.json().catch(() => ({}));
-      if (!res.ok) throw new Error(body.error || t('sourceReleases.pinsSaveFailed'));
-      setPins((prev) =>
-        prev.map((p) =>
-          p.keyId === pin.keyId && p.languageCode === pin.languageCode
-            ? { ...p, value: nextValue, updatedAt: body.pin?.updatedAt ?? p.updatedAt }
-            : p,
-        ),
-      );
-      setSavedPinKey(rowKey);
-      setTimeout(() => setSavedPinKey((cur) => (cur === rowKey ? null : cur)), 2000);
-      await loadReleases();
-    } catch (err) {
-      setPinRowError((prev) => ({
-        ...prev,
-        [rowKey]: err instanceof Error ? err.message : t('sourceReleases.pinsSaveFailed'),
-      }));
-    } finally {
-      setSavingPinKey(null);
-    }
-  }
-
   return (
     <section
       data-testid="source-releases-panel"
-      className="mb-6 rounded-xl border border-lx-line bg-white p-4 sm:p-6 dark:bg-lx-surface"
+      className="mb-8 rounded-xl border border-lx-line bg-white p-4 sm:p-6 dark:bg-lx-surface"
     >
       <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
         <div className="min-w-0">
-          <h2 className="font-semibold text-lx-ink">{t('sourceReleases.title')}</h2>
+          <h2 className="flex items-center gap-2 font-semibold text-lx-ink">
+            <GitBranch size={16} aria-hidden="true" className="text-lx-ink-muted" />
+            {t('sourceReleases.title')}
+          </h2>
           <p className="text-sm text-lx-ink-muted">{t('sourceReleases.subtitle')}</p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
@@ -351,7 +294,7 @@ export function SourceReleasesPanel({
             type="button"
             disabled={loading || busy}
             onClick={() => void loadReleases()}
-            className="rounded-lg border border-lx-line px-3 py-1.5 text-sm text-lx-ink hover:bg-slate-50 disabled:opacity-50 dark:hover:bg-lx-surface-hover"
+            className="rounded-lg border border-lx-line px-3 py-1.5 text-sm text-lx-ink hover:bg-lx-surface-hover disabled:opacity-50"
           >
             {loading ? t('sourceReleases.loading') : t('sourceReleases.refresh')}
           </button>
@@ -401,151 +344,167 @@ export function SourceReleasesPanel({
           )}
         </div>
       ) : (
-        <div className="overflow-x-auto">
-          <table className="w-full min-w-[56rem] text-left text-sm">
-            <thead>
-              <tr className="border-b border-lx-line text-xs uppercase tracking-wide text-lx-ink-muted">
-                <th className="py-2 pr-3 font-medium">{t('sourceReleases.colRelease')}</th>
-                <th className="py-2 pr-3 font-medium">{t('sourceReleases.colStatus')}</th>
-                <th className="py-2 pr-3 font-medium">{t('sourceReleases.colCounts')}</th>
-                <th className="py-2 pr-3 font-medium">{t('sourceReleases.colDates')}</th>
-                <th className="py-2 pr-3 font-medium">{t('sourceReleases.colLastPublish')}</th>
-                <th className="py-2 text-right font-medium">{t('sourceReleases.colActions')}</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-lx-line">
-              {releases.map((r) => {
-                const isPublishing = publishingName === r.name;
-                const showPreview = r.status === 'open' || r.status === 'frozen';
-                const previewPath = `/cdn/${projectId}/${r.name}/preview/${languages[0] || 'en'}/${defaultNamespace}`;
-                return (
-                  <tr key={r.id} className="align-top">
-                    <td className="py-3 pr-3">
-                      <div className="flex flex-wrap items-center gap-2">
-                        <span className="font-mono text-sm font-semibold text-lx-ink">
-                          {r.name}
-                        </span>
-                        {r.basedOn && (
-                          <span className="text-xs text-lx-ink-muted">
-                            {t('sourceReleases.basedOnLabel', { name: r.basedOn.name })}
-                          </span>
-                        )}
-                      </div>
-                      {showPreview && (
-                        <div className="mt-1.5 flex max-w-md items-center gap-1.5 text-[11px] text-lx-ink-muted">
-                          <span className="shrink-0">{t('sourceReleases.previewLabel')}</span>
-                          <code
-                            className="truncate rounded border border-lx-line bg-lx-canvas px-1.5 py-0.5 font-mono text-lx-ink"
-                            title={previewPath}
-                          >
-                            {previewPath}
-                          </code>
-                          <button
-                            type="button"
-                            onClick={() => void handleCopyPreview(r)}
-                            className="shrink-0 rounded border border-lx-line px-1.5 py-0.5 text-[11px] font-medium text-lx-ink hover:bg-slate-50 dark:hover:bg-lx-surface-hover"
-                          >
-                            {copiedId === r.id
-                              ? t('sourceReleases.copiedUrl')
-                              : t('sourceReleases.copyUrl')}
-                          </button>
-                        </div>
+        <ol
+          data-testid="source-releases-tree"
+          className="relative space-y-3 border-l-2 border-lx-line pl-4"
+        >
+          {treeNodes.map(({ release: r, depth }) => {
+            const isPublishing = publishingName === r.name;
+            const showPreview = r.status === 'open' || r.status === 'frozen';
+            const previewPath = `/cdn/${projectId}/${r.name}/preview/${languages[0] || 'en'}/${defaultNamespace}`;
+            const editorHref = `/projects/${encodeURIComponent(projectId)}/translations?release=${encodeURIComponent(r.name)}`;
+            return (
+              <li
+                key={r.id}
+                data-testid={`source-release-node-${r.name}`}
+                data-depth={depth}
+                style={depth > 0 ? { marginLeft: `${depth * 1.25}rem` } : undefined}
+                className="relative rounded-xl border border-lx-line bg-lx-canvas p-3.5 transition-colors hover:border-lx-line-strong"
+              >
+                <span
+                  aria-hidden="true"
+                  className={`absolute -left-[1.375rem] top-5 h-2.5 w-2.5 rounded-full ring-2 ring-white dark:ring-lx-surface ${statusDotClass(r.status)}`}
+                />
+                <div className="flex flex-wrap items-start justify-between gap-3">
+                  <div className="min-w-0 flex-1 space-y-1.5">
+                    <div className="flex flex-wrap items-center gap-2">
+                      {r.status === 'frozen' ? (
+                        <Lock
+                          size={14}
+                          aria-hidden="true"
+                          className="text-sky-600 dark:text-sky-400"
+                        />
+                      ) : (
+                        <Tag
+                          size={14}
+                          aria-hidden="true"
+                          className="text-emerald-600 dark:text-emerald-400"
+                        />
                       )}
-                    </td>
-                    <td className="py-3 pr-3">
+                      <span className="font-mono text-sm font-semibold text-lx-ink">{r.name}</span>
                       <span
-                        className={`inline-flex items-center rounded-full border px-2 py-0.5 text-xs font-medium ${statusBadgeClass(r.status)}`}
+                        className={`inline-flex items-center rounded-full border px-2 py-0.5 text-[11px] font-medium ${statusBadgeClass(r.status)}`}
                       >
                         {statusLabel(r.status)}
                       </span>
-                    </td>
-                    <td className="py-3 pr-3 whitespace-nowrap text-xs text-lx-ink">
-                      <div>{t('sourceReleases.keysCount', { count: r.keyCount })}</div>
-                      <div className="text-lx-ink-muted">
-                        {t('sourceReleases.pinsCount', { count: r.pinCount })}
-                      </div>
-                    </td>
-                    <td className="py-3 pr-3 whitespace-nowrap text-xs text-lx-ink-muted">
-                      <div>
-                        {t('sourceReleases.createdAt', {
-                          date: formatDate(r.createdAt, locale),
-                        })}
-                      </div>
-                      {r.frozenAt && (
-                        <div>
-                          {t('sourceReleases.frozenAt', {
-                            date: formatDate(r.frozenAt, locale),
-                          })}
-                        </div>
+                      <span className="text-xs text-lx-ink-muted">
+                        {r.basedOn
+                          ? t('sourceReleases.basedOnLabel', { name: r.basedOn.name })
+                          : t('sourceReleases.lineageRoot')}
+                      </span>
+                    </div>
+
+                    <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-lx-ink-muted">
+                      <span>{t('sourceReleases.keysCount', { count: r.keyCount })}</span>
+                      {r.pinCount > 0 && (
+                        <span>{t('sourceReleases.pinsCount', { count: r.pinCount })}</span>
                       )}
-                    </td>
-                    <td className="py-3 pr-3 whitespace-nowrap text-xs text-lx-ink-muted">
-                      {r.latestPublishedAt
-                        ? formatDate(r.latestPublishedAt, locale)
-                        : t('sourceReleases.notPublished')}
-                    </td>
-                    <td className="py-3 text-right">
-                      <div className="flex flex-wrap justify-end gap-1.5">
-                        {canPublish && r.status !== 'archived' && (
-                          <button
-                            type="button"
-                            disabled={busy}
-                            onClick={() => void handlePublishRelease(r.name)}
-                            className="rounded-lg bg-lx-accent px-2.5 py-1 text-xs font-medium text-lx-accent-ink hover:bg-lx-accent-hover disabled:opacity-50"
-                          >
-                            {isPublishing
-                              ? t('sourceReleases.publishing')
-                              : t('sourceReleases.publish')}
-                          </button>
-                        )}
-                        {canPublish && r.status === 'open' && (
-                          <button
-                            type="button"
-                            disabled={busy}
-                            onClick={() => {
-                              setFreezeErr('');
-                              setFreezeTarget(r);
-                            }}
-                            className="rounded-lg border border-lx-line px-2.5 py-1 text-xs font-medium text-lx-ink hover:bg-slate-50 disabled:opacity-50 dark:hover:bg-lx-surface-hover"
-                          >
-                            {t('sourceReleases.freeze')}
-                          </button>
-                        )}
-                        {r.status === 'frozen' && (
-                          <button
-                            type="button"
-                            disabled={busy}
-                            onClick={() => openPinsDrawer(r)}
-                            className="rounded-lg border border-sky-300 bg-sky-50 px-2.5 py-1 text-xs font-medium text-sky-800 hover:bg-sky-100 disabled:opacity-50 dark:border-sky-800/70 dark:bg-sky-950/50 dark:text-sky-200 dark:hover:bg-sky-900/50"
-                          >
-                            {t('sourceReleases.hotfixPins')}
-                          </button>
-                        )}
+                      <span>
+                        {t('sourceReleases.createdAt', { date: formatDate(r.createdAt, locale) })}
+                      </span>
+                      {r.frozenAt && (
+                        <span>
+                          {t('sourceReleases.frozenAt', { date: formatDate(r.frozenAt, locale) })}
+                        </span>
+                      )}
+                      <span>
+                        {r.latestPublishedAt
+                          ? `${t('sourceReleases.colLastPublish')}: ${formatDate(r.latestPublishedAt, locale)}`
+                          : t('sourceReleases.notPublished')}
+                      </span>
+                    </div>
+
+                    {showPreview && (
+                      <div className="flex max-w-xl items-center gap-1.5 text-[11px] text-lx-ink-muted">
+                        <span className="shrink-0">{t('sourceReleases.previewLabel')}</span>
+                        <code
+                          className="truncate rounded border border-lx-line bg-white px-1.5 py-0.5 font-mono text-lx-ink dark:bg-lx-surface"
+                          title={previewPath}
+                        >
+                          {previewPath}
+                        </code>
+                        <button
+                          type="button"
+                          onClick={() => void handleCopyPreview(r)}
+                          className="shrink-0 rounded border border-lx-line px-1.5 py-0.5 text-[11px] text-lx-ink hover:bg-lx-surface-hover"
+                        >
+                          {copiedId === r.id
+                            ? t('sourceReleases.copiedUrl')
+                            : t('sourceReleases.copyUrl')}
+                        </button>
                       </div>
-                    </td>
-                  </tr>
-                );
-              })}
-            </tbody>
-          </table>
-        </div>
+                    )}
+                  </div>
+
+                  <div className="flex flex-wrap items-center gap-1.5">
+                    {r.status === 'frozen' && (
+                      <Link
+                        href={editorHref}
+                        data-testid={`edit-hotfix-${r.name}`}
+                        className="rounded-lg border border-sky-300 bg-sky-50 px-2.5 py-1 text-xs font-medium text-sky-800 hover:bg-sky-100 dark:border-sky-800 dark:bg-sky-950/60 dark:text-sky-200 dark:hover:bg-sky-950"
+                      >
+                        {t('sourceReleases.editHotfix')}
+                      </Link>
+                    )}
+                    {r.status === 'open' && (
+                      <Link
+                        href={editorHref}
+                        data-testid={`open-release-editor-${r.name}`}
+                        className="rounded-lg border border-lx-line bg-white px-2.5 py-1 text-xs font-medium text-lx-ink hover:bg-lx-surface-hover dark:bg-lx-surface"
+                      >
+                        {t('sourceReleases.openInEditor')}
+                      </Link>
+                    )}
+                    {canPublish && r.status === 'open' && (
+                      <button
+                        type="button"
+                        disabled={busy}
+                        data-testid={`freeze-release-${r.name}`}
+                        onClick={() => {
+                          setFreezeErr('');
+                          setFreezeTarget(r);
+                        }}
+                        className="rounded-lg border border-lx-line bg-white px-2.5 py-1 text-xs font-medium text-lx-ink hover:bg-lx-surface-hover disabled:opacity-50 dark:bg-lx-surface"
+                      >
+                        {t('sourceReleases.freeze')}
+                      </button>
+                    )}
+                    {canPublish && (r.status === 'open' || r.status === 'frozen') && (
+                      <button
+                        type="button"
+                        disabled={busy}
+                        data-testid={`publish-release-${r.name}`}
+                        onClick={() => void handlePublishRelease(r.name)}
+                        className="rounded-lg bg-lx-accent px-2.5 py-1 text-xs font-medium text-lx-accent-ink hover:bg-lx-accent-hover disabled:opacity-50"
+                      >
+                        {isPublishing
+                          ? t('sourceReleases.publishing')
+                          : t('sourceReleases.publish')}
+                      </button>
+                    )}
+                  </div>
+                </div>
+              </li>
+            );
+          })}
+        </ol>
       )}
 
       {/* Create release modal */}
       {createOpen && (
         <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 p-4 dark:bg-slate-950/70"
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4"
           role="dialog"
           aria-modal="true"
-          data-testid="create-release-dialog"
+          aria-label={t('sourceReleases.createTitle')}
         >
-          <div className="w-full max-w-md rounded-xl border border-lx-line bg-white p-6 shadow-xl dark:bg-lx-surface">
+          <div className="w-full max-w-md rounded-xl border border-lx-line bg-white p-5 shadow-xl dark:bg-lx-surface">
             <h3 className="text-base font-semibold text-lx-ink">
               {t('sourceReleases.createTitle')}
             </h3>
             <form onSubmit={(e) => void handleCreateSubmit(e)} className="mt-4 space-y-4">
               <div>
-                <label className="block text-sm font-medium text-lx-ink">
+                <label className="mb-1 block text-xs font-medium text-lx-ink">
                   {t('sourceReleases.createNameLabel')}
                 </label>
                 <input
@@ -554,21 +513,20 @@ export function SourceReleasesPanel({
                   value={newName}
                   onChange={(e) => setNewName(e.target.value)}
                   placeholder={t('sourceReleases.createNamePlaceholder')}
-                  className="mt-1 w-full rounded-lg border border-lx-line bg-lx-canvas px-3 py-2 font-mono text-sm text-lx-ink focus:border-lx-accent focus:outline-none"
+                  className="w-full rounded-lg border border-lx-line bg-white px-3 py-2 font-mono text-sm text-lx-ink dark:bg-lx-surface-subtle"
                 />
                 <p className="mt-1 text-xs text-lx-ink-muted">
                   {t('sourceReleases.createNameHint')}
                 </p>
               </div>
-
               <div>
-                <label className="block text-sm font-medium text-lx-ink">
+                <label className="mb-1 block text-xs font-medium text-lx-ink">
                   {t('sourceReleases.createBasedOnLabel')}
                 </label>
                 <select
                   value={newBasedOn}
                   onChange={(e) => setNewBasedOn(e.target.value)}
-                  className="mt-1 w-full rounded-lg border border-lx-line bg-lx-canvas px-3 py-2 text-sm text-lx-ink focus:border-lx-accent focus:outline-none"
+                  className="w-full rounded-lg border border-lx-line bg-white px-3 py-2 text-sm text-lx-ink dark:bg-lx-surface-subtle"
                 >
                   <option value="">{t('sourceReleases.createBasedOnNone')}</option>
                   {releases.map((r) => (
@@ -578,7 +536,6 @@ export function SourceReleasesPanel({
                   ))}
                 </select>
               </div>
-
               <label className="flex items-start gap-2.5 text-sm text-lx-ink">
                 <input
                   type="checkbox"
@@ -587,32 +544,32 @@ export function SourceReleasesPanel({
                   className="mt-0.5 rounded border-lx-line"
                 />
                 <span>
-                  <span className="font-medium">{t('sourceReleases.createFreezePrevLabel')}</span>
-                  <span className="mt-0.5 block text-xs text-lx-ink-muted">
+                  <span className="block font-medium">
+                    {t('sourceReleases.createFreezePrevLabel')}
+                  </span>
+                  <span className="block text-xs text-lx-ink-muted">
                     {t('sourceReleases.createFreezePrevHint')}
                   </span>
                 </span>
               </label>
-
               {createErr && (
                 <p className="rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-xs text-red-700 dark:border-red-900/60 dark:bg-red-950/40 dark:text-red-300">
                   {createErr}
                 </p>
               )}
-
               <div className="flex justify-end gap-2 pt-2">
                 <button
                   type="button"
                   disabled={creating}
                   onClick={() => setCreateOpen(false)}
-                  className="rounded-lg border border-lx-line px-3.5 py-1.5 text-sm text-lx-ink hover:bg-slate-50 dark:hover:bg-lx-surface-hover"
+                  className="rounded-lg border border-lx-line px-3 py-1.5 text-sm text-lx-ink hover:bg-lx-surface-hover"
                 >
                   {t('sourceReleases.cancel')}
                 </button>
                 <button
                   type="submit"
                   disabled={creating || !newName.trim()}
-                  className="rounded-lg bg-lx-accent px-3.5 py-1.5 text-sm font-medium text-lx-accent-ink hover:bg-lx-accent-hover disabled:opacity-50"
+                  className="rounded-lg bg-lx-accent px-4 py-1.5 text-sm font-medium text-lx-accent-ink hover:bg-lx-accent-hover disabled:opacity-50"
                 >
                   {creating ? t('sourceReleases.creating') : t('sourceReleases.createSubmit')}
                 </button>
@@ -625,12 +582,12 @@ export function SourceReleasesPanel({
       {/* Freeze confirmation modal */}
       {freezeTarget && (
         <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 p-4 dark:bg-slate-950/70"
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4"
           role="dialog"
           aria-modal="true"
-          data-testid="freeze-release-dialog"
+          aria-label={t('sourceReleases.freezeTitle', { name: freezeTarget.name })}
         >
-          <div className="w-full max-w-md rounded-xl border border-lx-line bg-white p-6 shadow-xl dark:bg-lx-surface">
+          <div className="w-full max-w-md rounded-xl border border-lx-line bg-white p-5 shadow-xl dark:bg-lx-surface">
             <h3 className="text-base font-semibold text-lx-ink">
               {t('sourceReleases.freezeTitle', { name: freezeTarget.name })}
             </h3>
@@ -642,12 +599,12 @@ export function SourceReleasesPanel({
                 {freezeErr}
               </p>
             )}
-            <div className="mt-5 flex justify-end gap-2">
+            <div className="mt-4 flex justify-end gap-2">
               <button
                 type="button"
                 disabled={freezing}
                 onClick={() => setFreezeTarget(null)}
-                className="rounded-lg border border-lx-line px-3.5 py-1.5 text-sm text-lx-ink hover:bg-slate-50 dark:hover:bg-lx-surface-hover"
+                className="rounded-lg border border-lx-line px-3 py-1.5 text-sm text-lx-ink hover:bg-lx-surface-hover"
               >
                 {t('sourceReleases.cancel')}
               </button>
@@ -655,167 +612,10 @@ export function SourceReleasesPanel({
                 type="button"
                 disabled={freezing}
                 onClick={() => void handleConfirmFreeze()}
-                className="rounded-lg bg-lx-accent px-3.5 py-1.5 text-sm font-medium text-lx-accent-ink hover:bg-lx-accent-hover disabled:opacity-50"
+                className="rounded-lg bg-lx-accent px-4 py-1.5 text-sm font-medium text-lx-accent-ink hover:bg-lx-accent-hover disabled:opacity-50"
               >
                 {freezing ? t('sourceReleases.freezing') : t('sourceReleases.freezeConfirm')}
               </button>
-            </div>
-          </div>
-        </div>
-      )}
-
-      {/* Hotfix pins modal/drawer */}
-      {pinsTarget && (
-        <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 p-4 dark:bg-slate-950/70"
-          role="dialog"
-          aria-modal="true"
-          data-testid="hotfix-pins-dialog"
-        >
-          <div className="flex max-h-[85vh] w-full max-w-3xl flex-col rounded-xl border border-lx-line bg-white shadow-xl dark:bg-lx-surface">
-            <div className="flex flex-wrap items-start justify-between gap-3 border-b border-lx-line p-5">
-              <div className="min-w-0">
-                <h3 className="text-base font-semibold text-lx-ink">
-                  {t('sourceReleases.pinsTitle', { name: pinsTarget.name })}
-                </h3>
-                <p className="mt-0.5 text-xs text-lx-ink-muted">
-                  {t('sourceReleases.pinsSubtitle')}
-                </p>
-              </div>
-              <div className="flex items-center gap-2">
-                {canPublish && (
-                  <button
-                    type="button"
-                    disabled={busy}
-                    onClick={() => void handlePublishRelease(pinsTarget.name)}
-                    className="rounded-lg bg-lx-accent px-3 py-1.5 text-xs font-medium text-lx-accent-ink hover:bg-lx-accent-hover disabled:opacity-50"
-                  >
-                    {publishingName === pinsTarget.name
-                      ? t('sourceReleases.publishing')
-                      : t('sourceReleases.pinsRepublish', { name: pinsTarget.name })}
-                  </button>
-                )}
-                <button
-                  type="button"
-                  onClick={() => setPinsTarget(null)}
-                  className="rounded-lg border border-lx-line px-3 py-1.5 text-xs font-medium text-lx-ink hover:bg-slate-50 dark:hover:bg-lx-surface-hover"
-                >
-                  {t('sourceReleases.close')}
-                </button>
-              </div>
-            </div>
-
-            <div className="flex flex-wrap items-center gap-2 border-b border-lx-line bg-lx-canvas px-5 py-3">
-              <input
-                type="search"
-                value={pinsSearch}
-                onChange={(e) => setPinsSearch(e.target.value)}
-                placeholder={t('sourceReleases.pinsSearchPlaceholder')}
-                className="min-w-[14rem] flex-1 rounded-lg border border-lx-line bg-white px-3 py-1.5 text-sm text-lx-ink focus:border-lx-accent focus:outline-none dark:bg-lx-surface"
-              />
-              <select
-                value={pinsLang}
-                onChange={(e) => setPinsLang(e.target.value)}
-                className="rounded-lg border border-lx-line bg-white px-3 py-1.5 text-sm text-lx-ink focus:border-lx-accent focus:outline-none dark:bg-lx-surface"
-              >
-                <option value="">{t('sourceReleases.pinsAllLanguages')}</option>
-                {languages.map((code) => (
-                  <option key={code} value={code}>
-                    {code}
-                  </option>
-                ))}
-              </select>
-            </div>
-
-            {!canPublish && (
-              <p className="border-b border-lx-line bg-amber-50 px-5 py-2 text-xs text-amber-800 dark:bg-amber-950/40 dark:text-amber-200">
-                {t('sourceReleases.pinsReadOnly')}
-              </p>
-            )}
-
-            <div className="flex-1 overflow-y-auto p-5">
-              {pinsError && (
-                <p className="mb-3 rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-xs text-red-700 dark:border-red-900/60 dark:bg-red-950/40 dark:text-red-300">
-                  {pinsError}
-                </p>
-              )}
-
-              {pinsLoading ? (
-                <p className="text-sm text-lx-ink-muted">{t('sourceReleases.pinsLoading')}</p>
-              ) : !pins.length ? (
-                <p className="text-sm text-lx-ink-muted">{t('sourceReleases.pinsEmpty')}</p>
-              ) : (
-                <div className="space-y-3">
-                  {pins.map((p) => {
-                    const rowKey = `${p.keyId}:${p.languageCode}`;
-                    const draft = draftValues[rowKey] ?? p.value;
-                    const dirty = draft !== p.value;
-                    const saving = savingPinKey === rowKey;
-                    const saved = savedPinKey === rowKey;
-                    const rowErr = pinRowError[rowKey];
-                    return (
-                      <div
-                        key={rowKey}
-                        className="rounded-lg border border-lx-line bg-lx-canvas p-3"
-                      >
-                        <div className="mb-1.5 flex flex-wrap items-center justify-between gap-2">
-                          <div className="flex items-center gap-2 font-mono text-xs text-lx-ink">
-                            <span>
-                              {p.namespace}.{p.identifier}
-                            </span>
-                            <span className="rounded border border-lx-line bg-white px-1.5 py-0.5 text-[11px] font-semibold uppercase text-lx-ink-muted dark:bg-lx-surface">
-                              {p.languageCode}
-                            </span>
-                          </div>
-                          {canPublish && (
-                            <div className="flex items-center gap-2">
-                              {saved && (
-                                <span className="text-xs font-medium text-emerald-600 dark:text-emerald-300">
-                                  {t('sourceReleases.pinsSaved')}
-                                </span>
-                              )}
-                              <button
-                                type="button"
-                                disabled={!dirty || saving}
-                                onClick={() => void handleSavePin(p)}
-                                className="rounded-md bg-lx-accent px-2.5 py-1 text-xs font-medium text-lx-accent-ink hover:bg-lx-accent-hover disabled:opacity-40"
-                              >
-                                {saving
-                                  ? t('sourceReleases.pinsSaving')
-                                  : t('sourceReleases.pinsSave')}
-                              </button>
-                            </div>
-                          )}
-                        </div>
-                        <textarea
-                          rows={2}
-                          readOnly={!canPublish}
-                          value={draft}
-                          onChange={(e) =>
-                            setDraftValues((prev) => ({ ...prev, [rowKey]: e.target.value }))
-                          }
-                          className="w-full rounded-md border border-lx-line bg-white px-2.5 py-1.5 text-sm text-lx-ink focus:border-lx-accent focus:outline-none dark:bg-lx-surface"
-                        />
-                        {rowErr && (
-                          <p className="mt-1 text-xs text-red-600 dark:text-red-300">{rowErr}</p>
-                        )}
-                      </div>
-                    );
-                  })}
-                </div>
-              )}
-            </div>
-
-            <div className="flex flex-wrap items-center justify-between gap-2 border-t border-lx-line bg-lx-canvas px-5 py-3 text-xs text-lx-ink-muted">
-              <span>
-                {t('sourceReleases.pinsCountSummary', {
-                  shown: pins.length,
-                  total: pinsTotal,
-                })}
-              </span>
-              {canPublish && (
-                <span>{t('sourceReleases.pinsRepublishHint', { name: pinsTarget.name })}</span>
-              )}
             </div>
           </div>
         </div>

@@ -69,6 +69,7 @@ export function DashboardShell({
   projectName,
   pageTitle,
   isPlatformAdmin = false,
+  projectContextSlot = null,
   commandPaletteSlot = null,
   readinessBadgeSlot = null,
   appVersion,
@@ -83,6 +84,7 @@ export function DashboardShell({
   projectName?: string;
   pageTitle?: string;
   isPlatformAdmin?: boolean;
+  projectContextSlot?: React.ReactNode;
   commandPaletteSlot?: React.ReactNode;
   readinessBadgeSlot?: React.ReactNode;
   appVersion?: string;
@@ -513,6 +515,7 @@ export function DashboardShell({
                 ) : (
                   <span className="truncate font-semibold text-lx-ink">{projectName}</span>
                 )}
+                {projectContextSlot}
               </>
             ) : (
               <span className="truncate font-semibold text-lx-ink">{resolvedPageTitle}</span>

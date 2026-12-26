@@ -238,12 +238,61 @@ export async function GET(req: Request) {
       taskKeyIds = loaded.body.task.keyIds ?? [];
     }
 
+    // UX-04: ?release= filters to a source release's manifest (open) or pinned snapshot (frozen).
+    const releaseParam = searchParams.get('release')?.trim() || '';
+    let releaseMeta: { id: string; name: string; status: string } | null = null;
+    let releaseKeyIds: string[] | null = null;
+    let frozenPins: Map<
+      string,
+      Map<string, { value: string; translationRevisionId: string | null }>
+    > | null = null;
+    if (releaseParam) {
+      const rel = await prisma.sourceRelease.findUnique({
+        where: { projectId_name: { projectId, name: releaseParam } },
+        select: { id: true, name: true, status: true },
+      });
+      if (!rel) {
+        return NextResponse.json({ error: 'Release not found' }, { status: 404 });
+      }
+      releaseMeta = rel;
+      const manifestKeys = await prisma.sourceReleaseKey.findMany({
+        where: { releaseId: rel.id },
+        select: { keyId: true },
+      });
+      const idSet = new Set(manifestKeys.map((r) => r.keyId));
+      if (rel.status === 'frozen') {
+        const pins = await prisma.sourceReleasePin.findMany({
+          where: { releaseId: rel.id },
+          select: { keyId: true, languageCode: true, value: true, translationRevisionId: true },
+        });
+        frozenPins = new Map();
+        for (const p of pins) {
+          idSet.add(p.keyId);
+          let byLang = frozenPins.get(p.keyId);
+          if (!byLang) {
+            byLang = new Map();
+            frozenPins.set(p.keyId, byLang);
+          }
+          byLang.set(p.languageCode, {
+            value: p.value,
+            translationRevisionId: p.translationRevisionId,
+          });
+        }
+      }
+      releaseKeyIds = [...idSet];
+    }
+
+    const restrictedKeyIds =
+      taskKeyIds && releaseKeyIds
+        ? taskKeyIds.filter((id) => releaseKeyIds!.includes(id))
+        : (taskKeyIds ?? releaseKeyIds);
+
     // Namespace list (with keyCount) for the editor sidebar — cheap groupBy.
     const nsRows = await prisma.key.groupBy({
       by: ['namespaceId'],
       where: {
         namespace: { projectId },
-        ...(taskKeyIds ? { id: { in: taskKeyIds } } : {}),
+        ...(restrictedKeyIds ? { id: { in: restrictedKeyIds } } : {}),
       },
       _count: { _all: true },
     });
@@ -268,7 +317,7 @@ export async function GET(req: Request) {
         ...(namespace ? { name: namespace } : {}),
       },
       ...(q ? { identifier: { contains: q } } : {}),
-      ...(taskKeyIds ? { id: { in: taskKeyIds } } : {}),
+      ...(restrictedKeyIds ? { id: { in: restrictedKeyIds } } : {}),
     };
 
     // Coarse status filters attach via translations: { some: ... }.
@@ -401,20 +450,45 @@ export async function GET(req: Request) {
         ...keyMetadataOut(k),
         ...(withDups ? { duplicates: dupMap!.get(k.id)?.length ?? 0 } : {}),
         ...openCommentsOut(k.comments),
-        translations: Object.fromEntries(k.translations.map((t) => [t.languageCode, t.value])),
-        meta: Object.fromEntries(
-          k.translations.map((t) => [
-            t.languageCode,
-            {
-              origin: t.origin,
-              stale: t.stale,
-              reviewStatus: t.reviewStatus,
-              contentStatus: t.contentStatus,
-              currentRevisionId: t.currentRevisionId,
-              basedOnSourceRevisionId: t.basedOnSourceRevisionId,
-            },
-          ]),
-        ),
+        ...(frozenPins
+          ? (() => {
+              const pinsForKey = frozenPins!.get(k.id);
+              const entries = pinsForKey ? [...pinsForKey.entries()] : [];
+              return {
+                translations: Object.fromEntries(entries.map(([lc, p]) => [lc, p.value])),
+                meta: Object.fromEntries(
+                  entries.map(([lc, p]) => [
+                    lc,
+                    {
+                      origin: 'pin',
+                      stale: false,
+                      reviewStatus: 'approved',
+                      contentStatus: 'active',
+                      currentRevisionId: p.translationRevisionId,
+                      basedOnSourceRevisionId: null,
+                    },
+                  ]),
+                ),
+              };
+            })()
+          : {
+              translations: Object.fromEntries(
+                k.translations.map((t) => [t.languageCode, t.value]),
+              ),
+              meta: Object.fromEntries(
+                k.translations.map((t) => [
+                  t.languageCode,
+                  {
+                    origin: t.origin,
+                    stale: t.stale,
+                    reviewStatus: t.reviewStatus,
+                    contentStatus: t.contentStatus,
+                    currentRevisionId: t.currentRevisionId,
+                    basedOnSourceRevisionId: t.basedOnSourceRevisionId,
+                  },
+                ]),
+              ),
+            }),
       })),
     }));
 
@@ -424,6 +498,7 @@ export async function GET(req: Request) {
         name: project.name,
         referenceLng,
       },
+      ...(releaseMeta ? { release: releaseMeta } : {}),
       languages: languages.map((l) => ({
         code: l.code,
         name: l.name || l.code,

@@ -59,6 +59,9 @@ describe('project routes (ED-22 / UX-01)', () => {
     expect(legacyTabRedirect('p1', { status: 'draft' })).toBe(
       '/projects/p1/translations?status=draft',
     );
+    expect(legacyTabRedirect('p1', { release: '1.0' })).toBe(
+      '/projects/p1/translations?release=1.0',
+    );
     expect(legacyTabRedirect('p1', { lang: 'nl', status: 'missing' })).toBe(
       '/projects/p1/translations?lang=nl&status=missing',
     );

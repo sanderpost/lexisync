@@ -1,7 +1,8 @@
 'use client';
 
-import { Fragment, useCallback, useEffect, useRef, useState } from 'react';
-import { useTranslation } from 'react-i18next';
+import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { Check, Copy, Radio } from 'lucide-react';
+import { useEditorLocale, useEditorT } from '@/components/editor/use-editor-t';
 import { SourceReleasesPanel } from './source-releases-panel';
 import {
   PublishHint,
@@ -52,12 +53,63 @@ export type ComparePayload = {
   }[];
 };
 
+export type LiveChannel = {
+  version: string;
+  publishedAt: string;
+  entryCount: number;
+  cdnUrl: string;
+  displayPath: string;
+};
+
+/**
+ * Derive floating live channels (e.g. production, staging) from publication manifests,
+ * excluding versions that are Source Release tags.
+ */
+export function deriveLiveChannels(
+  projectId: string,
+  manifests: ManifestRow[],
+  sourceReleaseNames: ReadonlySet<string>,
+): LiveChannel[] {
+  const byVersion = new Map<string, ManifestRow>();
+  for (const m of manifests) {
+    if (m.status !== 'published') continue;
+    if (sourceReleaseNames.has(m.version)) continue;
+    const existing = byVersion.get(m.version);
+    const ts = new Date(m.publishedAt || m.createdAt).getTime();
+    const existingTs = existing
+      ? new Date(existing.publishedAt || existing.createdAt).getTime()
+      : -1;
+    if (!existing || ts > existingTs) {
+      byVersion.set(m.version, m);
+    }
+  }
+  return [...byVersion.values()]
+    .sort(
+      (a, b) =>
+        new Date(b.publishedAt || b.createdAt).getTime() -
+        new Date(a.publishedAt || a.createdAt).getTime(),
+    )
+    .map((m) => {
+      const sampleLang = m.languages[0] || 'en';
+      const sampleNs = m.namespaces[0] || 'common';
+      const displayPath = `/cdn/${projectId}/${m.version}/${sampleLang}/${sampleNs}`;
+      const cdnUrl = m.cdnUrls?.[0]?.tag || displayPath;
+      return {
+        version: m.version,
+        publishedAt: m.publishedAt || m.createdAt,
+        entryCount: m.entryCount,
+        cdnUrl,
+        displayPath,
+      };
+    });
+}
+
 /** Host callbacks: the route owns the busy flag, messages and CDN banner. */
 export type ReleaseActions = {
   setBusy: (busy: boolean) => void;
   setError: (error: string) => void;
   setMsg: (msg: string) => void;
-  /** A rollback succeeded; `body` is the publish result for the CDN banner. */
+  /** A rollback or publish succeeded; `body` is the publish result for the CDN banner. */
   onRestored: (body: LastPublish) => void;
 };
 
@@ -66,7 +118,7 @@ export type ReleaseActions = {
  * State lives in the hook; the section below only renders it.
  */
 export function useReleases(projectId: string, host: ReleaseActions) {
-  const { t } = useTranslation('dashboard');
+  const t = useEditorT();
   const actions = useRef(host);
   actions.current = host;
   const [manifests, setManifests] = useState<ManifestRow[]>([]);
@@ -92,13 +144,7 @@ export function useReleases(projectId: string, host: ReleaseActions) {
   }, [projectId]);
 
   async function rollbackManifest(manifestId: string, versionTag: string) {
-    const ok = window.confirm(
-      t('editor.restoreCdnConfirm', {
-        defaultValue:
-          'Restore CDN version "{{version}}" from this publication manifest?\n\n• Working-copy translations are NOT changed\n• CDN is rewritten from frozen snapshots\n• Apps on that version tag will serve the restored catalog',
-        version: versionTag,
-      }),
-    );
+    const ok = window.confirm(t('releasesTab.restoreCdnConfirm', { version: versionTag }));
     if (!ok) return;
     actions.current.setBusy(true);
     actions.current.setError('');
@@ -114,14 +160,18 @@ export function useReleases(projectId: string, host: ReleaseActions) {
         }),
       });
       const body = await res.json();
-      if (!res.ok) throw new Error(body.error || 'Rollback failed');
+      if (!res.ok) throw new Error(body.error || t('releasesTab.rollbackFailed'));
       actions.current.setMsg(
-        `CDN “${body.version}” restored from manifest ${body.manifestId?.slice(0, 8)}… (${body.entryCount} entries)`,
+        t('releasesTab.restoredMsg', {
+          version: body.version,
+          id: body.manifestId?.slice(0, 8) ?? '',
+          count: body.entryCount ?? 0,
+        }),
       );
       actions.current.onRestored(body);
       await loadManifests();
     } catch (e) {
-      actions.current.setError(e instanceof Error ? e.message : 'Rollback failed');
+      actions.current.setError(e instanceof Error ? e.message : t('releasesTab.rollbackFailed'));
     } finally {
       actions.current.setBusy(false);
     }
@@ -136,10 +186,10 @@ export function useReleases(projectId: string, host: ReleaseActions) {
         `/api/publish?projectId=${encodeURIComponent(projectId)}&compareA=${encodeURIComponent(compareA)}&compareB=${encodeURIComponent(compareB)}`,
       );
       const body = await res.json();
-      if (!res.ok) throw new Error(body.error || 'Compare failed');
+      if (!res.ok) throw new Error(body.error || t('releasesTab.compareFailed'));
       setCompare(body as ComparePayload);
     } catch (e) {
-      actions.current.setError(e instanceof Error ? e.message : 'Compare failed');
+      actions.current.setError(e instanceof Error ? e.message : t('releasesTab.compareFailed'));
     } finally {
       actions.current.setBusy(false);
     }
@@ -161,9 +211,185 @@ export function useReleases(projectId: string, host: ReleaseActions) {
 
 export type Releases = ReturnType<typeof useReleases>;
 
-/** The Releases & history section. */
+/** Section 1: Live floating channels (production, staging, develop, …). */
+export function LiveChannelsSection({
+  projectId,
+  channels,
+  busy,
+  onPublishChannel,
+}: {
+  projectId: string;
+  channels: LiveChannel[];
+  busy: boolean;
+  onPublishChannel: (version: string) => Promise<void>;
+}) {
+  const t = useEditorT();
+  const locale = useEditorLocale();
+  const [newOpen, setNewOpen] = useState(false);
+  const [channelInput, setChannelInput] = useState('');
+  const [publishingVersion, setPublishingVersion] = useState<string | null>(null);
+  const [copiedVersion, setCopiedVersion] = useState<string | null>(null);
+
+  async function handlePublish(version: string) {
+    const clean = version.trim();
+    if (!clean) return;
+    setPublishingVersion(clean);
+    try {
+      await onPublishChannel(clean);
+      setNewOpen(false);
+      setChannelInput('');
+    } finally {
+      setPublishingVersion(null);
+    }
+  }
+
+  async function handleCopy(version: string, url: string) {
+    const full =
+      url.startsWith('http') || typeof window === 'undefined' || !window.location?.origin
+        ? url
+        : `${window.location.origin}${url}`;
+    try {
+      await navigator.clipboard.writeText(full);
+      setCopiedVersion(version);
+      setTimeout(() => setCopiedVersion((cur) => (cur === version ? null : cur)), 1800);
+    } catch {
+      // Ignore if clipboard unavailable
+    }
+  }
+
+  return (
+    <section
+      data-testid="live-channels-section"
+      data-project={projectId}
+      className="mb-8 rounded-xl border border-lx-line bg-white p-4 sm:p-6 dark:bg-lx-surface"
+    >
+      <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
+        <div className="min-w-0">
+          <h2 className="flex items-center gap-2 font-semibold text-lx-ink">
+            <Radio
+              size={16}
+              aria-hidden="true"
+              className="text-emerald-600 dark:text-emerald-400"
+            />
+            {t('releasesTab.channelsTitle')}
+          </h2>
+          <p className="text-sm text-lx-ink-muted">{t('releasesTab.channelsSubtitle')}</p>
+        </div>
+        <button
+          type="button"
+          disabled={busy}
+          data-testid="new-channel-toggle"
+          onClick={() => setNewOpen((v) => !v)}
+          className="rounded-lg bg-lx-accent px-3.5 py-1.5 text-sm font-medium text-lx-accent-ink hover:bg-lx-accent-hover disabled:opacity-50"
+        >
+          {t('releasesTab.newChannelBtn')}
+        </button>
+      </div>
+
+      {newOpen && (
+        <form
+          data-testid="new-channel-form"
+          onSubmit={(e) => {
+            e.preventDefault();
+            void handlePublish(channelInput);
+          }}
+          className="mb-4 flex flex-wrap items-center gap-2 rounded-lg border border-lx-line bg-lx-canvas p-3"
+        >
+          <input
+            type="text"
+            required
+            value={channelInput}
+            onChange={(e) => setChannelInput(e.target.value)}
+            placeholder={t('releasesTab.newChannelPlaceholder')}
+            className="min-w-[14rem] flex-1 rounded-lg border border-lx-line bg-white px-3 py-1.5 font-mono text-sm text-lx-ink dark:bg-lx-surface-subtle"
+          />
+          <button
+            type="submit"
+            disabled={busy || !channelInput.trim()}
+            className="rounded-lg bg-lx-accent px-3.5 py-1.5 text-sm font-medium text-lx-accent-ink hover:bg-lx-accent-hover disabled:opacity-50"
+          >
+            {publishingVersion === channelInput.trim()
+              ? t('releasesTab.channelPublishing')
+              : t('releasesTab.newChannelSubmit')}
+          </button>
+        </form>
+      )}
+
+      {channels.length === 0 ? (
+        <p className="text-sm text-lx-ink-muted">{t('releasesTab.channelEmpty')}</p>
+      ) : (
+        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+          {channels.map((ch) => (
+            <div
+              key={ch.version}
+              data-testid={`live-channel-${ch.version}`}
+              className="flex flex-col justify-between gap-3 rounded-xl border border-lx-line bg-lx-canvas p-4"
+            >
+              <div className="space-y-1.5">
+                <div className="flex items-center justify-between gap-2">
+                  <span className="font-mono text-sm font-semibold text-lx-ink">{ch.version}</span>
+                  <span className="inline-flex items-center gap-1 rounded-full border border-emerald-200 bg-emerald-50 px-2 py-0.5 text-[11px] font-medium text-emerald-700 dark:border-emerald-800/60 dark:bg-emerald-950/50 dark:text-emerald-300">
+                    <span aria-hidden="true" className="h-1.5 w-1.5 rounded-full bg-emerald-500" />
+                    {t('releasesTab.channelLive')}
+                  </span>
+                </div>
+                <p className="text-xs text-lx-ink-muted">
+                  {t('releasesTab.channelEntries', { count: ch.entryCount })} ·{' '}
+                  {t('releasesTab.channelLastPublished', {
+                    date: new Date(ch.publishedAt).toLocaleString(locale),
+                  })}
+                </p>
+                <div className="flex items-center gap-1.5">
+                  <code
+                    title={ch.cdnUrl}
+                    className="min-w-0 flex-1 truncate rounded border border-lx-line bg-white px-2 py-0.5 font-mono text-[11px] text-lx-ink dark:bg-lx-surface"
+                  >
+                    {ch.displayPath}
+                  </code>
+                  <button
+                    type="button"
+                    onClick={() => void handleCopy(ch.version, ch.cdnUrl)}
+                    className="inline-flex shrink-0 items-center gap-1 rounded border border-lx-line px-1.5 py-0.5 text-[11px] text-lx-ink hover:bg-lx-surface-hover"
+                  >
+                    {copiedVersion === ch.version ? (
+                      <>
+                        <Check size={11} aria-hidden="true" />
+                        {t('sourceReleases.copiedUrl')}
+                      </>
+                    ) : (
+                      <>
+                        <Copy size={11} aria-hidden="true" />
+                        {t('sourceReleases.copyUrl')}
+                      </>
+                    )}
+                  </button>
+                </div>
+              </div>
+              <div className="flex justify-end">
+                <button
+                  type="button"
+                  disabled={busy}
+                  data-testid={`publish-channel-${ch.version}`}
+                  onClick={() => void handlePublish(ch.version)}
+                  className="rounded-lg bg-lx-accent px-3 py-1.5 text-xs font-medium text-lx-accent-ink hover:bg-lx-accent-hover disabled:opacity-50"
+                >
+                  {publishingVersion === ch.version
+                    ? t('releasesTab.channelPublishing')
+                    : t('releasesTab.channelPublish')}
+                </button>
+              </div>
+            </div>
+          ))}
+        </div>
+      )}
+    </section>
+  );
+}
+
+/** Section 3: Publication history & Diff. */
 export function ReleasesSection({ releases, busy }: { releases: Releases; busy: boolean }) {
-  const { t } = useTranslation('dashboard');
+  const t = useEditorT();
+  const locale = useEditorLocale();
   const {
     manifests,
     manifestsLoading,
@@ -178,246 +404,219 @@ export function ReleasesSection({ releases, busy }: { releases: Releases; busy: 
   } = releases;
   const [openUrls, setOpenUrls] = useState<string | null>(null);
   return (
-    <div className="space-y-8">
-      <section className="rounded-xl border border-lx-line bg-white dark:bg-lx-surface p-4 sm:p-6">
-        <h2 className="mb-1 font-semibold text-lx-ink">
-          {t('editor.rollbackHowTitle', { defaultValue: 'How rollback works' })}
-        </h2>
+    <div data-testid="publication-history-section" className="space-y-6">
+      <h2 className="text-base font-semibold text-lx-ink">{t('releasesTab.historyTitle')}</h2>
+
+      <section className="rounded-xl border border-lx-line bg-white p-4 sm:p-6 dark:bg-lx-surface">
+        <h3 className="mb-1 font-semibold text-lx-ink">{t('releasesTab.rollbackHowTitle')}</h3>
         <p className="mb-3 max-w-3xl text-sm text-lx-ink-muted">
-          {t('editor.rollbackHowBody', {
-            defaultValue:
-              'Each publish freezes a PublicationManifest: exact values + revision IDs. Restore to CDN rewrites only the published CDN tag from those snapshots. Your editor working copy stays as-is — apps on that version tag get the old catalog back.',
-          })}
+          {t('releasesTab.rollbackHowBody')}
         </p>
-        <p className="text-xs text-slate-500 dark:text-slate-400">
-          {t('editor.rollbackHowFoot', {
-            defaultValue:
-              'Working-copy undo is separate: open a key’s history → Restore revision (creates a new revision with origin restore).',
-          })}
-        </p>
+        <p className="text-xs text-lx-ink-muted">{t('releasesTab.rollbackHowFoot')}</p>
       </section>
 
-      <section className="rounded-xl border border-lx-line bg-white dark:bg-lx-surface p-4 sm:p-6">
+      <section className="rounded-xl border border-lx-line bg-white p-4 sm:p-6 dark:bg-lx-surface">
         <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
           <div>
-            <h2 className="font-semibold text-lx-ink">
-              {t('editor.manifestsTitle', { defaultValue: 'Publication manifests' })}
-            </h2>
-            <p className="text-sm text-slate-500 dark:text-slate-400">
-              {t('editor.manifestsSub', { defaultValue: 'Every publish / rollback attempt.' })}
-            </p>
+            <h3 className="font-semibold text-lx-ink">{t('releasesTab.manifestsTitle')}</h3>
+            <p className="text-sm text-lx-ink-muted">{t('releasesTab.manifestsSubtitle')}</p>
           </div>
           <button
             type="button"
-            disabled={manifestsLoading || busy}
             onClick={() => void loadManifests()}
-            className="rounded-lg border border-lx-line px-3 py-1.5 text-sm text-slate-700 dark:text-slate-200"
+            disabled={manifestsLoading}
+            className="rounded-lg border border-lx-line px-3 py-1.5 text-sm text-lx-ink hover:bg-lx-surface-hover disabled:opacity-50"
           >
-            {manifestsLoading
-              ? t('editor.loadingShort', { defaultValue: 'Loading…' })
-              : t('editor.refresh', { defaultValue: 'Refresh' })}
+            {manifestsLoading ? t('releasesTab.loading') : t('releasesTab.refresh')}
           </button>
         </div>
-        {manifestsLoading && !manifests.length ? (
-          <p className="text-sm text-slate-500 dark:text-slate-400">
-            {t('editor.loadingManifests', { defaultValue: 'Loading manifests…' })}
-          </p>
-        ) : !manifests.length ? (
-          <p className="text-sm text-slate-500 dark:text-slate-400">
-            {t('editor.noManifests', {
-              defaultValue: 'No manifests yet — publish once to create the first freeze.',
-            })}
-          </p>
+
+        {manifests.length === 0 ? (
+          <p className="text-sm text-lx-ink-muted">{t('releasesTab.noManifests')}</p>
         ) : (
           <div className="overflow-x-auto">
-            <table className="w-full min-w-[44rem] text-sm">
-              <thead className="text-left text-slate-500 dark:text-slate-400">
-                <tr>
-                  <th className="pb-2 font-medium">
-                    {t('editor.col.when', { defaultValue: 'When' })}
-                  </th>
-                  <th className="pb-2 font-medium">
-                    {t('editor.col.version', { defaultValue: 'Version' })}
-                  </th>
-                  <th className="pb-2 font-medium">
-                    {t('editor.col.status', { defaultValue: 'Status' })}
-                  </th>
-                  <th className="pb-2 font-medium">
-                    {t('editor.col.source', { defaultValue: 'Source' })}
-                  </th>
-                  <th className="pb-2 font-medium">
-                    {t('editor.col.entries', { defaultValue: 'Entries' })}
-                  </th>
-                  <th className="pb-2 font-medium">
-                    {t('editor.col.who', { defaultValue: 'Who' })}
-                  </th>
-                  <th className="pb-2 font-medium">
-                    {t('editor.col.actions', { defaultValue: 'Actions' })}
-                  </th>
+            <table className="w-full text-left text-sm">
+              <thead>
+                <tr className="border-b border-lx-line text-xs uppercase text-lx-ink-muted">
+                  <th className="py-2 pr-3">{t('releasesTab.colWhen')}</th>
+                  <th className="py-2 pr-3">{t('releasesTab.colVersion')}</th>
+                  <th className="py-2 pr-3">{t('releasesTab.colStatus')}</th>
+                  <th className="py-2 pr-3">{t('releasesTab.colEntries')}</th>
+                  <th className="py-2 pr-3">{t('releasesTab.colSource')}</th>
+                  <th className="py-2 pr-3">{t('releasesTab.colActor')}</th>
+                  <th className="py-2 text-right">{t('releasesTab.colAction')}</th>
                 </tr>
               </thead>
-              <tbody>
-                {manifests.map((m) => (
-                  <Fragment key={m.id}>
-                    <tr className="border-t border-slate-100 dark:border-lx-line align-top">
-                      <td className="whitespace-nowrap py-2 text-xs text-lx-ink-muted">
-                        {new Date(m.publishedAt || m.createdAt).toLocaleString()}
-                      </td>
-                      <td className="py-2 font-mono text-xs">
-                        {m.version}
-                        <ManifestUrls
-                          manifest={m}
-                          open={openUrls === m.id}
-                          onToggle={() => setOpenUrls((cur) => (cur === m.id ? null : m.id))}
-                        />
-                        {m.restoredFromId ? (
-                          <span className="mt-0.5 block text-[10px] text-amber-700 dark:text-amber-300">
-                            {t('editor.rollback', { defaultValue: 'rollback' })}
-                          </span>
-                        ) : null}
-                      </td>
-                      <td className="py-2">
-                        <span
-                          className={`rounded px-1.5 py-0.5 text-[11px] font-medium ${
-                            m.status === 'published'
-                              ? 'bg-emerald-50 dark:bg-emerald-950/40 text-emerald-800 dark:text-emerald-300'
+              <tbody className="divide-y divide-lx-line">
+                {manifests.map((m) => {
+                  const urlsOpen = openUrls === m.id;
+                  const hasUrls = Boolean(m.cdnUrls && m.cdnUrls.length > 0);
+                  return (
+                    <Fragment key={m.id}>
+                      <tr>
+                        <td className="whitespace-nowrap py-2.5 pr-3 text-xs text-lx-ink-muted">
+                          {new Date(m.publishedAt || m.createdAt).toLocaleString(locale)}
+                        </td>
+                        <td className="py-2.5 pr-3 font-mono text-xs font-medium text-lx-ink">
+                          {m.version}
+                        </td>
+                        <td className="py-2.5 pr-3">
+                          <span
+                            className={`rounded-full px-2 py-0.5 text-xs font-medium ${
+                              m.status === 'published'
+                                ? 'bg-emerald-100 text-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-300'
+                                : m.status === 'failed'
+                                  ? 'bg-red-100 text-red-800 dark:bg-red-950/60 dark:text-red-300'
+                                  : 'bg-lx-surface-subtle text-lx-ink'
+                            }`}
+                          >
+                            {m.status === 'published'
+                              ? t('releasesTab.statusPublished')
                               : m.status === 'failed'
-                                ? 'bg-red-50 dark:bg-red-950/40 text-red-700 dark:text-red-300'
-                                : 'bg-slate-100 dark:bg-lx-surface-subtle text-lx-ink-muted'
-                          }`}
-                        >
-                          {m.status}
-                        </span>
-                        {m.error ? (
-                          <span className="mt-1 block max-w-[12rem] text-[10px] text-red-600 dark:text-red-300">
-                            {m.error}
+                                ? t('releasesTab.statusFailed')
+                                : m.status}
                           </span>
-                        ) : null}
-                      </td>
-                      <td className="py-2 text-xs capitalize text-lx-ink-muted">{m.source}</td>
-                      <td className="py-2 text-xs">{m.entryCount}</td>
-                      <td className="break-all py-2 text-xs text-slate-500 dark:text-slate-400">
-                        {m.actorEmail || '—'}
-                      </td>
-                      <td className="py-2">
-                        <div className="flex flex-wrap gap-1">
-                          <button
-                            type="button"
-                            disabled={busy || m.status !== 'published'}
-                            onClick={() => void rollbackManifest(m.id, m.version)}
-                            className="rounded border border-amber-200 dark:border-amber-800/60 bg-amber-50 dark:bg-amber-950/40 px-2 py-1 text-xs text-amber-900 dark:text-amber-200 disabled:opacity-40"
-                            title="Rewrite CDN tag from this frozen snapshot"
-                          >
-                            Restore to CDN
-                          </button>
-                          <button
-                            type="button"
-                            onClick={() => setCompareA(m.id)}
-                            className="rounded border border-lx-line px-2 py-1 text-xs text-lx-ink-muted"
-                          >
-                            Use as A
-                          </button>
-                          <button
-                            type="button"
-                            onClick={() => setCompareB(m.id)}
-                            className="rounded border border-lx-line px-2 py-1 text-xs text-lx-ink-muted"
-                          >
-                            Use as B
-                          </button>
-                        </div>
-                      </td>
-                    </tr>
-                  </Fragment>
-                ))}
+                        </td>
+                        <td className="py-2.5 pr-3 text-lx-ink">{m.entryCount}</td>
+                        <td className="py-2.5 pr-3 text-xs text-lx-ink-muted">
+                          {m.source === 'rollback'
+                            ? t('releasesTab.sourceRollback')
+                            : t('releasesTab.sourcePublish')}
+                        </td>
+                        <td className="py-2.5 pr-3 text-xs text-lx-ink-muted">
+                          {m.actorEmail || '—'}
+                        </td>
+                        <td className="py-2.5 text-right">
+                          <div className="inline-flex flex-wrap items-center justify-end gap-1.5">
+                            <button
+                              type="button"
+                              onClick={() => setCompareA(m.id)}
+                              className="rounded border border-lx-line px-2 py-1 text-xs text-lx-ink hover:bg-lx-surface-hover"
+                            >
+                              {t('releasesTab.useAsA')}
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => setCompareB(m.id)}
+                              className="rounded border border-lx-line px-2 py-1 text-xs text-lx-ink hover:bg-lx-surface-hover"
+                            >
+                              {t('releasesTab.useAsB')}
+                            </button>
+                            {m.status === 'published' && (
+                              <button
+                                type="button"
+                                disabled={busy}
+                                onClick={() => void rollbackManifest(m.id, m.version)}
+                                className="rounded border border-lx-line px-2 py-1 text-xs font-medium text-lx-ink hover:bg-lx-surface-hover disabled:opacity-50"
+                              >
+                                {t('releasesTab.restoreCdn')}
+                              </button>
+                            )}
+                          </div>
+                        </td>
+                      </tr>
+                      {hasUrls && m.status === 'published' && (
+                        <tr>
+                          <td colSpan={7} className="pb-3 pt-0">
+                            <ManifestUrls
+                              manifest={m}
+                              open={urlsOpen}
+                              onToggle={() => setOpenUrls(urlsOpen ? null : m.id)}
+                            />
+                          </td>
+                        </tr>
+                      )}
+                    </Fragment>
+                  );
+                })}
               </tbody>
             </table>
           </div>
         )}
       </section>
 
-      <section className="rounded-xl border border-lx-line bg-white dark:bg-lx-surface p-4 sm:p-6">
-        <h2 className="mb-1 font-semibold text-lx-ink">Diff two publications</h2>
-        <p className="mb-4 text-sm text-slate-500 dark:text-slate-400">
-          Compare frozen catalogs (not the live editor). B is typically the newer publish.
-        </p>
+      <section className="rounded-xl border border-lx-line bg-white p-4 sm:p-6 dark:bg-lx-surface">
+        <h3 className="mb-1 font-semibold text-lx-ink">{t('releasesTab.diffTitle')}</h3>
+        <p className="mb-4 text-sm text-lx-ink-muted">{t('releasesTab.diffSubtitle')}</p>
         <div className="mb-4 flex flex-wrap items-end gap-3">
-          <label className="text-xs text-slate-500 dark:text-slate-400">
-            {t('editor.diffALabel', { defaultValue: 'Manifest A (older)' })}
+          <div>
+            <label className="mb-1 block text-xs text-lx-ink-muted">
+              {t('releasesTab.manifestA')}
+            </label>
             <select
-              className="mt-1 block max-w-full rounded-lg border border-slate-300 dark:border-lx-line-strong px-2 py-2 font-mono text-xs sm:min-w-[16rem]"
               value={compareA}
               onChange={(e) => setCompareA(e.target.value)}
+              className="rounded-lg border border-lx-line bg-white px-3 py-1.5 text-sm text-lx-ink dark:bg-lx-surface-subtle"
             >
-              <option value="" disabled>
-                {t('editor.diffPickA', { defaultValue: 'Select manifest A' })}
-              </option>
+              <option value="">—</option>
               {manifests.map((m) => (
                 <option key={m.id} value={m.id}>
-                  {m.version} · {new Date(m.createdAt).toLocaleString()} · {m.id.slice(0, 8)}
+                  {m.version} · {new Date(m.createdAt).toLocaleString(locale)} ({m.entryCount})
                 </option>
               ))}
             </select>
-          </label>
-          <label className="text-xs text-slate-500 dark:text-slate-400">
-            {t('editor.diffBLabel', { defaultValue: 'Manifest B (newer)' })}
+          </div>
+          <div>
+            <label className="mb-1 block text-xs text-lx-ink-muted">
+              {t('releasesTab.manifestB')}
+            </label>
             <select
-              className="mt-1 block max-w-full rounded-lg border border-slate-300 dark:border-lx-line-strong px-2 py-2 font-mono text-xs sm:min-w-[16rem]"
               value={compareB}
               onChange={(e) => setCompareB(e.target.value)}
+              className="rounded-lg border border-lx-line bg-white px-3 py-1.5 text-sm text-lx-ink dark:bg-lx-surface-subtle"
             >
-              <option value="" disabled>
-                {t('editor.diffPickB', { defaultValue: 'Select manifest B' })}
-              </option>
+              <option value="">—</option>
               {manifests.map((m) => (
                 <option key={m.id} value={m.id}>
-                  {m.version} · {new Date(m.createdAt).toLocaleString()} · {m.id.slice(0, 8)}
+                  {m.version} · {new Date(m.createdAt).toLocaleString(locale)} ({m.entryCount})
                 </option>
               ))}
             </select>
-          </label>
+          </div>
           <button
             type="button"
-            disabled={busy || !compareA || !compareB || compareA === compareB}
+            disabled={busy || !compareA || !compareB}
             onClick={() => void runCompare()}
-            className="rounded-lg bg-lx-accent hover:bg-lx-accent-hover px-4 py-2 text-sm font-medium text-lx-accent-ink disabled:opacity-40"
+            className="rounded-lg bg-lx-accent px-4 py-2 text-sm font-medium text-lx-accent-ink hover:bg-lx-accent-hover disabled:opacity-50"
           >
-            Compare
+            {t('releasesTab.compareBtn')}
           </button>
         </div>
+
         {compare && (
-          <div className="space-y-4">
+          <div className="space-y-4 border-t border-lx-line pt-4">
             <div className="flex flex-wrap gap-3 text-sm">
-              <span className="rounded-lg bg-emerald-50 dark:bg-emerald-950/40 px-3 py-1 text-emerald-800 dark:text-emerald-300">
-                +{compare.summary.added} added
+              <span className="rounded bg-amber-50 px-2.5 py-1 text-amber-900 dark:bg-amber-950/60 dark:text-amber-300">
+                {t('releasesTab.diffChangedSummary', { count: compare.summary.changed })}
               </span>
-              <span className="rounded-lg bg-red-50 dark:bg-red-950/40 px-3 py-1 text-red-800 dark:text-red-300">
-                −{compare.summary.removed} removed
+              <span className="rounded bg-emerald-50 px-2.5 py-1 text-emerald-900 dark:bg-emerald-950/60 dark:text-emerald-300">
+                {t('releasesTab.diffAddedSummary', { count: compare.summary.added })}
               </span>
-              <span className="rounded-lg bg-amber-50 dark:bg-amber-950/40 px-3 py-1 text-amber-900 dark:text-amber-200">
-                ~{compare.summary.changed} changed
+              <span className="rounded bg-red-50 px-2.5 py-1 text-red-900 dark:bg-red-950/60 dark:text-red-300">
+                {t('releasesTab.diffRemovedSummary', { count: compare.summary.removed })}
               </span>
-              <span className="rounded-lg bg-slate-100 dark:bg-lx-surface-subtle px-3 py-1 text-lx-ink-muted">
-                {compare.summary.unchanged} unchanged
+              <span className="rounded bg-lx-surface-subtle px-2.5 py-1 text-lx-ink">
+                {t('releasesTab.diffUnchangedSummary', { count: compare.summary.unchanged })}
               </span>
             </div>
             {compare.changed.length > 0 && (
               <div>
-                <h3 className="mb-2 text-sm font-medium text-slate-800 dark:text-lx-ink">
-                  Changed
-                </h3>
-                <ul className="max-h-64 space-y-2 overflow-y-auto text-xs">
+                <h4 className="mb-2 text-sm font-medium text-lx-ink">
+                  {t('releasesTab.diffChangedHeading', { count: compare.changed.length })}
+                </h4>
+                <ul className="max-h-60 space-y-2 overflow-y-auto text-xs">
                   {compare.changed.map((c, i) => (
                     <li
-                      key={`${c.namespace}-${c.identifier}-${c.languageCode}-${i}`}
-                      className="rounded-lg border border-slate-100 dark:border-lx-line bg-slate-50 dark:bg-lx-surface-subtle p-2"
+                      key={`${c.namespace}.${c.identifier}.${c.languageCode}.${i}`}
+                      className="rounded border border-lx-line bg-lx-canvas p-2"
                     >
-                      <p className="font-mono text-slate-700 dark:text-slate-200">
+                      <p className="font-mono text-lx-ink">
                         {c.namespace}.{c.identifier}{' '}
-                        <span className="text-slate-600 dark:text-slate-300">
-                          [{c.languageCode}]
-                        </span>
+                        <span className="text-lx-ink-muted">[{c.languageCode}]</span>
                       </p>
-                      <p className="mt-1 text-red-700/90 line-through">{c.from || '∅'}</p>
+                      <p className="mt-1 text-red-700 line-through dark:text-red-400">
+                        {c.from || '∅'}
+                      </p>
                       <p className="text-emerald-800 dark:text-emerald-300">{c.to || '∅'}</p>
                     </li>
                   ))}
@@ -426,9 +625,9 @@ export function ReleasesSection({ releases, busy }: { releases: Releases; busy: 
             )}
             {compare.added.length > 0 && (
               <div>
-                <h3 className="mb-2 text-sm font-medium text-slate-800 dark:text-lx-ink">
-                  Added in B
-                </h3>
+                <h4 className="mb-2 text-sm font-medium text-lx-ink">
+                  {t('releasesTab.diffAddedHeading')}
+                </h4>
                 <ul className="max-h-40 space-y-1 overflow-y-auto text-xs text-lx-ink-muted">
                   {compare.added.map((c, i) => (
                     <li key={`a-${i}`} className="font-mono">
@@ -440,9 +639,9 @@ export function ReleasesSection({ releases, busy }: { releases: Releases; busy: 
             )}
             {compare.removed.length > 0 && (
               <div>
-                <h3 className="mb-2 text-sm font-medium text-slate-800 dark:text-lx-ink">
-                  Removed in B
-                </h3>
+                <h4 className="mb-2 text-sm font-medium text-lx-ink">
+                  {t('releasesTab.diffRemovedHeading')}
+                </h4>
                 <ul className="max-h-40 space-y-1 overflow-y-auto text-xs text-lx-ink-muted">
                   {compare.removed.map((c, i) => (
                     <li key={`r-${i}`} className="font-mono">
@@ -459,12 +658,15 @@ export function ReleasesSection({ releases, busy }: { releases: Releases; busy: 
   );
 }
 
-/** Editor v2 route `/projects/:id/releases`: the section with its own state. */
+/** Editor v2 route `/projects/:id/releases`: Git-style Channels + Source Releases + History. */
 export function ProjectReleasesPanel({ projectId }: { projectId: string }) {
+  const t = useEditorT();
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState('');
   const [error, setError] = useState('');
   const [lastPublish, setLastPublish] = useState<LastPublish | null>(null);
+  const [sourceReleaseNames, setSourceReleaseNames] = useState<string[]>([]);
+
   const releases = useReleases(projectId, {
     setBusy,
     setError,
@@ -475,17 +677,60 @@ export function ProjectReleasesPanel({ projectId }: { projectId: string }) {
   useEffect(() => {
     void loadManifests();
   }, [loadManifests]);
+
+  const releaseNameSet = useMemo(() => new Set(sourceReleaseNames), [sourceReleaseNames]);
+  const liveChannels = useMemo(
+    () => deriveLiveChannels(projectId, releases.manifests, releaseNameSet),
+    [projectId, releases.manifests, releaseNameSet],
+  );
+
+  const handlePublishChannel = useCallback(
+    async (version: string) => {
+      setBusy(true);
+      setError('');
+      setMsg('');
+      try {
+        const res = await fetch('/api/publish', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ projectId, version }),
+        });
+        const body = (await res.json().catch(() => ({}))) as LastPublish;
+        if (!res.ok) throw new Error(body.error || t('releasesTab.channelPublishFailed'));
+        setMsg(
+          body.unchanged
+            ? t('publishUnchanged', { version })
+            : t('releasesTab.channelPublishedMsg', { version }),
+        );
+        setLastPublish(body);
+        await loadManifests();
+      } catch (e) {
+        setError(e instanceof Error ? e.message : t('releasesTab.channelPublishFailed'));
+      } finally {
+        setBusy(false);
+      }
+    },
+    [projectId, t, loadManifests],
+  );
+
   return (
     <div data-testid="releases-panel" className="w-full">
       <PublishHint />
       <PublishResultBanner projectId={projectId} lastPublish={lastPublish} />
       <StatusMessage msg={msg} error={error} />
+      <LiveChannelsSection
+        projectId={projectId}
+        channels={liveChannels}
+        busy={busy}
+        onPublishChannel={handlePublishChannel}
+      />
       <SourceReleasesPanel
         projectId={projectId}
         busy={busy}
         setBusy={setBusy}
         setMsg={setMsg}
         setError={setError}
+        onReleasesLoaded={setSourceReleaseNames}
         onPublished={(body) => {
           setLastPublish(body);
           void loadManifests();

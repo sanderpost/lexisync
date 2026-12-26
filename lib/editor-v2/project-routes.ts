@@ -46,6 +46,7 @@ const EDITOR_DEEP_LINK_PARAMS = [
   'variant',
   'task',
   'flags',
+  'release',
 ] as const;
 
 export function isProjectTab(v: unknown): v is ProjectTab {
