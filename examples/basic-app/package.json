@@ -13,7 +13,7 @@
   },
   "dependencies": {
     "dotenv": "^16.4.7",
-    "i18next": "^27.2.12",
+    "i18next": "^27.2.17",
     "lexisync": "*",
     "lexisync-react": "*",
     "react": "^19.0.0",
@@ -22,6 +22,6 @@
   },
   "devDependencies": {
     "@vitejs/plugin-react": "^6.4.0",
-    "vite": "^8.4.4"
+    "vite": "^8.4.6"
   }
 }
